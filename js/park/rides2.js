@@ -158,12 +158,12 @@ export function buildRides2(parent, effects) {
         // Plus c'est haut, plus le treuil va vite ; et l'on n'arrive jamais avant la tour.
         y = Math.max(y, Math.min(top, tall - 4, y + Math.max(2.8 * Math.max(0.6, rate), top / 14) * dt));
         if (y > top + 0.5) { phase = 'drop'; v = 0; }
-        else if (y >= top - 0.01) { phase = 'top'; clock = 2.6; }
+        else if (y >= top - 0.01) { phase = 'top'; clock = mine && ride.surprise ? 1 + Math.random() * 7 : 2.6; }
       } else if (phase === 'top') {
         if (top > y + 0.5) phase = 'up';
         const before = Math.ceil(clock);
         clock -= dt;
-        if (mine && Math.ceil(clock) < before && clock > 0) sound.tone(660, 0.12, { gain: 0.12 });
+        if (mine && !ride.surprise && Math.ceil(clock) < before && clock > 0) sound.tone(660, 0.12, { gain: 0.12 });
         if (clock <= 0) {
           phase = 'drop';
           v = 0;
@@ -239,7 +239,7 @@ export function buildRides2(parent, effects) {
     }
     pods[0].add(seat);
     seat.position.set(0, -0.45, -0.4);
-    let speed = 0.25, spin = 0, turned = 0, extra = 0, reach = REACH[1], swell = 0;
+    let speed = 0.25, spin = 0, turned = 0, extra = 0, reach = REACH[1], swell = 0, hand = 0;
     const away = new THREE.Vector2(-x, -z).normalize();
     const ride = {
       id: 'pieuvre', name: 'La pieuvre', pose: 'sit', seat, distance: 9, boost: true, eyeHeight: 1.5,
@@ -271,10 +271,12 @@ export function buildRides2(parent, effects) {
       swell = ease(swell, mine ? 0.2 + 0.08 * ride.size.at : 0.12, dt, 0.5);
       extra *= Math.exp(-0.45 * dt);
       spin = ease(spin, speed * 0.8 + extra, dt, 2);
-      turned += spin * dt;
+      const stick = mine && ride.manual ? on.get(ride).main : null;
+      hand = ease(hand, stick ? stick.y * 0.55 : 0, dt, 2.2);
+      turned += (spin + (stick ? stick.x * 5 : 0)) * dt;
       spinner.rotation.y += speed * 0.55 * dt;
       arms.forEach(({ lever, limb, a }, i) => {
-        const lift = 0.04 + swell * Math.sin(time * (0.7 + speed * 0.6) + i * 2.1);
+        const lift = !i && mine && ride.manual ? 0.04 + hand : 0.04 + swell * Math.sin(time * (0.7 + speed * 0.6) + i * 2.1);
         lever.rotation.z = lift;
         limb.scale.x = reach;
         pods[i].position.set(Math.cos(a) * Math.cos(lift) * reach, 3.2 + Math.sin(lift) * reach + 0.55, -Math.sin(a) * Math.cos(lift) * reach);
@@ -390,12 +392,43 @@ export function buildRides2(parent, effects) {
     seat.position.set(-0.32, 0.36, -0.3);
     train[0].g.add(seat);
 
+    // Une seconde branche : elle s'écarte, plonge vers une grotte aux cristaux puis rejoint la voie.
+    const FROM = 0.47, TO = 0.8;
+    const centre = new THREE.Vector3(x, 0, z);
+    const branch = frames.map((f, i) => {
+      const u = i / SAMPLES;
+      if (u <= FROM || u >= TO) return f;
+      const k = Math.sin((Math.PI * (u - FROM)) / (TO - FROM)) ** 2;
+      const out = centre.clone().sub(f.p).setY(0).normalize();
+      const p = f.p.clone().addScaledVector(out, 6.5 * k);
+      p.y = Math.max(1.4, p.y + 4.5 * k * Math.sin((u - FROM) * 34));
+      return { p, t: f.t, side: f.side, normal: f.normal };
+    });
+    {
+      const first = Math.floor(FROM * SAMPLES), last = Math.ceil(TO * SAMPLES);
+      const part = branch.slice(first, last + 1);
+      for (const s of [-0.55, 0.55]) put(still, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(part.map((f) => f.p.clone().addScaledVector(f.side, s))), part.length * 2, 0.085, 6), paint('#3fbf8f', { rough: 0.25, metal: 0.6 }), [0, 0, 0]);
+      for (let i = 4; i < part.length - 3; i += 8) {
+        const p = part[i].p;
+        if (p.y > 2.4) beam(still, [p.x, 0, p.z], [p.x, p.y - 0.35, p.z], 0.13, wood, 7);
+      }
+      const cave = part[Math.floor(part.length / 2)], yaw = Math.atan2(cave.t.x, cave.t.z);
+      const rock = paint('#6a5a52', { rough: 1 });
+      for (let i = 0; i <= 8; i++) {
+        const a = (i / 8) * Math.PI;
+        put(still, new THREE.DodecahedronGeometry(1.15), rock, [cave.p.x + Math.cos(yaw) * Math.cos(a) * 2.7, cave.p.y - 0.4 + Math.sin(a) * 3, cave.p.z - Math.sin(yaw) * Math.cos(a) * 2.7], [a, a * 2, 0]);
+        if (i % 2) put(still, cone(0.18, 0.8, 5), glow(i % 4 === 1 ? '#7ff0ff' : '#ff8ae0', 1.3, 2.8), [cave.p.x + Math.cos(yaw) * Math.cos(a) * 1.9, cave.p.y - 0.4 + Math.sin(a) * 2.2, cave.p.z - Math.sin(yaw) * Math.cos(a) * 1.9], [Math.PI, 0, Math.cos(a)]);
+      }
+    }
+    let way = 0;
+
     const STATION = 0.052; // position du quai le long de la piste
     let s = STATION * length, pause = 2;
     const place = (n) => {
       const d = (((s - n * 2.15) % length) + length) % length;
       const k = (d / length) * SAMPLES, i = Math.floor(k) % SAMPLES, j = (i + 1) % SAMPLES, m = k - Math.floor(k);
-      const a = frames[i], b = frames[j];
+      const lane = way ? branch : frames;
+      const a = lane[i], b = lane[j];
       const g = train[n].g;
       g.position.lerpVectors(a.p, b.p, m);
       g.quaternion.setFromRotationMatrix(basis.makeBasis(
@@ -403,6 +436,7 @@ export function buildRides2(parent, effects) {
       ));
     };
     const ride = {
+      tip: 'Avant la grotte, poussez le manche à droite pour prendre l’autre voie.',
       id: 'mine', name: 'Grand huit de la mine', pose: 'sit', seat, distance: 9, boost: true, eyeHeight: 1.45, eyeAhead: 0.3, roll: 1,
       spot: { x: x - 6, z: z - 19.8 },
       places: 1, placeName: 'Wagon', actName: 'Lever les bras',
@@ -440,6 +474,13 @@ export function buildRides2(parent, effects) {
         s = (s + speed * dt) % length;
         if (before < STATION && s / length >= STATION) pause = mine ? 0.8 : 3;
         if (mine && before < 0.35 && s / length >= 0.35) sound.tone(200, 1.2, { type: 'sine', gain: 0.07, to: 520 });
+        // À l'aiguillage, le manche décide ; sinon les trains alternent.
+        if (before < FROM - 0.005 && s / length >= FROM - 0.005) {
+          const hand = mine ? on.get(ride).main?.x ?? 0 : 0;
+          way = hand > 0.4 ? 1 : hand < -0.4 ? 0 : mine ? ride.way ?? 0 : (way + 1) % 2;
+          ride.way = null;
+          if (mine) sound.clack();
+        }
       }
       for (let n = 0; n < train.length; n++) place(n);
     });

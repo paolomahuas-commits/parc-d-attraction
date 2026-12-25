@@ -1,0 +1,469 @@
+// La carte du parc : la petite, dans le coin, en trois styles au choix, et le grand plan avec la
+// liste des manèges rangée par quartier. Elle sait aussi vous guider jusqu'à l'endroit choisi.
+import { THREE } from '../core.js';
+import { QUARTIERS, quartierAt, LAGOON, PLAZA_RADIUS, RIVER_POINTS, WORLD_RADIUS } from '../layout.js';
+
+export const MAP_STYLES = [['affiche', 'Affiche'], ['boussole', 'Boussole'], ['schema', 'Schéma'], ['non', 'Aucune']];
+const INK = '#1d2150', PAPER = '#fff8ee';
+
+// ---------- Les petits dessins (dans un carré de -10 à 10) ----------
+const line = (g, pts, close) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); };
+const dot = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+const ICONS = {
+  roue(g) { g.beginPath(); g.arc(0, -1, 7, 0, Math.PI * 2); g.stroke(); for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 4; line(g, [[Math.cos(a) * -7, -1 - Math.sin(a) * 7], [Math.cos(a) * 7, -1 + Math.sin(a) * 7]]); g.stroke(); } line(g, [[-4, 9], [0, -1], [4, 9]]); g.stroke(); },
+  huit(g) { g.beginPath(); g.moveTo(-9, 7); g.bezierCurveTo(-6, -10, -1, -9, 1, 1); g.arc(4, 1, 3, Math.PI, Math.PI * 3); g.moveTo(7, 1); g.lineTo(9, 7); g.stroke(); },
+  fantome(g) { g.beginPath(); g.moveTo(-6, 8); g.lineTo(-6, -2); g.arc(0, -2, 6, Math.PI, 0); g.lineTo(6, 8); g.lineTo(3, 5); g.lineTo(0, 8); g.lineTo(-3, 5); g.closePath(); g.fill(); g.fillStyle = g.back; dot(g, -2.2, -2, 1.4); dot(g, 2.2, -2, 1.4); },
+  maison(g) { line(g, [[-8, 0], [0, -8], [8, 0], [5, 0], [5, 8], [-5, 8], [-5, 0]], true); g.fill(); g.fillStyle = g.back; g.fillRect(-1.5, 2, 3, 6); },
+  miroir(g) { line(g, [[0, -9], [6, -3], [6, 9], [-6, 9], [-6, -3]], true); g.stroke(); line(g, [[-2, 4], [3, -2]]); g.stroke(); },
+  eau(g) { for (const y of [-3, 3]) { g.beginPath(); g.moveTo(-9, y); g.quadraticCurveTo(-4.5, y - 5, 0, y); g.quadraticCurveTo(4.5, y + 5, 9, y); g.stroke(); } },
+  toboggan(g) { g.beginPath(); g.moveTo(-6, -8); g.lineTo(-6, 8); g.moveTo(-6, -8); g.bezierCurveTo(2, -8, -1, 6, 9, 6); g.stroke(); },
+  tour(g) { g.fillRect(-1.5, -8, 3, 16); g.fillRect(-6, -1, 12, 3); g.fillRect(-5, 7, 10, 2); },
+  saut(g) { line(g, [[-7, -8], [3, -8]]); g.stroke(); line(g, [[2, -8], [-1, -4], [3, -1], [0, 3]]); g.stroke(); dot(g, 0, 6, 3); },
+  vent(g) { for (const [y, l] of [[-5, 6], [0, 9], [5, 4]]) { g.beginPath(); g.moveTo(-9, y); g.lineTo(l - 3, y); g.arc(l - 3, y - 2.2, 2.2, Math.PI / 2, -Math.PI, true); g.stroke(); } },
+  cable(g) { line(g, [[-9, -8], [9, 6]]); g.stroke(); line(g, [[0, -1], [0, 3]]); g.stroke(); dot(g, 0, 5.5, 2.8); },
+  auto(g) { g.beginPath(); g.roundRect(-9, -2, 18, 7, 3); g.fill(); line(g, [[-4, -2], [-2, -7], [4, -7], [6, -2]]); g.stroke(); dot(g, -5, 6, 2.6); dot(g, 5, 6, 2.6); },
+  cible(g) { for (const r of [8, 4.5]) { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); } dot(g, 0, 0, 1.6); },
+  carrousel(g) { line(g, [[-9, -2], [0, -9], [9, -2]], true); g.fill(); for (const x of [-6, 0, 6]) { line(g, [[x, -2], [x, 8]]); g.stroke(); } g.fillRect(-8, 7, 16, 2); },
+  pieuvre(g) { g.beginPath(); g.arc(0, -2, 5, Math.PI, 0); g.fill(); for (const x of [-4, 0, 4]) { g.beginPath(); g.moveTo(x, -2); g.quadraticCurveTo(x * 2.6, 4, x * 1.6, 9); g.stroke(); } },
+  tasse(g) { g.beginPath(); g.moveTo(-7, -4); g.lineTo(5, -4); g.quadraticCurveTo(5, 7, -1, 7); g.quadraticCurveTo(-7, 7, -7, -4); g.fill(); g.beginPath(); g.arc(6, 0, 3, -1.2, 1.6); g.stroke(); },
+  stand(g) { line(g, [[-9, -3], [-6, -8], [6, -8], [9, -3]], true); g.fill(); line(g, [[-7, -3], [-7, 8], [7, 8], [7, -3]]); g.stroke(); },
+  ballon(g) { g.beginPath(); g.ellipse(0, -3, 6, 7, 0, 0, Math.PI * 2); g.fill(); line(g, [[-3, 3], [-2, 6], [2, 6], [3, 3]]); g.stroke(); g.fillRect(-2.5, 6, 5, 3); },
+  skate(g) { g.beginPath(); g.moveTo(-9, -4); g.quadraticCurveTo(-7, 2, 0, 2); g.quadraticCurveTo(7, 2, 9, -4); g.stroke(); dot(g, -4, 6, 2); dot(g, 4, 6, 2); },
+  etoile(g) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2, r = i % 2 ? 4 : 9; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); },
+};
+
+// Une pastille ronde avec son dessin.
+export function pin(g, x, y, r, color, icon, back = PAPER) {
+  g.save();
+  g.translate(x, y);
+  g.fillStyle = back;
+  dot(g, 0, 0, r + Math.max(1, r * 0.18));
+  g.fillStyle = color;
+  dot(g, 0, 0, r);
+  g.scale(r / 13, r / 13);
+  g.fillStyle = g.strokeStyle = back;
+  g.back = color;
+  g.lineWidth = 2.1;
+  g.lineCap = g.lineJoin = 'round';
+  ICONS[icon]?.(g);
+  g.restore();
+}
+
+// Le fond du plan : les quartiers en aplats, l'eau, les allées. « k » pixels par mètre.
+function background(k, routes, cycle) {
+  const size = Math.ceil((WORLD_RADIUS + 8) * 2 * k);
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.translate(size / 2, size / 2);
+  g.scale(k, k);
+  g.fillStyle = '#d6e8b6';
+  g.beginPath();
+  g.arc(0, 0, WORLD_RADIUS + 6, 0, Math.PI * 2);
+  g.fill();
+  for (const q of QUARTIERS) {
+    g.fillStyle = `${q.color}55`;
+    g.beginPath();
+    if (q.r) g.arc(q.x, q.z, q.r, 0, Math.PI * 2);
+    else g.roundRect(q.x - q.w / 2, q.z - q.d / 2, q.w, q.d, 16);
+    g.fill();
+  }
+  const stroke = (pts, width, color, close) => {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.lineJoin = g.lineCap = 'round';
+    g.beginPath();
+    pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z)));
+    if (close) g.closePath();
+    g.stroke();
+  };
+  stroke(RIVER_POINTS, 11, '#8fd0ee', true);
+  g.fillStyle = '#8fd0ee';
+  g.beginPath();
+  g.arc(LAGOON.x, LAGOON.z, LAGOON.r, 0, Math.PI * 2);
+  g.fill();
+  for (const route of routes) stroke(route, 4.6, '#fbf2dc');
+  stroke(cycle, 2.6, '#d59a86', true);
+  g.fillStyle = '#f3e6c8';
+  g.beginPath();
+  g.arc(0, 0, PLAZA_RADIUS, 0, Math.PI * 2);
+  g.fill();
+  return { canvas: c, k, size };
+}
+
+export class Carte {
+  constructor(scene, { routes, cycle, players, recall, store, onTravel, onTour, ranking }) {
+    Object.assign(this, { players, store, onTravel, onTour, ranking });
+    this.style = MAP_STYLES.some(([id]) => id === recall('map')) ? recall('map') : 'affiche';
+    this.places = [];
+    this.target = null;
+    this.chosen = null;
+    this.routes = routes;
+    this.cycle = cycle;
+    this.base = background(2.4, routes, cycle);
+    this.clock = 0;
+
+    this.el = document.createElement('button');
+    this.el.type = 'button';
+    this.el.id = 'carte';
+    this.el.setAttribute('aria-label', 'Ouvrir le plan du parc');
+    this.el.innerHTML = '<canvas></canvas><span class="lieu"></span><span class="cap"></span>';
+    document.body.append(this.el);
+    this.canvas = this.el.querySelector('canvas');
+    this.el.addEventListener('click', () => { this.el.blur(); this.open(); });
+
+    this.plan = document.createElement('div');
+    this.plan.id = 'plan';
+    this.plan.hidden = true;
+    this.plan.setAttribute('role', 'dialog');
+    this.plan.setAttribute('aria-label', 'Plan du parc');
+    this.plan.innerHTML = `<div class="feuille">
+      <header><h2>Le plan du parc</h2><div class="onglets"><button type="button" class="chip" data-tab="lieux" aria-pressed="true">Les lieux</button><button type="button" class="chip" data-tab="notes" aria-pressed="false">Classement</button></div><button type="button" class="chip" id="plan-close">Fermer</button></header>
+      <div class="corps"><canvas></canvas><div class="liste"></div></div>
+      <footer><strong id="plan-choix">Choisissez un lieu</strong><button type="button" class="chip" id="plan-guide">M’y guider</button><button type="button" class="chip big" id="plan-go">M’y emmener</button><button type="button" class="chip" id="plan-tour">Visite guidée de 5 manèges</button></footer>
+    </div>`;
+    document.body.append(this.plan);
+    this.sheet = this.plan.querySelector('canvas');
+    this.list = this.plan.querySelector('.liste');
+    this.tab = 'lieux';
+    const on = (id, fn) => this.plan.querySelector(id).addEventListener('click', (e) => { fn(); e.currentTarget.blur(); });
+    on('#plan-close', () => this.close());
+    on('#plan-guide', () => { if (this.chosen) { this.guide(this.chosen); this.close(); } });
+    on('#plan-go', () => { if (this.chosen) { const place = this.chosen; this.close(); this.onTravel(place); } });
+    on('#plan-tour', () => { this.close(); this.onTour(); });
+    for (const b of this.plan.querySelectorAll('[data-tab]')) b.addEventListener('click', () => { this.tab = b.dataset.tab; this.fill(); });
+    this.sheet.addEventListener('click', (e) => this.pick(e));
+    this.buildGuide(scene);
+  }
+
+  // « places » : { id, name, x, z, icon, quartier? }.
+  setPlaces(places) {
+    this.places = places.map((p, n) => ({ ...p, n, quartier: QUARTIERS.find((q) => q.id === p.quartier) ?? quartierAt(p.x, p.z) ?? QUARTIERS[0] }));
+  }
+
+  setStyle(style) {
+    this.style = style;
+    this.store('map', style);
+    this.drawn = null;
+  }
+
+  // ---------- Le guidage dans le parc ----------
+  buildGuide(scene) {
+    const shape = new THREE.Shape([[0, 0.9], [0.62, 0.05], [0.24, 0.05], [0.24, -0.6], [-0.24, -0.6], [-0.24, 0.05], [-0.62, 0.05]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const flat = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
+    const material = new THREE.MeshBasicMaterial({ color: '#ff4f8b', toneMapped: false, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false });
+    this.arrows = [0, 1].map(() => {
+      const m = new THREE.Mesh(flat, material);
+      m.visible = false;
+      m.renderOrder = 4;
+      scene.add(m);
+      return m;
+    });
+    this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 36, 24, 1, true).translate(0, 18, 0), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    this.beacon.visible = false;
+    scene.add(this.beacon);
+  }
+
+  guide(place) {
+    this.target = place;
+    this.onGuide?.(place);
+  }
+
+  // Le prochain point à viser : on contourne le lagon plutôt que de le traverser.
+  aim(from, to) {
+    const dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz) || 1;
+    const t = THREE.MathUtils.clamp(((LAGOON.x - from.x) * dx + (LAGOON.z - from.z) * dz) / (len * len), 0, 1);
+    const px = from.x + dx * t - LAGOON.x, pz = from.z + dz * t - LAGOON.z, gap = Math.hypot(px, pz), room = LAGOON.r + 6;
+    if (gap >= room || t <= 0 || t >= 1) return to;
+    const nx = gap > 0.1 ? px / gap : -dz / len, nz = gap > 0.1 ? pz / gap : dx / len;
+    return { x: LAGOON.x + nx * (room + 6), z: LAGOON.z + nz * (room + 6) };
+  }
+
+  // ---------- Le grand plan ----------
+  get isOpen() { return !this.plan.hidden; }
+
+  open() {
+    this.plan.hidden = false;
+    this.tab = 'lieux';
+    this.chosen ??= this.target;
+    this.fill();
+    this.onOpen?.();
+  }
+
+  close() {
+    this.plan.hidden = true;
+    this.onClose?.();
+  }
+
+  fill() {
+    for (const b of this.plan.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === this.tab));
+    this.list.textContent = '';
+    const add = (tag, parent, text, cls) => {
+      const el = document.createElement(tag);
+      if (text) el.textContent = text;
+      if (cls) el.className = cls;
+      parent.append(el);
+      return el;
+    };
+    if (this.tab === 'notes') {
+      const rows = this.ranking();
+      add('p', this.list, rows.length ? 'Vos meilleures notes de frissons, manège par manège.' : 'Faites un tour de manège : sa note de frissons apparaîtra ici.', 'aide');
+      const table = add('ol', this.list, '', 'notes');
+      for (const row of rows) {
+        const li = add('li', table);
+        add('span', li, row.name);
+        add('b', li, `${row.note.toFixed(1).replace('.', ',')} / 10`);
+      }
+    } else {
+      for (const q of QUARTIERS) {
+        const inside = this.places.filter((p) => p.quartier === q);
+        if (!inside.length) continue;
+        const section = add('section', this.list);
+        section.style.setProperty('--c', q.color);
+        add('h3', section, q.name);
+        const row = add('div', section);
+        for (const p of inside) {
+          const b = add('button', row, p.name, 'lieu');
+          b.type = 'button';
+          b.dataset.id = p.id;
+          b.setAttribute('aria-pressed', String(p === this.chosen));
+          b.addEventListener('click', () => this.choose(p));
+        }
+      }
+    }
+    this.say();
+    this.paint();
+  }
+
+  choose(place) {
+    this.chosen = place;
+    for (const b of this.list.querySelectorAll('.lieu')) b.setAttribute('aria-pressed', String(b.dataset.id === place.id));
+    this.say();
+    this.paint();
+  }
+
+  say() {
+    const p = this.chosen;
+    this.plan.querySelector('#plan-choix').textContent = p ? `${p.name} (${p.quartier.name})` : 'Choisissez un lieu';
+    this.plan.querySelector('#plan-guide').disabled = !p;
+    this.plan.querySelector('#plan-go').disabled = !p;
+  }
+
+  pick(e) {
+    const r = this.sheet.getBoundingClientRect();
+    const span = (WORLD_RADIUS + 8) * 2;
+    const x = ((e.clientX - r.left) / r.width - 0.5) * span, z = ((e.clientY - r.top) / r.height - 0.5) * span;
+    const near = this.places.map((p) => [Math.hypot(p.x - x, p.z - z), p]).sort((a, b) => a[0] - b[0])[0];
+    if (near && near[0] < 16) {
+      this.choose(near[1]);
+      this.list.querySelector(`[data-id="${near[1].id}"]`)?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  // Le grand plan dessiné : quartiers nommés, un dessin par manège, et vous.
+  paint() {
+    if (this.plan.hidden) return;
+    const size = 900, c = this.sheet;
+    c.width = c.height = size;
+    const g = c.getContext('2d'), k = size / ((WORLD_RADIUS + 8) * 2);
+    g.drawImage(this.base.canvas, 0, 0, size, size);
+    const at = (x, z) => [size / 2 + x * k, size / 2 + z * k];
+    for (const p of this.places) {
+      const [x, y] = at(p.x, p.z), chosen = p === this.chosen;
+      if (p.icon === 'stand' && !chosen) continue;
+      pin(g, x, y, chosen ? 17 : 11, chosen ? '#ff4f8b' : p.quartier.color, p.icon);
+    }
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '800 17px Figtree, system-ui, sans-serif';
+    for (const q of QUARTIERS) {
+      const name = q.name;
+      const [x, y] = at(q.x, q.z - (q.r ? q.r * 0.6 : q.d / 2 - 3));
+      const w = g.measureText(name).width + 18, cx = THREE.MathUtils.clamp(x, w / 2 + 4, size - w / 2 - 4);
+      g.fillStyle = q.color;
+      g.beginPath();
+      g.roundRect(cx - w / 2, y - 13, w, 26, 13);
+      g.fill();
+      g.fillStyle = PAPER;
+      g.fillText(name, cx, y + 1);
+    }
+    this.marks(g, at, 1.7);
+    if (this.chosen) {
+      const [x, y] = at(this.chosen.x, this.chosen.z);
+      g.strokeStyle = '#ff4f8b';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(x, y, 24, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
+
+  // Les flèches des promeneurs.
+  marks(g, at, scale, turn = 0) {
+    this.players.forEach((p, i) => {
+      const [x, y] = at(p.walk.pos.x, p.walk.pos.z);
+      g.save();
+      g.translate(x, y);
+      g.rotate(Math.PI - p.walk.facing + turn);
+      g.scale(scale, scale);
+      g.fillStyle = i ? '#0c9a8f' : '#ff4f8b';
+      g.strokeStyle = PAPER;
+      g.lineWidth = 2.4;
+      line(g, [[0, -9], [7, 7], [0, 3], [-7, 7]], true);
+      g.stroke();
+      g.fill();
+      g.restore();
+    });
+  }
+
+  // ---------- La petite carte ----------
+  update(dt, time, { walking, inside, duo }) {
+    const shown = walking && this.style !== 'non';
+    this.el.hidden = !shown;
+    this.el.classList.toggle('duo', Boolean(duo));
+    const walk = this.players[0].walk;
+    // La flèche au sol, devant chacun, et la colonne de lumière sur le lieu choisi.
+    const target = this.target;
+    this.arrows.forEach((arrow, i) => {
+      const p = this.players[i];
+      arrow.visible = false;
+      if (!target || !p || !inside || p.guest.riding) return;
+      const from = p.walk.pos, far = Math.hypot(target.x - from.x, target.z - from.z);
+      if (far < 3.2) {
+        this.target = null;
+        this.onArrive?.(target);
+        return;
+      }
+      const via = this.aim(from, target), a = Math.atan2(via.x - from.x, via.z - from.z);
+      const reach = 1.9 + Math.sin(time * 6) * 0.18;
+      arrow.position.set(from.x + Math.sin(a) * reach, from.y + 0.16, from.z + Math.cos(a) * reach);
+      arrow.rotation.y = a;
+      arrow.visible = true;
+    });
+    this.beacon.visible = Boolean(this.target) && inside;
+    if (this.beacon.visible) {
+      this.beacon.position.set(this.target.x, 0, this.target.z);
+      this.beacon.rotation.y = time;
+    }
+    if (!shown) return;
+    this.clock -= dt;
+    if (this.clock > 0 && this.drawn === this.style) return;
+    this.clock = 1 / 20;
+    this.drawn = this.style;
+    this.el.dataset.style = this.style;
+    const pos = walk.pos, q = quartierAt(pos.x, pos.z);
+    this.el.querySelector('.lieu').textContent = q?.name ?? 'Le parc';
+    this.el.querySelector('.lieu').style.background = q?.color ?? INK;
+    const cap = this.el.querySelector('.cap');
+    cap.hidden = !this.target;
+    if (this.target) cap.textContent = `${this.target.name} : ${Math.round(Math.hypot(this.target.x - pos.x, this.target.z - pos.z))} m`;
+    const css = this.canvas.clientWidth || 176, ratio = Math.min(2, window.devicePixelRatio || 1), size = Math.round(css * ratio);
+    if (this.canvas.width !== size) this.canvas.width = this.canvas.height = size;
+    const g = this.canvas.getContext('2d');
+    g.setTransform(size / 200, 0, 0, size / 200, 0, 0);
+    g.clearRect(0, 0, 200, 200);
+    this[this.style](g, walk, q, time);
+  }
+
+  // « Affiche » : tout le parc, le nord en haut, comme sur le dépliant de l'entrée.
+  affiche(g, walk, q, time) {
+    const k = 196 / ((WORLD_RADIUS + 8) * 2);
+    const at = (x, z) => [100 + x * k, 100 + z * k];
+    g.drawImage(this.base.canvas, 2, 2, 196, 196);
+    if (q) {
+      // Le quartier où l'on se trouve est cerné.
+      g.strokeStyle = q.color;
+      g.lineWidth = 3.5;
+      g.beginPath();
+      if (q.r) g.arc(...at(q.x, q.z), q.r * k, 0, Math.PI * 2);
+      else g.roundRect(...at(q.x - q.w / 2, q.z - q.d / 2), q.w * k, q.d * k, 7);
+      g.stroke();
+    }
+    const icons = { place: 'etoile', fete: 'stand', frissons: 'fantome', roues: 'roue', envol: 'huit', eaux: 'eau', lagon: 'eau', sensations: 'tour', farwest: 'cible', carrousel: 'carrousel', glisse: 'skate', circuit: 'auto', hauteurs: 'saut' };
+    for (const place of QUARTIERS) {
+      const [x, y] = at(place.x, place.z);
+      if (place.id !== 'lagon') pin(g, x, y, place === q ? 10 : 8, place.color, icons[place.id]);
+    }
+    this.spot(g, at, time);
+    this.marks(g, at, 0.95);
+  }
+
+  // « Boussole » : ce qui vous entoure, tourné comme la caméra, avec les manèges proches.
+  boussole(g, walk, q, time) {
+    const k = 96 / 62, yaw = walk.camYaw;
+    g.save();
+    g.beginPath();
+    g.arc(100, 100, 97, 0, Math.PI * 2);
+    g.clip();
+    g.fillStyle = '#b9d29a';
+    g.fillRect(0, 0, 200, 200);
+    g.translate(100, 100);
+    g.rotate(yaw);
+    const span = (WORLD_RADIUS + 8) * 2 * k;
+    g.drawImage(this.base.canvas, -span / 2 - walk.pos.x * k, -span / 2 - walk.pos.z * k, span, span);
+    g.restore();
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const at = (x, z) => {
+      const dx = (x - walk.pos.x) * k, dz = (z - walk.pos.z) * k;
+      return [100 + dx * cos - dz * sin, 100 + dx * sin + dz * cos];
+    };
+    for (const p of this.places) {
+      const [x, y] = at(p.x, p.z);
+      if (Math.hypot(x - 100, y - 100) < 82 && p.icon !== 'stand') pin(g, x, y, 10, p.quartier.color, p.icon);
+    }
+    this.spot(g, at, time, 86);
+    this.marks(g, at, 1.1, yaw);
+    // La lettre N reste au nord.
+    g.fillStyle = INK;
+    g.beginPath();
+    g.arc(100 + sin * 84, 100 - cos * 84, 10, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = PAPER;
+    g.font = '800 13px Figtree, system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('N', 100 + sin * 84, 101 - cos * 84);
+  }
+
+  // « Schéma » : les quartiers en stations reliées, comme un plan de métro.
+  schema(g, walk, q) {
+    const P = { place: [100, 100], fete: [100, 56], frissons: [58, 92], roues: [22, 108], envol: [36, 38], eaux: [164, 36], lagon: [172, 90], sensations: [152, 134], farwest: [160, 176], carrousel: [124, 140], glisse: [88, 146], circuit: [34, 164], hauteurs: [96, 182] };
+    g.fillStyle = PAPER;
+    g.beginPath();
+    g.roundRect(2, 2, 196, 196, 18);
+    g.fill();
+    const links = [['place', 'fete'], ['place', 'frissons'], ['frissons', 'roues'], ['roues', 'envol'], ['fete', 'eaux'], ['place', 'lagon'], ['place', 'carrousel'], ['carrousel', 'sensations'], ['sensations', 'farwest'], ['place', 'glisse'], ['glisse', 'hauteurs'], ['roues', 'circuit'], ['circuit', 'hauteurs'], ['lagon', 'eaux']];
+    g.strokeStyle = '#d8cfe8';
+    g.lineWidth = 6;
+    g.lineCap = 'round';
+    for (const [a, b] of links) { line(g, [P[a], P[b]]); g.stroke(); }
+    const goal = this.target?.quartier.id;
+    for (const place of QUARTIERS) {
+      const [x, y] = P[place.id], here = place === q;
+      g.fillStyle = here ? INK : place.color;
+      g.beginPath();
+      g.arc(x, y, here ? 15 : 11, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = here || goal === place.id ? place.color : PAPER;
+      g.beginPath();
+      g.arc(x, y, here ? 9 : 4, 0, Math.PI * 2);
+      g.fill();
+      if (goal === place.id) {
+        g.strokeStyle = '#ff4f8b';
+        g.lineWidth = 3.5;
+        g.beginPath();
+        g.arc(x, y, 19, 0, Math.PI * 2);
+        g.stroke();
+      }
+    }
+  }
+
+  // Le lieu visé, ramené au bord quand il est hors du cadre.
+  spot(g, at, time, reach = 0) {
+    if (!this.target) return;
+    let [x, y] = at(this.target.x, this.target.z);
+    const d = Math.hypot(x - 100, y - 100);
+    if (reach && d > reach) (x = 100 + ((x - 100) / d) * reach), (y = 100 + ((y - 100) / d) * reach);
+    pin(g, x, y, 9 + Math.sin(time * 6) * 2, '#ff4f8b', 'etoile');
+  }
+}

@@ -226,7 +226,7 @@ function setMode(mode) {
     showArena();
   }
   if (mode === 'walk') {
-    if (!walk.course) toast('La fête est devant vous, le parc des pistes un peu à droite, les huit voyages derrière.');
+    if (!walk.course) toast('La fête est devant vous, le parc des pistes un peu à droite, les onze voyages derrière. La carte est en haut à droite.');
   }
 }
 
@@ -242,7 +242,8 @@ function useSpot(p = players[0]) {
       const how = p.n === 2 || padActive ? 'Croix vers le haut' : isTouch ? 'Bouton « Hauteur »' : 'Touche L';
       tellFrom(p, `${how} : faites monter le manège beaucoup plus haut.`);
     } else if (s.ride.drives) tellFrom(p, 'Foncez dans les autres autos !');
-  } else if (s.kind === 'bench') g.sit(s.bench);
+  } else if (s.kind === 'use') s.use(g);
+  else if (s.kind === 'bench') g.sit(s.bench);
   else g.take(s.snack);
   return true;
 }
@@ -255,7 +256,7 @@ function showDeck() {
   const ride = me.riding, spot = me.spot, landing = !ride && walk.landing;
   const labels = ride
     ? [me.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', `Vitesse : ${me.speedName}`, ride.rest ? 'Se lever' : 'Descendre', me.actName]
-    : [...walk.hero.actions.map((a) => a.name), landing ? 'Réception !' : spot ? VERBS[spot.kind] : 'Sauter'];
+    : [...walk.hero.actions.map((a) => a.name), landing ? 'Réception !' : spot ? spot.verb ?? VERBS[spot.kind] : 'Sauter'];
   const run = ride ? 'Plus vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
   // La croix vers le haut : le ciel à pied, la hauteur sur un manège.
   const above = me.heightName ? `Hauteur\u00a0: ${me.heightName.replaceAll(' ', '\u00a0')}` : walk.lookingUp ? 'Baisser' : 'Ciel';
@@ -314,7 +315,7 @@ function backToWalk() {
   setMode('walk');
 }
 
-// ---------- Les huit voyages ----------
+// ---------- Les onze voyages ----------
 const clockText = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const durations = RIDES.map(durationOf);
 const rideButtons = RIDES.map((def, i) => {
@@ -1810,7 +1811,7 @@ function card(p) {
     ]
     : [
       ...w.hero.actions.map((a, i) => chip('yxb'[i], a.name, 'yxb'[i])),
-      chip('a', w.landing ? 'Réception !' : spot ? VERBS[spot.kind] : 'Sauter', 'a'),
+      chip('a', w.landing ? 'Réception !' : spot ? spot.verb ?? VERBS[spot.kind] : 'Sauter', 'a'),
       chip('rt', w.hero.id === 'walk' ? 'Courir' : 'Accélérer'),
       chip('rb', 'Véhicule'),
     ];
@@ -1826,7 +1827,7 @@ function card(p) {
   return { title: ride ? ride.name : TRAVELS.find((t) => t.id === w.hero.id).name, points: `${number(w.score)} pts`, actions, hint };
 }
 
-const AMBIENT = { nuages: 'montagnes', ocean: 'abysses', espace: 'cosmos', dinos: 'jungle', neige: 'flocons', canyon: 'western', ville: 'neon', foret: 'feerie' };
+const AMBIENT = { nuages: 'montagnes', ocean: 'abysses', espace: 'cosmos', dinos: 'jungle', neige: 'flocons', canyon: 'western', ville: 'neon', foret: 'feerie', volcan: 'western', bonbons: 'comptine', corps: 'cosmos' };
 // Chaque manège a son air.
 const RIDE_MUSIC = { roue: 'azur', fleurs: 'azur', petite: 'azur', lucioles: 'azur', nuages: 'azur', titan: 'azur', chute: 'envol', pieuvre: 'marins', mine: 'turbo', carrousel: 'carrousel', chaises: 'envol', tasses: 'tasses', pirate: 'marins', toboggan: 'glissade', autos: 'turbo' };
 // Chaque coin du parc aussi : on ne quitte l'air d'un lieu qu'après s'en être un peu éloigné.

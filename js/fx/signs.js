@@ -13,6 +13,7 @@ const FACES = {
   'Ballons et fléchettes': ['Luckiest Guy', 400], 'Tape-taupes': ['Modak', 400], 'Pince à peluches': ['Chewy', 400],
   'Le Canyon du Far West': ['Rye', 400], 'La Terre des Dinosaures': ['Bangers', 400], 'L’Odyssée des Étoiles': ['Righteous', 400], 'La Forêt enchantée': ['Dancing Script', 700],
   'Neige et Aurores': ['Sniglet', 800], 'Le Royaume des Nuages': ['Pacifico', 400], 'Vingt Mille Lieues': ['Pirata One', 400], 'La Ville de nuit': ['Monoton', 400],
+  'Le Volcan en éruption': ['Anton', 400], 'Le Pays des Bonbons': ['Lobster', 400], 'Voyage dans le Corps humain': ['Fredoka', 600],
 };
 const OTHERS = [['Shrikhand', 400], ['Fredoka', 600], ['Righteous', 400], ['Chewy', 400]];
 const hash = (text) => [...text].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 9973, 7);

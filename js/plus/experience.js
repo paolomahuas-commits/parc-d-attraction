@@ -1,0 +1,491 @@
+// L'expérience à bord, commune à tous les manèges (propositions 86 à 96 et 99) : voisins qui réagissent,
+// harnais, forain et sa cabine, mini-jeu d'attente, photo et mesure des sensations, spectacle de
+// lumière, réglages au choix, invitation d'un visiteur.
+import { THREE, mat, applyStyle } from '../core.js';
+import { sound } from '../audio.js';
+import { Visitor } from '../park/crowd.js';
+import { glow, cloth, cone, ball, ring } from '../park/kit.js';
+import { paint, box, cyl, put, group, bake, gold, dark, neighbours, announce, jingle, ease, pick } from './outils.js';
+
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+const HARNESS = ['grand', 'faucon', 'pirate', 'chute', 'chaises', 'pieuvre', 'mine', 'catapulte', 'etoiles'];
+const INTENSITY = { speed: [0, 1, 3], rate: [0.6, 1.1, 2.4], size: { pirate: [0, 1, 2], chaises: [1, 2, 4], pieuvre: [0, 1, 2], chute: [0, 2, 4], toboggan: [0, 2, 3] } };
+const MUSIC = [['du manège', null], ['carrousel', 'carrousel'], ['valse musette', 'musette'], ['turbo', 'turbo'], ['comptine', 'comptine'], ['envol', 'envol'], ['marins', 'marins']];
+const COLOURS = [['d’origine', null], ['arc-en-ciel', 'all'], ['rose', '#ff4f9a'], ['bleu', '#3ee8ff'], ['vert', '#5aff9a'], ['or', '#ffd23f']];
+const RAINBOW = ['#ff4f6a', '#ffb02a', '#fff06a', '#5aff9a', '#3ee8ff', '#b07cff'];
+const LEVELS = [['arrêt', 0], ['au ralenti', 0.5], ['normale', 1.1], ['rapide', 2.2], ['à fond', 4]];
+const HOSTABLE = ['roue', 'fleurs', 'petite', 'lucioles', 'nuages', 'titan', 'carrousel', 'chaises', 'tasses', 'pirate', 'autos', 'chute', 'pieuvre', 'mine', 'grand', 'faucon', 'rafting', 'chenille'];
+const CALLS = [
+  'Attention au départ, accrochez-vous bien !',
+  'En voiture ! Les bras en l’air pour les plus braves !',
+  'C’est parti mon kiki, et que ça tourne !',
+  'Mesdames et messieurs, dernier appel avant le grand frisson !',
+  'Tenez vos chapeaux, on démarre !',
+];
+
+export class Experience {
+  constructor(ctx, rides) {
+    this.ctx = ctx;
+    this.rides = rides;
+    this.aboard = new Map(); // joueur → ce qu'il vit en ce moment
+    this.hosting = new Map(); // joueur → manège dont il tient la cabine
+    this.booths = new Map();
+    this.shows = new Map();
+    this.buddy = null;
+    this.invites = [];
+    this.laughed = 0;
+    let stored = {};
+    try { stored = JSON.parse(ctx.recall('frissons') ?? '{}'); } catch { stored = {}; }
+    this.records = stored;
+    for (const ride of rides) this.addOptions(ride);
+  }
+
+  // ---------- Les réglages communs, rangés dans le panneau du manège ----------
+  addOptions(ride) {
+    const own = (ride.options ??= []);
+    const ctx = this.ctx;
+    own.push({
+      id: 'intensite', title: 'Intensité', names: ['famille', 'sensations', 'extrême'], at: 1,
+      set: (i, guest) => {
+        const base = guest.base;
+        base.speedAt = INTENSITY.speed[i];
+        base.rate = INTENSITY.rate[i];
+        const sizes = INTENSITY.size[base.id];
+        if (sizes && base.size) {
+          base.size.at = sizes[i];
+          base.size.set?.(sizes[i]);
+          applyStyle(ctx.root.parent);
+        }
+        ctx.events.say(base, ['Tout en douceur, pour toute la famille.', 'Voilà des sensations !', 'Extrême : accrochez-vous !'][i]);
+      },
+    });
+    own.push({ id: 'musique', title: 'Musique', names: MUSIC.map((m) => m[0]), at: 0, set: (i, guest) => (guest.base.music = MUSIC[i][1]) });
+    own.push({ id: 'couleur', title: 'Couleur des lumières', names: COLOURS.map((c) => c[0]), at: 0, set: (i, guest) => this.light(guest.base, { colour: COLOURS[i][1] }) });
+    own.push({ id: 'spectacle', title: 'Spectacle de nuit', names: ['non', 'oui'], at: 0, set: (i, guest) => this.light(guest.base, { night: i === 1 }) });
+  }
+
+  // ---------- Couleurs et spectacle ----------
+  light(ride, change) {
+    let show = this.shows.get(ride);
+    if (!show) {
+      const centre = new THREE.Vector3();
+      if (ride.centre) centre.copy(ride.centre);
+      else ride.seat.getWorldPosition(centre);
+      const root = group(this.ctx.moving, centre.x, 0, centre.z);
+      const radius = Math.min(14, (ride.distance ?? 9) * 0.85);
+      const beamGeo = new THREE.ConeGeometry(1.7, 24, 18, 1, true).rotateX(Math.PI).translate(0, 12, 0);
+      const beams = Array.from({ length: 6 }, (_, i) => {
+        const pivot = group(root, Math.cos((i / 6) * Math.PI * 2) * radius, 0.3, Math.sin((i / 6) * Math.PI * 2) * radius);
+        const material = new THREE.MeshBasicMaterial({ color: RAINBOW[i], transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false });
+        const cone_ = new THREE.Mesh(beamGeo, material);
+        pivot.add(cone_);
+        return { pivot, material };
+      });
+      const sparkGeo = new THREE.SphereGeometry(0.16, 8, 6);
+      const sparks = Array.from({ length: 48 }, (_, i) => {
+        const material = new THREE.MeshBasicMaterial({ color: RAINBOW[i % 6], toneMapped: false });
+        const m = new THREE.Mesh(sparkGeo, material);
+        root.add(m);
+        return { m, material, k: i / 48 };
+      });
+      show = { root, beams, sparks, radius, colour: null, night: false };
+      this.shows.set(ride, show);
+    }
+    Object.assign(show, change);
+    const paintOf = (i) => (!show.colour || show.colour === 'all' ? RAINBOW[i % 6] : i % 3 === 2 ? '#ffffff' : show.colour);
+    show.beams.forEach((b, i) => b.material.color.set(paintOf(i)));
+    show.sparks.forEach((s, i) => s.material.color.set(paintOf(i)));
+  }
+
+  // ---------- La cabine du forain ----------
+  buildBooths(known = []) {
+    const ctx = this.ctx;
+    const spots = [...known, ...ctx.spots, ...this.rides.map((r) => ({ x: r.spot.x, z: r.spot.z }))];
+    for (const ride of this.rides) {
+      const { x, z } = ride.spot;
+      const c = ride.centre ?? tmp.set(0, 0, 0);
+      const out = Math.atan2(x - c.x, z - c.z);
+      let place = null;
+      for (const [turn, far] of [[1.57, 3.4], [-1.57, 3.4], [1.2, 4.4], [-1.2, 4.4], [2.2, 4], [-2.2, 4], [0.6, 5], [-0.6, 5]]) {
+        const px = x + Math.sin(out + turn) * far, pz = z + Math.cos(out + turn) * far;
+        if (ctx.free(px, pz, 1.1) && !spots.some((s) => Math.hypot(s.x - px, s.z - pz) < 2.6)) {
+          place = [px, pz];
+          break;
+        }
+      }
+      if (!place) continue;
+      const [px, pz] = place;
+      const facing = Math.atan2(x - px, z - pz);
+      const g = group(ctx.still, px, 0, pz, facing);
+      put(g, box(1.5, 1.05, 1.1, 0.06), cloth('#e2475f', '#fff4e4', 8), [0, 0.53, 0.1]);
+      put(g, box(1.7, 0.1, 1.3, 0.03), gold(), [0, 1.1, 0.1]);
+      for (const sx of [-0.72, 0.72]) for (const sz of [-0.45, 0.65]) put(g, cyl(0.045, 0.045, 1.5, 8), dark(), [sx, 1.85, sz]);
+      put(g, new THREE.ConeGeometry(1.35, 0.8, 8), cloth('#7c5cd6', '#fff4e4', 8), [0, 3, 0.1]);
+      put(g, ball(0.14), glow('#ffd23f', 1.4, 2.8), [0, 3.5, 0.1]);
+      // Le micro sur le comptoir.
+      put(g, cyl(0.02, 0.02, 0.35, 6), dark(), [0.35, 1.32, 0.55], [0.4, 0, 0]);
+      put(g, ball(0.07), dark(), [0.35, 1.5, 0.62]);
+      const keeper = new Visitor(ctx.moving, { scale: 1.02 });
+      keeper.group.position.set(px - Math.sin(facing) * 0.15, 0.22, pz - Math.cos(facing) * 0.15);
+      keeper.group.rotation.y = facing;
+      this.booths.set(ride, { x: px, z: pz, facing, keeper, wave: 0, head: new THREE.Vector3(px, 2.7, pz) });
+      ctx.solids.push({ x: px, z: pz, r: 0.95, tall: 3.4 });
+      if (HOSTABLE.includes(ride.id)) {
+        const behind = { x: px - Math.sin(facing) * 1.7, z: pz - Math.cos(facing) * 1.7 };
+        const spot = {
+          kind: 'use', verb: 'Tenir la cabine', label: `Forain : ${ride.name}`, x: behind.x, z: behind.z, r: 1.1,
+          use: (who) => this.host(who, ride, spot),
+        };
+        if (ctx.free(behind.x, behind.z, 0.4)) ctx.spots.push(spot);
+      }
+    }
+  }
+
+  call(ride, text) {
+    const booth = this.booths.get(ride);
+    if (booth) booth.wave = 3;
+    jingle();
+    const spoken = announce(text);
+    this.ctx.events.say(booth ? { at: booth.head, h: 0 } : ride, text, spoken);
+  }
+
+  // Tenir la cabine : chaque appui sur A change l'allure du manège, pour les autres.
+  host(guest, ride, spot) {
+    if (this.guests.some((g) => g.base === ride)) return;
+    let job = this.hosting.get(guest);
+    if (!job || job.ride !== ride) {
+      job = { ride, spot, level: 2 };
+      this.hosting.set(guest, job);
+      this.call(ride, `Vous voilà forain ! ${ride.name} : appuyez encore sur A pour changer l’allure.`);
+    } else {
+      job.level = (job.level + 1) % LEVELS.length;
+      const [name, rate] = LEVELS[job.level];
+      sound.tone(200 + rate * 160, 0.3, { type: 'square', gain: 0.07 });
+      this.call(ride, job.level ? `Allure ${name} !` : 'On freine, tout le monde descend !');
+    }
+    spot.label = `Allure : ${LEVELS[job.level][0]}`;
+    spot.verb = 'Changer l’allure';
+  }
+
+  get guests() { return this.ctx.guests(); }
+
+  // Les manèges tenus par un forain tournent comme s'ils étaient occupés.
+  occupy(on) {
+    for (const [guest, job] of this.hosting) {
+      const { x, z } = job.spot;
+      if (guest.riding || Math.hypot(guest.walk.pos.x - x, guest.walk.pos.z - z) > 5 || !this.guests.includes(guest)) {
+        this.hosting.delete(guest);
+        job.spot.label = `Forain : ${job.ride.name}`;
+        job.spot.verb = 'Tenir la cabine';
+        job.ride.speedAt = 1;
+        job.ride.rate = 1;
+        continue;
+      }
+      if (on.has(job.ride)) continue;
+      job.ride.rate = LEVELS[job.level][1];
+      on.set(job.ride, { main: null, duo: null, boost: false, host: true });
+    }
+  }
+
+  // ---------- Inviter un visiteur ----------
+  buildInvites(park) {
+    this.park = park;
+    for (let i = 0; i < 2; i++) {
+      const spot = { kind: 'use', verb: 'Inviter', label: 'Inviter ce visiteur à monter avec vous', x: 0, z: -9999, r: 0, use: (guest) => this.invite(guest) };
+      this.invites.push(spot);
+      this.ctx.spots.push(spot);
+    }
+  }
+
+  invite(guest) {
+    if (this.buddy) return;
+    const friend = new Visitor(this.ctx.moving, { scale: 1.02 });
+    friend.group.position.set(guest.walk.pos.x + 1, 0, guest.walk.pos.z + 1);
+    this.buddy = { friend, guest, rode: false, hidden: null, t: 0 };
+    sound.star();
+    this.ctx.events.say({ at: friend.group.position, h: 2.2 }, pick(['Avec plaisir !', 'Oh oui, je viens !', 'D’accord, je vous suis !']));
+  }
+
+  followBuddy(dt, time) {
+    const b = this.buddy;
+    if (!b) return;
+    const { friend, guest } = b;
+    const walk = guest.walk;
+    const g = friend.group;
+    if (!this.guests.includes(guest)) return this.dismiss();
+    if (guest.riding) {
+      if (!b.rode) {
+        b.rode = true;
+        // Il prend la place du voisin s'il y en a un, sinon juste à côté.
+        const seat = guest.riding.seat;
+        seat.updateWorldMatrix(true, false);
+        seat.getWorldPosition(tmp);
+        const near = neighbours.find((v) => v.group.visible && v.group.getWorldPosition(tmp2).distanceTo(tmp) < 1.3);
+        if (near) {
+          near.group.visible = false;
+          b.hidden = near;
+          near.group.parent.add(g);
+          g.position.copy(near.group.position);
+          g.rotation.copy(near.group.rotation);
+        } else {
+          seat.add(g);
+          g.position.set(0.62, -0.26, 0);
+          g.rotation.set(0, 0, 0);
+        }
+        friend.legs.forEach((leg) => (leg.rotation.x = -1.45));
+      }
+      return;
+    }
+    if (b.rode) {
+      this.ctx.events.say({ at: walk.pos, h: 2.4 }, 'C’était génial, merci ! À bientôt.');
+      return this.dismiss();
+    }
+    b.t += dt;
+    const tx = walk.pos.x - Math.sin(walk.facing) * 1.15, tz = walk.pos.z - Math.cos(walk.facing) * 1.15;
+    const dx = tx - g.position.x, dz = tz - g.position.z, d = Math.hypot(dx, dz);
+    const step = Math.min(d, Math.max(0, d - 0.15) * 3 * dt + (d > 6 ? d : 0));
+    if (d > 0.001) (g.position.x += (dx / d) * step), (g.position.z += (dz / d) * step);
+    g.position.y = walk.pos.y;
+    if (d > 0.4) g.rotation.y = Math.atan2(dx, dz);
+    const swing = d > 0.3 ? Math.sin(time * 9) * 0.6 : 0;
+    friend.legs.forEach((leg, i) => (leg.rotation.x = i ? swing : -swing));
+    if (b.t > 180) this.dismiss();
+  }
+
+  dismiss() {
+    const b = this.buddy;
+    if (!b) return;
+    b.friend.group.removeFromParent();
+    if (b.hidden) b.hidden.group.visible = true;
+    this.buddy = null;
+  }
+
+  // ---------- Le harnais ----------
+  harness(seat) {
+    const g = new THREE.Group();
+    g.position.set(0, 1.3, -0.25);
+    const pad = paint('#ffc531', { rough: 0.6 });
+    for (const x of [-0.2, 0.2]) {
+      const curve = new THREE.CatmullRomCurve3([[x, 0, 0], [x, -0.08, 0.27], [x, -0.34, 0.45], [x * 0.7, -0.62, 0.48]].map((p) => new THREE.Vector3(...p)));
+      put(g, new THREE.TubeGeometry(curve, 24, 0.055, 8), pad, [0, 0, 0]);
+    }
+    put(g, box(0.34, 0.12, 0.1, 0.04), dark(), [0, -0.62, 0.49]);
+    g.rotation.x = -2.1;
+    seat.add(g);
+    applyStyle(g);
+    return g;
+  }
+
+  // ---------- Le début et la fin d'un tour ----------
+  start(guest) {
+    const ride = guest.riding, base = guest.base;
+    const state = { ride, base, t: 0, maxSpeed: 0, maxG: 1, maxH: 0, air: 0, best: 0, shot: 0, photo: null, speed: 0, g: 1, h: 0, last: null, vel: new THREE.Vector3(), harness: null, closing: 0, game: null };
+    this.aboard.set(guest, state);
+    if (base.rest) return;
+    if (HARNESS.includes(base.id)) state.harness = this.harness(ride.seat);
+    const together = this.guests.some((g) => g !== guest && g.base === base);
+    if (!together) {
+      this.call(base, `${base.name}. ${pick(CALLS)}`);
+      // Un petit jeu d'adresse en attendant le départ.
+      if (base.starts && !base.waiting) {
+        base.waiting = true;
+        state.game = { pos: 0, dir: 1, left: 8, zone: 0.2 + Math.random() * 0.55, width: 0.17 };
+      }
+    }
+    for (const option of base.options ?? []) if (option.id === 'intensite') option.at = 1;
+  }
+
+  end(guest, state) {
+    this.aboard.delete(guest);
+    state.harness?.removeFromParent();
+    const base = state.base;
+    if (base.rest) return;
+    if (state.game) base.waiting = false;
+    const show = this.shows.get(base);
+    if (show && !this.guests.some((g) => g.base === base)) {
+      for (const option of base.options) if (option.id === 'spectacle' || option.id === 'couleur') option.at = 0;
+      this.light(base, { colour: null, night: false });
+      this.ctx.mood(null);
+    }
+    if (this.buddy?.hidden && this.buddy.guest === guest) {
+      this.buddy.hidden.group.visible = true;
+      this.buddy.hidden = null;
+    }
+    if (state.t < 9) return;
+    const score = Math.round(Math.min(100, state.maxSpeed * 1.7 + (state.maxG - 1) * 15 + Math.min(42, state.maxH * 0.5) + Math.min(12, state.air * 4) + 6));
+    const stars = Math.max(1, Math.min(5, Math.ceil(score / 20)));
+    const before = this.records[base.id]?.score ?? 0;
+    if (score > before) {
+      this.records[base.id] = { name: base.name, score };
+      this.ctx.store('frissons', JSON.stringify(this.records));
+    }
+    this.ctx.events.souvenir(guest, {
+      name: base.name, photo: state.photo, score, stars, record: score > before && before > 0,
+      speed: Math.round(state.maxSpeed * 3.6), g: state.maxG, height: Math.round(state.maxH), time: state.t,
+    });
+  }
+
+  // Le classement personnel, du plus frissonnant au plus sage.
+  ranking() {
+    return Object.values(this.records).sort((a, b) => b.score - a.score).map((r) => ({ name: r.name, note: `${'★'.repeat(Math.max(1, Math.ceil(r.score / 20)))}  ${r.score}` }));
+  }
+
+  // Le bouton A pendant le mini-jeu : on arrête le curseur, puis on part.
+  press(guest) {
+    const state = this.aboard.get(guest);
+    const game = state?.game;
+    if (!game) return false;
+    const off = Math.abs(game.pos - game.zone);
+    const points = off < game.width / 2 ? 250 : off < game.width ? 100 : 0;
+    guest.walk.score += points;
+    if (points) sound.star();
+    else sound.boing();
+    this.ctx.events.say(state.base, points === 250 ? 'En plein dans le vert : 250 points !' : points ? 'Pas loin : 100 points.' : 'Raté, mais on part quand même !');
+    state.game = null;
+    state.base.waiting = false;
+    return true;
+  }
+
+  stats(guest) {
+    const s = this.aboard.get(guest);
+    return s && !s.base.rest ? s : null;
+  }
+
+  // ---------- Chaque image ----------
+  update(dt, time) {
+    for (const guest of this.guests) {
+      const state = this.aboard.get(guest);
+      if (state && state.ride !== guest.riding) this.end(guest, state);
+      if (guest.riding && !this.aboard.has(guest)) this.start(guest);
+    }
+    for (const [guest, state] of this.aboard) {
+      if (!this.guests.includes(guest)) {
+        this.end(guest, state);
+        continue;
+      }
+      this.feel(dt, time, guest, state);
+    }
+
+    // Les forains font signe quand ils annoncent.
+    for (const booth of this.booths.values()) {
+      booth.wave = Math.max(0, booth.wave - dt);
+      const arm = booth.keeper.arms[1];
+      arm.rotation.set(booth.wave ? -2.7 : -0.2, 0, booth.wave ? 0.3 + Math.sin(time * 9) * 0.3 : 0.1);
+    }
+
+    // Les spectacles de lumière.
+    let night = false;
+    for (const [ride, show] of this.shows) {
+      const busy = this.guests.some((g) => g.base === ride);
+      show.root.visible = busy && (show.night || Boolean(show.colour));
+      if (!show.root.visible) continue;
+      night ||= show.night;
+      show.beams.forEach((b, i) => {
+        b.pivot.visible = show.night;
+        b.pivot.rotation.set(Math.sin(time * 0.9 + i) * 0.45, 0, Math.cos(time * 0.7 + i * 2) * 0.45);
+      });
+      show.sparks.forEach((s) => {
+        const a = s.k * Math.PI * 2 + time * 0.5;
+        const high = show.night ? 1.5 + Math.sin(time * 2 + s.k * 31) * 1.4 + (s.k * 7 % 1) * 6 : 0.5;
+        s.m.position.set(Math.cos(a) * show.radius, high, Math.sin(a) * show.radius);
+        s.m.scale.setScalar(0.7 + Math.abs(Math.sin(time * 5 + s.k * 50)) * 0.8);
+      });
+      if (show.night && Math.random() < dt * 1.4) this.ctx.effects.confetti.burst(tmp.set(show.root.position.x + (Math.random() - 0.5) * 14, 16 + Math.random() * 8, show.root.position.z + (Math.random() - 0.5) * 14), 90, 7, 0.9, pick(RAINBOW), 0);
+    }
+    if (night !== this.night) {
+      this.night = night;
+      this.ctx.mood(night ? { hour: 0.82 } : null);
+    }
+
+    // L'invitation suit le groupe de visiteurs près duquel on s'arrête.
+    this.invites.forEach((spot, i) => {
+      const guest = this.guests[i];
+      let scene = null;
+      if (guest && !guest.riding && !this.buddy && guest.walk.speed < 0.3 && this.park.folk) {
+        const { x, z } = guest.walk.pos;
+        scene = this.park.folk.scenes.find((s) => !s.route && Math.hypot(s.x - x, s.z - z) < s.def.r + 0.9);
+      }
+      spot.r = scene ? 1.2 : 0;
+      if (scene) (spot.x = guest.walk.pos.x), (spot.z = guest.walk.pos.z);
+      if (spot.mark) spot.mark.visible = false;
+    });
+    this.followBuddy(dt, time);
+  }
+
+  feel(dt, time, guest, state) {
+    if (state.base.rest || !state.ride.seat.parent) return;
+    state.t += dt;
+    const seat = state.ride.seat;
+    seat.updateWorldMatrix(true, false);
+    seat.getWorldPosition(tmp);
+    if (state.last && dt > 0) {
+      const vel = tmp2.copy(tmp).sub(state.last).divideScalar(dt);
+      // Les sauts d'un bout à l'autre d'un circuit ne comptent pas.
+      if (vel.length() < 75) {
+        const k = Math.min(1, dt * 5);
+        const before = state.vel.clone();
+        state.vel.lerp(vel, k);
+        const a = before.sub(state.vel).divideScalar(-dt);
+        const felt = Math.hypot(a.x, a.y + 9.81, a.z) / 9.81;
+        state.g += (Math.min(5, felt) - state.g) * Math.min(1, dt * 4);
+        state.speed = state.vel.length();
+      }
+    }
+    (state.last ??= new THREE.Vector3()).copy(tmp);
+    state.h = Math.max(0, tmp.y);
+    const settled = state.t > 2;
+    if (settled) {
+      state.maxSpeed = Math.max(state.maxSpeed, state.speed);
+      state.maxG = Math.max(state.maxG, state.g);
+      state.maxH = Math.max(state.maxH, state.h);
+      if (state.g < 0.6) state.air += dt;
+    }
+
+    // Le harnais se referme au départ.
+    if (state.harness && state.closing < 1 && state.t > 0.5) {
+      state.closing = Math.min(1, state.closing + dt * 0.9);
+      state.harness.rotation.x = -2.1 * (1 - state.closing ** 2);
+      if (state.closing === 1) sound.clack();
+    }
+
+    // Le mini-jeu : un curseur qui va et vient.
+    const game = state.game;
+    if (game) {
+      game.pos += game.dir * dt * 1.15;
+      if (game.pos > 1 || game.pos < 0) (game.dir *= -1), (game.pos = THREE.MathUtils.clamp(game.pos, 0, 1));
+      game.left -= dt;
+      if (game.left <= 0) {
+        state.game = null;
+        state.base.waiting = false;
+      }
+    }
+
+    // La photo du moment le plus fort.
+    state.shot -= dt;
+    const strength = Math.abs(state.g - 1) * 3 + state.speed / 6 + state.h / 25;
+    if (settled && !game && state.t > 3.5 && state.shot <= 0 && strength > state.best * 1.12 + 0.15) {
+      state.best = strength;
+      state.shot = 2.5;
+      state.photo = this.ctx.events.photo(guest) ?? state.photo;
+    }
+
+    // Les voisins s'accrochent, lèvent les bras et rient.
+    const wild = settled && (state.g > 1.45 || state.g < 0.65 || state.speed > 11);
+    this.laughed -= dt;
+    let close = false;
+    for (const v of neighbours) {
+      if (!v.group.visible || v.group.getWorldPosition(tmp2).distanceTo(tmp) > 3.4) continue;
+      close = true;
+      v.arms.forEach((arm, i) => {
+        arm.rotation.x = ease(arm.rotation.x, wild ? -2.85 + Math.sin(time * 10 + i * 3) * 0.2 : -1.1, dt, 6);
+        arm.rotation.z = ease(arm.rotation.z, (i ? 1 : -1) * (wild ? 0.4 : 0.12), dt, 6);
+      });
+      v.body.position.y = wild ? Math.abs(Math.sin(time * 8 + v.phase)) * 0.05 : 0;
+    }
+    if (close && wild && this.laughed <= 0) {
+      this.laughed = 4 + Math.random() * 3;
+      for (let i = 0; i < 4; i++) sound.tone(520 + Math.random() * 160, 0.09, { type: 'triangle', gain: 0.06, delay: i * 0.11 });
+      this.ctx.events.say(state.base, pick(['Ha ha ha !', 'Waouh !', 'Accrochez-vous !', 'Encore !']));
+    }
+  }
+}

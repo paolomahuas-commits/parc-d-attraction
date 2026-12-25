@@ -372,7 +372,7 @@ export function buildAttractions(parent, world, effects) {
       return c;
     });
     fence(still, x, z, 7.3, Math.PI, '#ff7ab8');
-    let speed = 0.2, spin = 0.4, mine = 0, extra = 0;
+    let speed = 0.2, spin = 0.4, mine = 0, extra = 0, wheel = 0;
     const SIZES = [0.82, 1, 1.45];
     const ride = {
       id: 'tasses', name: 'Tasses tournantes', pose: 'sit', seat, distance: 6.5, eyeHeight: 1.6, boost: true, spot: { x: x - 8.8, z }, centre: new THREE.Vector3(x, 0, z),
@@ -400,6 +400,7 @@ export function buildAttractions(parent, world, effects) {
       },
       actName: 'Tourbillon',
       act(rider) { extra = 9; rider.cheer(); sound.boing(); },
+      tip: 'Manche à gauche ou à droite : vous faites tourner votre tasse.',
       size: { title: 'Ma tasse', names: ['petite', 'normale', 'géante'], at: 1 },
     };
     rides.push(ride);
@@ -408,10 +409,12 @@ export function buildAttractions(parent, world, effects) {
       const own = on.has(ride);
       speed = ease(speed, own ? 0.7 * ride.rate : 0.2, dt, 0.6);
       extra *= Math.exp(-0.5 * dt);
+      const hand = own ? (on.get(ride).main?.x ?? 0) + (on.get(ride).duo?.x ?? 0) : 0;
+      wheel = ease(wheel, hand * 6.5, dt, 1.4);
       spin = ease(spin, own ? (on.get(ride).boost ? 4.6 : 1.5) * Math.min(3, ride.rate) + extra : 0.4, dt, 1.1);
       disc.rotation.y += speed * dt;
       cups.forEach((c, i) => {
-        c.rotation.y -= (own && i === mine ? spin : (0.5 + i * 0.12) * speed * 3) * dt;
+        c.rotation.y -= (own && i === mine ? spin + wheel : (0.5 + i * 0.12) * speed * 3) * dt;
         c.scale.setScalar(ease(c.scale.x, own && i === mine ? SIZES[ride.size.at] : 1, dt, 4));
       });
     });
@@ -472,7 +475,7 @@ export function buildAttractions(parent, world, effects) {
       seated(rider, p.x, 1.72, p.z, p.ry, i % 3 ? -2.7 : -0.8);
       return bake(rider);
     });
-    let amp = 0.3, phase = 0;
+    let amp = 0.3, phase = 0, theta = 0, omega = 0, looping = false;
     // Le voisin de banc descend aussi, pour que la vue reste dégagée.
     const show = (mine, seen) => [mine, mine ^ 1].forEach((i) => (riders[i].visible = seen));
     const ride = {
@@ -515,17 +518,39 @@ export function buildAttractions(parent, world, effects) {
         boat.getWorldPosition(tmp);
         effects.confetti.burst(tmp.setY(tmp.y + 2.4), 140, 9, 1.1);
       },
-      size: { title: 'Balancement', names: ['doux', 'fort', 'extrême'], at: 1 },
+      size: { title: 'Balancement', names: ['doux', 'fort', 'extrême', 'tour complet'], at: 1 },
     };
     rides.push(ride);
     solids.push({ x, z, hw: 3.6, hd: 6.6 });
     updaters.push((dt, t, on) => {
       const own = on.has(ride);
-      const force = own ? [0.6, 1, 1.5][ride.size.at] : 1;
+      const full = own && ride.size.at === 3;
+      const force = own ? [0.6, 1, 1.5, 1.5][ride.size.at] : 1;
       amp = ease(amp, own ? Math.min(2.2, force * (on.get(ride).boost ? 1.3 : 1.0) * (0.45 + 0.55 * Math.min(2.6, ride.rate))) : 0.32, dt, 0.28);
+      if (full && !looping) (looping = true), (theta = pivot.rotation.x), (omega = 0.6);
+      if (looping) {
+        // Un vrai pendule : on le pousse à chaque passage, jusqu'à ce qu'il passe par-dessus.
+        const K = 1.9, energy = omega * omega / 2 + K * (1 - Math.cos(theta));
+        for (let i = 0, h = dt / 4; i < 4; i++) {
+          const push = full ? (energy < K * 2.5 ? 0.55 : energy > K * 3.1 ? -0.3 : 0) : -0.55;
+          omega += (-K * Math.sin(theta) + push * Math.sign(omega || 1)) * h;
+          theta += omega * h;
+        }
+        pivot.rotation.x = theta;
+        if (!full && energy < 1.2) {
+          looping = false;
+          const at = Math.atan2(Math.sin(theta), Math.cos(theta));
+          amp = Math.max(0.3, Math.abs(at));
+          phase = Math.asin(THREE.MathUtils.clamp(at / amp, -1, 1));
+        }
+        if (own && Math.abs(theta % (Math.PI * 2)) < Math.abs(omega) * dt) sound.tone(150, 0.6, { type: 'sine', gain: 0.07, to: 70 });
+        ride.swingAngle = theta;
+        return;
+      }
       const before = Math.cos(phase);
       phase += dt * 1.12 * (own ? 0.85 + 0.15 * ride.rate : 1);
       pivot.rotation.x = Math.sin(phase) * amp;
+      ride.swingAngle = pivot.rotation.x;
       if (own && before * Math.cos(phase) < 0) sound.tone(180 + amp * 90, 0.5, { type: 'sine', gain: 0.05, to: 90 });
     });
     raise(ride, from, { x, z, w: 12, d: 24, color: '#3f7fd8' });
@@ -812,7 +837,8 @@ export function buildAttractions(parent, world, effects) {
           top = mine ? 4.2 : 2.6;
         }
         c.drive = Math.hypot(c.v.x, c.v.y);
-        c.yaw += steer * 2.7 * dt;
+        c.yaw += (steer * 2.7 + (c.spin > 0 ? 9 : 0)) * dt;
+        c.spin = Math.max(0, (c.spin ?? 0) - dt);
         c.v.x = ease(c.v.x, Math.sin(c.yaw) * gas * top, dt, 1.9);
         c.v.y = ease(c.v.y, Math.cos(c.yaw) * gas * top, dt, 1.9);
         c.g.position.x += c.v.x * dt;
@@ -840,7 +866,8 @@ export function buildAttractions(parent, world, effects) {
           nx /= dist;
           nz /= dist;
           // La plus grosse des deux bouge moins que l'autre.
-          const push = reach - dist, share = b.size ** 2 / (a.size ** 2 + b.size ** 2);
+          // Un bouclier : on ne bouge plus, c'est l'autre qui encaisse.
+          const push = reach - dist, share = a.shield ? 0 : b.shield ? 1 : b.size ** 2 / (a.size ** 2 + b.size ** 2);
           a.g.position.x -= nx * push * share;
           a.g.position.z -= nz * push * share;
           b.g.position.x += nx * push * (1 - share);

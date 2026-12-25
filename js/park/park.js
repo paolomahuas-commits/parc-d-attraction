@@ -10,6 +10,7 @@ import { Folk } from './folk.js';
 import { buildDecor } from './decor.js';
 import { buildThemes } from './themes.js';
 import { buildSkate } from './skate.js';
+import { Plus } from '../plus/index.js';
 import { FERRIS, CAROUSEL, LAGOON, WHEELS, ICE_CREAM, ACTIVITIES, ATTRACTIONS, TOWER, OCTOPUS, COASTER, SKATE, THEMES, nearCycle } from '../layout.js';
 import { paint, ball, cyl, put, ring } from './kit.js';
 
@@ -58,14 +59,23 @@ export class Park {
     this.midway = buildMidway(this.group, games);
     this.attractions = buildAttractions(this.group, world, effects);
     this.rides2 = buildRides2(this.group, effects);
-    this.allRides = [...this.attractions.rides, ...this.rides2.rides];
+    // Les nouveautés : lieux, circuits, sensations et réglages de tous les manèges.
+    this.plus = new Plus(this, world, effects);
+    this.allRides = this.plus.all;
     this.spots = [
       ...this.midway.spots,
-      ...this.allRides.map((ride) => ({ kind: 'ride', ride, x: ride.spot.x, z: ride.spot.z, r: 1.7, label: `Monter : ${ride.name}` })),
+      ...[...this.attractions.rides, ...this.rides2.rides].map((ride) => ({ kind: 'ride', ride, x: ride.spot.x, z: ride.spot.z, r: 1.7, label: `Monter : ${ride.name}` })),
+      ...this.plus.spots,
     ];
-    walk.solids.push(...world.solids, ...this.midway.solids, ...this.attractions.solids, ...this.rides2.solids);
+    walk.solids.push(...world.solids, ...this.midway.solids, ...this.attractions.solids, ...this.rides2.solids, ...this.plus.solids);
     this.themes = buildThemes(this.group, world, this.spots, walk.solids);
     this.skate = buildSkate(this.group, walk.solids);
+    // Les cabines des forains prennent la place qui reste.
+    const before = this.plus.ctx.solids.length;
+    this.plus.ctx.spots.length = 0;
+    this.plus.finish();
+    this.spots.push(...this.plus.ctx.spots);
+    walk.solids.push(...this.plus.ctx.solids.slice(before));
     // Les scènes de vie : ni sur un cercle de jeu, ni sur un obstacle, ni devant le départ.
     const clear = [[0, 7, 6], [ACTIVITIES.tiles.x, ACTIVITIES.tiles.z, 6.5], [ACTIVITIES.dominoes.x, ACTIVITIES.dominoes.z, 6], [ACTIVITIES.balloons.x, ACTIVITIES.balloons.z, 8.6],
       [ACTIVITIES.button.x, ACTIVITIES.button.z, 3], [ACTIVITIES.trampoline.x, ACTIVITIES.trampoline.z, 5.4], [ACTIVITIES.arena.x, ACTIVITIES.arena.z, 5], [ICE_CREAM.x, ICE_CREAM.z, 5], [LAGOON.x, LAGOON.z, LAGOON.r + 1],
@@ -159,8 +169,10 @@ export class Park {
       entry[g.riding === g.base ? 'main' : 'duo'] = ctl;
       entry.boost ||= ctl.boost;
     });
+    this.plus.occupy(on);
     this.attractions.update(dt, time, on);
     this.rides2.update(dt, time, on);
+    this.plus.update(dt, time, on);
     guests.forEach((g, i) => g.seek(Boolean(ctls[i]?.active)));
     for (const s of this.spots) s.mark.scale.setScalar(guests.some((g) => g.spot === s) ? 1.15 + Math.sin(time * 8) * 0.08 : 1 + Math.sin(time * 2 + s.x) * 0.04);
     for (const g of guests) g.after(dt, time);
@@ -168,6 +180,7 @@ export class Park {
 
   // Avant de dessiner l'image vue par « viewer » : lui seul, à bord, ne voit pas son propre corps.
   prepareView(viewer) {
+    this.plus.prepareView(viewer);
     for (const g of this.guests) g.rider.group.visible = Boolean(g.riding) && !(g === viewer && g.view === 'bord');
     for (const g of this.guests) if (g.riding?.front) g.riding.front.visible = g === viewer && g.view === 'bord';
   }
@@ -288,6 +301,7 @@ export class Guest {
   // Le bouton d'action : chaque manège a son geste.
   get actName() { return this.waiting ? 'Partir' : this.riding?.actName ?? 'Saluer'; }
   act() {
+    if (this.riding && this.park.plus.experience.press(this)) return;
     if (this.waiting) this.base.waiting = false; // tant pis, on part sans attendre
     else if (this.riding?.act) this.riding.act(this.rider, this);
     else this.rider.wave();
@@ -347,7 +361,8 @@ export class Guest {
     if (ride.starts) ride.waiting = !mate && this.mates.some((g) => !g.riding);
     this.rider.sitOn(seat.seat, walk.hero.rider.look, ride.pose);
     applyStyle(this.rider.group);
-    this.view = 'cote';
+    this.view = ride.view0 ?? 'cote';
+    this.binoculars = false;
     this.cut = true;
     walk.vel.set(0, 0, 0);
     walk.speed = 0;
@@ -356,7 +371,7 @@ export class Guest {
     seat.seat.updateWorldMatrix(true, false);
     seat.seat.getWorldPosition(eye);
     walk.camYaw = Math.atan2(ride.spot.x - eye.x, ride.spot.z - eye.z) + (ride.swing ?? 0);
-    walk.camPitch = 0.28;
+    walk.camPitch = this.view === 'bord' ? ride.pitch0 ?? 0.1 : ride.pitch0 ?? 0.28;
     walk.yawGoal = walk.pitchGoal = walk.watch = null;
     this.base0 = { yaw: walk.camYaw, pitch: walk.camPitch };
     if (ride.id === 'autos') {
@@ -373,6 +388,7 @@ export class Guest {
     if (!ride) return;
     const base = this.base;
     this.riding = null;
+    this.binoculars = false;
     ride.leave?.();
     if (ride.front) ride.front.visible = true;
     // Descendre ne doit pas rhabiller la place de celui qui reste.
@@ -382,7 +398,8 @@ export class Guest {
     this.rider.group.removeFromParent();
     const walk = this.walk;
     walk.hero.group.visible = true;
-    walk.pos.set(ride.spot.x, 0, ride.spot.z);
+    const exit = ride.exit ?? ride.spot;
+    walk.pos.set(exit.x, 0, exit.z);
     // À deux, on ne descend pas l'un dans l'autre.
     if (this.mates.some((g) => !g.riding && Math.hypot(g.walk.pos.x - walk.pos.x, g.walk.pos.z - walk.pos.z) < 0.9)) walk.pos.x += 1;
     walk.vel.set(0, 0, 0);
@@ -390,7 +407,7 @@ export class Guest {
     walk.vy = 0;
     // On se retrouve tourné vers l'attraction qu'on vient de quitter.
     ride.seat.getWorldPosition(eye);
-    walk.facing = Math.atan2(eye.x - ride.spot.x, eye.z - ride.spot.z);
+    walk.facing = Math.atan2(eye.x - exit.x, eye.z - exit.z);
     walk.camYaw = wrap(walk.facing + Math.PI);
     walk.camPitch = 0.36;
     this.cut = true;
@@ -432,13 +449,13 @@ export class Guest {
       out.pos.copy(eye);
       out.target.copy(eye).addScaledVector(ahead, 10);
       out.up.copy(up);
-      out.fov = 74;
+      out.fov = this.binoculars ? 17 : 74;
       out.stiff = 1000;
     } else {
       ride.seat.getWorldPosition(eye);
       eye.y += 1;
       // Dans les autos, la caméra reste derrière le volant tant qu'on ne la tourne pas.
-      if (ride.drives && walk.dragged <= 0) walk.camYaw += wrap(ride.yaw + Math.PI - walk.camYaw) * 0.05;
+      if ((ride.drives || ride.follow) && walk.dragged <= 0) walk.camYaw += wrap(ride.yaw + Math.PI - walk.camYaw) * 0.05;
       const pitch = Math.max(-0.35, walk.camPitch), d = ride.distance * ((walk.aspect ?? innerWidth / innerHeight) < 1 ? 1.3 : 1);
       // Autour d'un manège qui tourne, la caméra accompagne le passager par l'extérieur.
       const yaw = ride.centre ? Math.atan2(eye.x - ride.centre.x, eye.z - ride.centre.z) + wrap(walk.camYaw - this.base0.yaw) : walk.camYaw;
@@ -452,6 +469,10 @@ export class Guest {
     out.climb = this.base.lift?.climb ?? 0;
     out.cut = this.cut;
     this.cut = false;
+    // Ce qu'on regarde : pour viser, ou pour chercher aux jumelles.
+    this.aim ??= { pos: new THREE.Vector3(), target: new THREE.Vector3() };
+    this.aim.pos.copy(out.pos);
+    this.aim.target.copy(out.target);
     return out;
   }
 

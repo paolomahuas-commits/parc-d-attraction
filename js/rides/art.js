@@ -1,4 +1,4 @@
-// Vignettes peintes des huit voyages : elles servent aux cartes de choix et aux arches de la gare.
+// Vignettes peintes des onze voyages : elles servent aux cartes de choix et aux arches de la gare.
 
 function seeded(seed) {
   let s = seed;
@@ -95,6 +95,32 @@ export function paintRide(g, W, H, id) {
     }
     poly('#c0303a', [[0.45, 0.78], [0.45, 0.68], [0.52, 0.6], [0.59, 0.68], [0.59, 0.78]]);
     disc(0.52, 0.72, 0.028, '#ffd27a');
+  } else if (id === 'volcan') {
+    sky('#2a1a3a', '#ff8a4a', '#c0361a');
+    poly('#2e2224', [[0, 1], [0.24, 0.62], [0.42, 0.3], [0.58, 0.3], [0.76, 0.62], [1, 1]]);
+    disc(0.5, 0.3, 0.09, '#ffd23f');
+    poly('#ff6a1a', [[0.46, 0.3], [0.54, 0.3], [0.53, 0.52], [0.6, 0.72], [0.55, 1], [0.48, 1], [0.53, 0.74], [0.46, 0.54]]);
+    for (let i = 0; i < 34; i++) disc(0.3 + r() * 0.4, r() * 0.3, 0.006 + r() * 0.016, i % 2 ? '#ffb040' : '#ff5a2a');
+  } else if (id === 'bonbons') {
+    sky('#5fb4ff', '#ffd6ea', '#ffc4dc');
+    poly('#b8ecc8', [[0, 0.74], [0.3, 0.64], [0.6, 0.78], [1, 0.66], [1, 1], [0, 1]]);
+    poly('#6a3a1c', [[0, 0.92], [0.4, 0.86], [0.7, 0.96], [1, 0.9], [1, 1], [0, 1]]);
+    for (const [x, y, s, c] of [[0.2, 0.42, 1, '#ff4f8b'], [0.78, 0.36, 1.2, '#8ae8ff'], [0.52, 0.56, 0.7, '#ffd23f']]) {
+      poly('#ffffff', [[x - 0.012, y], [x + 0.012, y], [x + 0.012, 0.82], [x - 0.012, 0.82]]);
+      disc(x, y, 0.13 * s, c);
+      disc(x, y, 0.08 * s, '#ffffff');
+      disc(x, y, 0.045 * s, c);
+    }
+    for (let i = 0; i < 26; i++) disc(r(), 0.78 + r() * 0.2, 0.008 + r() * 0.012, ['#ff4f8b', '#ffd23f', '#8fe07a', '#c89aff'][i % 4]);
+  } else if (id === 'corps') {
+    sky('#2a0a20', '#8a2444', '#3a0a1c');
+    for (let i = 0; i < 18; i++) {
+      const x = r(), y = r(), s = 0.03 + r() * 0.05;
+      disc(x, y, s, '#e8263c');
+      disc(x, y, s * 0.45, '#a8142a');
+    }
+    poly('#d81e3c', [[0.5, 0.82], [0.3, 0.52], [0.34, 0.34], [0.43, 0.32], [0.5, 0.42], [0.57, 0.32], [0.66, 0.34], [0.7, 0.52]]);
+    track('#8ae8ff', [0, 0.7, 0.22, 0.6, 0.3, 0.3, 0.42, 0.9, 0.55, 0.62, 0.7, 0.66, 1, 0.55]);
   } else if (id === 'canyon') {
     sky('#4a7ac0', '#ffc88a', '#e8904a');
     disc(0.76, 0.3, 0.11, '#fff2c0');

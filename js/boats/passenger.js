@@ -9,7 +9,7 @@ export class Passenger {
     this.pose = 'sit';
   }
 
-  // S'installe dans un manège : « pose » vaut sit, straddle (à califourchon), car ou slide.
+  // S'installe dans un manège : « pose » vaut sit, straddle (à califourchon), car, slide, hang ou fly.
   sitOn(seat, look, pose = 'sit') {
     this.body.restyle(look);
     this.pose = pose;
@@ -44,6 +44,14 @@ export class Passenger {
       } else if (pose === 'car') {
         h.foot(i, s * 0.13, 0.12, 0.62, 0.2);
         h.hold(i, s * 0.15, 0.74, 0.4);
+      } else if (pose === 'hang') {
+        // Les pieds dans le vide, les mains à la barre au-dessus de la tête.
+        h.foot(i, s * 0.14, -0.22 + Math.sin(time * 2.3 + i * 2) * 0.05, 0.12 + Math.sin(time * 1.7 + i) * 0.08, 0.1);
+        h.hold(i, s * 0.2, 1.42, 0.04);
+      } else if (pose === 'fly') {
+        // En étoile, pour flotter sur l'air.
+        h.foot(i, s * 0.34, -0.12 + Math.sin(time * 9 + i) * 0.03, -0.12, 0.4);
+        h.hand(i, s * (0.62 + Math.sin(time * 8 + i * 2) * 0.03), 1.22, 0.14);
       } else if (slide) {
         h.foot(i, s * 0.13, 0.2, 0.74, 0.1);
         h.hand(i, s * (0.3 + Math.sin(time * 12 + i) * 0.04), 1.3, 0.05); // les bras en l'air
@@ -56,7 +64,7 @@ export class Passenger {
     }
     // Un petit signe de la main toutes les vingt secondes.
     const asked = time < (this.until ?? 0) ? 1 : 0;
-    const wave = asked || (pose === 'car' || slide ? 0 : Math.max(0, Math.min(1, 2.2 - Math.abs((time % 20) - 16))));
+    const wave = asked || (pose === 'car' || slide || pose === 'hang' || pose === 'fly' ? 0 : Math.max(0, Math.min(1, 2.2 - Math.abs((time % 20) - 16))));
     if (wave > 0) h.hand(1, 0.17 + wave * (0.28 + Math.sin(time * 10) * 0.1), (bench ? 0.79 : 0.62) + wave * 0.72, 0.27 - wave * 0.1);
     // Les deux bras en l'air, le temps d'un cri de joie.
     if (time < (this.armsUp ?? 0)) for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * (0.34 + Math.sin(time * 11 + i) * 0.06), 1.34, 0.08);

@@ -1,0 +1,726 @@
+// Les nouveaux circuits : un même mécanisme (voie, train, gare) pour le grand huit à loopings,
+// le grand huit suspendu, le rafting, le toboggan aquatique, le train fantôme et la chasse aux cibles.
+import { THREE, mat } from '../core.js';
+import { sound } from '../audio.js';
+import { sample, frame, drive, FLAG } from '../track.js';
+import { PLUS } from '../layout.js';
+import { glow, cloth, ball, cone, ring, beam, lamps, swag } from '../park/kit.js';
+import { signpost } from '../park/attractions.js';
+import { paint, box, cyl, put, group, bake, board, gold, white, dark, chrome, wood, stone, COLORS, neighbour, seatAt, secondSeat, banner, clamp } from './outils.js';
+import * as TRACES from './traces.js';
+
+const basis = new THREE.Matrix4(), side = new THREE.Vector3(), tmp = new THREE.Vector3(), aim = new THREE.Vector3();
+const f = frame();
+
+export function placeOn(object, track, s, lift = 0) {
+  sample(track, s, f);
+  side.crossVectors(f.u, f.t).normalize();
+  object.position.copy(f.p).addScaledVector(f.u, lift);
+  object.quaternion.setFromRotationMatrix(basis.makeBasis(side, f.u, f.t));
+  return f;
+}
+
+// Rails, longeron, traverses et piliers d'une voie.
+export function buildTrack(ctx, parent, track, { rail = '#e2475f', spine = '#3b2a6e', tie = '#fff7ef', gauge = 0.55, supports = 'post', support = '#d5dae4', closed = true, every = 7 } = {}) {
+  const n = Math.max(24, Math.round(track.length / 0.8));
+  const left = [], right = [], mid = [];
+  for (let i = 0; i < n; i++) {
+    sample(track, (i / (closed ? n : n - 1)) * track.length, f);
+    side.crossVectors(f.u, f.t).normalize();
+    left.push(f.p.clone().addScaledVector(side, gauge));
+    right.push(f.p.clone().addScaledVector(side, -gauge));
+    mid.push(f.p.clone().addScaledVector(f.u, -0.3));
+  }
+  const tube = (pts, radius, color, o) => put(parent, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), pts.length, radius, 6, closed), paint(color, o), [0, 0, 0]);
+  tube(left, 0.08, rail, { rough: 0.25, metal: 0.6 });
+  tube(right, 0.08, rail, { rough: 0.25, metal: 0.6 });
+  tube(mid, 0.17, spine, { rough: 0.4, metal: 0.4 });
+  for (let s = 0.6; s < track.length; s += 1.4) {
+    const tieMesh = put(parent, box(gauge * 2 + 0.2, 0.07, 0.18, 0.02), paint(tie, { rough: 0.5 }), [0, 0, 0]);
+    placeOn(tieMesh, track, s, -0.12);
+  }
+  if (supports === 'none') return;
+  const post = paint(support, { rough: 0.35, metal: 0.6 });
+  for (let s = 2; s < track.length; s += every) {
+    sample(track, s, f);
+    if (f.p.y < 2.4) continue;
+    side.crossVectors(f.u, f.t).normalize();
+    const p = f.p.clone(), u = f.u.clone(), lateral = side.clone().setY(0).normalize();
+    if (supports === 'arch') {
+      // Un mât à côté de la voie et une potence qui passe par-dessus.
+      for (const way of [1, -1]) {
+        const x = p.x + lateral.x * way * 2.2, z = p.z + lateral.z * way * 2.2;
+        if (!ctx.free(x, z, 0.4)) continue;
+        const top = p.y + 0.9;
+        beam(parent, [x, 0, z], [x, top, z], 0.17, post, 8);
+        beam(parent, [x, top, z], [p.x, p.y + 0.45, p.z], 0.12, post, 8);
+        ctx.solids.push({ x, z, r: 0.3, tall: top });
+        break;
+      }
+    } else {
+      // Sous les passages renversés, pas de pilier : il traverserait le train.
+      if (u.y < 0.4 || !ctx.free(p.x, p.z, 0.4)) continue;
+      const head = [p.x - u.x * 0.45, p.y - u.y * 0.45, p.z - u.z * 0.45];
+      beam(parent, [p.x - u.x * 0.45, 0, p.z - u.z * 0.45], head, 0.16 + p.y * 0.003, post, 8);
+      put(parent, cyl(0.45, 0.55, 0.3, 10), stone(), [head[0], 0.15, head[2]]);
+      ctx.solids.push({ x: head[0], z: head[2], r: 0.4, tall: head[1] });
+    }
+  }
+}
+
+// ---------- Le mécanisme commun ----------
+export function trackRide(ctx, o) {
+  const { id, name, track, cars = 3, gap = 2.3, lift = 0, closed = true } = o;
+  const train = Array.from({ length: cars }, (_, n) => {
+    const g = group(ctx.moving);
+    const car = o.car(g, n);
+    bake(car.shape);
+    return { g, ...car };
+  });
+  const head = train[0];
+  const seat = seatAt(head.g, ...head.seat, head.facing ?? 0);
+  const tracks = o.tracks ?? [track];
+  const stop = o.stop ?? 8;
+  let s = stop, v = 0, pause = 2, way = 0, clack = 0;
+  const ride = {
+    id, name, pose: o.pose ?? 'sit', seat, distance: o.distance ?? 8, eyeHeight: o.eyeHeight ?? 1.4, eyeAhead: o.eyeAhead ?? 0.25, roll: o.roll ?? 1,
+    follow: o.follow ?? true, view0: o.view0, pitch0: o.pitch0, spot: o.spot, places: 1, placeName: 'Wagon', actName: o.actName ?? 'Lever les bras',
+    boost: true, starts: true, speed: 0, yaw: 0, laps: 0, inverted: lift < 0, harness: o.harness ?? true, length: track.length,
+    get s() { return s; }, get track() { return tracks[way]; }, get way() { return way; }, set way(value) { way = value; }, get resting() { return pause; },
+    get centre() { return undefined; },
+    board() { s = stop; v = 0; pause = o.wait ?? 7; way = 0; this.done = false; this.laps = 0; o.board?.(); this.put(); return 0; },
+    place() {},
+    leave() {
+      if (!closed) { s = 0; pause = 2; }
+      this.done = false;
+      o.leave?.();
+    },
+    second() { return secondSeat(head.g, ...head.seat2, head.mate, head.facing2 ?? head.facing ?? 0); },
+    act: o.act ?? ((rider) => { rider.cheer(); sound.tone(520, 0.8, { type: 'triangle', gain: 0.09, to: 1000 }); }),
+    // Les voitures le long de la voie.
+    put(time = 0) {
+      const t = tracks[way];
+      for (let n = 0; n < train.length; n++) {
+        let at = s - n * gap;
+        at = closed ? ((at % t.length) + t.length) % t.length : Math.max(0, at);
+        placeOn(train[n].g, t, at, lift);
+        train[n].move?.(time, at, ride);
+      }
+      sample(t, s, f);
+      this.yaw = Math.atan2(f.t.x, f.t.z);
+    },
+  };
+  ctx.updaters.push((dt, time, on) => {
+    const mine = on.has(ride), entry = on.get(ride);
+    const rate = mine ? 0.45 + 0.55 * ride.rate : 0.85;
+    if (pause > 0) {
+      if (!(mine && ride.waiting)) pause -= dt;
+      v = 0;
+    } else {
+      const t = tracks[way], before = s;
+      v = drive(t, s, Math.max(v, 1.5), dt, f);
+      v = o.speed?.(t, s, v, dt) ?? v;
+      const step = v * rate * (mine && entry.boost ? 1.35 : 1) * dt;
+      s += step;
+      for (const trigger of o.triggers ?? []) {
+        const at = typeof trigger.at === 'string' ? t.marks[trigger.at] : trigger.at;
+        if (before < at && s >= at) trigger.run(mine, ride, entry);
+      }
+      // Après un aiguillage, on retrouve la voie principale.
+      if (way && s >= t.marks.jonction) { s += tracks[0].marks.jonction - t.marks.jonction; way = 0; }
+      if (closed) {
+        if (s >= tracks[way].length) (s -= tracks[way].length), ride.laps++;
+        if (before < stop && s >= stop) {
+          s = stop;
+          v = 0;
+          pause = mine ? 6 : 3;
+          if (mine) o.arrive?.(ride);
+        }
+      } else if (s >= t.length) {
+        s = t.length;
+        v = 0;
+        pause = mine ? 1e6 : 2.5;
+        if (mine) (ride.done = true), o.arrive?.(ride);
+        o.end?.(mine, ride);
+      }
+      // La chaîne qui tire dans la montée.
+      if (mine && t.F[f.i] === FLAG.LIFT && (clack -= dt) < 0) (clack = 0.34), sound.clack();
+    }
+    if (!closed && !mine && s >= tracks[way].length && pause <= 0) (s = 0), (pause = 1.5);
+    ride.speed = v * rate;
+    ride.put(time);
+  });
+  ride.put();
+  ctx.rides.push(ride);
+  return { ride, train };
+}
+
+// ---------- Les voitures ----------
+const coasterCar = (color, trim) => (g, n) => {
+  const shape = group(g);
+  const body = paint(color, { rough: 0.3, metal: 0.35 }), edge = paint(trim, { rough: 0.3, metal: 0.5 });
+  put(shape, box(1.5, 0.42, 1.9, 0.18), body, [0, 0.3, 0]);
+  put(shape, box(1.56, 0.1, 1.96, 0.04), edge, [0, 0.53, 0]);
+  for (const x of [-0.36, 0.36]) {
+    put(shape, box(0.62, 0.8, 0.16, 0.07), body, [x, 0.98, -0.66]);
+    put(shape, box(0.62, 0.12, 0.6, 0.05), dark(), [x, 0.58, -0.36]);
+  }
+  if (!n) {
+    put(shape, ball(0.62), body, [0, 0.36, 0.86], null, [1.15, 0.55, 0.95]);
+    put(shape, ball(0.13), glow('#fff1a8', 1, 2.4), [0, 0.44, 1.43]);
+    for (const x of [-0.5, 0.5]) put(shape, cone(0.12, 0.6, 8), edge, [x, 0.72, 0.9], [-1.1, 0, 0]);
+  }
+  for (const x of [-0.66, 0.66]) for (const z of [-0.62, 0.62]) put(shape, cyl(0.15, 0.15, 0.12, 12).rotateZ(Math.PI / 2), dark(), [x, 0.06, z]);
+  const mate = group(g);
+  for (const x of n ? [-0.36, 0.36] : [0.36]) neighbour(mate, x, 0.64, -0.34);
+  return { shape, mate, seat: [-0.36, 0.17, -0.34], seat2: [0.36, 0.17, -0.34] };
+};
+
+const hangingCar = (color) => (g, n) => {
+  const shape = group(g);
+  const body = paint(color, { rough: 0.3, metal: 0.4 });
+  // Le chariot roule sous la voie ; les sièges pendent au bout de deux bras.
+  put(shape, box(0.9, 0.26, 1.1, 0.1), dark(), [0, 1.82, 0]);
+  for (const x of [-0.3, 0.3]) beam(shape, [x, 1.8, 0], [x * 2.3, 1.0, -0.5], 0.07, chrome(), 8);
+  put(shape, box(1.6, 0.14, 0.2, 0.05), body, [0, 1.55, -0.32]);
+  for (const x of [-0.38, 0.38]) {
+    put(shape, box(0.62, 0.9, 0.14, 0.06), body, [x, 1.0, -0.62]);
+    put(shape, box(0.58, 0.12, 0.55, 0.05), dark(), [x, 0.52, -0.34]);
+  }
+  const mate = group(g);
+  for (const x of n ? [-0.38, 0.38] : [0.38]) neighbour(mate, x, 0.58, -0.34);
+  return { shape, mate, seat: [-0.38, 0.1, -0.34], seat2: [0.38, 0.1, -0.34] };
+};
+
+const raftCar = () => (g) => {
+  // La bouée ronde tourne sur elle-même : tout est porté par « disc ».
+  const disc = group(g);
+  const shape = group(disc);
+  put(shape, ring(1.25, 0.42, 36), paint('#ffb52e', { rough: 0.6 }), [0, 0.3, 0]);
+  put(shape, ring(1.3, 0.1, 36), paint('#33294a'), [0, 0.68, 0]);
+  put(shape, cyl(1.15, 1.15, 0.16, 28), paint('#2f6f9f', { rough: 0.5 }), [0, 0.2, 0]);
+  put(shape, cyl(0.1, 0.1, 0.7, 10), chrome(), [0, 0.6, 0]);
+  put(shape, ring(0.5, 0.05, 24), chrome(), [0, 0.95, 0]);
+  const mate = group(disc);
+  const spot = (a) => [Math.sin(a) * 0.82, 0.62, Math.cos(a) * 0.82];
+  for (const a of [Math.PI / 2, -Math.PI / 2, 0]) { const [x, y, z] = spot(a); neighbour(mate, x, y, z, a + Math.PI); }
+  let turn = 0, last = 0;
+  return {
+    shape, mate, disc,
+    seat: [0, 0.14, -0.82], seat2: [0, 0.14, 0.82], facing: 0, facing2: Math.PI,
+    move(time, at, ride) {
+      const dt = Math.min(0.05, Math.max(0, time - last));
+      last = time;
+      const whirl = ride.track.marks.tourbillon;
+      turn += dt * (ride.speed < 0.2 ? 0 : at > whirl && at < whirl + 40 ? 2.4 : 0.55 + Math.sin(at * 0.13) * 0.5);
+      disc.rotation.y = turn;
+      disc.position.y = Math.sin(time * 3.1) * 0.05;
+      disc.rotation.z = Math.sin(time * 2.3 + at) * 0.04;
+    },
+  };
+};
+
+const buoyCar = () => (g) => {
+  const shape = group(g);
+  put(shape, ring(0.72, 0.28, 30), paint('#ff5a8a', { rough: 0.25 }), [0, 0.32, 0]);
+  put(shape, cyl(0.6, 0.6, 0.1, 24), paint('#fff7ef', { rough: 0.3 }), [0, 0.2, 0]);
+  const mate = group(g);
+  return { shape, mate, seat: [0, 0.02, -0.1], seat2: [0, 0.3, 0.62] };
+};
+
+const ghostCar = () => (g) => {
+  const shape = group(g);
+  const body = paint('#2b4a3a', { rough: 0.6 }), edge = paint('#8a7a3a', { rough: 0.4, metal: 0.5 });
+  put(shape, box(1.5, 0.6, 1.8, 0.2), body, [0, 0.35, 0]);
+  put(shape, box(1.6, 0.1, 1.9, 0.04), edge, [0, 0.68, 0]);
+  put(shape, box(1.4, 0.9, 0.18, 0.08), body, [0, 1.05, -0.75]);
+  put(shape, ball(0.22), white(), [0, 0.62, 0.95]);
+  for (const x of [-0.08, 0.08]) put(shape, ball(0.05), glow('#8dff9a', 1.2, 2.6), [x, 0.66, 1.14]);
+  put(shape, box(0.22, 0.14, 0.14), white(), [0, 0.42, 0.98]);
+  for (const x of [-0.6, 0.6]) for (const z of [-0.6, 0.6]) put(shape, cyl(0.14, 0.14, 0.1, 10).rotateZ(Math.PI / 2), dark(), [x, 0.05, z]);
+  const mate = group(g);
+  neighbour(mate, 0.34, 0.66, -0.35);
+  return { shape, mate, seat: [-0.34, 0.19, -0.35], seat2: [0.34, 0.19, -0.35] };
+};
+
+const mineCart = () => (g) => {
+  const shape = group(g);
+  const body = paint('#8a5a30', { rough: 0.9 }), iron = paint('#4a4650', { rough: 0.5, metal: 0.6 });
+  put(shape, box(1.5, 0.6, 1.9, 0.14), body, [0, 0.4, 0]);
+  for (const y of [0.18, 0.66]) put(shape, box(1.56, 0.08, 1.96, 0.02), iron, [0, y, 0]);
+  put(shape, box(1.4, 0.7, 0.16, 0.06), body, [0, 1.0, -0.82]);
+  // Le lance-balles, sur son pivot à l'avant.
+  put(shape, cyl(0.07, 0.07, 0.4, 10), iron, [0, 0.9, 0.7]);
+  put(shape, cyl(0.11, 0.14, 0.62, 14).rotateX(Math.PI / 2), paint('#e2475f', { rough: 0.3, metal: 0.4 }), [0, 1.13, 0.86]);
+  put(shape, ring(0.12, 0.028, 16).rotateX(Math.PI / 2), gold(), [0, 1.13, 1.18]);
+  for (const x of [-0.66, 0.66]) for (const z of [-0.62, 0.62]) put(shape, cyl(0.2, 0.2, 0.12, 14).rotateZ(Math.PI / 2), iron, [x, 0.1, z]);
+  const mate = group(g);
+  neighbour(mate, 0.34, 0.72, -0.4);
+  return { shape, mate, seat: [-0.34, 0.25, -0.4], seat2: [0.34, 0.25, -0.4] };
+};
+
+// Le quai, sa toiture et son enseigne le long de la voie, du côté « way ».
+function station(ctx, still, track, from, to, way, { name, color, roof = true, sign = true, level = 0 } = {}) {
+  sample(track, (from + to) / 2, f);
+  side.crossVectors(f.u, f.t).normalize().multiplyScalar(way);
+  const mid = f.p.clone(), dir = f.t.clone(), out = side.clone();
+  const angle = Math.atan2(dir.x, dir.z), length = to - from;
+  const at = (along, across, y) => [mid.x + dir.x * along + out.x * across, y, mid.z + dir.z * along + out.z * across];
+  const height = Math.max(0.25, mid.y + 0.45 + level);
+  put(still, box(1.7, height, length, 0.08), paint('#c98a50', { rough: 0.85 }), at(0, 2, height / 2), [0, angle, 0]);
+  if (roof) {
+    for (const s of [-1, 0, 1]) beam(still, at((s * length) / 2.2, 2.7, height), at((s * length) / 2.2, 2.7, height + 3), 0.08, dark(), 8);
+    put(still, box(2.4, 0.18, length + 0.6, 0.06), cloth(color, '#fff4e4', 18), at(0, 2.3, height + 3.1), [0, angle, 0]);
+    for (const p of swag(at(-length / 2, 3.45, height + 2.9), at(length / 2, 3.45, height + 2.9), 20, 0.2)) ctx.bulbs.push(p);
+  }
+  ctx.solids.push(...Array.from({ length: Math.ceil(length / 1.4) }, (_, i) => {
+    const [x, , z] = at(-length / 2 + 0.7 + i * 1.4, 2, 0);
+    return { x, z, r: 0.85, tall: height };
+  }));
+  if (sign) {
+    const [x, , z] = at(0, 3.1, 0);
+    const plate = board(name, color, 5.4, 1.25);
+    plate.position.set(x, height + 4, z);
+    plate.rotation.y = Math.atan2(out.x, out.z);
+    const back = plate.clone();
+    back.rotation.y += Math.PI;
+    ctx.root.add(plate, back);
+  }
+  const [x, , z] = at(0, 3.9, 0);
+  return { x, z, at, angle };
+}
+
+// ---------- 52. Le grand huit à loopings ----------
+function grand(ctx) {
+  const track = TRACES.grand();
+  const still = group(ctx.still);
+  buildTrack(ctx, still, track, { rail: '#ff4f8b', spine: '#3f2a8e', tie: '#ffd23f', every: 8 });
+  const quai = station(ctx, still, track, 1, 15, 1, { name: 'Le Tourbillon Royal', color: '#e2475f' });
+  trackRide(ctx, {
+    id: 'grand', name: 'Le Tourbillon Royal', track, spot: { x: quai.x, z: quai.z }, cars: 4, gap: 2.2, distance: 10, car: coasterCar('#e2475f', '#ffc531'),
+  });
+}
+
+// ---------- 61. Le grand huit suspendu ----------
+function faucon(ctx) {
+  const track = TRACES.faucon();
+  const still = group(ctx.still);
+  buildTrack(ctx, still, track, { rail: '#1fbf8f', spine: '#0b4a3a', tie: '#fff7ef', supports: 'arch', every: 8 });
+  const quai = station(ctx, still, track, 0.5, 11.5, 1, { name: 'Le Faucon suspendu', color: '#2fae5f', roof: false, level: -2.3 });
+  trackRide(ctx, {
+    id: 'faucon', name: 'Le Faucon suspendu', track, stop: 6, spot: { x: quai.x, z: quai.z }, cars: 3, gap: 2.1, lift: -2.05, distance: 9,
+    car: hangingCar('#2fae5f'), eyeHeight: 1.35,
+  });
+}
+
+// ---------- 56. Le rafting à tourbillons ----------
+function rafting(ctx) {
+  const track = TRACES.rafting();
+  const still = group(ctx.still);
+  const water = mat('#4fc3ea', { rough: 0.08, metal: 0.1, realColor: '#2a7f9e', side: THREE.DoubleSide });
+  // Le canal : un ruban d'eau et ses deux berges de pierre.
+  const n = Math.round(track.length / 0.8), pos = [], index = [];
+  for (let i = 0; i <= n; i++) {
+    sample(track, (i / n) * track.length, f);
+    side.crossVectors(f.u, f.t).normalize();
+    for (const s of [-1.9, 1.9]) pos.push(f.p.x + side.x * s, f.p.y - 0.12, f.p.z + side.z * s);
+    if (i < n) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  put(still, g, water, [0, 0, 0]);
+  const rock = [stone(), paint('#8d8398', { rough: 1 }), paint('#b3aac4', { rough: 1 })];
+  for (let s = 0, i = 0; s < track.length; s += 1.05, i++) {
+    sample(track, s, f);
+    side.crossVectors(f.u, f.t).normalize();
+    for (const w of [-2.35, 2.35]) {
+      const y = f.p.y + 0.15 + Math.sin(i * 2.7 + w) * 0.16;
+      put(still, new THREE.DodecahedronGeometry(0.62 + Math.sin(i * 1.9 + w) * 0.14), rock[(i + (w > 0 ? 1 : 0)) % 3], [f.p.x + side.x * w, y, f.p.z + side.z * w], [i, i * 2.1, 0]);
+    }
+    if (f.p.y > 2.2 && i % 4 === 0) {
+      beam(still, [f.p.x, 0, f.p.z], [f.p.x, f.p.y - 0.4, f.p.z], 0.28, wood(), 8);
+      put(still, box(3.8, 0.3, 0.6), wood(), [f.p.x, f.p.y - 0.45, f.p.z], [0, Math.atan2(f.t.x, f.t.z), 0]);
+    }
+    ctx.solids.push({ x: f.p.x, z: f.p.z, r: 2.5, tall: f.p.y + 1 });
+  }
+  // Des sapins et des rochers autour du canal.
+  const c = PLUS.rafting;
+  for (let i = 0; i < 46; i++) {
+    const x = c.x + Math.sin(i * 47.3) * (c.w / 2), z = c.z + Math.cos(i * 29.7) * (c.d / 2);
+    if (!ctx.free(x, z, 2.6)) continue;
+    const h = 2.4 + (i % 5) * 0.5;
+    put(still, cyl(0.14, 0.2, 1, 7), wood(), [x, 0.5, z]);
+    put(still, cone(h * 0.34, h, 9), paint(i % 3 ? '#2e8b57' : '#3fa86a', { rough: 1 }), [x, 1 + h / 2, z]);
+  }
+  const quai = station(ctx, still, track, 0.5, 7.5, 1, { name: 'Les Rapides', color: '#1f9ad6', roof: false });
+  const foam = () => {
+    sample(track, track.marks.splash, f);
+    tmp.copy(f.p).setY(f.p.y + 0.6);
+    for (let i = 0; i < 4; i++) ctx.effects.confetti.burst(tmp.setY(f.p.y + 0.4 + i * 0.4), 60, 7, 0.5, i % 2 ? '#ffffff' : '#bfeaff', 3);
+    sound.hiss(1.2, { freq: 900, q: 0.6, gain: 0.5, to: 300 });
+  };
+  trackRide(ctx, {
+    id: 'rafting', name: 'Les Rapides', track, stop: 4, spot: { x: quai.x, z: quai.z }, cars: 1, car: raftCar(), distance: 8, roll: 0.3, follow: false,
+    harness: false, actName: 'Éclabousser',
+    triggers: [{ at: 'splash', run: foam }],
+    act(rider) {
+      rider.cheer();
+      sample(this.track, this.s, f);
+      ctx.effects.confetti.burst(tmp.copy(f.p).setY(f.p.y + 0.7), 50, 4, 0.35, '#bfeaff', 2);
+      sound.hiss(0.5, { freq: 1500, q: 0.7, gain: 0.35, to: 500 });
+    },
+  });
+}
+
+// ---------- 57. Le toboggan aquatique ----------
+function aquagliss(ctx) {
+  const track = TRACES.aquagliss();
+  const still = group(ctx.still);
+  // La gouttière : une demi-coque colorée qui suit la descente.
+  const n = Math.round(track.length / 0.5), SEG = 8;
+  const inner = [paint('#ffcf3f', { rough: 0.2, side: THREE.DoubleSide }), paint('#2fb8e6', { rough: 0.2, side: THREE.DoubleSide })];
+  const CHUNK = 6;
+  for (let c = 0; c < n; c += CHUNK) {
+    const pos = [], index = [];
+    const rows = Math.min(CHUNK, n - c);
+    for (let i = 0; i <= rows; i++) {
+      sample(track, ((c + i) / n) * track.length, f);
+      side.crossVectors(f.u, f.t).normalize();
+      for (let j = 0; j <= SEG; j++) {
+        const a = -1.9 + (j / SEG) * 3.8, r = 1.25;
+        tmp.copy(f.p).addScaledVector(side, Math.sin(a) * r).addScaledVector(f.u, r - Math.cos(a) * r - 0.05);
+        pos.push(tmp.x, tmp.y, tmp.z);
+      }
+      if (i < rows) for (let j = 0; j < SEG; j++) {
+        const k = i * (SEG + 1) + j;
+        index.push(k, k + SEG + 1, k + 1, k + 1, k + SEG + 1, k + SEG + 2);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    put(still, g, inner[(c / CHUNK) % 2], [0, 0, 0]);
+  }
+  for (let s = 4; s < track.length; s += 6) {
+    sample(track, s, f);
+    if (f.p.y > 1.4) beam(still, [f.p.x, 0, f.p.z], [f.p.x, f.p.y - 0.15, f.p.z], 0.2, chrome(), 8);
+  }
+  // La tour de départ, son escalier et le bassin d'arrivée.
+  const a = track.P[0], b = track.P[track.N - 1];
+  for (const [x, z] of [[-2, -1.6], [2, -1.6], [-2, 1.6], [2, 1.6]]) beam(still, [a.x - 1.5 + x, 0, a.z + z], [a.x - 1.5 + x, a.y + 2.6, a.z + z], 0.16, wood(), 8);
+  put(still, box(4.6, 0.3, 3.8), wood(), [a.x - 1.5, a.y - 0.35, a.z]);
+  put(still, cone(3.4, 1.8, 4), cloth('#1f9ad6', '#fff4e4', 12), [a.x - 1.5, a.y + 3.5, a.z], [0, Math.PI / 4, 0]);
+  for (let i = 1; i <= 20; i++) put(still, box(1.4, 0.16, 0.5), wood(), [a.x - 4.6, (i / 20) * (a.y - 0.4), a.z + 7 - i * 0.36]);
+  put(still, ring(4.4, 0.35, 40), stone(), [b.x, 0.3, b.z]);
+  put(still, cyl(4.3, 4.3, 0.12, 40), mat('#4fc3ea', { rough: 0.08, metal: 0.1, realColor: '#2a7f9e' }), [b.x, 0.24, b.z]);
+  ctx.solids.push({ x: b.x, z: b.z, r: 4.7, tall: 1 }, { x: a.x - 1.5, z: a.z, r: 2.9, tall: a.y });
+  const spot = { x: a.x - 6.4, z: a.z + 7.6 };
+  signpost(ctx.root, still, spot.x - 2.4, spot.z + 1.4, 'Aquagliss', '#1f9ad6', 0);
+  trackRide(ctx, {
+    id: 'aquagliss', name: 'Aquagliss géant', track, closed: false, stop: 0, wait: 2.5, spot, cars: 1, car: buoyCar(), pose: 'slide', distance: 9, roll: 0.5,
+    harness: false, actName: 'Crier',
+    speed: (t, s) => clamp(5 + s * 0.16, 5, 13),
+    end(mine) {
+      for (let i = 0; i < 3; i++) ctx.effects.confetti.burst(tmp.set(b.x, 0.6 + i * 0.5, b.z), 70, 6, 0.5, i % 2 ? '#ffffff' : '#9fe0ff', 4);
+      if (mine) sound.hiss(1, { freq: 1000, q: 0.6, gain: 0.45, to: 300 });
+    },
+    act(rider) { rider.cheer(); sound.tone(640, 0.9, { type: 'triangle', gain: 0.09, to: 300 }); },
+  });
+}
+
+// ---------- 53. Le train fantôme ----------
+function fantome(ctx) {
+  const tracks = [TRACES.fantome(0), TRACES.fantome(1)];
+  const track = tracks[0];
+  const still = group(ctx.still);
+  const roof = group(ctx.root);
+  const surprises = group(ctx.moving);
+  const wall = paint('#3b2b55', { rough: 0.9 }), night = paint('#171024', { rough: 1 }), trim = paint('#6a4a9a', { rough: 0.6 });
+  const x0 = -58.5, x1 = -36.5, z0 = -17.5, z1 = -4.6, H = 3.6;
+  put(still, box(x1 - x0, 0.1, z1 - z0), night, [(x0 + x1) / 2, 0.05, (z0 + z1) / 2]);
+  put(still, box(x1 - x0, H, 0.3), wall, [(x0 + x1) / 2, H / 2, z0]);
+  for (const x of [x0, x1]) put(still, box(0.3, H, z1 - z0), wall, [x, H / 2, (z0 + z1) / 2]);
+  // La façade, percée là où la voie entre et sort.
+  const holes = [];
+  for (let i = 1; i < track.N; i++) if ((track.P[i - 1].z - z1) * (track.P[i].z - z1) < 0) holes.push(track.P[i].x);
+  holes.sort((p, q) => p - q);
+  let from = x0;
+  const front = group(roof);
+  for (const hole of [...holes, x1 + 1.3]) {
+    const to = Math.min(x1, hole - 1.3);
+    if (to > from + 0.2) put(front, box(to - from, H, 0.3), wall, [(from + to) / 2, H / 2, z1]);
+    from = hole + 1.3;
+  }
+  for (const hole of holes) {
+    put(front, box(2.6, 1, 0.3), wall, [hole, H - 0.5, z1]);
+    put(front, new THREE.TorusGeometry(1.3, 0.18, 8, 24, Math.PI), trim, [hole, 1.4, z1 + 0.2]);
+  }
+  // Toit, tourelles, crâne géant et fenêtres qui luisent.
+  put(roof, box(x1 - x0 + 0.6, 0.3, z1 - z0 + 0.6), paint('#241a38', { rough: 0.9 }), [(x0 + x1) / 2, H + 0.15, (z0 + z1) / 2]);
+  for (const x of [x0 + 1.4, x1 - 1.4, (x0 + x1) / 2]) {
+    const tall = x === (x0 + x1) / 2 ? 3.6 : 2.4;
+    put(roof, cyl(1.3, 1.4, tall, 10), wall, [x, H + tall / 2, z1 - 1.6]);
+    put(roof, cone(1.7, 2.4, 10), trim, [x, H + tall + 1.2, z1 - 1.6]);
+    put(roof, box(0.5, 0.8, 0.1), glow('#ffb52e', 0.5, 2.2), [x, H + tall * 0.6, z1 - 0.25]);
+  }
+  const skull = group(roof, (x0 + x1) / 2 - 5.5, H + 1.4, z1 + 0.1);
+  put(skull, ball(1.25, 20, 14), white(), [0, 0, 0], null, [1, 1.05, 0.7]);
+  put(skull, box(1.2, 0.7, 0.7, 0.2), white(), [0, -1.1, 0.1]);
+  for (const x of [-0.45, 0.45]) put(skull, ball(0.34), glow('#8dff6a', 0.9, 2.8), [x, 0.05, 0.72]);
+  for (let i = -2; i <= 2; i++) put(skull, box(0.08, 0.5, 0.1), night, [i * 0.22, -1.15, 0.46]);
+  const title = board('Le Train Fantôme', '#7c4fc0', 9, 1.7);
+  title.position.set((x0 + x1) / 2 + 2.6, H + 0.9, z1 + 0.4);
+  roof.add(title);
+  // Les cloisons entre les couloirs, et des lanternes de couleur.
+  put(still, box(12.5, 2.2, 0.16), wall, [-48.6, 1.1, -6.6]);
+  put(still, box(0.16, 2.2, 4.4), wall, [-44, 1.1, -10.6]);
+  for (const [x, z, c] of [[-38, -6, '#8dff6a'], [-40, -14, '#b06aff'], [-47, -16.6, '#ff6a5a'], [-52, -12, '#6ad8ff'], [-57.4, -8, '#8dff6a'], [-48, -9, '#ffb52e']]) {
+    put(still, ball(0.16), glow(c, 1.3, 2.6), [x, 2.4, z]);
+    put(still, ring(0.26, 0.03, 12), dark(), [x, 2.4, z]);
+  }
+  for (let i = 0; i < 16; i++) {
+    const x = x0 + 1 + ((i * 7.31) % (x1 - x0 - 2)), y = 1.4 + ((i * 3.7) % 1.6);
+    for (const d of [-0.09, 0.09]) put(still, ball(0.035), glow(i % 2 ? '#ff4a3a' : '#ffe23a', 1.6, 2.8), [x + d, y, z0 + 0.2]);
+  }
+  ctx.solids.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: (x1 - x0) / 2 + 0.3, hd: (z1 - z0) / 2 + 0.3, tall: H });
+  // Les surprises : chacune bondit quand le wagonnet arrive à sa hauteur.
+  const popups = [];
+  const popup = (at, kind, way = null) => {
+    const t = tracks[way ?? 0];
+    sample(t, Math.min(t.length - 0.1, at + 2.4), f);
+    side.crossVectors(f.u, f.t).normalize();
+    const g = group(surprises, f.p.x + side.x * 1.4, 0, f.p.z + side.z * 1.4, Math.atan2(-f.t.x, -f.t.z));
+    const shape = group(g);
+    if (kind === 'fantome') {
+      put(shape, ball(0.55, 16, 12), white(), [0, 1.7, 0]);
+      put(shape, cone(0.62, 1.4, 14), white(), [0, 1.05, 0]);
+      for (const x of [-0.18, 0.18]) put(shape, ball(0.1), dark(), [x, 1.78, 0.5]);
+      put(shape, ball(0.14), dark(), [0, 1.45, 0.5], null, [1, 1.4, 0.6]);
+    } else if (kind === 'squelette') {
+      put(shape, ball(0.32, 14, 10), white(), [0, 1.9, 0]);
+      for (const x of [-0.12, 0.12]) put(shape, ball(0.08), glow('#ff4a3a', 1.8, 3), [x, 1.93, 0.28]);
+      beam(shape, [0, 0.7, 0], [0, 1.6, 0], 0.07, white(), 6);
+      for (let i = 0; i < 4; i++) put(shape, box(0.7 - i * 0.07, 0.07, 0.12), white(), [0, 1.5 - i * 0.18, 0]);
+      for (const x of [-1, 1]) beam(shape, [x * 0.3, 1.5, 0], [x * 0.8, 2.2, 0.3], 0.055, white(), 6);
+    } else if (kind === 'araignee') {
+      beam(shape, [0, 2.1, 0], [0, 3.6, 0], 0.02, white(), 4);
+      put(shape, ball(0.42, 14, 10), night, [0, 1.8, 0]);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        beam(shape, [0, 1.8, 0], [Math.cos(a) * 0.95, 1.5, Math.sin(a) * 0.95], 0.045, night, 5);
+      }
+      for (const x of [-0.13, 0.13]) put(shape, ball(0.09), glow('#ff4a3a', 1.8, 3), [x, 1.88, 0.38]);
+    } else {
+      // Une paire d'yeux immenses dans le noir.
+      for (const x of [-0.34, 0.34]) {
+        put(shape, ball(0.26, 14, 10), glow('#ffe23a', 1.4, 2.8), [x, 1.6, 0]);
+        put(shape, ball(0.1), night, [x, 1.6, 0.24], null, [0.6, 1.8, 0.6]);
+      }
+    }
+    bake(shape);
+    const item = { g, shape, age: 9, kind };
+    shape.visible = false;
+    popups.push(item);
+    return item;
+  };
+  const scare = (item) => (mine) => {
+    item.age = 0;
+    if (!mine) return;
+    sound.tone(item.kind === 'fantome' ? 300 : 150, 0.9, { type: 'sawtooth', gain: 0.08, to: item.kind === 'araignee' ? 900 : 620 });
+    sound.hiss(0.5, { freq: 700, q: 1.5, gain: 0.25 });
+  };
+  const fork = track.marks.aiguillage;
+  const triggers = [
+    { at: 'entree', run: scare(popup(track.marks.entree, 'yeux')) },
+    { at: fork - 4, run: scare(popup(fork - 4, 'fantome')) },
+    { at: fork + 4, run: (mine, ride) => scare(popups[ride.way ? 3 : 2])(mine) },
+    { at: 'jonction', run: null },
+  ];
+  popup(fork + 4, 'squelette', 0);
+  popup(fork + 4, 'araignee', 1);
+  triggers[3].run = scare(popup(track.marks.jonction + 3, 'fantome'));
+  // À l'aiguillage : le manche à gauche ou à droite choisit le couloir.
+  triggers.push({
+    at: fork - 0.4,
+    run(mine, ride, entry) {
+      const x = entry?.main?.x ?? 0;
+      ride.way = x > 0.4 ? 1 : x < -0.4 ? 0 : mine ? ride.chosen ?? Math.round(Math.random()) : Math.round(Math.random());
+      ride.chosen = null;
+      if (mine) ctx.events.tell(ride, ride.way ? 'À droite : le couloir aux araignées !' : 'À gauche : le couloir des squelettes !');
+    },
+  });
+  ctx.updaters.push((dt) => {
+    for (const p of popups) {
+      p.age += dt;
+      const t = p.age;
+      p.shape.visible = t < 2.6;
+      if (!p.shape.visible) continue;
+      const k = t < 0.25 ? t / 0.25 : t > 2.1 ? (2.6 - t) / 0.5 : 1;
+      p.shape.scale.setScalar(0.2 + 0.8 * k);
+      p.shape.position.y = p.kind === 'araignee' ? (1 - k) * 2 : (k - 1) * 1.4;
+      p.shape.rotation.z = Math.sin(t * 18) * 0.12 * k;
+    }
+  });
+  const quai = station(ctx, still, track, 0.5, 7.5, -1, { name: 'Embarquement', color: '#7c4fc0', roof: false, sign: false });
+  const spot = { x: quai.x, z: quai.z };
+  const { ride } = trackRide(ctx, {
+    id: 'fantome', name: 'Le Train Fantôme', track, tracks, stop: 4, spot, cars: 1, car: ghostCar(), distance: 5.5, view0: 'bord', pitch0: 0.9,
+    roll: 0.4, harness: false, triggers, actName: 'Choisir le couloir',
+    arrive: () => sound.tone(220, 1.2, { type: 'sine', gain: 0.08, to: 90 }),
+    act() {
+      const base = this.base ?? this;
+      base.chosen = base.chosen === 0 ? 1 : 0;
+      ctx.events.tell(base, base.chosen ? 'Aiguillage réglé à droite.' : 'Aiguillage réglé à gauche.');
+    },
+  });
+  // Vu de dehors, le toit et la façade s'effacent pour que l'on suive le wagonnet.
+  ctx.views.push((viewer) => { roof.visible = !(viewer && viewer.base === ride && viewer.view !== 'bord'); });
+}
+
+// ---------- 78. La chasse aux cibles ----------
+function cibles(ctx) {
+  const track = TRACES.cibles();
+  const still = group(ctx.still);
+  buildTrack(ctx, still, track, { rail: '#6a4a2a', spine: '#4a3020', tie: '#9a6a3c', supports: 'none' });
+  // Le décor du Far West : façades, cactus, tonneaux.
+  const c = PLUS.cibles;
+  for (const [x, z, color, label, ry] of [[123, 86, '#c0503a', 'Saloon', 0], [153, 88, '#3f7a9a', 'Banque', 0], [159, 120, '#8a6a3a', 'Shérif', -Math.PI / 2]]) {
+    const house = group(still, x, 0, z, ry);
+    put(house, box(8, 4.4, 1.2), paint(color, { rough: 0.9 }), [0, 2.2, 0]);
+    put(house, box(8.6, 1.2, 0.4), paint('#e8c48a', { rough: 0.9 }), [0, 4.9, 0.5]);
+    put(house, box(8.8, 0.24, 2), wood(), [0, 2.9, 1.2]);
+    for (const s of [-3.8, 3.8]) beam(house, [s, 0, 2], [s, 2.9, 2], 0.1, wood(), 7);
+    put(house, box(1.4, 2.2, 0.1), dark(), [0, 1.1, 0.65]);
+    for (const s of [-2.6, 2.6]) put(house, box(1.4, 1.1, 0.1), glow('#ffd98a', 0.4, 2), [s, 1.6, 0.65]);
+    const plate = board(label, '#a9693a', 5, 1.1);
+    plate.position.set(x + Math.sin(ry) * 1.2, 5, z + Math.cos(ry) * 1.2);
+    plate.rotation.y = ry;
+    ctx.root.add(plate);
+    ctx.solids.push({ x, z, hw: ry ? 1 : 4.2, hd: ry ? 4.2 : 1, tall: 5 });
+  }
+  const cactus = paint('#3f8a4f', { rough: 0.9 });
+  for (let i = 0; i < 34; i++) {
+    const x = c.x + Math.sin(i * 61.7) * (c.w / 2 + 3), z = c.z + Math.cos(i * 37.1) * (c.d / 2 + 3);
+    if (!ctx.free(x, z, 1.6) || near(track, x, z, 2.6)) continue;
+    if (i % 3) {
+      const h = 1.4 + (i % 4) * 0.5;
+      put(still, new THREE.CapsuleGeometry(0.25, h, 4, 10), cactus, [x, h / 2 + 0.2, z]);
+      put(still, new THREE.CapsuleGeometry(0.15, 0.6, 4, 8), cactus, [x + 0.42, h * 0.7, z]);
+      beam(still, [x, h * 0.55, z], [x + 0.42, h * 0.55, z], 0.13, cactus, 8);
+    } else {
+      put(still, cyl(0.45, 0.45, 1, 12), wood(), [x, 0.5, z]);
+      for (const y of [0.2, 0.8]) put(still, ring(0.47, 0.035, 16), dark(), [x, y, z]);
+    }
+  }
+  // Les cibles : des disques, des boîtes et des bouteilles, qui basculent quand on les touche.
+  const targets = [];
+  const mobile = group(ctx.moving);
+  for (let s = 14, i = 0; s < track.length - 6; s += 5.2, i++) {
+    sample(track, s, f);
+    side.crossVectors(f.u, f.t).normalize();
+    const way = i % 2 ? 1 : -1, d = 3 + (i % 3) * 0.7;
+    const x = f.p.x + side.x * way * d, z = f.p.z + side.z * way * d;
+    if (near(track, x, z, 1.7)) continue;
+    const y = 1.3 + (i % 3) * 0.55;
+    beam(still, [x, 0, z], [x, y - 0.3, z], 0.07, wood(), 6);
+    const g = group(mobile, x, y, z, Math.atan2(f.p.x - x, f.p.z - z) - way * 0.35);
+    const kind = i % 3;
+    if (kind === 0) {
+      for (const [r, color, d2] of [[0.55, '#e2475f', 0], [0.38, '#fff7ef', 0.03], [0.21, '#e2475f', 0.06], [0.08, '#ffc531', 0.09]]) put(g, cyl(r, r, 0.08, 24).rotateX(Math.PI / 2), paint(color, { rough: 0.5 }), [0, 0.25, d2]);
+    } else if (kind === 1) {
+      for (const [dx, dy] of [[-0.24, 0], [0.24, 0], [0, 0.46]]) put(g, cyl(0.18, 0.18, 0.4, 14), paint(COLORS[(i + Math.round(dy * 3)) % 6], { rough: 0.25, metal: 0.6 }), [dx, dy, 0]);
+    } else {
+      put(g, cyl(0.17, 0.2, 0.55, 14), paint('#2fae7f', { rough: 0.1, metal: 0.3 }), [0, 0.02, 0]);
+      put(g, cyl(0.07, 0.11, 0.3, 10), paint('#2fae7f', { rough: 0.1, metal: 0.3 }), [0, 0.42, 0]);
+    }
+    bake(g);
+    targets.push({ g, y, hit: 0, at: new THREE.Vector3(x, y + 0.2, z), points: kind === 0 ? 50 : kind === 1 ? 30 : 20 });
+  }
+  const balls = Array.from({ length: 6 }, () => {
+    const m = put(mobile, ball(0.13), glow('#ffd23f', 1.2, 2.6), [0, -5, 0]);
+    m.visible = false;
+    return { m, from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, target: null };
+  });
+  let score = 0, hits = 0, cool = 0, best = Number(ctx.recall('cibles')) || 0;
+  const quai = station(ctx, still, track, 0.5, 7.5, 1, { name: 'La Vallée des cibles', color: '#a9693a' });
+  const { ride, train } = trackRide(ctx, {
+    id: 'cibles', name: 'La Vallée des cibles', track, stop: 4, spot: { x: quai.x, z: quai.z }, cars: 1, car: mineCart(), view0: 'bord', distance: 7,
+    roll: 0.2, harness: false, actName: 'Tirer',
+    board() {
+      score = hits = 0;
+      for (const t of targets) t.hit = 0;
+    },
+    arrive(r) {
+      if (score > best) (best = score), ctx.store('cibles', score);
+      ctx.events.say(r, `Terminus : ${hits} cibles sur ${targets.length}, ${score} points (record : ${best}).`);
+    },
+    act(rider, guest) {
+      if (cool > 0) return;
+      cool = 0.22;
+      const shot = balls.find((b) => b.t >= 1);
+      if (!shot) return;
+      train[0].g.updateWorldMatrix(true, false);
+      shot.from.set(0, 1.13, 1.2).applyMatrix4(train[0].g.matrixWorld);
+      // Le tir part là où l'on regarde, et accroche la cible la plus proche de la mire.
+      const pose = guest.aim;
+      aim.copy(pose.target).sub(pose.pos).normalize();
+      let best2 = null, score2 = 0.9;
+      for (const t of targets) {
+        if (t.hit) continue;
+        tmp.copy(t.at).sub(pose.pos);
+        const d = tmp.length(), cos = tmp.normalize().dot(aim);
+        if (d < 19 && cos > score2) (score2 = cos), (best2 = t);
+      }
+      shot.target = best2;
+      shot.to.copy(best2 ? best2.at : tmp.copy(pose.pos).addScaledVector(aim, 18));
+      shot.t = 0;
+      shot.m.visible = true;
+      sound.tone(380, 0.12, { type: 'square', gain: 0.07, to: 120 });
+    },
+  });
+  ride.aim = true;
+  ride.hud = () => `Cibles ${hits}/${targets.length}  ·  ${score} points`;
+  ctx.updaters.push((dt) => {
+    cool -= dt;
+    for (const b of balls) {
+      if (b.t >= 1) continue;
+      b.t += dt * 4.5;
+      b.m.position.lerpVectors(b.from, b.to, Math.min(1, b.t));
+      b.m.position.y += Math.sin(Math.PI * Math.min(1, b.t)) * 0.35;
+      if (b.t < 1) continue;
+      b.m.visible = false;
+      const t = b.target;
+      if (t && !t.hit) {
+        t.hit = 0.001;
+        hits++;
+        score += t.points;
+        ctx.effects.confetti.burst(t.at, 30, 3.5, 0.25, null, 1.5);
+        sound.note(12 + (hits % 6), 0.18);
+      }
+    }
+    for (const t of targets) {
+      if (t.hit) t.hit = Math.min(30, t.hit + dt);
+      // Touchée, la cible se couche ; elle se relève au bout d'un moment.
+      const down = t.hit ? Math.min(1, t.hit * 6) * (t.hit > 12 ? Math.max(0, 13 - t.hit) : 1) : 0;
+      t.g.rotation.x = -1.4 * down;
+      if (t.hit > 13) t.hit = 0;
+    }
+  });
+}
+// Est-on trop près de la voie pour planter quelque chose ?
+function near(track, x, z, gap) {
+  for (let i = 0; i < track.N; i += 3) if (Math.abs(track.P[i].x - x) < gap && Math.abs(track.P[i].z - z) < gap) return true;
+  return false;
+}
+
+export function buildRailRides(ctx) {
+  grand(ctx);
+  faucon(ctx);
+  rafting(ctx);
+  aquagliss(ctx);
+  fantome(ctx);
+  cibles(ctx);
+}

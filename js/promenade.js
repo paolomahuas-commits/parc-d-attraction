@@ -757,11 +757,13 @@ export class Walk {
     // Sur les pistes, la vue suit entièrement le relief.
     const course = this.course;
     const y = course ? this.pos.y : Math.min(this.pos.y, 9);
-    const sky = Math.max(0, -this.camPitch), pitch = Math.max(0, this.camPitch);
+    // Dans une maison ou un labyrinthe, on regarde d'en haut, sans les murs devant l'objectif.
+    const indoor = this.indoor;
+    const sky = Math.max(0, -this.camPitch), pitch = Math.max(0, this.camPitch, indoor?.pitch ?? 0);
     // Pour lever les yeux, la caméra descend derrière les épaules du promeneur au lieu de passer sous terre.
     const low = THREE.MathUtils.smoothstep(sky, 0, 0.6);
     const near = this.hero.id === 'walk' ? 3.4 : 4.8;
-    const dist = THREE.MathUtils.lerp(this.camDist, near, low);
+    const dist = THREE.MathUtils.lerp(indoor ? Math.min(this.camDist, indoor.dist) : this.camDist, near, low);
     this.hero.rider.neck.getWorldPosition(eye);
     const under = Math.max(0.42, eye.y - this.pos.y + 0.25 - 1.7);
     const height = y * (course ? 1 : 0.6) + THREE.MathUtils.lerp(1.7, under, low);
@@ -769,7 +771,7 @@ export class Walk {
     const side = 0.55 * low; // un peu de côté, pour que la tête ne masque pas le ciel
     // La caméra s'avance devant les échoppes au lieu de les traverser, et prend un peu de hauteur.
     let flat = Math.cos(pitch) * dist, high = height + Math.sin(pitch) * dist;
-    const free = this.clearance(sin, cos, flat, high);
+    const free = indoor ? flat : this.clearance(sin, cos, flat, high);
     if (free < flat) {
       // On glisse le long de la visée, pour passer sous les auvents.
       const near = Math.max(1.8, free - 0.3), eyes = this.pos.y + 1.7;

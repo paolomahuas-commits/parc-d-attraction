@@ -1,4 +1,4 @@
-// La gare des voyages : huit arches dans le parc, une par destination. On les traverse à pied.
+// La gare des voyages : onze arches dans le parc, une par destination. On les traverse à pied.
 import { THREE, mat, mesh, canvasTexture } from './core.js';
 import { paintRide } from './rides/art.js';
 import { neonSign } from './fx/signs.js';
@@ -22,7 +22,7 @@ export class Hub {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 4.6 + 0.5, pos.getY(i) / 5.9);
 
     this.portals = rides.map((def, i) => {
-      const a = THREE.MathUtils.degToRad(22 + (i * 136) / (rides.length - 1));
+      const a = THREE.MathUtils.degToRad(13 + (i * 154) / (rides.length - 1));
       const x = Math.cos(a) * RADIUS, z = Math.sin(a) * RADIUS;
       const g = new THREE.Group();
       g.position.set(x, 0, z);

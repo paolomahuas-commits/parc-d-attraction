@@ -44,13 +44,58 @@ export const WHEELS = [
 ];
 
 // Jusqu'où l'on peut se promener.
-export const WORLD_RADIUS = 186;
+export const WORLD_RADIUS = 205;
 
 // Les nouveaux quartiers : tour de chute, pieuvre, petit grand huit et skatepark.
 export const TOWER = { x: 76, z: 68, r: 9 };
 export const OCTOPUS = { x: 112, z: 50, r: 13 };
 export const COASTER = { x: 72, z: 122, w: 76, d: 38 };
 export const SKATE = { x: -14, z: 112, w: 52, d: 34 };
+
+// Les nouveaux manèges, chacun dans son quartier. « w, d » : un rectangle ; « r » : un disque.
+export const PLUS = {
+  train: { x: -48, z: -8, w: 22, d: 18 },
+  manoir: { x: -81, z: 6, w: 16, d: 16 },
+  glaces: { x: -70, z: -31, w: 18, d: 16 },
+  grand: { x: -34, z: 70, w: 22, d: 9 },
+  faucon: { x: -124, z: -121, w: 52, d: 42 },
+  rafting: { x: 108, z: -124, w: 50, d: 34 },
+  aquagliss: { x: 147, z: -105, r: 15 },
+  chenille: { x: -58, z: 146, r: 10 },
+  elastique: { x: -34, z: 165, r: 8 },
+  catapulte: { x: -6, z: 171, r: 8 },
+  soufflerie: { x: 19, z: 163, r: 8 },
+  tyrolienne: { x: 30, z: 148, r: 4 },
+  karts: { x: -114, z: 124, w: 52, d: 36 },
+  cibles: { x: 137, z: 114, w: 40, d: 40 },
+  atelier: { x: -50, z: 32, r: 5 },
+  rare: { x: -22, z: 47, r: 7 },
+};
+
+// Les quartiers du parc : un nom et une couleur, repris sur la carte et sur les panneaux.
+export const QUARTIERS = [
+  { id: 'place', name: 'La Place', color: '#f2b42c', x: 0, z: 0, r: 30 },
+  { id: 'fete', name: 'La Fête foraine', color: '#e2475f', x: 0, z: -66, w: 76, d: 62 },
+  { id: 'frissons', name: 'Le Village des Frissons', color: '#7c4fc0', x: -66, z: -10, w: 52, d: 62 },
+  { id: 'roues', name: 'Les Grandes Roues', color: '#3f7fd8', x: -124, z: 8, w: 52, d: 160 },
+  { id: 'envol', name: 'L’Envol', color: '#2fae5f', x: -124, z: -121, w: 60, d: 48 },
+  { id: 'eaux', name: 'Les Eaux vives', color: '#1f9ad6', x: 120, z: -121, w: 86, d: 52 },
+  { id: 'lagon', name: 'Le Lagon', color: '#12b5a5', x: 95, z: -14, r: 50 },
+  { id: 'sensations', name: 'Les Sensations', color: '#f0559d', x: 90, z: 58, w: 62, d: 42 },
+  { id: 'farwest', name: 'Le Far West', color: '#a9693a', x: 98, z: 120, w: 126, d: 48 },
+  { id: 'carrousel', name: 'Le Carrousel', color: '#d8476a', x: 27, z: 62, w: 44, d: 34 },
+  { id: 'glisse', name: 'La Glisse', color: '#ff7a45', x: -14, z: 104, w: 58, d: 52 },
+  { id: 'circuit', name: 'Le Circuit', color: '#d99a06', x: -114, z: 122, w: 58, d: 44 },
+  { id: 'hauteurs', name: 'Les Hauteurs', color: '#4a8fe0', x: -16, z: 162, w: 108, d: 40 },
+];
+export function quartierAt(x, z) {
+  let best = null, near = Infinity;
+  for (const q of QUARTIERS) {
+    const d = q.r ? Math.max(0, Math.hypot(x - q.x, z - q.z) - q.r) : Math.hypot(Math.max(0, Math.abs(x - q.x) - q.w / 2), Math.max(0, Math.abs(z - q.z) - q.d / 2));
+    if (d < near) (near = d), (best = q);
+  }
+  return near < 14 ? best : null;
+}
 
 // Le terrain de chaque décor à thème, autour de son attraction : un disque, ou un rectangle.
 export const THEMES = {
@@ -106,7 +151,7 @@ export const ATTRACTIONS = {
 export const occupied = (x, z, margin = 0) =>
   (Math.abs(x - MIDWAY.x) < MIDWAY.half + margin && z < MIDWAY.z0 + margin && z > MIDWAY.z1 - margin) ||
   WHEELS.some((w) => Math.hypot(x - w.x, z - w.z) < w.deck + margin) ||
-  [...Object.values(ATTRACTIONS), ...Object.values(THEMES), SKATE].some((a) => (a.r
+  [...Object.values(ATTRACTIONS), ...Object.values(THEMES), ...Object.values(PLUS), SKATE].some((a) => (a.r
     ? Math.hypot(x - a.x, z - a.z) < a.r + margin
     : Math.abs(x - a.x) < a.w / 2 + margin && Math.abs(z - a.z) < a.d / 2 + margin)) ||
   nearCycle(x, z, margin);

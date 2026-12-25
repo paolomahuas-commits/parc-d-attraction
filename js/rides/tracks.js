@@ -1,4 +1,4 @@
-// Les huit voyages : chacun part d'une gare et arrive dans une autre, après une à trois minutes.
+// Les huit premiers voyages : chacun part d'une gare et arrive dans une autre, après une à trois minutes.
 import { Builder, FLAG } from '../track.js';
 
 const station = (y) => new Builder(0, y, 0, 0).straight(18, 0, FLAG.STATION);
