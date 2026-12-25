@@ -88,7 +88,7 @@ export function trackRide(ctx, o) {
     boost: true, starts: true, speed: 0, yaw: 0, laps: 0, inverted: lift < 0, harness: o.harness ?? true, length: track.length,
     get s() { return s; }, get track() { return tracks[way]; }, get way() { return way; }, set way(value) { way = value; }, get resting() { return pause; },
     get centre() { return undefined; },
-    board() { s = stop; v = 0; pause = o.wait ?? 7; way = 0; this.done = false; this.laps = 0; o.board?.(); this.put(); return 0; },
+    board() { s = stop; v = 0; pause = o.wait ?? 3; way = 0; this.done = false; this.laps = 0; o.board?.(); this.put(); return 0; },
     place() {},
     leave() {
       if (!closed) { s = 0; pause = 2; }

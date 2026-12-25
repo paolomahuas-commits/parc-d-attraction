@@ -428,6 +428,127 @@ body.model[data-mode='walk'] .mode.walk, body.model[data-mode='walk'] #stick, bo
 @media (max-width: 720px) { .ticket span.main { padding-top: 17px; } .ticket span.main::after { display: none; } .ticket strong { font-size: 0.98rem; } }
 @media (max-height: 520px) { .marquee header h1::after, .ticket span.main::after { display: none; } .ticket span.main { padding-top: 15px; } .ticket strong { font-size: 0.8rem; } }
 @media (prefers-reduced-motion: reduce) { .marquee header h1::after, #wipe .turning { animation: none; } #bars { display: none; } }
+
+/* ---------- La petite carte, en haut à droite ---------- */
+#carte { position: fixed; right: calc(14px + env(safe-area-inset-right)); top: calc(66px + env(safe-area-inset-top)); z-index: 2; width: 186px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#carte canvas { display: block; width: 176px; height: 176px; border-radius: 20px; border: 3px solid var(--ink); background: var(--sugar); box-shadow: 0 5px 0 var(--ink); }
+#carte[data-style='boussole'] canvas { border-radius: 50%; }
+#carte .lieu { margin-top: -15px; position: relative; padding: 2px 11px; border-radius: 999px; border: 2px solid var(--sugar); background: var(--ink); color: var(--sugar); font-weight: 800; font-size: 0.74rem; white-space: nowrap; }
+#carte .cap { padding: 3px 10px; border-radius: 999px; background: var(--sugar); box-shadow: 0 3px 0 var(--candy); font-weight: 800; font-size: 0.72rem; line-height: 1.25; text-align: center; }
+#carte.pad-focus canvas { outline: 4px solid var(--sun); outline-offset: 2px; }
+#carte.duo { right: auto; left: 50%; transform: translateX(-50%); width: 132px; top: calc(12px + env(safe-area-inset-top)); }
+#carte.duo canvas { width: 118px; height: 118px; }
+#carte.duo .cap { display: none; }
+@media (max-width: 960px), (max-height: 620px) { #carte { width: 128px; } #carte canvas { width: 118px; height: 118px; } #carte .lieu { font-size: 0.62rem; } #carte .cap { font-size: 0.62rem; } }
+@media (max-width: 960px) { #carte:not(.duo) { top: calc(128px + env(safe-area-inset-top)); } }
+@media (max-height: 520px) { #carte:not(.duo) { top: calc(60px + env(safe-area-inset-top)); width: 100px; } #carte:not(.duo) canvas { width: 90px; height: 90px; } #carte .cap { display: none; } }
+body.sky #carte, body.dressing #carte, body.model #carte { display: none !important; }
+
+/* ---------- Le grand plan et l'atelier ---------- */
+#plan, #atelier { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; padding: 14px; background: rgba(12, 10, 40, 0.62); }
+#plan .feuille, #atelier .feuille { display: flex; flex-direction: column; gap: 10px; width: min(1040px, 100%); max-height: 100%; padding: 14px 16px; border-radius: 22px; background: var(--sugar); border: 3px solid var(--ink); box-shadow: 0 0 0 4px var(--sun); }
+#plan header, #atelier header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+#plan h2, #atelier h2 { font-family: 'Rye', var(--display); font-weight: 400; font-size: clamp(1.2rem, 3vw, 1.7rem); }
+#plan .onglets { display: flex; gap: 6px; }
+#plan .corps, #atelier .corps { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; min-height: 0; overflow: hidden; }
+#plan .corps > canvas { width: min(68vh, 560px, 56vw); height: auto; aspect-ratio: 1; border-radius: 16px; border: 2px solid var(--ink); cursor: pointer; }
+#plan .liste { overflow-y: auto; max-height: min(68vh, 560px); display: flex; flex-direction: column; gap: 9px; padding: 2px 6px 8px 2px; scrollbar-width: thin; }
+#plan h3 { display: inline-block; padding: 2px 11px; border-radius: 999px; background: var(--c); color: var(--sugar); font-size: 0.74rem; letter-spacing: 0.04em; }
+#plan section > div { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+#plan .lieu { padding: 5px 10px; border-radius: 10px; border: 2px solid rgba(29, 33, 80, 0.2); background: #fff; font-weight: 700; font-size: 0.76rem; text-align: left; }
+#plan .lieu[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--sugar); }
+#plan .aide, #atelier .aide { font-size: 0.82rem; font-weight: 500; line-height: 1.4; }
+#plan .notes { list-style-position: inside; display: flex; flex-direction: column; gap: 4px; }
+#plan .notes li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 10px; background: #fff; font-size: 0.82rem; font-weight: 700; }
+#plan .notes li span { flex: 1; }
+#plan .notes b { white-space: nowrap; color: #b4560a; }
+#plan footer, #atelier footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+#plan footer strong, #atelier footer strong { margin-right: auto; font-size: 0.86rem; }
+#atelier .corps > canvas { width: min(52vw, 520px); height: auto; border-radius: 14px; border: 2px solid var(--ink); }
+#atelier .cote { overflow-y: auto; max-height: min(64vh, 520px); display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+#atelier .palette, #atelier .outils { display: flex; flex-wrap: wrap; gap: 8px 6px; padding-bottom: 4px; }
+#atelier .palette .chip, #atelier .outils .chip { padding: 6px 11px; font-size: 0.78rem; }
+#atelier .titre { font-weight: 800; font-size: 0.82rem; }
+#atelier .suite { list-style-position: inside; columns: 2; font-size: 0.78rem; font-weight: 700; }
+@media (max-width: 720px) {
+  #plan .corps, #atelier .corps { grid-template-columns: 1fr; overflow-y: auto; justify-items: center; }
+  #plan .corps > canvas { width: min(100%, 42vh); }
+  #plan .liste, #atelier .cote { max-height: none; overflow: visible; width: 100%; }
+  #atelier .corps > canvas { width: 100%; }
+}
+@media (max-height: 520px) { #plan .corps > canvas { width: 62vh; } #plan .liste, #atelier .cote { max-height: 62vh; } #atelier .corps > canvas { width: min(46vw, 70vh); } #plan h2, #atelier h2 { font-size: 1.1rem; } }
+
+#album { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; padding: 14px; background: rgba(12, 10, 40, 0.62); }
+#album .feuille { display: flex; flex-direction: column; gap: 10px; width: min(900px, 100%); max-height: 100%; padding: 14px 16px; border-radius: 22px; background: var(--sugar); border: 3px solid var(--ink); box-shadow: 0 0 0 4px var(--sun); }
+#album header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#album h2 { font-family: 'Rye', var(--display); font-weight: 400; font-size: 1.5rem; }
+#album .aide { font-size: 0.82rem; font-weight: 500; }
+#album .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; overflow-y: auto; padding: 4px 4px 10px; }
+#album figure { display: flex; flex-direction: column; gap: 4px; padding: 7px 7px 10px; border-radius: 6px; background: #fff; box-shadow: 0 4px 12px rgba(12, 10, 40, 0.2); text-align: center; }
+#album img { width: 100%; border-radius: 3px; }
+#album figcaption { display: flex; flex-direction: column; font-size: 0.78rem; }
+#album figcaption span { color: #b4560a; font-weight: 800; }
+#album figure .chip { align-self: center; padding: 4px 10px; font-size: 0.72rem; margin-bottom: 3px; }
+
+/* ---------- Les messages, en haut au milieu ---------- */
+#notes { position: fixed; top: calc(68px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 3; width: max-content; max-width: min(520px, calc(100vw - 28px)); display: flex; flex-direction: column; align-items: center; gap: 7px; pointer-events: none; }
+#notes > * { pointer-events: auto; }
+#say, #catch, #tour { border-radius: 16px; font-weight: 800; font-size: 0.86rem; line-height: 1.35; text-align: center; }
+#say { padding: 7px 15px; background: rgba(29, 33, 80, 0.9); color: var(--sugar); border: 2px solid var(--sun); }
+#catch { padding: 7px 18px; background: var(--sun); box-shadow: 0 4px 0 var(--ink); }
+#tour { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 15px; background: var(--sugar); box-shadow: 0 4px 0 var(--candy); }
+#tour .chip { padding: 5px 11px; font-size: 0.74rem; box-shadow: none; border: 2px solid var(--ink); }
+body[data-mode='menu'] #notes, body[data-mode='domino'] #notes, body[data-mode='stands'] #notes { display: none; }
+body.duo[data-mode='walk'] #notes { top: calc(150px + env(safe-area-inset-top)); }
+@media (max-width: 960px) { #notes { top: calc(122px + env(safe-area-inset-top)); max-width: min(420px, calc(100vw - 172px)); } }
+@media (max-height: 520px) { #notes { top: calc(56px + env(safe-area-inset-top)); } #say, #catch, #tour { font-size: 0.74rem; } }
+
+/* ---------- À bord d'un manège ---------- */
+#ride-panel { position: fixed; right: calc(14px + env(safe-area-inset-right)); top: calc(66px + env(safe-area-inset-top)); z-index: 2; width: 258px; max-height: calc(100% - 300px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 11px 12px; border-radius: 18px; border: 2px solid var(--sun); background: rgba(29, 33, 80, 0.9); color: var(--sugar); scrollbar-width: thin; }
+body:not([data-mode='walk']) #ride-panel, body.dressing #ride-panel, body.sky #ride-panel { display: none; }
+#ride-panel h3 { font-family: 'Rye', var(--display); font-weight: 400; font-size: 1rem; line-height: 1.2; color: var(--sun); }
+#ride-panel .stats { display: flex; justify-content: space-between; gap: 6px; }
+#ride-panel .stats span { display: flex; align-items: baseline; gap: 3px; }
+#ride-panel .stats b { font-family: var(--display); font-weight: 400; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+#ride-panel .stats small { font-size: 0.68rem; font-weight: 700; opacity: 0.85; }
+#ride-panel .hud { font-weight: 800; font-size: 0.8rem; }
+#ride-panel .tip { font-size: 0.74rem; line-height: 1.35; opacity: 0.85; }
+#ride-panel .actions, #ride-panel .options { display: flex; flex-wrap: wrap; flex: none; gap: 6px; }
+#ride-panel .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 0.76rem; color: var(--ink); box-shadow: none; }
+#ride-panel .chip[aria-pressed='true'] { background: var(--sun); }
+#ride-panel .key { min-width: 19px; height: 19px; font-size: 0.62rem; }
+#ride-panel.filming { border-color: var(--candy); box-shadow: 0 0 0 2px var(--candy); }
+#ride-panel .option { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border-radius: 10px; background: var(--sugar); color: var(--ink); text-align: left; }
+#ride-panel .option small { font-weight: 700; font-size: 0.68rem; opacity: 0.75; }
+#ride-panel .option span { font-weight: 800; font-size: 0.76rem; text-align: right; }
+@media (max-width: 960px) { #ride-panel { top: calc(128px + env(safe-area-inset-top)); width: 220px; } }
+@media (max-height: 520px) { #ride-panel { top: calc(58px + env(safe-area-inset-top)); width: 210px; max-height: calc(100% - 210px); padding: 7px 9px; gap: 5px; } #ride-panel .stats b { font-size: 1rem; } #ride-panel .tip { display: none; } }
+#ride-game { position: fixed; left: 50%; bottom: calc(124px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3; width: min(440px, 86vw); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+#ride-game p { display: inline-flex; align-items: center; gap: 7px; padding: 5px 13px; border-radius: 999px; background: var(--sugar); box-shadow: 0 3px 0 var(--ink); font-weight: 800; font-size: 0.8rem; text-align: center; }
+#ride-game .bar { position: relative; width: 100%; height: 24px; border-radius: 99px; background: var(--ink); border: 3px solid var(--sugar); overflow: hidden; }
+#ride-game i { position: absolute; top: 0; bottom: 0; }
+#ride-game .near { background: var(--sun); }
+#ride-game .zone { background: #4fd07a; }
+#ride-game u { position: absolute; top: 0; bottom: 0; width: 7px; margin-left: -4px; background: #fff; border-radius: 4px; box-shadow: 0 0 8px #fff; }
+@media (max-width: 899px) { #ride-game { bottom: calc(300px + env(safe-area-inset-bottom)); } }
+@media (max-height: 520px) { #ride-game { bottom: auto; top: 96px; } }
+#souvenir { position: fixed; left: calc(14px + env(safe-area-inset-left)); top: calc(178px + env(safe-area-inset-top)); z-index: 3; width: 276px; display: flex; flex-direction: column; gap: 4px; padding: 9px 9px 11px; border-radius: 6px; background: var(--sugar); box-shadow: 0 10px 26px rgba(12, 10, 40, 0.45); transform: rotate(-1.6deg); text-align: center; }
+#souvenir img { display: block; width: 100%; border-radius: 3px; }
+#souvenir h3 { font-family: 'Rye', var(--display); font-weight: 400; font-size: 1rem; }
+#souvenir .stars { font-weight: 800; font-size: 0.82rem; color: #b4560a; }
+#souvenir .detail { font-weight: 700; font-size: 0.74rem; }
+#souvenir .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 6px; margin-top: 4px; }
+#souvenir .chip { padding: 5px 10px; font-size: 0.72rem; }
+body[data-mode='menu'] #souvenir, body[data-mode='domino'] #souvenir, body[data-mode='stands'] #souvenir { display: none; }
+@media (max-width: 960px) { #souvenir { top: calc(230px + env(safe-area-inset-top)); width: 220px; } }
+@media (max-height: 520px) { #souvenir { top: calc(56px + env(safe-area-inset-top)); left: 96px; width: 190px; } #souvenir .detail { display: none; } }
+
+/* ---------- Dans les grands voyages ---------- */
+#voyage-fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+body:not([data-mode='coaster']) #voyage-fx { display: none; }
+#ride-extra { font-weight: 800; font-size: 0.82rem; padding: 3px 13px; border-radius: 999px; background: rgba(29, 33, 80, 0.82); color: var(--sugar); }
+#ride-extra:empty { display: none; }
+body.clean[data-mode='coaster'] #ride-extra { display: none; }
 </style>
 </head>
 <body data-mode="menu">
@@ -497,6 +618,7 @@ body.model[data-mode='walk'] .mode.walk, body.model[data-mode='walk'] #stick, bo
           <div><span id="ride-clock">0:00</span> / <span id="ride-total">0:00</span></div>
         </div>
         <div class="meter" aria-hidden="true"><i id="ride-progress"></i></div>
+        <p id="ride-extra"></p>
       </div>
       <p class="help about" id="ride-about"></p>
       <div class="showbar cards" id="ride-pick" role="group" aria-label="Choisir un voyage"></div>
@@ -514,6 +636,7 @@ body.model[data-mode='walk'] .mode.walk, body.model[data-mode='walk'] #stick, bo
           <button type="button" data-value="2" aria-pressed="false">Turbo</button>
         </div>
         <button type="button" class="chip" id="chain" aria-pressed="false">Enchaîner les voyages</button>
+        <button type="button" class="chip" id="race" aria-pressed="false">Course de deux trains</button>
         <button type="button" class="chip" id="ride-hide">Masquer le panneau</button>
       </div>
       <div class="tips" data-hints="coaster"></div>
@@ -635,6 +758,16 @@ body.model[data-mode='walk'] .mode.walk, body.model[data-mode='walk'] #stick, bo
       </div>
     </div>
     <div class="line"><span>Prénom (feux, drones, écran)</span><input id="first-name" type="text" maxlength="9" autocomplete="off" spellcheck="false" placeholder="PARC" aria-label="Votre prénom"></div>
+    <div class="line stack" id="line-map"><span>Petite carte</span>
+      <div class="seg" id="map-style" role="group" aria-label="Petite carte">
+        <button type="button" data-value="affiche" aria-pressed="true">Affiche</button>
+        <button type="button" data-value="boussole" aria-pressed="false">Boussole</button>
+        <button type="button" data-value="schema" aria-pressed="false">Schéma</button>
+        <button type="button" data-value="non" aria-pressed="false">Aucune</button>
+      </div>
+    </div>
+    <div class="line" id="line-plan"><span>Plan du parc</span><button type="button" class="chip" id="open-plan">Ouvrir</button></div>
+    <div class="line" id="line-album"><span>Mes photos</span><button type="button" class="chip" id="open-album">Voir l’album</button></div>
     <div class="line" id="line-model"><span>Vue maquette du parc</span><button type="button" class="chip" id="model">Admirer</button></div>
     <div class="line"><span>Bruitages</span><button type="button" class="chip" id="mute" aria-pressed="true">Son activé</button></div>
     <div class="line"><span>Musique</span><button type="button" class="chip" data-music aria-pressed="true">Musique activée</button></div>

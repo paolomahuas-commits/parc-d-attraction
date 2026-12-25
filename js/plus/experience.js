@@ -289,7 +289,7 @@ export class Experience {
       // Un petit jeu d'adresse en attendant le départ.
       if (base.starts && !base.waiting) {
         base.waiting = true;
-        state.game = { pos: 0, dir: 1, left: 8, zone: 0.2 + Math.random() * 0.55, width: 0.17 };
+        state.game = { pos: 0, dir: 1, left: 6, zone: 0.2 + Math.random() * 0.55, width: 0.17 };
       }
     }
     for (const option of base.options ?? []) if (option.id === 'intensite') option.at = 1;

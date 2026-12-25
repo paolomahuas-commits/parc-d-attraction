@@ -340,7 +340,7 @@ export class VoyagePlus {
     sample(w.track, w.s, tmp);
     sample(w.track, w.s + 2.5, tmp2);
     const bend = tmp2.t.sub(tmp.t).divideScalar(2.5);
-    const g = w.wait > 0 ? 1 : (w.v * w.v * bend.dot(tmp.u)) / 9.81 + tmp.u.y;
+    const g = w.wait > 0 ? 1 : THREE.MathUtils.clamp((w.v * w.v * bend.dot(tmp.u)) / 9.81 + tmp.u.y, -1.5, 5.5);
     this.g += (g - this.g) * Math.min(1, dt * 7);
     const air = w.v > 9 && this.g < 0.35 ? Math.min(1, (0.35 - this.g) * 1.6) : 0;
     const heavy = this.g > 2.2 ? Math.min(1, (this.g - 2.2) / 2) : 0;

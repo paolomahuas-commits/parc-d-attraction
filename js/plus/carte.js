@@ -207,12 +207,12 @@ export class Carte {
     };
     if (this.tab === 'notes') {
       const rows = this.ranking();
-      add('p', this.list, rows.length ? 'Vos meilleures notes de frissons, manège par manège.' : 'Faites un tour de manège : sa note de frissons apparaîtra ici.', 'aide');
+      add('p', this.list, rows.length ? 'Vos meilleurs tours : étoiles de frissons et note sur 100.' : 'Faites un tour de manège : sa note de frissons apparaîtra ici.', 'aide');
       const table = add('ol', this.list, '', 'notes');
       for (const row of rows) {
         const li = add('li', table);
         add('span', li, row.name);
-        add('b', li, `${row.note.toFixed(1).replace('.', ',')} / 10`);
+        add('b', li, String(row.note));
       }
     } else {
       for (const q of QUARTIERS) {

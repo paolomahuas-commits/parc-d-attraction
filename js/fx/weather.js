@@ -259,6 +259,7 @@ export class Weather {
     this.cycling = recall('cycle') !== 'off';
     this.choice = WEATHER_CHOICES.includes(recall('weather')) ? recall('weather') : 'auto';
     this.phase = 0.17;
+    this.force = null; // une heure imposée le temps d'un spectacle
     this.kind = this.choice === 'auto' ? 'soleil' : this.choice;
     this.step = 0;
     this.left = RUN[0][1];
@@ -311,7 +312,8 @@ export class Weather {
     U.snow.value = toward(U.snow.value, air.snow > 0.5 ? 1 : 0, dt * (air.snow > 0.5 ? 0.07 : 0.025));
     U.wind.value = 0.28 + air.rain * 0.3 + air.cover * 0.15 + Math.sin(U.time.value * 0.13) * 0.14;
     // Sans cycle, on reste en plein jour (ou en soirée, sur demande).
-    this.hour = this.cycling && !evening ? hourOf(this.phase) : { dusk: evening ? 1 : 0, night: 0, gold: 0, elevation: null, azimuth: null };
+    this.hour = this.force !== null ? hourOf(this.force)
+      : this.cycling && !evening ? hourOf(this.phase) : { dusk: evening ? 1 : 0, night: 0, gold: 0, elevation: null, azimuth: null };
     air.gold = this.hour.gold;
     if (this.hour.elevation === null) air.path = null;
     else {

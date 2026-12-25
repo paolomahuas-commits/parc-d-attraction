@@ -163,6 +163,7 @@ function wheels(ctx, byId) {
 function carousel(ctx, byId) {
   const ride = byId.carrousel;
   if (!ride) return;
+  ride.photoFrom = [2.4, 1.6, 1.5]; // de côté : de face, la tête du cheval cache le cavalier
   const post = group(ctx.moving);
   const arm = group(post);
   let hoop = null, golden = true, cool = 0, caught = 0, radius = 0, height = 0, near = false;
