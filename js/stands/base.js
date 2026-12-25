@@ -1,0 +1,173 @@
+// Ce que tous les jeux partagent : la manche, le viseur, la jauge, la physique.
+import * as CANNON from 'cannon-es';
+import { THREE, applyStyle, mesh } from '../core.js';
+import { sound } from '../audio.js';
+import { rand } from './kit.js';
+
+export { CANNON };
+
+const down = new THREE.Vector3(0, 1, 0);
+
+export class Game {
+  // « stands » donne accès à la scène commune : confettis, messages, lots.
+  constructor(stands) {
+    this.stands = stands;
+    this.group = new THREE.Group();
+    this.aim = new THREE.Vector3();
+    this.shot = new THREE.Vector3(); // viseur + tremblement : l'endroit réellement visé
+    this.plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+    this.bounds = { x: [-1, 1], y: [0, 2], z: [0, 0] };
+    this.camera = { pos: new THREE.Vector3(0, 2, 2.6), target: new THREE.Vector3(0, 1.3, -2.6), fov: 50, width: 3 };
+    this.sway = 0;
+    this.reticle = true;
+    this.gauge = null; // { value, zone: [a, b] } pour les jeux à la jauge
+    this.action = 'Lancer';
+    this.tasks = [];
+  }
+
+  // Vise le plan vertical placé à la profondeur « z ».
+  facing(z, x, y) {
+    this.plane.set(new THREE.Vector3(0, 0, 1), -z);
+    this.bounds = { x, y, z: [z, z] };
+    this.aim.set((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, z);
+    this.flat = false;
+  }
+
+  // Vise un plan horizontal à la hauteur « y » : le haut du stick éloigne le viseur.
+  lying(y, x, z) {
+    this.plane.set(down, -y);
+    this.bounds = { x, y: [y, y], z };
+    this.aim.set((x[0] + x[1]) / 2, y, (z[0] + z[1]) / 2);
+    this.flat = true;
+  }
+
+  clampAim() {
+    const b = this.bounds, c = THREE.MathUtils.clamp;
+    this.aim.set(c(this.aim.x, ...b.x), c(this.aim.y, ...b.y), c(this.aim.z, ...b.z));
+  }
+
+  // 0 : facile, 1 : moyen, 2 : difficile.
+  get level() { return this.stands.level; }
+  // Choisit la valeur qui correspond au niveau.
+  by(easy, medium, hard) { return [easy, medium, hard][this.level]; }
+
+  reset() {
+    this.score = 0;
+    this.over = false;
+    this.clock = 0;
+    this.tasks.length = 0;
+    this.setup();
+    this.gust();
+  }
+
+  // Le vent dévie les tirs des jeux qui y sont sensibles : en mètres sur la cible.
+  gust() {
+    const most = this.windy ? this.by(0, 0.17, 0.34) : 0;
+    this.wind = most ? (0.45 + Math.random() * 0.55) * most * (Math.random() < 0.5 ? -1 : 1) : 0;
+    this.stands.showWind(most ? this.wind / 0.34 : null);
+  }
+
+  // Une action différée, abandonnée si l'on rejoue entre-temps.
+  later(seconds, fn) { this.tasks.push({ at: this.clock + seconds, fn }); }
+
+  tick(dt, time, input) {
+    this.clock += dt;
+    for (let i = this.tasks.length - 1; i >= 0; i--) {
+      if (this.clock >= this.tasks[i].at) this.tasks.splice(i, 1)[0].fn();
+    }
+    this.shot.copy(this.aim);
+    if (this.sway) {
+      this.shot.x += Math.sin(time * 2.3) * this.sway + Math.sin(time * 5.1) * this.sway * 0.35;
+      this.shot[this.flat ? 'z' : 'y'] += Math.cos(time * 3.1) * this.sway * 0.8;
+    }
+    this.step(dt, time, input);
+  }
+
+  // Fin de manche : « prize » vaut null, 'petit', 'grand' ou une peluche précise.
+  end(message, prize = null) {
+    if (this.over) return;
+    this.over = true;
+    this.stands.finish(this, message, prize);
+  }
+
+  points(amount, at, text = `+${amount}`) {
+    this.score += amount;
+    if (at) this.stands.pop(text, at, amount >= 300);
+    this.stands.refresh();
+  }
+
+  say(text) { this.stands.say(text); }
+  setup() {}
+  step() {}
+  left() { return ['', '']; }
+}
+
+// Une jauge qui monte et descend ; « period » est la durée d'un aller.
+export const swing = (clock, period) => {
+  const k = (clock / period) % 2;
+  return k < 1 ? k : 2 - k;
+};
+
+// ---------- Physique ----------
+export function physics({ sleep = true } = {}) {
+  const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
+  world.allowSleep = sleep;
+  world.solver.iterations = 24;
+  world.defaultContactMaterial.friction = 0.35;
+  world.defaultContactMaterial.restitution = 0.22;
+  const links = [];
+  const add = (body, object = null) => {
+    body.sleepSpeedLimit = 0.12;
+    body.sleepTimeLimit = 0.4;
+    world.addBody(body);
+    if (object) links.push({ body, object });
+    return body;
+  };
+  return {
+    world,
+    add,
+    // Un bloc immobile (table, mur, sol).
+    fixed(w, h, d, x, y, z) {
+      const body = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)) });
+      body.position.set(x, y, z);
+      return add(body);
+    },
+    remove(body) {
+      world.removeBody(body);
+      const i = links.findIndex((l) => l.body === body);
+      if (i >= 0) links.splice(i, 1);
+    },
+    step(dt) {
+      world.step(1 / 120, dt, 10);
+      for (const { body, object } of links) {
+        object.position.copy(body.position);
+        object.quaternion.copy(body.quaternion);
+      }
+    },
+  };
+}
+
+// La vitesse à donner pour aller de « from » à « to » en « t » secondes.
+export const lob = (from, to, t) => new CANNON.Vec3((to.x - from.x) / t, (to.y - from.y) / t + 4.91 * t, (to.z - from.z) / t);
+
+// Bruit d'un choc, d'autant plus fort qu'il est violent.
+let lastKnock = 0;
+export function knock(body, kind = 'bois') {
+  body.addEventListener('collide', (e) => {
+    const speed = Math.abs(e.contact.getImpactVelocityAlongNormal());
+    const now = performance.now();
+    if (speed < 0.8 || now - lastKnock < 45) return;
+    lastKnock = now;
+    const gain = Math.min(0.4, speed * 0.06);
+    if (kind === 'boite') sound.tone(700 + rand() * 900, 0.14, { type: 'triangle', gain: gain * 0.5 });
+    sound.hiss(0.05, { freq: kind === 'boite' ? 2600 : 900, q: 4, gain });
+  });
+}
+
+// Met un groupe au style courant avant de l'afficher.
+export const styled = (object) => {
+  applyStyle(object);
+  return object;
+};
+
+export { mesh };

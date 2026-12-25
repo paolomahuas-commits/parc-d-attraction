@@ -1,0 +1,611 @@
+// Les façons de se promener : à pied, sur roulettes, sur deux ou quatre roues, ou à cheval.
+import { THREE, RoundedBoxGeometry, mat, mesh } from './core.js';
+import { Humanoid, HIP } from './humanoid.js';
+import { Horse } from './horse.js';
+import { sound } from './audio.js';
+import { ACTIONS, moveSound, fallSound } from './moves.js';
+
+// « top » : vitesse de pointe ; « sprint » : en courant ; « accel » et « turn » : reprise et maniabilité ;
+// « radius » : la place que prend le promeneur, pour ne rien traverser.
+export const TRAVELS = [
+  { id: 'walk', name: 'À pied', top: 5.5, sprint: 11, radius: 0.32 },
+  { id: 'rollers', name: 'Rollers', top: 10, accel: 5, turn: 3.4, radius: 0.36 },
+  { id: 'skate', name: 'Skateboard', top: 11, accel: 4.5, turn: 2.8, radius: 0.42 },
+  { id: 'trott', name: 'Trottinette électrique', top: 12, accel: 7, turn: 3, radius: 0.5 },
+  { id: 'velo', name: 'Vélo', top: 13.5, accel: 4, turn: 2.6, radius: 0.62 },
+  { id: 'scooter', name: 'Scooter', top: 18, accel: 6.5, turn: 2.5, radius: 0.68 },
+  { id: 'auto', name: 'Voiturette', top: 14, accel: 5, turn: 2.3, radius: 1.2 },
+  { id: 'cheval', name: 'Cheval', top: 17, accel: 5, turn: 2.7, radius: 0.9 },
+];
+
+export const SCALE = 1.25;
+const TAU = Math.PI * 2;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const paint = (color, rough = 0.45, metal = 0.25, extra = {}) => mat(color, { realColor: color, rough, metal, ...extra });
+const add = (parent, geo, pair, o = {}) => mesh(geo, pair, { parent, outline: 0.016, ...o });
+const box = (parent, w, h, d, pair, pos, o = {}) => add(parent, new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.3), pair, { pos, ...o });
+const up = new THREE.Vector3(0, 1, 0);
+const lerp = THREE.MathUtils.lerp;
+const smooth = THREE.MathUtils.smoothstep;
+// Montée, palier, retour : la force d'un geste au fil de sa durée « k » (0 à 1).
+const env = (k, rise = 0.18, fall = 0.22) => smooth(k, 0, rise) * (1 - smooth(k, 1 - fall, 1));
+const ease = (k) => smooth(k, 0, 1);
+
+function tube(parent, a, b, radius, pair) {
+  const d = b.clone().sub(a);
+  const m = add(parent, new THREE.CylinderGeometry(radius, radius, d.length(), 10), pair, { pos: [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2] });
+  m.quaternion.setFromUnitVectors(up, d.normalize());
+  return m;
+}
+
+const rubber = () => paint('#17151c', 0.85, 0);
+const chrome = () => paint('#c9ccd6', 0.22, 0.9);
+
+// Roue qui tourne autour de l'axe x ; « spokes » rayons visibles.
+function wheel(parent, pos, radius, tyre, rim, spokes = 0) {
+  const g = new THREE.Group();
+  g.position.set(...pos);
+  parent.add(g);
+  add(g, new THREE.TorusGeometry(radius - tyre, tyre, 10, 32).rotateY(Math.PI / 2), rubber());
+  if (spokes) {
+    add(g, new THREE.TorusGeometry(radius - tyre * 2.2, 0.012, 6, 32).rotateY(Math.PI / 2), rim);
+    for (let i = 0; i < spokes; i++) add(g, new THREE.CylinderGeometry(0.006, 0.006, (radius - tyre) * 2, 5), rim, { rot: [(i / spokes) * Math.PI, 0, 0], outline: 0 });
+    add(g, new THREE.CylinderGeometry(0.035, 0.035, 0.09, 10).rotateZ(Math.PI / 2), rim);
+  } else {
+    add(g, new THREE.CylinderGeometry(radius - tyre * 1.6, radius - tyre * 1.6, tyre * 1.7, 20).rotateZ(Math.PI / 2), rim);
+    add(g, new THREE.BoxGeometry(tyre * 1.85, (radius - tyre * 1.6) * 1.5, radius * 0.16), rubber(), { outline: 0 });
+  }
+  g.userData.radius = radius;
+  return g;
+}
+const spin = (wheels, distance) => wheels.forEach((w) => { w.rotation.x = distance / w.userData.radius; });
+
+// Le promeneur, avec son sac à dos assorti aux chaussures.
+function explorer(look) {
+  const h = new Humanoid({ outline: 0.009, ...look });
+  const bag = new THREE.Group();
+  h.spine.add(bag);
+  h.dressBag = () => {
+    bag.clear();
+    const color = new THREE.Color(h.look.shoes);
+    const dark = `#${color.clone().multiplyScalar(0.68).getHexString()}`;
+    add(bag, new RoundedBoxGeometry(0.27, 0.33, 0.15, 3, 0.065), paint(h.look.shoes, 0.65, 0), { pos: [0, 0.27, -0.185], outline: 0.009 });
+    add(bag, new RoundedBoxGeometry(0.19, 0.13, 0.055, 2, 0.024), paint(dark, 0.7, 0), { pos: [0, 0.2, -0.265], outline: 0.008 });
+  };
+  h.dressBag();
+  return h;
+}
+
+// Chaque véhicule renvoie son objet et la façon dont le promeneur s'y tient.
+const BUILD = {
+  walk() {
+    return {
+      group: new THREE.Group(),
+      pose(h, s) {
+        h.walk(s.phase, s.k, s.time, s.air ? 1 : 0);
+        const a = s.act;
+        if (!a) return;
+        if (a.id === 'wave') {
+          const e = env(a.k);
+          h.hand(1, lerp(0.27, 0.46 + Math.sin(a.t * 11) * 0.13, e), lerp(0.86, 1.86, e), lerp(0.05, 0.12, e));
+        } else if (a.id === 'dance') {
+          const beat = a.t * 7.4, e = env(a.k, 0.1, 0.1);
+          h.posture(HIP - (0.06 + Math.abs(Math.sin(beat)) * 0.07) * e, 0, 0.05, Math.sin(beat * 0.5) * 0.5 * e, Math.sin(beat) * 0.14 * e);
+          for (let i = 0; i < 2; i++) {
+            const side = i ? 1 : -1, up = Math.sin(beat * 0.5 + i * Math.PI) > 0;
+            h.foot(i, side * (0.13 + Math.max(0, Math.sin(beat * 0.5 + i * Math.PI)) * 0.16 * e), Math.max(0, Math.sin(beat + i * Math.PI)) * 0.15 * e, 0);
+            h.hand(i, side * (up ? 0.36 : 0.45), lerp(0.86, up ? 1.82 + Math.sin(beat) * 0.1 : 1.05, e), up ? 0.12 : 0.3);
+          }
+          s.move.ry = ease(smooth(a.k, 0.62, 0.86)) * TAU;
+        } else if (a.id === 'salto') {
+          const tuck = Math.sin(a.k * Math.PI);
+          h.posture(HIP - tuck * 0.1, 0, tuck * 0.7);
+          for (let i = 0; i < 2; i++) {
+            const side = i ? 1 : -1;
+            h.foot(i, side * 0.11, tuck * 0.52, tuck * 0.2);
+            h.hand(i, side * 0.25, lerp(0.86, 0.95, tuck), 0.05 + tuck * 0.4);
+          }
+          Object.assign(s.move, { rx: ease(a.k) * TAU, py: 1.0 });
+        }
+      },
+    };
+  },
+
+  rollers() {
+    const group = new THREE.Group();
+    const boot = paint('#9b7bff', 0.4), roller = paint('#ffd23f', 0.35);
+    return {
+      group,
+      attach(h) {
+        this.parts = h.legs.map((leg) => {
+          const g = new THREE.Group();
+          g.position.set(0, -0.47, 0.035);
+          box(g, 0.12, 0.09, 0.26, boot, [0, 0.015, 0]);
+          box(g, 0.05, 0.035, 0.3, chrome(), [0, -0.045, 0]);
+          g.userData.wheels = [-0.1, 0, 0.1].map((z) => add(g, new THREE.CylinderGeometry(0.038, 0.038, 0.035, 12).rotateZ(Math.PI / 2), roller, { pos: [0, -0.075, z] }));
+          leg.lower.add(g);
+          return g;
+        });
+      },
+      detach() { this.parts.forEach((g) => g.removeFromParent()); },
+      pose(h, s) {
+        const glide = Math.min(1, s.k * 2.5);
+        const a = s.phase * 0.55;
+        const air = s.air;
+        h.posture(HIP + 0.04 - 0.09 * glide - (air ? 0.06 : 0), 0, 0.12 + 0.3 * glide, 0, Math.sin(a) * 0.09 * glide);
+        for (let i = 0; i < 2; i++) {
+          const side = i ? 1 : -1;
+          const push = Math.max(0, Math.sin(a + i * Math.PI)) * glide;
+          const back = Math.max(0, -Math.sin(a + i * Math.PI)) * glide;
+          h.foot(i, side * (0.11 + push * 0.3), 0.1 + back * 0.09 + (air ? 0.22 : 0), -push * 0.24 + back * 0.08);
+          const swing = Math.sin(a + i * Math.PI) * 0.34 * glide;
+          h.hand(i, side * (air ? 0.5 : 0.3), air ? 1.35 : 0.9 + Math.abs(swing) * 0.3, 0.1 + swing);
+        }
+        const a2 = s.act;
+        if (!a2) return;
+        const e = env(a2.k);
+        if (a2.id === 'pirouette') {
+          h.posture(HIP + 0.02, 0, 0.05);
+          for (let i = 0; i < 2; i++) {
+            const side = i ? 1 : -1;
+            h.foot(i, side * 0.08, i ? 0.1 : 0.1 + 0.3 * e, i ? 0 : 0.05);
+            h.hand(i, side * lerp(0.6, 0.08, e), lerp(1.2, 1.9, e), 0.1);
+          }
+          s.move.ry = ease(a2.k) * TAU * 3;
+        } else if (a2.id === 'arabesque') {
+          h.posture(HIP + 0.02 - 0.06 * e, 0, 0.1 + 1.0 * e);
+          h.foot(0, -0.09, 0.1, 0.04);
+          h.foot(1, 0.11, 0.1 + 0.82 * e, -0.82 * e);
+          h.hand(0, -lerp(0.3, 0.72, e), lerp(0.9, 1.25, e), 0.2 + 0.35 * e);
+          h.hand(1, lerp(0.3, 0.72, e), lerp(0.9, 1.25, e), 0.2 + 0.35 * e);
+        } else if (a2.id === 'split') {
+          h.posture(HIP - 0.06, 0, 0.25 * e);
+          for (let i = 0; i < 2; i++) {
+            const side = i ? 1 : -1;
+            h.foot(i, side * lerp(0.12, 0.74, e), 0.1 + 0.42 * e, 0.06);
+            h.hand(i, side * lerp(0.3, 0.55, e), lerp(1.0, 0.7, e), 0.2);
+          }
+        }
+      },
+    };
+  },
+
+  skate() {
+    const group = new THREE.Group();
+    const spinner = new THREE.Group(); // la planche tourne autour de son propre axe
+    spinner.position.y = 0.1;
+    group.add(spinner);
+    const board = new THREE.Group();
+    board.position.y = -0.1;
+    spinner.add(board);
+    box(board, 0.27, 0.035, 0.86, paint('#ff4f8b'), [0, 0.125, 0]);
+    box(board, 0.25, 0.012, 0.8, paint('#211d2e', 0.95, 0), [0, 0.148, 0]);
+    for (const z of [-0.45, 0.45]) box(board, 0.25, 0.028, 0.14, paint('#ff4f8b'), [0, 0.145, z], { rot: [-Math.sign(z) * 0.32, 0, 0] });
+    const wheels = [];
+    for (const z of [-0.29, 0.29]) {
+      box(board, 0.2, 0.035, 0.06, chrome(), [0, 0.085, z]);
+      for (const x of [-0.13, 0.13]) wheels.push(wheel(board, [x, 0.052, z], 0.052, 0.018, paint('#ffd23f')));
+    }
+    return {
+      group,
+      pose(h, s) {
+        spin(wheels, s.distance);
+        board.rotation.x = s.air ? Math.sin(Math.min(1, s.airTime * 2.6) * TAU) * 0.3 : 0;
+        // Debout de côté ; un pied pousse de temps en temps.
+        const cycle = (s.time * 0.9) % 2.2;
+        const push = s.throttle && !s.air && cycle < 0.7 ? Math.sin((cycle / 0.7) * Math.PI) : 0;
+        const turn = -1.3;
+        h.group.rotation.y = turn;
+        h.posture(HIP + 0.08 - push * 0.09 - (s.air ? 0.13 : 0), 0, 0.16, 0, -s.steer * 0.12);
+        h.neck.rotation.y = -turn * 0.82;
+        h.foot(0, -0.24, 0.155 + (s.air ? 0.1 : 0), 0);
+        h.foot(1, 0.24 - push * 0.3, 0.155 - push * 0.155 + (s.air ? 0.1 : 0), push * 0.24);
+        const sway = Math.sin(s.time * 2.1) * 0.04 + push * 0.12;
+        h.hand(0, -0.47, 1.02 + sway + (s.air ? 0.25 : 0), 0.1);
+        h.hand(1, 0.47, 1.02 - sway + (s.air ? 0.25 : 0), 0.1);
+        spinner.rotation.z = 0;
+        spinner.position.y = 0.1;
+        const a = s.act;
+        if (!a) return;
+        if (a.id === 'kickflip') {
+          const hop = Math.sin(a.k * Math.PI);
+          spinner.rotation.z = ease(a.k) * TAU;
+          spinner.position.y = 0.1 + hop * 0.14;
+          for (let i = 0; i < 2; i++) h.foot(i, i ? 0.24 : -0.24, 0.155 + hop * 0.42, 0);
+        } else if (a.id === 'manual') {
+          const e = env(a.k);
+          h.hand(0, -0.55, 1.15 + Math.sin(a.t * 7) * 0.12 * e, 0.1);
+          h.hand(1, 0.55, 1.15 - Math.sin(a.t * 7) * 0.12 * e, 0.1);
+          Object.assign(s.move, { rx: -0.27 * e, py: 0.05, pz: -0.3 });
+        } else if (a.id === 'tour') s.move.ry = ease(a.k) * TAU;
+      },
+    };
+  },
+
+  trott() {
+    const group = new THREE.Group();
+    const body = paint('#2a2d3a', 0.35, 0.6), accent = paint('#ff7a1a', 0.35);
+    box(group, 0.22, 0.07, 0.72, body, [0, 0.17, -0.02]);
+    box(group, 0.2, 0.012, 0.6, paint('#14131a', 0.95, 0), [0, 0.212, -0.05]);
+    box(group, 0.235, 0.025, 0.5, accent, [0, 0.14, -0.02]);
+    const front = new THREE.Group();
+    front.position.set(0, 0, 0.42);
+    group.add(front);
+    tube(front, V(0, 0.17, 0), V(0, 1.13, -0.07), 0.032, body);
+    tube(front, V(-0.25, 1.13, -0.07), V(0.25, 1.13, -0.07), 0.022, body);
+    for (const x of [-0.22, 0.22]) add(front, new THREE.CylinderGeometry(0.033, 0.033, 0.12, 10).rotateZ(Math.PI / 2), rubber(), { pos: [x, 1.13, -0.07] });
+    add(front, new THREE.SphereGeometry(0.045, 12, 10), mat('#fff6c8', { glow: [0.8, 2.2] }), { pos: [0, 0.99, -0.015] });
+    box(front, 0.12, 0.05, 0.02, accent, [0, 1.15, -0.05]);
+    const wheels = [wheel(front, [0, 0.12, 0.05], 0.12, 0.035, chrome()), wheel(group, [0, 0.12, -0.44], 0.12, 0.035, chrome())];
+    add(group, new THREE.SphereGeometry(0.03, 10, 8), mat('#ff2d3a', { glow: [1.2, 2.5] }), { pos: [0, 0.2, -0.4] });
+    return {
+      group,
+      pose(h, s) {
+        spin(wheels, s.distance);
+        front.rotation.y = s.steer * 0.3;
+        h.posture(HIP + 0.19 - (s.air ? 0.12 : 0), -0.09, 0.14 + s.k * 0.1, 0, -s.steer * 0.08);
+        h.foot(0, -0.06, 0.22 + (s.air ? 0.08 : 0), -0.18);
+        h.foot(1, 0.06, 0.22 + (s.air ? 0.08 : 0), 0.12);
+        const turn = s.steer * 0.09;
+        h.hold(0, -0.21, 1.14, 0.34 + turn);
+        h.hold(1, 0.21, 1.14, 0.34 - turn);
+        const a = s.act;
+        if (a?.id === 'wheelie') Object.assign(s.move, { rx: -0.42 * env(a.k, 0.25, 0.25), py: 0.12, pz: -0.44 });
+        else if (a?.id === 'barspin') {
+          front.rotation.y = ease(a.k) * TAU;
+          const lift = Math.sin(a.k * Math.PI);
+          h.hand(0, -0.3, 1.14 + lift * 0.4, 0.3);
+          h.hand(1, 0.3, 1.14 + lift * 0.4, 0.3);
+        }
+      },
+    };
+  },
+
+  velo() {
+    const group = new THREE.Group();
+    const frame = paint('#e8485f', 0.3, 0.55), metal = chrome(), leather = paint('#4a2f1d', 0.6, 0);
+    const B = V(0, 0.34, -0.05), S = V(0, 0.85, -0.22), H = V(0, 0.87, 0.36), R = V(0, 0.34, -0.55), F = V(0, 0.34, 0.57);
+    for (const [a, b] of [[B, S], [S, H], [H, B]]) tube(group, a, b, 0.026, frame);
+    for (const x of [-0.045, 0.045]) {
+      tube(group, V(x, B.y, B.z), V(x, R.y, R.z), 0.015, frame);
+      tube(group, V(x, S.y - 0.04, S.z), V(x, R.y, R.z), 0.015, frame);
+    }
+    box(group, 0.11, 0.055, 0.28, leather, [0, 0.93, -0.25]);
+    tube(group, S, V(0, 0.92, -0.24), 0.017, metal);
+    const front = new THREE.Group();
+    front.position.copy(H);
+    group.add(front);
+    const local = (p) => p.clone().sub(H);
+    for (const x of [-0.05, 0.05]) tube(front, V(x, 0, 0), local(V(x, F.y, F.z)), 0.016, frame);
+    tube(front, V(0, 0, 0), V(0, 0.19, -0.02), 0.02, metal);
+    tube(front, V(-0.24, 0.19, -0.02), V(0.24, 0.19, -0.02), 0.017, metal);
+    for (const x of [-0.21, 0.21]) add(front, new THREE.CylinderGeometry(0.028, 0.028, 0.11, 10).rotateZ(Math.PI / 2), leather, { pos: [x, 0.19, -0.02] });
+    add(front, new THREE.SphereGeometry(0.04, 12, 10), mat('#fff6c8', { glow: [0.7, 2.2] }), { pos: [0, 0.12, 0.07] });
+    // Panier fleuri à l'avant.
+    box(front, 0.3, 0.17, 0.21, paint('#b98248', 0.9, 0), [0, 0.09, 0.19]);
+    for (let i = 0; i < 7; i++) add(front, new THREE.SphereGeometry(0.035, 8, 6), paint(['#ff7aa8', '#ffd23f', '#fff4e6', '#9b7bff'][i % 4], 0.8, 0), { pos: [-0.1 + (i % 4) * 0.066, 0.2 + (i % 2) * 0.02, 0.15 + (i % 3) * 0.04] });
+    const wheels = [wheel(front, [0, F.y - H.y, F.z - H.z], 0.34, 0.032, metal, 9), wheel(group, [0, R.y, R.z], 0.34, 0.032, metal, 9)];
+    const crank = new THREE.Group();
+    crank.position.copy(B);
+    group.add(crank);
+    add(crank, new THREE.TorusGeometry(0.1, 0.012, 6, 24).rotateY(Math.PI / 2), metal);
+    const pedals = [-1, 1].map((side) => box(group, 0.11, 0.03, 0.09, rubber(), [side * 0.11, B.y, B.z]));
+    let turning = 0;
+    return {
+      group,
+      pose(h, s) {
+        spin(wheels, s.distance);
+        front.rotation.y = s.steer * 0.34;
+        if (s.throttle) turning += s.dt * (1.5 + s.k * 6.5);
+        crank.rotation.x = turning;
+        h.posture(0.99 + Math.sin(turning * 2) * 0.008, -0.23, 0.52, 0, -s.steer * 0.1 + Math.sin(turning) * 0.02 * s.k);
+        pedals.forEach((pedal, i) => {
+          const a = turning + i * Math.PI;
+          const y = B.y + Math.cos(a) * 0.16, z = B.z + Math.sin(a) * 0.16;
+          pedal.position.set((i ? 1 : -1) * 0.11, y, z);
+          h.foot(i, (i ? 1 : -1) * 0.11, y + 0.04, z - 0.02);
+        });
+        h.hold(0, -0.2, 1.07, 0.33 + s.steer * 0.07);
+        h.hold(1, 0.2, 1.07, 0.33 - s.steer * 0.07);
+        const a = s.act;
+        if (a?.id === 'wheelie') Object.assign(s.move, { rx: -0.45 * env(a.k, 0.25, 0.25), py: F.y, pz: R.z });
+        else if (a?.id === 'nohands') {
+          const e = env(a.k);
+          h.posture(0.99 + Math.sin(turning * 2) * 0.008, -0.23, lerp(0.52, 0.02, e), 0, Math.sin(a.t * 3) * 0.05 * e);
+          h.hand(0, -lerp(0.2, 0.58, e), lerp(1.07, 2.05, e), lerp(0.33, -0.1, e));
+          h.hand(1, lerp(0.2, 0.58, e), lerp(1.07, 2.05, e), lerp(0.33, -0.1, e));
+          pedals.forEach((pedal, i) => h.foot(i, (i ? 1 : -1) * 0.11, pedal.position.y + 0.04, pedal.position.z - 0.02));
+        }
+      },
+    };
+  },
+
+  scooter() {
+    const group = new THREE.Group();
+    const body = paint('#2fb7c9', 0.24, 0.4), cream = paint('#fff1dc', 0.35), leather = paint('#5a3520', 0.55, 0), dark = paint('#24222c', 0.6, 0.3);
+    box(group, 0.4, 0.34, 0.66, body, [0, 0.5, -0.36]);
+    add(group, new THREE.SphereGeometry(0.24, 20, 14).scale(0.9, 0.9, 1.25), body, { pos: [0, 0.48, -0.56] });
+    box(group, 0.3, 0.07, 0.56, dark, [0, 0.27, 0.12]);
+    box(group, 0.42, 0.66, 0.09, body, [0, 0.6, 0.45], { rot: [-0.22, 0, 0] });
+    box(group, 0.28, 0.5, 0.03, cream, [0, 0.62, 0.51], { rot: [-0.22, 0, 0] });
+    box(group, 0.3, 0.11, 0.66, leather, [0, 0.73, -0.3]);
+    const front = new THREE.Group();
+    front.position.set(0, 0.92, 0.37);
+    group.add(front);
+    tube(front, V(0, -0.4, 0.14), V(0, 0.15, -0.02), 0.045, dark);
+    box(front, 0.24, 0.17, 0.17, body, [0, 0.19, -0.01]);
+    tube(front, V(-0.27, 0.2, -0.04), V(0.27, 0.2, -0.04), 0.022, chrome());
+    for (const x of [-0.25, 0.25]) {
+      add(front, new THREE.CylinderGeometry(0.03, 0.03, 0.11, 10).rotateZ(Math.PI / 2), leather, { pos: [x, 0.2, -0.04] });
+      tube(front, V(x * 0.8, 0.2, -0.03), V(x * 1.15, 0.36, -0.01), 0.008, chrome());
+      add(front, new THREE.SphereGeometry(0.045, 12, 8).scale(1, 0.7, 0.3), chrome(), { pos: [x * 1.15, 0.37, -0.01] });
+    }
+    add(front, new THREE.SphereGeometry(0.075, 16, 12), mat('#fff6c8', { glow: [0.9, 2.4] }), { pos: [0, 0.2, 0.08] });
+    box(front, 0.2, 0.06, 0.34, body, [0, -0.33, 0.21]);
+    const wheels = [wheel(front, [0, -0.7, 0.24], 0.23, 0.065, chrome()), wheel(group, [0, 0.23, -0.55], 0.23, 0.065, chrome())];
+    add(group, new THREE.SphereGeometry(0.045, 10, 8), mat('#ff2d3a', { glow: [1.1, 2.6] }), { pos: [0, 0.55, -0.86] });
+    return {
+      group,
+      pose(h, s) {
+        spin(wheels, s.distance);
+        front.rotation.y = s.steer * 0.3;
+        h.posture(0.9 + Math.sin(s.time * 31) * 0.003 * s.k, -0.24, 0.24 + s.k * 0.08, 0, -s.steer * 0.12);
+        h.foot(0, -0.13, 0.34, 0.24);
+        h.foot(1, 0.13, 0.34, 0.24);
+        h.hold(0, -0.23, 1.13, 0.31 + s.steer * 0.07);
+        h.hold(1, 0.23, 1.13, 0.31 - s.steer * 0.07);
+        const a = s.act;
+        if (a?.id === 'wheelie') Object.assign(s.move, { rx: -0.36 * env(a.k, 0.25, 0.25), py: 0.23, pz: -0.55 });
+        else if (a?.id === 'tour') s.move.ry = ease(a.k) * TAU;
+      },
+    };
+  },
+
+  auto() {
+    const group = new THREE.Group();
+    const body = paint('#ffc531', 0.28, 0.35), white = paint('#fff8f0', 0.4), seat = paint('#d8394f', 0.6, 0), dark = paint('#24222c', 0.5, 0.4);
+    box(group, 0.98, 0.14, 1.72, dark, [0, 0.33, 0]);
+    box(group, 1.02, 0.32, 0.5, body, [0, 0.55, 0.68]);
+    box(group, 1.02, 0.32, 0.42, body, [0, 0.55, -0.72]);
+    for (const x of [-0.49, 0.49]) box(group, 0.07, 0.17, 0.95, body, [x, 0.48, -0.05]);
+    box(group, 0.9, 0.12, 0.46, seat, [0, 0.66, -0.34]);
+    box(group, 0.9, 0.52, 0.1, seat, [0, 0.98, -0.55], { rot: [-0.08, 0, 0] });
+    box(group, 0.94, 0.26, 0.12, white, [0, 0.82, 0.42]);
+    for (const [x, z] of [[-0.47, 0.44], [0.47, 0.44], [-0.47, -0.66], [0.47, -0.66]]) tube(group, V(x, 0.6, z), V(x, 1.98, z), 0.022, chrome());
+    box(group, 1.14, 0.08, 1.42, white, [0, 2.02, -0.11]);
+    box(group, 1.18, 0.035, 1.46, seat, [0, 1.97, -0.11]);
+    for (const x of [-0.32, 0.32]) add(group, new THREE.SphereGeometry(0.085, 14, 10), mat('#fff6c8', { glow: [0.9, 2.4] }), { pos: [x, 0.58, 0.93] });
+    for (const x of [-0.38, 0.38]) add(group, new THREE.SphereGeometry(0.05, 10, 8), mat('#ff2d3a', { glow: [1, 2.5] }), { pos: [x, 0.6, -0.93] });
+    const steering = new THREE.Group();
+    steering.position.set(0, 1.04, 0.28);
+    steering.rotation.x = -0.6;
+    group.add(steering);
+    const ring = add(steering, new THREE.TorusGeometry(0.16, 0.022, 8, 28), dark);
+    add(ring, new THREE.BoxGeometry(0.3, 0.03, 0.02), dark);
+    tube(group, V(0, 0.84, 0.42), V(0, 1.04, 0.28), 0.02, dark);
+    // Fanion au bout d'une antenne.
+    tube(group, V(0.5, 0.7, -0.88), V(0.5, 2.45, -0.88), 0.008, chrome());
+    const flag = add(group, new THREE.ConeGeometry(0.11, 0.34, 3).rotateX(-Math.PI / 2).scale(0.12, 1, 1), paint('#ff4f8b', 0.6, 0), { pos: [0.5, 2.36, -1.05] });
+    const beamMat = new THREE.MeshBasicMaterial({ color: '#fff2b0', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const beams = [-0.32, 0.32].map((x) => {
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2.4, 18, 1, true).translate(0, -1.2, 0).rotateX(-Math.PI / 2), beamMat);
+      beam.position.set(x, 0.58, 0.95);
+      beam.visible = false;
+      group.add(beam);
+      return beam;
+    });
+    const rear = [-0.55, 0.55].map((x) => wheel(group, [x, 0.27, -0.66], 0.27, 0.08, chrome()));
+    const front = [-0.55, 0.55].map((x) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, 0, 0.66);
+      group.add(pivot);
+      return { pivot, wheel: wheel(pivot, [0, 0.27, 0], 0.27, 0.08, chrome()) };
+    });
+    return {
+      group,
+      pose(h, s) {
+        spin(rear, s.distance);
+        spin(front.map((f) => f.wheel), s.distance);
+        front.forEach((f) => { f.pivot.rotation.y = s.steer * 0.42; });
+        ring.rotation.z = -s.steer * 1.1;
+        flag.rotation.y = Math.sin(s.time * (4 + s.k * 8)) * 0.3;
+        h.posture(0.84, -0.33, 0.06, 0, -s.steer * 0.06);
+        h.foot(0, -0.12, 0.45, 0.26);
+        h.foot(1, 0.12, 0.45, 0.26);
+        h.hold(0, -0.14, 1.07 + s.steer * 0.08, 0.22);
+        h.hold(1, 0.14, 1.07 - s.steer * 0.08, 0.22);
+        const a = s.act;
+        const flash = a?.id === 'lights' && Math.sin(a.t * 21) > 0;
+        beams.forEach((beam) => (beam.visible = flash));
+        if (a?.id === 'horn') h.hand(1, 0.02, 1.02 + Math.abs(Math.sin(a.t * 15)) * 0.03, 0.27);
+        else if (a?.id === 'toupie') {
+          s.move.ry = ease(a.k) * TAU * 2;
+          s.move.rz = Math.sin(a.k * Math.PI) * 0.1;
+          h.hand(1, 0.4, 1.7, 0.1);
+        }
+      },
+    };
+  },
+
+  cheval() {
+    const group = new THREE.Group();
+    const horse = new Horse({ coat: '#8a5230', mane: '#23150c', sock: '#f2ece2', tack: true });
+    group.add(horse.group);
+    const hands = [new THREE.Vector3(), new THREE.Vector3()];
+    return {
+      group,
+      pose(h, s) {
+        const a = s.act;
+        const rear = a?.id === 'rear' ? env(a.k, 0.25, 0.3) : 0;
+        const spinning = a?.id === 'tour';
+        horse.gait(spinning ? a.t * 9 : s.phase * 0.62, s.air ? 1 : spinning ? 0.3 : s.k, s.time, { rear, neigh: rear, angle: 0.55 * rear });
+        const bounce = horse.body.position.y;
+        h.posture(1.66 + bounce * 1.15, -0.06, 0.06 + s.k * 0.32 + (s.air ? 0.25 : 0) + rear * 0.6, 0, -s.steer * 0.08);
+        h.foot(0, -0.39, 1.09 + bounce, 0.15, 0.8);
+        h.foot(1, 0.39, 1.09 + bounce, 0.15, 0.8);
+        hands[0].set(-0.1, 1.82 + bounce + rear * 0.06, 0.36 + s.k * 0.1 + rear * 0.12);
+        hands[1].set(0.1, hands[0].y, hands[0].z);
+        h.hold(0, hands[0].x, hands[0].y, hands[0].z);
+        h.hold(1, hands[1].x, hands[1].y, hands[1].z);
+        if (rear) Object.assign(s.move, { rx: -0.55 * rear, pz: -0.6 });
+        else if (a?.id === 'pet') {
+          // Une main flatte l'encolure, l'autre garde les rênes.
+          const e = env(a.k), rub = Math.sin(a.t * 6);
+          h.posture(1.66 + bounce * 1.15, -0.06, 0.06 + 0.42 * e, -0.15 * e);
+          h.foot(0, -0.39, 1.09 + bounce, 0.15, 0.8);
+          h.foot(1, 0.39, 1.09 + bounce, 0.15, 0.8);
+          h.hold(0, hands[0].x, hands[0].y, hands[0].z);
+          h.hand(1, 0.16, lerp(1.82, 1.8 + rub * 0.04, e), lerp(0.36, 0.66 + rub * 0.12, e));
+          hands[1].copy(hands[0]);
+          horse.neck.rotation.x -= 0.12 * e;
+        } else if (spinning) s.move.ry = ease(a.k) * TAU;
+        horse.reins(hands.map((v) => v.clone().setY(v.y - bounce)));
+      },
+    };
+  },
+};
+
+const pivot = new THREE.Vector3();
+const EULER = new THREE.Euler();
+
+export class Traveller {
+  constructor(parent, look) {
+    this.group = new THREE.Group();
+    this.group.scale.setScalar(SCALE);
+    parent.add(this.group);
+    this.tilt = new THREE.Group(); // salto, roue arrière, cabrage : tout bascule ensemble
+    this.group.add(this.tilt);
+    this.rider = explorer(look);
+    this.cache = new Map();
+    this.distance = 0;
+    this.beat = 0;
+    this.act = null;
+    this.fall = null;
+    this.set('walk');
+  }
+
+  get travel() { return TRAVELS.find((t) => t.id === this.id); }
+  get actions() { return ACTIONS[this.id]; }
+
+  restyle(look) {
+    this.rider.restyle(look);
+    this.rider.dressBag();
+  }
+
+  set(id) {
+    if (!BUILD[id]) id = 'walk';
+    if (id === this.id) return;
+    this.current?.detach?.();
+    if (this.current) this.current.group.visible = false;
+    let v = this.cache.get(id);
+    if (!v) {
+      v = BUILD[id]();
+      this.cache.set(id, v);
+      this.tilt.add(v.group);
+    }
+    this.id = id;
+    this.current = v;
+    this.act = this.fall = null;
+    v.group.visible = true;
+    this.seat();
+    this.tilt.add(this.rider.group);
+    this.rider.stand();
+    v.attach?.(this.rider);
+  }
+
+  // Le promeneur revient à sa place sur l'engin : une chute ne doit jamais laisser de décalage.
+  seat() {
+    this.rider.group.position.set(0, 0, 0);
+    this.rider.group.rotation.set(0, 0, 0);
+  }
+
+  // Lance le geste numéro « slot » ; un seul à la fois.
+  perform(slot) {
+    const def = this.actions[slot];
+    if (!def || this.act || this.fall) return null;
+    this.act = { ...def, t: 0 };
+    moveSound(def.id);
+    return def;
+  }
+
+  // La figure est manquée : le promeneur tombe, reste un instant à terre, puis se relève.
+  tumble(forward = false) {
+    this.act = null;
+    this.fall = { t: 0, time: 2.3, forward };
+    fallSound();
+  }
+
+  // Klaxon ou hennissement au moment du saut.
+  hail() {
+    if (this.id === 'cheval') sound.tone(900, 0.4, { type: 'sawtooth', gain: 0.05, to: 320 });
+    else if (this.id === 'skate') sound.clack();
+  }
+
+  // Couché à terre : le corps bascule et glisse un peu à côté de l'engin.
+  landFlat(k, forward) {
+    const rider = this.rider.group;
+    EULER.set((forward ? 1.45 : -1.45) * k, rider.rotation.y, 0, 'YXZ');
+    rider.quaternion.setFromEuler(EULER);
+    rider.position.set(this.id === 'walk' ? 0 : 0.75 * k, 0.16 * k, (forward ? -0.5 : 0.5) * k);
+  }
+
+  sprawl(fall) {
+    const { t, time, forward } = fall;
+    // Bascule rapide, pause à terre, puis on se relève.
+    const k = smooth(t, 0, 0.32) * (1 - smooth(t, time - 0.75, time));
+    const rider = this.rider, stars = Math.sin(t * 9) * 0.1;
+    rider.posture(HIP - 0.28 * k, 0, -0.25 * k * (forward ? -1 : 1), stars * k, 0);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      rider.foot(i, side * (0.14 + 0.12 * k), 0.1 + (i ? 0.34 : 0.12) * k, (i ? 0.3 : -0.05) * k);
+      rider.hand(i, side * (0.3 + 0.25 * k), 0.9 + (i ? 0.25 : 0.45) * k, 0.1);
+    }
+    this.landFlat(k, forward);
+  }
+
+  // Renvoie le geste qui vient de se terminer, s'il y en a un.
+  update(state) {
+    this.distance += (state.speed * state.dt) / SCALE;
+    // Bruits de sabots, de roulettes.
+    if (this.id === 'cheval' && state.k > 0.05 && !state.air) {
+      this.beat -= state.dt * (2.2 + state.k * 5);
+      if (this.beat <= 0) {
+        this.beat = 1;
+        sound.hiss(0.05, { freq: 420, q: 3, gain: 0.3 });
+      }
+    } else if ((this.id === 'skate' || this.id === 'rollers') && state.k > 0.2 && !state.air) {
+      this.beat -= state.dt * state.k * 3.5;
+      if (this.beat <= 0) {
+        this.beat = 1;
+        sound.hiss(0.09, { freq: 1500, q: 5, gain: 0.08 });
+      }
+    }
+    let done = null, act = null;
+    if (this.act) {
+      this.act.t += state.dt;
+      if (this.act.t >= this.act.time) {
+        done = this.act;
+        this.act = null;
+      } else act = { id: this.act.id, t: this.act.t, k: this.act.t / this.act.time };
+    }
+    const move = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0 };
+    // Chaque image repart de sa place : seules la pose et la chute en cours peuvent l'en écarter.
+    this.seat();
+    this.current.pose(this.rider, { ...state, act, move, distance: this.distance });
+    this.tilt.rotation.set(move.rx, move.ry, move.rz);
+    pivot.set(move.px, move.py, move.pz);
+    this.tilt.position.copy(pivot).sub(pivot.applyEuler(this.tilt.rotation));
+    if (this.fall) {
+      this.fall.t += state.dt;
+      if (this.fall.t >= this.fall.time) this.fall = null;
+      else this.sprawl(this.fall);
+    }
+    // La pose remet la tête en place : le regard s'ajoute ensuite.
+    if (state.head) {
+      this.rider.neck.rotation.y += state.head.yaw;
+      this.rider.neck.rotation.x -= state.head.pitch;
+    }
+    this.rider.blink(state.time, state.air || this.fall ? 1 : 0);
+    return done;
+  }
+}

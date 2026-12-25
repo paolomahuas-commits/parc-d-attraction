@@ -1,0 +1,112 @@
+// Plan du parc : toutes les positions partagées (unités : mètres, sol à y = 0).
+import { THREE } from './core.js';
+
+export const PLAZA_RADIUS = 30;
+export const SPAWN = { x: 0, z: 7 };
+
+export const LAGOON = { x: 95, z: -14, r: 46 };
+export const FERRIS = { x: -80, z: 64 };
+export const CAROUSEL = { x: 27, z: 63 };
+export const ICE_CREAM = { x: -67, z: -10.5 };
+export const WHALE = { x: 121, y: 8.2, z: -10 };
+
+export const ACTIVITIES = {
+  tiles: { x: -15, z: 9, label: 'Dalles musicales' },
+  dominoes: { x: 15, z: 13, label: 'Défis dominos' },
+  arena: { x: -9, z: -26.5, label: 'Arène des dominos' },
+  balloons: { x: -16, z: -13, label: 'Jardin des ballons' },
+  button: { x: 0, z: -20, label: 'Bouton à feux d\u2019artifice' },
+  trampoline: { x: 16, z: -12, label: 'Trampoline' },
+};
+
+export const RIVER_POINTS = [
+  [0, -112], [40, -115], [68, -136], [66, -170], [36, -194],
+  [-4, -186], [-40, -200], [-72, -180], [-80, -146], [-48, -118],
+];
+
+export const RIVER_ZONES = [
+  { from: 0.0, to: 0.07, name: 'Embarcadère' },
+  { from: 0.07, to: 0.31, name: 'Allée des cerisiers' },
+  { from: 0.34, to: 0.56, name: 'Grotte de cristal' },
+  { from: 0.59, to: 0.80, name: 'Lac aux lanternes' },
+  { from: 0.82, to: 0.97, name: 'Jardin des lucioles' },
+];
+
+// Les grandes roues : « R » leur rayon, « cabins » leur nombre de nacelles, « deck » la place autour.
+// Les trois dernières sont alignées côte à côte à l'ouest : 10, 30 et 50 mètres de rayon.
+export const WHEELS = [
+  { id: 'roue', name: 'Grande roue', x: FERRIS.x, z: FERRIS.z, R: 19, cabins: 12, deck: 17, color: '#ff5d97' },
+  { id: 'fleurs', name: 'Roue des fleurs', x: 50, z: -61, R: 11, cabins: 10, deck: 12.5, color: '#7c5cd6' },
+  { id: 'petite', name: 'Petite roue', x: -54, z: -55, R: 7, cabins: 8, deck: 10, color: '#12b5a5' },
+  { id: 'lucioles', name: 'Roue des lucioles', x: -128, z: -66, R: 10, cabins: 10, deck: 13, color: '#2fbf6a' },
+  { id: 'nuages', name: 'Roue des nuages (3 fois plus grande)', x: -138, z: -20, R: 30, cabins: 18, deck: 21, color: '#3f7fd8' },
+  { id: 'titan', name: 'Roue Titan (5 fois plus grande)', x: -135, z: 55, R: 50, cabins: 24, deck: 30, color: '#ffb52e' },
+];
+
+// Jusqu'où l'on peut se promener.
+export const WORLD_RADIUS = 186;
+
+// Les nouveaux quartiers : tour de chute, pieuvre, petit grand huit et skatepark.
+export const TOWER = { x: 76, z: 68, r: 9 };
+export const OCTOPUS = { x: 112, z: 50, r: 13 };
+export const COASTER = { x: 72, z: 122, w: 76, d: 38 };
+export const SKATE = { x: -14, z: 112, w: 52, d: 34 };
+
+// Le terrain de chaque décor à thème, autour de son attraction : un disque, ou un rectangle.
+export const THEMES = {
+  carrousel: { x: CAROUSEL.x, z: CAROUSEL.z, r: 14 },
+  chaises: { x: -30, z: -56, r: 13 },
+  tasses: { x: 30, z: -51, r: 11 },
+  pirate: { x: 31, z: -78, r: 12 },
+  toboggan: { x: -44, z: -31, r: 10.5 },
+  autos: { x: -42, z: -84, w: 34, d: 27 },
+  chute: { x: TOWER.x, z: TOWER.z, r: 12 },
+  pieuvre: { x: OCTOPUS.x, z: OCTOPUS.z, r: 17 },
+  mine: { x: COASTER.x, z: COASTER.z - 1, w: 82, d: 46 },
+};
+
+// La grande boucle cyclable : personne ne s'y arrête.
+export const CYCLEWAY = [
+  [-40, 86], [0, 86], [34, 90], [62, 94], [96, 90], [134, 66], [152, 22], [152, -30], [136, -70], [102, -92], [58, -100],
+  [20, -101], [-20, -101], [-60, -100], [-92, -88], [-106, -52], [-104, -6], [-101, 26], [-99.5, 56], [-94, 90], [-68, 97],
+];
+// Le parc des pistes est loin de la fête : on y passe par le portique planté sur la place.
+export const COURSES = { x: 0, z: 2000 };
+export const COURSES_GATE = { x: 8, z: -13.5 };
+
+export const CYCLE_HALF = 2;
+export const cycleCurve = () => new THREE.CatmullRomCurve3(CYCLEWAY.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
+// Rien ne doit se poser sur la piste : on mesure la distance à la courbe réellement dessinée
+// (et non à la ligne brisée qui joint ses points), rangée par cases de 10 m.
+const CYCLE_CELLS = new Map();
+for (const p of cycleCurve().getSpacedPoints(900)) {
+  const key = `${Math.floor(p.x / 10)},${Math.floor(p.z / 10)}`;
+  (CYCLE_CELLS.get(key) ?? CYCLE_CELLS.set(key, []).get(key)).push(p);
+}
+export function nearCycle(x, z, margin = 0) {
+  const reach = CYCLE_HALF + margin;
+  for (let i = Math.floor((x - reach) / 10); i <= Math.floor((x + reach) / 10); i++) {
+    for (let j = Math.floor((z - reach) / 10); j <= Math.floor((z + reach) / 10); j++) {
+      if (CYCLE_CELLS.get(`${i},${j}`)?.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < reach * reach)) return true;
+    }
+  }
+  return false;
+}
+
+// La fête foraine : une allée qui part de la place vers le nord, entourée d'attractions.
+export const MIDWAY = { x: 0, z0: -32, z1: -97, half: 15 };
+export const ATTRACTIONS = {
+  chaises: { x: -30, z: -56, r: 10 },
+  tasses: { x: 30, z: -51, r: 9 },
+  pirate: { x: 31, z: -78, r: 9 },
+  autos: { x: -42, z: -84, w: 28, d: 22 },
+  toboggan: { x: -44, z: -31, r: 7 },
+};
+// Vrai là où la fête occupe le terrain : ni arbre ni herbe.
+export const occupied = (x, z, margin = 0) =>
+  (Math.abs(x - MIDWAY.x) < MIDWAY.half + margin && z < MIDWAY.z0 + margin && z > MIDWAY.z1 - margin) ||
+  WHEELS.some((w) => Math.hypot(x - w.x, z - w.z) < w.deck + margin) ||
+  [...Object.values(ATTRACTIONS), ...Object.values(THEMES), SKATE].some((a) => (a.r
+    ? Math.hypot(x - a.x, z - a.z) < a.r + margin
+    : Math.abs(x - a.x) < a.w / 2 + margin && Math.abs(z - a.z) < a.d / 2 + margin)) ||
+  nearCycle(x, z, margin);

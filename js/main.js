@@ -1,0 +1,2222 @@
+// Parc Tourbillon : assemblage, boucle d'animation, commandes et interface.
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { THREE, settings, applyStyle, isTouch, reducedMotion } from './core.js';
+import { Voyages, RIDES, durationOf } from './rides/index.js';
+import { rideCanvas } from './rides/art.js';
+import { Hub } from './hub.js';
+import { Courses } from './park/courses.js';
+import { TRAVELS } from './vehicles.js';
+import { Focus } from './focus.js';
+import { Atmosphere } from './sky.js';
+import { World, waterUniforms } from './world.js';
+import { Balade, riverCurve } from './balade.js';
+import { Cruises, RIVERS, riverCanvas } from './boats/index.js';
+import { Passenger } from './boats/passenger.js';
+import { Walk, TOTAL_STARS } from './promenade.js';
+import { Confetti, Particles, Fireworks, Petals } from './effects.js';
+import { Wardrobe } from './wardrobe.js';
+import { sound } from './audio.js';
+import { music } from './music.js';
+import { WHEELS, LAGOON, TOWER, OCTOPUS, COASTER, SKATE } from './layout.js';
+import { Arena } from './arena.js';
+import { SHOWS } from './shows.js';
+import { DomPanel } from './dompanel.js';
+import { Gamepads } from './gamepad.js';
+import { PadScreen } from './padscreen.js';
+import { Stands, GAMES } from './stands/index.js';
+import { Park } from './park/park.js';
+import { DuoScreen, DuoHud, makeParty, sharedPose, marker } from './duo.js';
+import { Show } from './fx/index.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('scene');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let pixelRatio = Math.min(devicePixelRatio || 1, 1.5);
+renderer.setPixelRatio(pixelRatio);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2000);
+
+const atmosphere = new Atmosphere(renderer, scene);
+const confetti = new Confetti(scene, 8000);
+const spray = new Particles(scene, { capacity: 1600, size: 0.55, opacity: 0.8, gravity: 11, drag: 0.5, floor: 0 });
+const fireworks = new Fireworks(scene, () => sound.boom(), () => sound.whistle(), 12000);
+const petals = new Petals(scene, isTouch ? 260 : 520);
+const effects = { confetti, spray };
+
+// Les panneaux sont dessinés avec la police du jeu : on lui laisse le temps d'arriver.
+await Promise.race([document.fonts.load('700 40px Figtree'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+
+const river = riverCurve();
+const world = new World(scene, [], river);
+const hub = new Hub(scene, RIDES);
+world.clearAround(hub.footprints, 7);
+const voyages = new Voyages(renderer, {
+  arrive: () => toast(app.chain ? 'Terminus. Le voyage suivant part dans quelques secondes.' : 'Terminus. Nouveau départ dans quelques secondes.'),
+  restart: () => { if (app.chain) openRide(app.ride + 1); },
+});
+const balade = new Balade(scene, river);
+const cruises = new Cruises(renderer);
+const rider = new Passenger();
+let pendingMode = null;
+const players = []; // un ou deux joueurs : voir plus bas
+// Ce que chaque promeneur signale au jeu ; « who » retrouve le joueur concerné.
+const walkEvents = (who) => ({
+  toast: (text) => tellFrom(who(), text),
+  change: updateCounters,
+  enter: (mode) => enter(who(), { mode }),
+  firework: (center) => celebrate(who(), 'fire', center),
+  trick: (...args) => showTrick(who(), ...args),
+  fall: (text) => tellFrom(who(), text),
+});
+const walk = new Walk(scene, effects, fireworks, walkEvents(() => players[0]));
+const park = new Park(scene, world, walk, effects, GAMES, {
+  height: (guest, name) => tellFrom(players.find((o) => o.guest === guest), name === 'au sol' ? 'Le manège redescend au sol.' : `Hauteur : ${name}.`),
+  bump: (hits, points, guest) => {
+    const p = players.find((o) => o.guest === guest);
+    showTrick(p, 'Tamponnage', hits, points, (p.walk.score += points));
+  },
+  photo: () => {
+    // L'éclair de l'appareil.
+    const flash = document.createElement('div');
+    flash.className = 'flash';
+    document.body.append(flash);
+    setTimeout(() => flash.remove(), 700);
+    sound.click(0.7);
+    show.director.photo();
+    toast('Photo souvenir !');
+  },
+});
+const me = park.guests[0]; // le premier joueur, dans le parc
+const courses = new Courses(scene);
+walk.solids.push(...courses.entrySolids);
+const arena = new Arena(renderer, {
+  change: showArena,
+  done: () => {
+    music.fanfare();
+    toast(arena.show.id === 'finale' ? 'Bravo, quelle finale !' : `${arena.show.name} : tout est tombé !`);
+  },
+});
+
+const stands = new Stands(renderer, { store, recall, toast });
+stands.index = Math.max(0, GAMES.findIndex((g) => g.id === recall('stand')));
+
+// ---------- Rendu avec halo lumineux (soir et feux d'artifice) ----------
+const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, target);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.45, 1.05);
+composer.addPass(bloom);
+const output = new OutputPass();
+// L'image finale est toujours opaque : sinon les bords des feuillages laissent voir le bleu de la page.
+output.material.fragmentShader = output.material.fragmentShader.replace(/}\s*$/, 'gl_FragColor.a = 1.0;\n}');
+composer.addPass(output);
+// La profondeur de l'image sert au flou des portraits.
+composer.renderTarget1.depthTexture = new THREE.DepthTexture();
+composer.renderTarget2.depthTexture = new THREE.DepthTexture();
+const show = new Show({ renderer, scene, world, park, walk, spray, confetti, fireworks, balade, store, recall, reducedMotion });
+composer.insertPass(show.retouch.depthReader, 1);
+composer.addPass(show.retouch);
+let bloomAllowed = true;
+let layoutKey = '';
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(w, h, false);
+  composer.setPixelRatio(pixelRatio);
+  composer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  layoutKey = ''; // le découpage sera refait à la prochaine image
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- État ----------
+const VIEWS = ['bord', 'suivi', 'cinema', 'panorama'];
+const app = { mode: 'menu', river: 0, ride: 0, coasterView: 'bord', baladeView: 'barque', evening: false, dusk: 0, paint: false, rideSpeed: 1, chain: false, loading: false, rideFrom: null };
+let time = 0;
+const look = { yaw: 0, pitch: 0, idle: 0, zoom: 0 };
+const camState = { pos: new THREE.Vector3(60, 45, 90), target: new THREE.Vector3(0, 8, 0), up: new THREE.Vector3(0, 1, 0), fov: 55, snap: true };
+const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fov: 60, stiff: 5, cut: false };
+
+function store(key, value) {
+  try { localStorage.setItem(`parc.${key}`, value); } catch { /* navigation privée */ }
+}
+function recall(key) {
+  try { return localStorage.getItem(`parc.${key}`); } catch { return null; }
+}
+
+function press(groupId, value) {
+  for (const b of document.querySelectorAll(`#${groupId} button`)) b.setAttribute('aria-pressed', String(b.dataset.value === value));
+}
+
+function setStyle(style) {
+  // L'aquarelle se peint par-dessus le dessin animé.
+  app.paint = style === 'paint';
+  settings.style = app.paint ? 'toon' : style;
+  applyStyle(scene);
+  walk2 && applyStyle(walk2.hero.group);
+  applyStyle(arena.scene);
+  applyStyle(stands.scene);
+  voyages.cache.forEach((w) => applyStyle(w.scene));
+  cruises.cache.forEach((w) => applyStyle(w.scene));
+  atmosphere.key = '';
+  press('style-menu', style);
+  press('style-hud', style);
+  store('style2', style);
+}
+
+function setMode(mode) {
+  const from = app.mode;
+  app.mode = mode;
+  if (from !== mode) {
+    show.curtain.show(mode);
+    show.director.stop();
+    if (mode !== 'walk') setModel(false);
+  }
+  document.body.dataset.mode = mode;
+  look.yaw = look.pitch = look.zoom = 0;
+  camState.snap = true;
+  focus.reset();
+  settingsEl.hidden = true;
+  hintTimer = 9;
+  if (from === 'coaster' && mode !== 'coaster') {
+    voyages.leave();
+    app.loading = false;
+    $('loading').hidden = true;
+    $('fade').style.opacity = '0';
+  }
+  if (from === 'balade' && mode !== 'balade') {
+    app.loading = false;
+    $('loading').hidden = true;
+  }
+  if (mode === 'domino') arena.enter();
+  else panel?.toggle(false);
+  if (mode !== 'walk') {
+    wardrobe?.toggle(false);
+    for (const g of park.guests) g.leave();
+  }
+  meet = null;
+  turn = 0;
+  rounds.clear();
+  if (mode === 'stands') {
+    stands.select(stands.index);
+    if (!padActive) toast(isTouch ? 'Glissez le doigt pour viser, relâchez pour lancer.' : 'Visez avec la souris et cliquez, ou avec ZQSD et Espace.');
+  }
+  atmosphere.key = ''; // chaque lieu a son propre réglage d'exposition
+  document.body.classList.toggle('falling', mode === 'domino' && arena.state === 'falling');
+  $('toast').classList.remove('show');
+  $('zone').classList.remove('show');
+  app.zone = '';
+  updateCounters();
+  if (mode === 'menu' && from !== 'menu') menuPick = document.querySelector(`.ticket[data-go="${from === 'walk' && walk.course ? 'pistes' : from}"]`) ?? menuPick;
+  for (const b of document.querySelectorAll('#hud .top > [data-go]')) b.textContent = (mode === 'coaster' || mode === 'stands') && app.rideFrom === 'walk' ? 'Retour à la promenade' : 'Retour à l’entrée';
+  if (mode === 'coaster') openRide(app.ride);
+  if (mode === 'balade') openRiver(app.river);
+  if (mode === 'domino') {
+    showArena();
+  }
+  if (mode === 'walk') {
+    if (!walk.course) toast('La fête est devant vous, le parc des pistes un peu à droite, les huit voyages derrière.');
+  }
+}
+
+// Fête foraine : jouer à un stand, monter dans un manège ou prendre une friandise.
+function useSpot(p = players[0]) {
+  const g = p.guest, s = g.spot;
+  if (!s) return false;
+  if (s.kind === 'stand') enter(p, { mode: 'stands', spot: s });
+  else if (s.kind === 'ride') {
+    g.board(s.ride, time);
+    if (g.waiting) toast('Le manège attend l’autre joueur. Appuyez sur A pour partir tout de suite.');
+    else if (g.heightName) {
+      const how = p.n === 2 || padActive ? 'Croix vers le haut' : isTouch ? 'Bouton « Hauteur »' : 'Touche L';
+      tellFrom(p, `${how} : faites monter le manège beaucoup plus haut.`);
+    } else if (s.ride.drives) tellFrom(p, 'Foncez dans les autres autos !');
+  } else if (s.kind === 'bench') g.sit(s.bench);
+  else g.take(s.snack);
+  return true;
+}
+const playOrLeave = () => (me.riding ? me.leave() : useSpot());
+$('play').addEventListener('click', (e) => { sound.unlock(); useSpot(); e.currentTarget.blur(); });
+
+const VERBS = { stand: 'Jouer', ride: 'Monter', snack: 'Goûter', bench: 'S’asseoir' };
+let deckShown = '';
+function showDeck() {
+  const ride = me.riding, spot = me.spot, landing = !ride && walk.landing;
+  const labels = ride
+    ? [me.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', `Vitesse : ${me.speedName}`, ride.rest ? 'Se lever' : 'Descendre', me.actName]
+    : [...walk.hero.actions.map((a) => a.name), landing ? 'Réception !' : spot ? VERBS[spot.kind] : 'Sauter'];
+  const run = ride ? 'Plus vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
+  // La croix vers le haut : le ciel à pied, la hauteur sur un manège.
+  const above = me.heightName ? `Hauteur\u00a0: ${me.heightName.replaceAll(' ', '\u00a0')}` : walk.lookingUp ? 'Baisser' : 'Ciel';
+  const key = `${labels.join('|')}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}`;
+  if (key === deckShown) return;
+  deckShown = key;
+  $('look-up').querySelector('span').textContent = above;
+  ['act-0', 'act-1', 'act-2', 'do'].forEach((id, i) => ($(id).querySelector('span').textContent = labels[i]));
+  $('run').querySelector('span').textContent = run;
+  $('run').hidden = Boolean(ride) && !ride.boost;
+  $('act-1').hidden = Boolean(ride?.noSpeed);
+  $('do').classList.toggle('land', Boolean(landing));
+  $('do').classList.remove('wait');
+  document.body.classList.toggle('sizing', Boolean(ride?.size));
+  $('travel-name').textContent = me.sizeName ?? TRAVELS.find((t) => t.id === walk.hero.id).name;
+  $('travel-prev').setAttribute('aria-label', ride ? 'Réglage précédent' : 'Moyen de transport précédent');
+  $('travel-next').setAttribute('aria-label', ride ? 'Réglage suivant' : 'Moyen de transport suivant');
+  $('play').hidden = Boolean(ride) || !spot;
+  $('play').querySelector('span').textContent = spot?.label ?? '';
+  document.body.classList.toggle('riding', Boolean(ride));
+  document.body.classList.toggle('driving', Boolean(ride?.drives));
+}
+
+// Retour : on revient là d'où l'on est parti.
+function goBack() {
+  if (app.mode === 'stands' && app.rideFrom === 'walk') {
+    const s = app.standSpot;
+    putAt(walk, s.x, s.z, s.x > 0 ? Math.PI / 2 : -Math.PI / 2);
+    return backToWalk();
+  }
+  if (app.mode === 'coaster' && app.rideFrom === 'walk') {
+    const spot = hub.landing(app.ride);
+    putAt(walk, spot.x, spot.z, Math.atan2(-spot.x, -spot.z));
+    return backToWalk();
+  }
+  setMode('menu');
+}
+function putAt(who, x, z, facing) {
+  who.pos.set(x, 0, z);
+  who.vel.set(0, 0, 0);
+  who.speed = who.vy = 0;
+  who.facing = facing;
+  who.camYaw = facing + Math.PI;
+}
+// Le second joueur apparaît à côté du premier, sans le chevaucher.
+function beside(who, other) {
+  const x = other.pos.x + Math.cos(other.facing) * 1.4, z = other.pos.z - Math.sin(other.facing) * 1.4;
+  putAt(who, x, z, other.facing);
+  who.camYaw = other.camYaw;
+  who.course = other.course;
+  who.obstacles.resolve(who.pos, who.hero.travel.radius, 0);
+}
+function backToWalk() {
+  app.rideFrom = null;
+  if (players[1]) beside(players[1].walk, walk);
+  setMode('walk');
+}
+
+// ---------- Les huit voyages ----------
+const clockText = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+const durations = RIDES.map(durationOf);
+const rideButtons = RIDES.map((def, i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.value = String(i);
+  const art = rideCanvas(def.id, 200, 112);
+  art.setAttribute('aria-hidden', 'true');
+  const name = document.createElement('strong');
+  name.textContent = def.name;
+  const small = document.createElement('small');
+  b.append(art, name, small);
+  b.addEventListener('click', () => { sound.unlock(); openRide(i); b.blur(); });
+  $('ride-pick').append(b);
+  return b;
+});
+
+const rideDuration = (i) => durations[i] / app.rideSpeed;
+function showRide() {
+  press('ride-pick', String(app.ride));
+  rideButtons.forEach((b, i) => {
+    const s = Math.round(rideDuration(i));
+    b.querySelector('small').textContent = `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`;
+  });
+  const bar = $('ride-pick'), current = rideButtons[app.ride];
+  bar.scrollLeft = current.offsetLeft - bar.offsetLeft - (bar.clientWidth - current.clientWidth) / 2;
+  $('ride-about').textContent = RIDES[app.ride].about;
+}
+
+// ---------- Les balades en bateau ----------
+const riverButtons = RIVERS.map((def, i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.value = String(i);
+  const art = riverCanvas(def.id, 200, 112);
+  art.setAttribute('aria-hidden', 'true');
+  const name = document.createElement('strong');
+  name.textContent = def.name;
+  b.append(art, name);
+  b.addEventListener('click', () => { sound.unlock(); openRiver(i); b.blur(); });
+  $('river-pick').append(b);
+  return b;
+});
+
+const sail = () => (app.river ? cruises.world : balade);
+const nightly = () => (app.river ? (app.evening ? ((RIVERS[app.river].look.glow ?? 0) >= 0.8 ? 0.4 : 0.85) : 0) : 1);
+
+function showRiver() {
+  press('river-pick', String(app.river));
+  const bar = $('river-pick'), current = riverButtons[app.river];
+  bar.scrollLeft = current.offsetLeft - bar.offsetLeft - (bar.clientWidth - current.clientWidth) / 2;
+  $('river-about').textContent = RIVERS[app.river].about;
+}
+
+function openRiver(index) {
+  if (app.loading) return;
+  const n = RIVERS.length;
+  app.river = ((index % n) + n) % n;
+  store('river', app.river);
+  showRiver();
+  const go = () => {
+    app.loading = false;
+    $('loading').hidden = true;
+    if (app.mode !== 'balade') return;
+    if (app.river) cruises.select(app.river).speed = balade.speed;
+    else balade.start();
+    boardBoat();
+    app.dusk = nightly();
+    camState.snap = true;
+    look.yaw = look.pitch = 0;
+    app.zone = '';
+    hintTimer = 9;
+    atmosphere.key = '';
+  };
+  if (!app.river || cruises.cache.has(app.river) || manual) go();
+  else {
+    app.loading = true;
+    $('loading-title').textContent = RIVERS[app.river].name;
+    $('loading-text').textContent = 'Préparation de la balade…';
+    $('loading').hidden = false;
+    requestAnimationFrame(() => setTimeout(go, 40));
+  }
+}
+
+// Un monde se construit au premier départ : on affiche alors un court écran d'attente.
+let hintTimer = 0;
+function openRide(index) {
+  if (app.loading) return;
+  const n = RIDES.length;
+  app.ride = ((index % n) + n) % n;
+  showRide();
+  const go = () => {
+    app.loading = false;
+    $('loading').hidden = true;
+    if (app.mode !== 'coaster') return;
+    const w = voyages.select(app.ride);
+    voyages.setSpeed(app.rideSpeed);
+    w.onRoar = () => sound.roar();
+    w.onSplash = () => sound.splash();
+    w.onEruption = () => sound.boom();
+    w.onFirework = () => sound.boom();
+    w.onWhistle = () => sound.trainWhistle();
+    if (lightness >= 2 && !w.sun.userData.light) {
+      w.sun.userData.light = true;
+      w.sun.shadow.mapSize.set(1024, 1024);
+    }
+    camState.snap = true;
+    look.yaw = look.pitch = 0;
+    app.zone = '';
+    hintTimer = 9;
+  };
+  if (voyages.cache.has(app.ride) || manual) go();
+  else {
+    app.loading = true;
+    $('loading-title').textContent = RIDES[app.ride].name;
+    $('loading-text').textContent = 'Préparation du voyage…';
+    $('loading').hidden = false;
+    requestAnimationFrame(() => setTimeout(go, 40));
+  }
+}
+
+function setRide(i) {
+  if (app.mode === 'coaster') openRide(i);
+  else {
+    app.ride = ((i % RIDES.length) + RIDES.length) % RIDES.length;
+    showRide();
+  }
+}
+
+function setCoasterView(view) {
+  app.coasterView = VIEWS.includes(view) ? view : 'bord';
+  press('view-pick', app.coasterView);
+  camState.snap = true;
+  look.yaw = look.pitch = 0;
+  if (voyages.world) voyages.world.orbit = 0;
+}
+
+function setRideSpeed(speed) {
+  app.rideSpeed = Number(speed) || 1;
+  voyages.setSpeed(app.rideSpeed);
+  press('ride-speed', String(app.rideSpeed));
+  showRide();
+  store('rideSpeed', app.rideSpeed);
+}
+
+function setBoatSpeed(speed) {
+  balade.speed = Number(speed) || 1;
+  cruises.setSpeed(balade.speed);
+  press('boat-speed', String(balade.speed));
+  store('boatSpeed', balade.speed);
+}
+
+function setTravel(id) {
+  walk.setTravel(id);
+  $('travel-name').textContent = TRAVELS.find((t) => t.id === walk.hero.id).name;
+  store('travel', walk.hero.id);
+}
+function cycleTravel(side, p = players[0]) {
+  const id = TRAVELS[(TRAVELS.findIndex((t) => t.id === p.walk.hero.id) + side + TRAVELS.length) % TRAVELS.length].id;
+  if (p.n === 1) return setTravel(id);
+  p.walk.setTravel(id);
+  store('travel2', p.walk.hero.id);
+}
+
+function setChain(on) {
+  app.chain = on;
+  $('chain').setAttribute('aria-pressed', String(on));
+}
+
+function setClean(on) {
+  document.body.classList.toggle('clean', on);
+  for (const id of ['ride-hide', 'domino-hide']) $(id).textContent = on ? 'Afficher le panneau' : 'Masquer le panneau';
+}
+
+let toastTimer = 0;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').classList.add('show');
+  toastTimer = 3.4;
+}
+
+function updateCounters() {
+  $('stars').textContent = `${walk?.stars ?? 0} / ${TOTAL_STARS}`;
+  $('popped').textContent = String(walk?.popped ?? 0);
+}
+
+// ---------- Arène des dominos ----------
+arena.word = recall('word') || arena.word;
+$('word').value = arena.word;
+const panel = new DomPanel(arena, {
+  store,
+  recall,
+  unlock: () => sound.unlock(),
+  toppleNow,
+  changed: (id) => {
+    if (id === 'view') look.yaw = look.pitch = look.zoom = 0;
+  },
+});
+
+const number = (n) => n.toLocaleString('fr-FR');
+function showArena() {
+  // Avant la fin de sa construction, le pupitre n'existe pas encore.
+  panel?.refresh(app.mode === 'domino');
+}
+
+function setDominoView(view) {
+  panel.set('view', view);
+}
+function setDominoSpeed(speed) {
+  panel.set('speed', String(speed));
+}
+function setWord() {
+  arena.setWord($('word').value);
+  $('word').value = arena.word;
+  store('word', arena.word);
+}
+function toppleNow() {
+  if (arena.show.word && $('word').value.trim().toUpperCase() !== arena.word.toUpperCase()) setWord();
+  arena.act();
+}
+
+// ---------- Grand écran : le jeu s'agrandit, tous les boutons restent ----------
+const fullElement = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
+function toggleBig() {
+  if (fullElement()) {
+    Promise.resolve((document.exitFullscreen ?? document.webkitExitFullscreen).call(document)).catch(() => {});
+    return;
+  }
+  const root = document.documentElement;
+  // Un bouton de manette ne compte pas comme un clic : le navigateur peut alors refuser.
+  const refused = () => toast(navigator.userActivation?.isActive === false
+    ? 'Pour agrandir, cliquez sur « Grand écran » ou appuyez sur la touche F.'
+    : 'Le grand écran est refusé ici. Essayez la touche F11.');
+  const request = root.requestFullscreen ?? root.webkitRequestFullscreen;
+  if (!request) refused();
+  else Promise.resolve(request.call(root)).catch(refused);
+}
+function showBig() {
+  const on = Boolean(fullElement());
+  for (const b of document.querySelectorAll('[data-big]')) {
+    b.textContent = on ? 'Quitter le grand écran' : 'Grand écran';
+    b.setAttribute('aria-pressed', String(on));
+  }
+  resize();
+}
+for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, showBig);
+window.addEventListener('pointerdown', () => sound.unlock());
+document.addEventListener('visibilitychange', () => {
+  if (!sound.ctx) return;
+  if (document.hidden) sound.ctx.suspend().catch(() => {});
+  else sound.ctx.resume().catch(() => {});
+});
+
+function setMusic(on) {
+  music.setOn(on);
+  for (const b of document.querySelectorAll('[data-music]')) {
+    b.textContent = on ? 'Musique activée' : 'Musique coupée';
+    b.setAttribute('aria-pressed', String(on));
+  }
+  store('music', on ? 'on' : 'off');
+}
+
+// ---------- Manette ----------
+const gamepad = new Gamepads();
+let padActive = false;
+let rumbleTimer = 0;
+let menuPick = document.querySelector('.ticket[data-go="coaster"]');
+const padScreen = new PadScreen(gamepad);
+
+// La croix choisit parmi les boutons visibles ; à l'entrée, le choix reste toujours affiché.
+const wardrobe = new Wardrobe(walk, { store, recall, unlock: () => sound.unlock() });
+
+const openWardrobe = (p = players[0]) => {
+  dresser = p;
+  wardrobe.toggle(true, { walk: p.walk, key: p.n === 1 ? 'look' : 'look2' });
+};
+
+const settingsEl = $('settings');
+const settingsOpen = () => !settingsEl.hidden;
+const focus = new Focus(
+  () => (settingsOpen() ? '#settings button' : app.mode === 'menu' ? '#menu button' : wardrobe.open ? '#wardrobe button' : '#domino-settings button'),
+  (items) => (app.mode === 'menu' && !settingsOpen() ? (items.includes(menuPick) ? menuPick : items.at(-6)) : items[0]),
+);
+
+const SYMBOLS = { Croix: '✕', Rond: '○', 'Carré': '□', Triangle: '△' };
+const ARROWS = { up: '▲\uFE0E', down: '▼\uFE0E', left: '◀\uFE0E', right: '▶\uFE0E' };
+const KEYBOARD = { a: 'Espace', b: 'T', x: 'R', y: 'E', lb: '', rb: 'V', rt: 'Maj', up: 'L', down: 'X', left: 'C', right: 'P', menu: 'M', enter: 'Entrée' };
+function keyName(key) {
+  if (!padActive) return KEYBOARD[key] ?? '';
+  if (ARROWS[key]) return ARROWS[key];
+  const name = gamepad.labels[key === 'enter' ? 'a' : key];
+  return SYMBOLS[name] ?? name ?? '';
+}
+// Pour chaque lieu : à la manette, puis au clavier.
+const HINTS = {
+  coaster: [
+    [[['left', 'right'], 'Voyage'], [['up', 'down'], 'Vitesse'], [['lb', 'rb'], 'Caméra'], [['x'], 'Enchaîner'], [['y'], 'Masquer'], [['b'], 'Retour'], [['menu'], 'Réglages']],
+    [[['← →'], 'Voyage'], [['C'], 'Caméra'], [['F'], 'Grand écran'], [['M'], 'Réglages'], [['Échap'], 'Retour']],
+  ],
+  balade: [
+    [[['left', 'right'], 'Balade'], [['up', 'down'], 'Vitesse'], [['a'], 'Vue'], [['b'], 'Retour'], [['menu'], 'Réglages']],
+    [[['← →'], 'Balade'], [['C'], 'Vue'], [['F'], 'Grand écran'], [['M'], 'Réglages'], [['Échap'], 'Retour']],
+  ],
+  domino: [
+    [[['left', 'right'], 'Spectacle'], [['up', 'down'], 'Famille'], [['a'], 'Faire tomber'], [['x'], 'Vitesse'], [['lb', 'rb'], 'Caméra'], [['view'], 'Réglages du spectacle'], [['b'], 'Retour'], [['menu'], 'Réglages']],
+    [[['← →'], 'Spectacle'], [['Espace'], 'Faire tomber'], [['C'], 'Caméra'], [['R'], 'Réglages du spectacle'], [['M'], 'Réglages']],
+  ],
+  stands: [
+    [[['Sticks'], 'Viser'], [['a'], 'Lancer'], [['lb', 'rb'], 'Stand'], [['x'], 'Niveau'], [['y'], 'Rejouer'], [['b'], 'Retour'], [['menu'], 'Réglages']],
+    [[['ZQSD'], 'Viser'], [['Espace'], 'Lancer'], [['N'], 'Niveau'], [['M'], 'Réglages'], [['Échap'], 'Retour']],
+  ],
+};
+function writeHelp() {
+  for (const b of document.querySelectorAll('[data-key]')) b.textContent = keyName(b.dataset.key);
+  for (const bar of document.querySelectorAll('[data-hints]')) {
+    bar.replaceChildren(...HINTS[bar.dataset.hints][padActive ? 0 : 1].map(([names, text]) => {
+      const chip = document.createElement('span');
+      for (const name of names) {
+        const cap = document.createElement('b');
+        const known = padActive && (ARROWS[name] || gamepad.labels[name]);
+        cap.className = `key${known && 'abxy'.includes(name) ? ` k-${name}` : ''}`;
+        cap.textContent = known ? keyName(name) : name;
+        chip.append(cap);
+      }
+      chip.append(text);
+      return chip;
+    }));
+  }
+  if (padActive) $('pad-menu').textContent = `Manette : croix pour choisir, ${gamepad.labels.a} pour valider, ${gamepad.labels.menu} pour les réglages. Pour jouer à deux : ${gamepad.labels.a} sur une seconde manette.`;
+}
+
+function setPadActive(on) {
+  padActive = on;
+  document.body.classList.toggle('pad', on);
+  writeHelp();
+  if (!on) focus.hide();
+}
+
+// ---------- Réglages ----------
+function openSettings() {
+  if (app.loading || settingsOpen()) return;
+  wardrobe.toggle(false);
+  panel.toggle(false);
+  focus.reset();
+  $('line-evening').hidden = app.mode === 'domino';
+  const outdoors = app.mode === 'menu' || app.mode === 'walk' || (app.mode === 'balade' && !app.river);
+  $('line-cycle').hidden = $('line-weather').hidden = !outdoors;
+  $('line-model').hidden = app.mode !== 'walk';
+  $('settings-home').hidden = app.mode === 'menu';
+  $('settings-home').textContent = app.rideFrom === 'walk' && (app.mode === 'coaster' || app.mode === 'stands') ? 'Retour à la promenade' : 'Retour à l’entrée';
+  settingsEl.hidden = false;
+  if (padActive) focus.show();
+}
+function closeSettings() {
+  settingsEl.hidden = true;
+  focus.reset();
+}
+$('open-settings').addEventListener('click', (e) => { sound.unlock(); openSettings(); e.currentTarget.blur(); });
+$('settings-close').addEventListener('click', closeSettings);
+$('settings-home').addEventListener('click', () => { closeSettings(); goBack(); });
+settingsEl.addEventListener('pointerdown', (e) => { if (e.target === settingsEl) closeSettings(); });
+$('falls').addEventListener('click', (e) => {
+  walk.falls = !walk.falls;
+  if (walk2) walk2.falls = walk.falls;
+  e.currentTarget.textContent = walk.falls ? 'Activées' : 'Désactivées';
+  e.currentTarget.setAttribute('aria-pressed', String(walk.falls));
+  store('falls', walk.falls ? 'on' : 'off');
+});
+
+// Passe au choix suivant d'une rangée de boutons (vitesse, famille de spectacles…).
+function stepChoice(groupId, side, wrap = false) {
+  const items = [...document.querySelectorAll(`#${groupId} button`)];
+  const at = items.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+  const next = wrap ? (at + side + items.length) % items.length : Math.max(0, Math.min(items.length - 1, at + side));
+  if (next !== at) items[next]?.click();
+}
+
+// Les vibrations suivent les sons ; en montagnes russes, seulement à bord.
+// « feeler » : quand un son vient d'un joueur précis, seule sa manette vibre.
+let feeler = null;
+sound.feel = (strong, weak, ms) => {
+  if (!padActive || (app.mode === 'coaster' && app.coasterView !== 'bord')) return;
+  for (const p of players) if (!feeler || feeler === p) p.pad.rumble(strong, weak, ms);
+};
+
+const BOAT_VIEWS = ['barque', 'cinema', 'ciel'];
+const nextView = () => BOAT_VIEWS[(BOAT_VIEWS.indexOf(app.baladeView) + 1) % BOAT_VIEWS.length];
+function setBoatView(view) {
+  app.baladeView = view;
+  press('boat-pick', view);
+  camState.snap = true;
+  look.yaw = look.pitch = 0;
+}
+
+// Plus on insiste, plus il y en a : chaque appui rapproché monte d'un cran, et garder le bouton enfoncé aussi.
+const PARTY_MAX = 10;
+const party = makeParty();
+const spot = new THREE.Vector3();
+const around = (r) => (Math.random() - 0.5) * 2 * r;
+
+function confettiShower(w, level) {
+  const p = w.pos, ahead = w.camYaw + Math.PI;
+  confetti.burst(spot.set(p.x, p.y + 2.6, p.z), 90 + 45 * level, 8 + level * 0.8, 1.05 + level * 0.025);
+  // À partir du deuxième appui : des canons en éventail devant le promeneur, puis une pluie venue du ciel.
+  const cannons = Math.floor(level / 2);
+  for (let i = 0; i < cannons; i++) {
+    const a = ahead + (i - (cannons - 1) / 2) * 0.75, r = 5 + level * 0.3;
+    confetti.burst(spot.set(p.x + Math.sin(a) * r, 0.3, p.z + Math.cos(a) * r), 80 + 9 * level, 6 + level * 0.3, 1.2, null, 11 + level);
+  }
+  for (let i = 0; i < level - 5; i++) confetti.burst(spot.set(p.x + around(9), 8 + around(2), p.z + around(9)), 90, 8, 1.25);
+  sound.pop();
+  if (level > 1) sound.marimba(level + 2, 0.12);
+}
+
+const signature = (who) => (players.length > 1 ? `Joueur ${who.n} : ` : '');
+
+function celebrate(who, kind, ground = null) {
+  const p = who.party[kind], w = who.walk;
+  p.level = p.left > 0 ? Math.min(PARTY_MAX, p.level + 1) : 1;
+  p.left = ground ? 4 : 1.7;
+  p.repeat = 0.4;
+  if (kind === 'confetti') {
+    confettiShower(w, p.level);
+    if (app.mode === 'walk') show.shoulders.shower(w.hero, 12);
+  }
+  else if (ground && !fireworks.active) fireworks.show(ground); // le grand spectacle du bouton doré
+  else {
+    // Devant le regard, là où l'on est en train de viser.
+    const a = w.camYaw + Math.PI;
+    fireworks.volley(ground ? spot.set(ground.x, 0, ground.z - 14) : spot.set(w.pos.x + Math.sin(a) * 22, 0, w.pos.z + Math.cos(a) * 22), 1 + Math.round(p.level * 1.5));
+  }
+  if (p.level > 1) {
+    $('combo-text').textContent = `${signature(who)}${p.label} × ${p.level}${p.level === PARTY_MAX ? ' : maximum !' : ''}`;
+    $('combo').dataset.kind = kind;
+    $('combo').dataset.n = who.n;
+    $('combo').hidden = false;
+  }
+}
+
+// Le nom de la figure et ses points, plus gros à mesure qu'on enchaîne.
+function showTrick(who, name, combo, won, total) {
+  who.party.trick.left = 1.7;
+  $('combo-text').textContent = `${signature(who)}${name}${combo > 1 ? ` × ${combo}` : ''} : ${won} points`;
+  $('combo').dataset.kind = 'trick';
+  $('combo').dataset.n = who.n;
+  $('combo').hidden = false;
+  if (who.n === 1) $('points').textContent = number(total);
+  sound.marimba(combo + 3, 0.14);
+  if (combo > 2) confetti.burst(who.walk.pos.clone().setY(who.walk.pos.y + 2.8), combo * 14, 6, 1);
+}
+
+function partyStep(dt) {
+  const walking = app.mode === 'walk' && !padScreen.open;
+  const quiet = wardrobe.open || settingsOpen();
+  for (const who of players) {
+    const keyboard = who.n === 1, pad = (keyboard ? padActive : true) && !quiet;
+    const held = {
+      confetti: (keyboard && keys.has('KeyC')) || (pad && who.pad.held.has('left')),
+      fire: (keyboard && keys.has('KeyX')) || (pad && who.pad.held.has('down')),
+    };
+    for (const [kind, p] of Object.entries(who.party)) {
+      p.left = Math.max(0, p.left - dt);
+      if (walking && (held[kind] || p.pointer)) {
+        p.repeat -= dt;
+        if (p.repeat <= 0) {
+          celebrate(who, kind);
+          p.repeat = 0.28;
+        }
+      }
+    }
+  }
+  const combo = $('combo');
+  if (combo.hidden) return;
+  const p = players[(combo.dataset.n ?? 1) - 1]?.party[combo.dataset.kind];
+  if (!walking || !p || p.left <= 0) combo.hidden = true;
+  else $('combo-gauge').style.width = `${Math.min(100, (p.left / 1.7) * 100).toFixed(0)}%`;
+}
+
+function padStep(dt) {
+  // Dès qu'une deuxième manette est là, la première reste au premier joueur.
+  if (padActive && !players[1] && gamepad.lock === null && gamepad.list().length > 1) gamepad.lock = gamepad.index;
+  const used = gamepad.poll();
+  if (gamepad.blocked) $('pad-menu').textContent = 'Cette fenêtre n’autorise pas la manette. Essayez sur un ordinateur, dans Chrome ou Edge.';
+  if (!padActive && used) {
+    // Le premier appui sert seulement à réveiller la manette.
+    setPadActive(true);
+    toast('Manette détectée');
+    padScreen.update(dt, false);
+    return;
+  }
+  // La seconde manette : A ou Menu pour entrer dans la partie.
+  const other = players[1];
+  if (padActive && (other || gamepad.lock !== null)) {
+    gamepad2.skip = gamepad.lock ?? gamepad.index;
+    if (other) gamepad.skip = gamepad2.lock ?? gamepad2.index;
+    gamepad2.poll();
+    if (!other && !app.loading && !padScreen.open && ['a', 'menu'].some((n) => gamepad2.pressed.has(n) && !gamepad.held.has(n))) {
+      joinSecond();
+      return;
+    }
+  }
+  if (padActive && gamepad.pressed.size) gamepad.rumble(0.25, 0.45, 90);
+  if (players[1] && gamepad2.pressed.size) gamepad2.rumble(0.25, 0.45, 90);
+  if (padScreen.open) {
+    padScreen.update(dt, padActive);
+    return;
+  }
+  if (app.loading) return;
+  const before = app.mode;
+  for (const p of players) {
+    if (p.n === 1 && !padActive) continue;
+    // Si l'un des deux change de lieu, l'autre attend l'image suivante.
+    if (app.mode !== before) break;
+    feeler = p;
+    playerPad(p, dt);
+    feeler = null;
+  }
+}
+
+function playerPad(p, dt) {
+  const gamepad = p.pad, walk = p.walk, guest = p.guest;
+  const on = (name) => gamepad.pressed.has(name);
+  const mode = app.mode;
+  const cross = gamepad.cross(dt);
+  const stickDir = gamepad.step(dt);
+  const { lx, ly, rx, ry } = gamepad;
+  const clamp = THREE.MathUtils.clamp;
+  if (on('ls')) toggleBig();
+  if (on('menu')) {
+    if (settingsOpen()) closeSettings();
+    else openSettings();
+    return;
+  }
+
+  // Les écrans où l'on choisit : réglages, entrée, personnage et réglages des dominos.
+  const dressing = mode === 'walk' && wardrobe.open;
+  const tuning = mode === 'domino' && panel.open;
+  if (dressing && dresser !== p && !settingsOpen()) return; // l'autre se change : on patiente
+  if (settingsOpen() || dressing || tuning || mode === 'menu') {
+    const dir = cross || (dressing ? '' : stickDir);
+    if (!focus.active) focus.show();
+    else if (dir) focus.move(dir);
+    focus.idle = 0;
+    if (mode === 'menu' && focus.el?.classList.contains('ticket')) menuPick = focus.el;
+    if (on('a')) {
+      focus.click();
+      if (!focus.el?.getClientRects().length) focus.reset();
+    } else if (on('b') || (on('view') && tuning)) {
+      if (settingsOpen()) closeSettings();
+      else if (dressing) wardrobe.toggle(false);
+      else if (tuning) panel.toggle(false);
+      focus.reset();
+    }
+    if (dressing) walk.facing += (rx + lx) * 2.6 * dt; // le stick fait tourner le personnage
+    return;
+  }
+
+  // Quelqu'un attend devant une porte ou un stand.
+  if (mode === 'walk' && meet) {
+    if (meet.by === p) {
+      if (on('a')) return go();
+      if (on('b')) return cancelMeet();
+    } else {
+      meet.held = gamepad.held.has('y') ? meet.held + dt : 0;
+      if (meet.held > 0.8) return go();
+    }
+  }
+
+  const zoom = gamepad.lt - gamepad.rt;
+  const bumper = (on('rb') ? 1 : 0) - (on('lb') ? 1 : 0);
+  const side = (on('right') ? 1 : 0) - (on('left') ? 1 : 0);
+  const rise = (on('up') ? 1 : 0) - (on('down') ? 1 : 0);
+  // En vue commune, les deux sticks dirigent la même caméra.
+  const turner = together() ? players[0].walk : walk;
+  const lookOf = isSplit() ? p.look : look;
+
+  if (mode === 'walk') {
+    if (on('view')) return openSettings();
+    if (show.director.model) {
+      // Sur la maquette, le stick droit fait tourner ; A ou B reviennent au promeneur.
+      if (on('a') || on('b')) setModel(false);
+      show.director.turn -= (rx + lx) * 1.6 * dt;
+      return;
+    }
+    if (guest.riding) {
+      if (on('b')) guest.leave();
+      if (on('a')) guest.act();
+      if (bumper) guest.cycleSize(bumper);
+      if (on('y')) (guest.nextView(), (lead = p));
+      if (on('x')) guest.cycleSpeed(1);
+      if (on('up')) guest.cycleHeight();
+    } else {
+      // A joue, monte ou goûte quand on est dans un rond ; ailleurs il saute ou rattrape la figure.
+      if (on('a') && !walk.land() && !useSpot(p)) p.padJump = true;
+      if (app.mode !== mode) return;
+      if (on('y')) p.queuedAct = 0;
+      if (on('x')) p.queuedAct = 1;
+      if (on('b')) p.queuedAct = 2;
+      if (on('up')) turner.lookUp();
+      if (on('right') && !wardrobe.open) openWardrobe(p);
+      // À pied, la gâchette gauche change le recul de la caméra ; en véhicule, elle freine.
+      if (on('lt') && walk.hero.id === 'walk') turner.camDist = turner.camDist > 15 ? 7 : turner.camDist > 10 ? 18 : 12.5;
+      if (bumper) cycleTravel(bumper, p);
+      if (on('rs')) turner.recentre();
+    }
+    if (on('left')) celebrate(p, 'confetti');
+    if (on('down')) celebrate(p, 'fire');
+    if (rx || ry) turner.turn(-rx * 2.6 * dt, ry * 1.7 * dt);
+    return;
+  }
+
+  if (on('b')) return goBack();
+
+  if (mode === 'stands') {
+    if (on('view')) return openSettings();
+    // Chacun son tour : seul celui qui joue lance.
+    if ((on('a') || on('rt')) && (players.length === 1 || p === players[turn])) standPress = true;
+    const to = bumper || (cross === 'right' ? 1 : cross === 'left' ? -1 : 0);
+    if (to) stands.select(stands.index + to);
+    if (on('y')) stands.again();
+    if (on('x') || rise) stands.cycleLevel(rise || 1);
+    return;
+  }
+
+  if (mode === 'domino') {
+    const step = cross === 'left' || stickDir === 'left' ? -1 : cross === 'right' || stickDir === 'right' ? 1 : 0;
+    if (step && arena.state !== 'falling') arena.choose(arena.index + step);
+    const family = cross === 'up' || stickDir === 'up' ? -1 : cross === 'down' || stickDir === 'down' ? 1 : 0;
+    if (family && arena.state !== 'falling') stepChoice('show-cats', family, true);
+    if (on('a')) toppleNow();
+    if (on('y') && arena.state === 'falling') {
+      arena.chain = false;
+      arena.raise();
+      showArena();
+    }
+    if (on('x')) panel.cycle('speed', 1);
+    if (bumper) panel.cycle('view', bumper);
+    if (on('view')) panel.toggle(true);
+    look.zoom = clamp(look.zoom + zoom * 0.6 * dt, -0.45, 0.3);
+    if (on('rs')) look.yaw = look.pitch = look.zoom = 0;
+    if (rx || ry) {
+      look.yaw -= rx * 2 * dt;
+      look.pitch = clamp(look.pitch + ry * 1.5 * dt, -0.6, 0.8);
+      look.idle = 0;
+    }
+    return;
+  }
+
+  if (on('view')) return openSettings();
+  lookOf.zoom = clamp(lookOf.zoom + zoom * 0.6 * dt, -0.45, 0.3);
+  if (on('rs')) lookOf.yaw = lookOf.pitch = lookOf.zoom = 0;
+  const sx = clamp(rx + lx, -1, 1), sy = clamp(ry + ly, -1, 1);
+  if (sx || sy) {
+    lookOf.yaw -= sx * 2 * dt;
+    lookOf.pitch = clamp(lookOf.pitch - sy * 1.5 * dt, ...headRange(p));
+    lookOf.idle = 0;
+    if (mode === 'coaster' && viewOf(p) === 'panorama' && voyages.world) voyages.world.orbit -= sx * 1.5 * dt;
+  }
+  if (mode === 'coaster') {
+    if (on('a') || side) openRide(app.ride + (side || 1));
+    if (rise) stepChoice('ride-speed', rise);
+    if (bumper) changeView(p, VIEWS[(VIEWS.indexOf(viewOf(p)) + bumper + VIEWS.length) % VIEWS.length]);
+    if (on('x')) $('chain').click();
+    if (on('y')) $('ride-hide').click();
+  } else {
+    if (on('a')) changeView(p, BOAT_VIEWS[(BOAT_VIEWS.indexOf(viewOf(p)) + 1) % BOAT_VIEWS.length]);
+    if (rise) stepChoice('boat-speed', rise);
+    if (bumper || side) openRiver(app.river + (bumper || side));
+  }
+}
+
+function headRange(p = players[0]) {
+  const ownEyes = (app.mode === 'coaster' && viewOf(p) === 'bord') || (app.mode === 'balade' && viewOf(p) === 'barque');
+  return ownEyes ? [-0.9, 1.3] : [-0.6, 0.8];
+}
+
+window.addEventListener('gamepaddisconnected', () => {
+  if (padActive && !gamepad.list().length) {
+    setPadActive(false);
+    toast('Manette débranchée');
+  } else if (players[1] && gamepad.list().length < 2) toast('Une manette est débranchée. Rebranchez-la pour continuer à deux.');
+});
+window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') setPadActive(false); });
+
+// ---------- Commandes ----------
+const keys = new Set();
+const input = { mx: 0, my: 0, jump: false, held: false, run: false, act: null };
+let jumpQueued = false;
+let runHeld = false; // « courir » ou « accélérer » maintenu à l'écran
+let standPress = false; // « lancer », demandé aux stands
+let standHeld = false; // bouton, souris ou doigt maintenu : pour prendre de la force
+
+function standInput() {
+  const has = (...codes) => codes.some((c) => keys.has(c));
+  // À deux, seule la manette de celui qui joue vise et lance.
+  const owner = players[1] ? players[turn] : players[0];
+  const gamepad = owner.pad;
+  const pad = (owner.n === 2 || padActive) && !padScreen.open;
+  const axis = (v) => THREE.MathUtils.clamp(v, -1, 1);
+  const out = {
+    x: axis((has('KeyD', 'ArrowRight') ? 1 : 0) - (has('KeyA', 'ArrowLeft') ? 1 : 0) + (pad ? gamepad.lx + gamepad.rx : 0)),
+    y: axis((has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0) - (pad ? gamepad.ly + gamepad.ry : 0)),
+    press: standPress,
+    held: standHeld || keys.has('Space') || keys.has('Enter') || (pad && (gamepad.held.has('a') || gamepad.rt > 0.35)),
+  };
+  standPress = false;
+  return out;
+}
+// La souris vise en se promenant ; au doigt, on glisse pour viser et on relâche pour lancer.
+const aimAt = (e) => stands.point(camera, (e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+const stick = { x: 0, y: 0, id: null };
+let touchJump = false;
+
+window.addEventListener('keydown', (e) => {
+  sound.unlock();
+  if (e.target === $('first-name')) {
+    if (e.code === 'Enter' || e.code === 'Escape') e.target.blur();
+    return;
+  }
+  if (e.target === $('word')) {
+    if (e.code === 'Enter') { toppleNow(); e.target.blur(); }
+    else if (e.code === 'Escape') e.target.blur();
+    return;
+  }
+  if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) toggleBig();
+  if (e.code === 'KeyM' && !e.repeat) {
+    if (settingsOpen()) closeSettings();
+    else openSettings();
+    return;
+  }
+  if (e.code === 'Escape') {
+    if (padScreen.open) padScreen.hide();
+    else if (settingsOpen()) closeSettings();
+    else if (show.director.model) setModel(false);
+    else if (wardrobe.open) wardrobe.toggle(false);
+    else if (meet) cancelMeet();
+    else if (fullElement()) toggleBig();
+    else if (me.riding) me.leave();
+    else goBack();
+  }
+  if (app.mode === 'walk' && !e.repeat) {
+    // Sur un bouton sélectionné au clavier, Entrée active déjà ce bouton.
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !(e.target instanceof HTMLButtonElement)) (meet?.by === players[0] ? go() : playOrLeave());
+    if (e.code === 'KeyV') me.riding ? (me.nextView(), (lead = players[0])) : cycleTravel(1);
+    if (me.riding && (e.code === 'BracketLeft' || e.code === 'BracketRight' || e.code === 'PageUp' || e.code === 'PageDown')) me.cycleSize(e.code === 'BracketLeft' || e.code === 'PageDown' ? -1 : 1);
+    if (e.code === 'KeyC') celebrate(players[0], 'confetti');
+    if (e.code === 'KeyX') celebrate(players[0], 'fire');
+    if (e.code === 'KeyL') me.cycleHeight() || walk.lookUp();
+    if (e.code === 'KeyP') wardrobe.open ? wardrobe.toggle(false) : openWardrobe();
+    const slot = ['KeyE', 'KeyR', 'KeyT'].indexOf(e.code);
+    const digit = ['1', '2', '3'].indexOf(e.key);
+    if (slot >= 0 || digit >= 0) deckPress(Math.max(slot, digit));
+  }
+  if (app.mode === 'coaster' && !e.repeat) {
+    const side = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0;
+    if (side) openRide(app.ride + side);
+    if (e.code === 'KeyC') setCoasterView(VIEWS[(VIEWS.indexOf(app.coasterView) + 1) % VIEWS.length]);
+  }
+  if (app.mode === 'balade' && !e.repeat) {
+    const side = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0;
+    if (side) openRiver(app.river + side);
+    if (e.code === 'KeyC') setBoatView(nextView());
+  }
+  if (app.mode === 'domino' && !e.repeat) {
+    const side = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0;
+    if (side && arena.state !== 'falling') arena.choose(arena.index + side);
+    if (e.code === 'Space') { e.preventDefault(); toppleNow(); }
+    if (e.code === 'KeyC') panel.cycle('view', 1);
+    if (e.code === 'KeyR') panel.toggle();
+  }
+  if (app.mode === 'stands') {
+    if (e.code === 'KeyN' && !e.repeat) stands.cycleLevel(1);
+    if (['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) standPress = true;
+  }
+  if (app.mode === 'walk' && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (e.code === 'Space' && !e.repeat) {
+    if (app.mode === 'walk' && me.riding) me.act();
+    else if (!(app.mode === 'walk' && walk.land())) jumpQueued = true;
+  }
+  keys.add(e.code);
+});
+window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('blur', () => {
+  keys.clear();
+  runHeld = touchJump = standHeld = false;
+  releaseStick();
+});
+
+let drag = null;
+canvas.addEventListener('pointerdown', (e) => {
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
+  sound.unlock();
+  if (app.mode === 'stands') {
+    aimAt(e);
+    if (e.pointerType === 'mouse' && e.button === 0) standPress = standHeld = true;
+    // Au doigt, on lance en relâchant, sauf quand il faut d'abord prendre de la force.
+    else if (e.pointerType !== 'mouse') {
+      standHeld = true;
+      if (stands.game.charge) standPress = true;
+    }
+  }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (app.mode === 'stands') {
+    if (e.pointerType === 'mouse' || drag?.id === e.pointerId) aimAt(e);
+    return;
+  }
+  if (!drag || drag.id !== e.pointerId) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+  if (app.mode === 'walk' && wardrobe.open) walk.facing += dx * 0.012;
+  else if (app.mode === 'walk') {
+    walk.turn(-dx * 0.006, dy * 0.005);
+  } else {
+    look.yaw -= dx * 0.005;
+    look.pitch = THREE.MathUtils.clamp(look.pitch - dy * 0.004, ...headRange());
+    look.idle = 0;
+    if (app.mode === 'coaster' && app.coasterView === 'panorama' && voyages.world) voyages.world.orbit -= dx * 0.006;
+  }
+});
+const endDrag = (e) => { if (drag?.id === e.pointerId) drag = null; };
+canvas.addEventListener('pointerup', (e) => {
+  if (app.mode === 'stands' && e.pointerType !== 'mouse' && drag?.id === e.pointerId && !stands.game.charge) standPress = true;
+});
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => (standHeld = false));
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('wheel', (e) => {
+  if (app.mode === 'walk') walk.camDist = THREE.MathUtils.clamp(walk.camDist + e.deltaY * 0.01, 6, 26);
+  else if (app.mode !== 'menu') look.zoom = THREE.MathUtils.clamp(look.zoom + e.deltaY * 0.0006, -0.45, 0.3);
+}, { passive: true });
+
+const pad = $('stick');
+const knob = $('knob');
+function moveStick(e) {
+  const r = pad.getBoundingClientRect();
+  let x = (e.clientX - r.left - r.width / 2) / (r.width / 2);
+  let y = (e.clientY - r.top - r.height / 2) / (r.height / 2);
+  const l = Math.hypot(x, y);
+  if (l > 1) { x /= l; y /= l; }
+  stick.x = x;
+  stick.y = y;
+  knob.style.transform = `translate(${x * 34}px, ${y * 34}px)`;
+}
+pad.addEventListener('pointerdown', (e) => {
+  stick.id = e.pointerId;
+  try { pad.setPointerCapture(e.pointerId); } catch { /* idem */ }
+  moveStick(e);
+  sound.unlock();
+});
+pad.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) moveStick(e); });
+const releaseStick = () => {
+  stick.id = null;
+  stick.x = stick.y = 0;
+  knob.style.transform = '';
+};
+pad.addEventListener('pointerup', releaseStick);
+pad.addEventListener('pointercancel', releaseStick);
+pad.addEventListener('lostpointercapture', releaseStick);
+
+function readInput(p) {
+  const first = p.n === 1, gamepad = p.pad, input = p.input;
+  const has = (...codes) => first && codes.some((c) => keys.has(c));
+  const walking = (!first || padActive) && app.mode === 'walk' && !padScreen.open && !wardrobe.open;
+  input.mx = (has('KeyD', 'ArrowRight') ? 1 : 0) - (has('KeyA', 'ArrowLeft') ? 1 : 0) + (first ? stick.x : 0) + (walking ? gamepad.lx : 0);
+  // En véhicule, les gâchettes servent d'accélérateur et de frein.
+  const pedals = walking && p.walk.hero.id !== 'walk' ? gamepad.rt - gamepad.lt : 0;
+  input.my = (has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0) - (first ? stick.y : 0) - (walking ? gamepad.ly : 0) + pedals;
+  input.jump = (first && jumpQueued) || p.padJump;
+  input.held = has('Space') || (first && touchJump) || (walking && gamepad.held.has('a'));
+  input.run = (first && runHeld) || has('ShiftLeft', 'ShiftRight') || (walking && gamepad.rt > 0.35);
+  input.act = p.queuedAct;
+  p.queuedAct = null;
+  p.padJump = false;
+  if (first) jumpQueued = false;
+  // Pendant qu'on choisit, rien ne bouge.
+  if (settingsOpen() || (wardrobe.open && dresser !== p)) Object.assign(input, { mx: 0, my: 0, jump: false, held: false, run: false, act: null });
+}
+
+document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
+  sound.unlock();
+  b.blur();
+  if (b.dataset.go === 'menu') return goBack();
+  app.rideFrom = null;
+  // Le parc des pistes est une promenade ailleurs ; « Promenade » ramène à la fête.
+  const tracks = b.dataset.go === 'pistes', go = tracks ? 'walk' : b.dataset.go;
+  setMode(go);
+  if (go === 'walk' && (tracks || walk.course)) travelTo(tracks);
+}));
+function choices(groupId, fn) {
+  document.querySelectorAll(`#${groupId} button`).forEach((b) => b.addEventListener('click', () => { sound.unlock(); fn(b.dataset.value); b.blur(); }));
+}
+for (const [id, kind] of [['party-confetti', 'confetti'], ['party-fire', 'fire']]) {
+  const button = $(id);
+  button.addEventListener('pointerdown', () => { sound.unlock(); celebrate(players[0], kind); party[kind].pointer = true; });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'blur']) button.addEventListener(type, () => (party[kind].pointer = false));
+  button.addEventListener('click', (e) => { if (e.detail === 0) { sound.unlock(); celebrate(players[0], kind); } else button.blur(); });
+  button.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+// Un bouton tenu : la souris, le doigt, ou Entrée sur le bouton.
+function hold(button, down, up) {
+  button.addEventListener('pointerdown', (e) => { e.preventDefault(); sound.unlock(); button.classList.add('pressed'); down(); });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) button.addEventListener(type, () => { button.classList.remove('pressed'); up?.(); });
+  button.addEventListener('click', (e) => { if (e.detail === 0) { sound.unlock(); down(); up?.(); } });
+  button.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+function deckPress(slot) {
+  if (!me.riding) players[0].queuedAct = slot;
+  else if (slot === 0) (me.nextView(), (lead = players[0]));
+  else if (slot === 1) me.cycleSpeed(1);
+  else me.leave();
+}
+[0, 1, 2].forEach((slot) => hold($(`act-${slot}`), () => deckPress(slot)));
+hold($('do'), () => {
+  if (me.riding) me.act();
+  else if (!walk.land() && !useSpot()) jumpQueued = touchJump = true;
+}, () => (touchJump = false));
+hold($('run'), () => (runHeld = true), () => (runHeld = false));
+$('travel-prev').addEventListener('click', (e) => { sound.unlock(); (me.riding ? me.cycleSize(-1) : cycleTravel(-1)); e.currentTarget.blur(); });
+$('travel-next').addEventListener('click', (e) => { sound.unlock(); (me.riding ? me.cycleSize(1) : cycleTravel(1)); e.currentTarget.blur(); });
+$('stand-level').addEventListener('click', (e) => { sound.unlock(); stands.cycleLevel(1); e.currentTarget.blur(); });
+hold($('stand-action'), () => (standPress = standHeld = true), () => (standHeld = false));
+$('dress').addEventListener('click', (e) => { sound.unlock(); wardrobe.open ? wardrobe.toggle(false) : openWardrobe(); if (e.detail) e.currentTarget.blur(); });
+$('look-up').addEventListener('click', (e) => { me.cycleHeight() || walk.lookUp(); if (e.detail) e.currentTarget.blur(); });
+choices('style-menu', setStyle);
+choices('style-hud', setStyle);
+choices('ride-speed', setRideSpeed);
+choices('boat-speed', setBoatSpeed);
+$('chain').addEventListener('click', (e) => { setChain(!app.chain); e.currentTarget.blur(); });
+$('ride-hide').addEventListener('click', (e) => { setClean(!document.body.classList.contains('clean')); e.currentTarget.blur(); });
+choices('view-pick', setCoasterView);
+choices('boat-pick', (v) => setBoatView(v));
+choices('split-mode', (v) => { screen2.setMode(v); press('split-mode', v); });
+choices('split-way', (v) => { screen2.setWay(v); press('split-way', v); layoutKey = ''; });
+$('p2-toggle').addEventListener('click', (e) => {
+  sound.unlock();
+  e.currentTarget.blur();
+  if (players[1]) leaveSecond();
+  else toast('Branchez une seconde manette, puis appuyez sur son bouton A.');
+});
+$('stop').addEventListener('click', (e) => { arena.chain = false; arena.raise(); showArena(); e.currentTarget.blur(); });
+$('domino-hide').addEventListener('click', (e) => { setClean(!document.body.classList.contains('clean')); e.currentTarget.blur(); });
+$('word').addEventListener('change', setWord);
+document.querySelectorAll('[data-music]').forEach((b) => b.addEventListener('click', () => { sound.unlock(); setMusic(!music.on); b.blur(); }));
+document.querySelectorAll('[data-big]').forEach((b) => b.addEventListener('click', () => { sound.unlock(); toggleBig(); b.blur(); }));
+document.querySelectorAll('[data-pad]').forEach((b) => b.addEventListener('click', () => { sound.unlock(); padScreen.show(); b.blur(); }));
+$('evening').addEventListener('click', (e) => {
+  app.evening = !app.evening;
+  e.currentTarget.textContent = app.evening ? 'Oui' : 'Non';
+  e.currentTarget.setAttribute('aria-pressed', String(app.evening));
+});
+// La vue maquette : tout le parc d'en haut, le promeneur attend.
+function setModel(on) {
+  if (show.director.model === on) return;
+  show.setModel(on);
+  document.body.classList.toggle('model', on);
+  $('model-exit').hidden = !on;
+  camState.snap = cam2.snap = true;
+}
+$('model').addEventListener('click', () => { closeSettings(); setModel(true); });
+$('model-exit').addEventListener('click', () => setModel(false));
+choices('weather-pick', (v) => { show.setWeather(v); press('weather-pick', v); });
+press('weather-pick', show.weather.choice);
+function showCycle() {
+  $('cycle').textContent = show.weather.cycling ? 'Oui' : 'Non';
+  $('cycle').setAttribute('aria-pressed', String(show.weather.cycling));
+}
+$('cycle').addEventListener('click', () => { show.setCycle(!show.weather.cycling); showCycle(); });
+showCycle();
+$('first-name').value = show.name;
+$('first-name').addEventListener('input', (e) => show.setName(e.target.value));
+$('mute').addEventListener('click', (e) => {
+  sound.unlock();
+  sound.setMuted(!sound.muted);
+  e.currentTarget.textContent = sound.muted ? 'Son coupé' : 'Son activé';
+  e.currentTarget.setAttribute('aria-pressed', String(!sound.muted));
+});
+
+// ---------- Les joueurs ----------
+const newPose = () => ({ pos: new THREE.Vector3(), target: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fov: 60, stiff: 5, cut: false });
+const newPlayer = (n, pad, who, guest, extra) => ({
+  n, pad, walk: who, guest, party: makeParty(), queuedAct: null, padJump: false,
+  coasterView: 'bord', boatView: 'barque', look: { yaw: 0, pitch: 0, idle: 0, zoom: 0 }, ...extra,
+});
+players.push(newPlayer(1, gamepad, walk, me, { camera, cam: camState, pose, input, party, look }));
+
+const screen2 = new DuoScreen(store, recall);
+press('split-mode', screen2.mode);
+press('split-way', screen2.way);
+const hud2 = new DuoHud();
+const marks = [marker(1), marker(2)];
+for (const m of marks) (m.visible = false), scene.add(m);
+const gamepad2 = new Gamepads();
+const camera2 = new THREE.PerspectiveCamera(60, 1, 0.3, 2000);
+const cam2 = { pos: new THREE.Vector3(), target: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fov: 55, snap: true };
+const rider2 = new Passenger();
+let walk2 = null;
+let dresser = players[0]; // celui qui choisit son personnage
+let lead = players[0]; // le dernier à avoir changé de vue
+let turn = 0; // aux stands : à qui de jouer
+let meet = null; // l'un attend l'autre devant une porte ou un stand
+let views = [{ p: null, rect: { x: 0, y: 0, w: 1, h: 1 }, camera, cam: camState }];
+
+// Aux stands, chacun son tour : on annonce à qui c'est et l'on compare les scores du même jeu.
+const rounds = new Map();
+stands.prefix = () => (players.length > 1 ? `Au tour du joueur ${turn + 1}. ` : '');
+stands.onRound = () => {
+  if (players.length > 1) turn = 1 - turn;
+};
+stands.verdict = (game) => {
+  if (players.length < 2) return '';
+  const scores = rounds.get(game.id) ?? [null, null];
+  scores[turn] = game.score;
+  rounds.set(game.id, scores);
+  const next = players[1 - turn];
+  const both = scores.includes(null) ? '' : ` Joueur 1 : ${number(scores[0])}, joueur 2 : ${number(scores[1])}.`;
+  return `${both} Au tour du joueur ${next.n} : appuyez sur ${label(next, 'y') || '« Rejouer »'}.`;
+};
+
+const isSplit = () => views.length > 1;
+const together = () => players.length > 1 && !isSplit();
+// La vue choisie en voyage ou en bateau : commune quand l'écran l'est.
+function viewOf(p) {
+  if (app.mode === 'coaster') return p.n === 2 && isSplit() ? p.coasterView : app.coasterView;
+  return p.n === 2 && isSplit() ? p.boatView : app.baladeView;
+}
+function changeView(p, view) {
+  lead = p;
+  const coaster = app.mode === 'coaster';
+  if (p.n === 2) p[coaster ? 'coasterView' : 'boatView'] = view;
+  if (p.n === 1 || !isSplit()) (coaster ? setCoasterView : setBoatView)(view);
+  if (!isSplit()) players[1] && (players[1][coaster ? 'coasterView' : 'boatView'] = view);
+  p.n === 2 && (cam2.snap = true);
+  p.look.yaw = p.look.pitch = 0;
+}
+
+function tellFrom(p, text) {
+  toast(`${p && players.length > 1 ? `Joueur ${p.n} : ` : ''}${text}`);
+}
+
+function joinSecond() {
+  if (players[1]) return;
+  walk2 ??= new Walk(scene, effects, fireworks, walkEvents(() => players[1]), walk);
+  walk.join(walk2);
+  const p = newPlayer(2, gamepad2, walk2, park.addGuest(walk2), { camera: camera2, cam: cam2, pose: newPose(), input: { mx: 0, my: 0, jump: false, held: false, run: false, act: null } });
+  players.push(p);
+  gamepad.lock = gamepad.index;
+  gamepad2.lock = gamepad2.index;
+  walk2.hero.restyle(wardrobe.saved('look2', 1));
+  walk2.setTravel(recall('travel2') ?? 'walk');
+  walk2.falls = walk.falls;
+  applyStyle(walk2.hero.group);
+  beside(walk2, walk);
+  p.coasterView = app.coasterView;
+  p.boatView = app.baladeView;
+  cam2.snap = true;
+  dresser = lead = players[0];
+  turn = 0;
+  document.body.classList.add('duo');
+  $('p2-toggle').textContent = 'Retirer le joueur 2';
+  if (app.mode === 'balade') boardBoat();
+  if (app.mode === 'stands') stands.again();
+  layoutKey = '';
+  sound.star();
+  toast('Le joueur 2 rejoint la partie.');
+}
+
+function leaveSecond() {
+  const p = players[1];
+  if (!p) return;
+  if (wardrobe.open && dresser === p) wardrobe.toggle(false);
+  park.removeGuest(p.guest);
+  walk.part(p.walk);
+  players.length = 1;
+  gamepad.skip = null;
+  gamepad2.lock = null;
+  rider2.group.removeFromParent();
+  meet = null;
+  turn = 0;
+  rounds.clear();
+  dresser = lead = players[0];
+  for (const m of marks) m.visible = false;
+  document.body.classList.remove('duo', 'split');
+  $('p2-toggle').textContent = 'Appuyez sur A avec la 2e manette';
+  $('combo').hidden = true;
+  layoutKey = '';
+  if (app.mode === 'stands') stands.again();
+  toast('Le joueur 2 quitte la partie.');
+}
+
+// Chacun sa place dans la barque.
+function boardBoat() {
+  const rig = app.river ? cruises.world?.boat : balade.rig;
+  if (!rig) return;
+  const duo = Boolean(players[1]);
+  rider.board(rig, walk.hero.rider.look);
+  rider.group.position.x += duo ? 0.3 : 0;
+  if (!duo) return;
+  rider2.board(rig, players[1].walk.hero.rider.look);
+  rider2.group.position.x -= 0.3;
+  applyStyle(rider2.group);
+}
+
+// ---------- Le rendez-vous ----------
+const PLACES = { domino: 'l’arène aux dominos', tracks: 'le portique « Parc des pistes »', park: 'le portique « Retour à la fête »' };
+// D'un parc à l'autre : les deux joueurs passent ensemble.
+function travelTo(toCourses) {
+  players.forEach((p, i) => {
+    const at = toCourses ? courses.arrival(i, players.length) : courses.back(i, players.length);
+    p.walk.course = toCourses ? courses : null;
+    putAt(p.walk, at.x, at.z, at.facing);
+    p.walk.camPitch = 0.36;
+    p.walk.yawGoal = p.walk.pitchGoal = p.walk.watch = null;
+    p.walk.flight = false;
+    p.walk.gateReady = false;
+  });
+  camState.snap = cam2.snap = true;
+  app.zone = '';
+  $('zone').classList.remove('show');
+  show.curtain.show(toCourses ? 'tracks' : 'park');
+  sound.star();
+  toast(toCourses ? 'Parc des pistes : suivez les chevrons. Le portique du retour est derrière vous.' : 'De retour à la fête foraine.');
+}
+// Une activité à part se fait à deux : le premier arrivé attend l'autre.
+function enter(p, what) {
+  const run = () => {
+    meet = null;
+    if (what.mode === 'tracks' || what.mode === 'park') travelTo(what.mode === 'tracks');
+    else if (what.mode === 'domino') pendingMode = 'domino';
+    else if (what.mode === 'coaster') {
+      app.ride = what.door;
+      app.rideFrom = 'walk';
+      pendingMode = 'coaster';
+    } else {
+      app.rideFrom = 'walk';
+      app.standSpot = what.spot;
+      stands.index = what.spot.game;
+      setMode('stands');
+    }
+  };
+  if (players.length === 1) return run();
+  const key = what.mode === 'coaster' ? `coaster:${what.door}` : what.mode === 'stands' ? `stand:${what.spot.game}` : what.mode;
+  if (meet?.key === key) {
+    if (meet.by !== p) go();
+    return;
+  }
+  const where = what.mode === 'coaster' ? `la porte « ${RIDES[what.door].name} »` : what.mode === 'stands' ? `le stand « ${GAMES[what.spot.game].name} »` : PLACES[what.mode];
+  meet = { key, by: p, where, run, held: 0, x: p.walk.pos.x, z: p.walk.pos.z };
+  sound.note(9, 0.14);
+}
+function go() { meet?.run(); }
+function cancelMeet() {
+  meet = null;
+  sound.click(0.3);
+}
+
+// ---------- Boucle ----------
+// Part du bas de l'écran cachée par les boutons de l'arène : l'image est remontée d'autant.
+let covered = 0;
+function liftView(dt, snap) {
+  // En promenade, l'image ne remonte que lorsqu'on lève les yeux : la tête reste au-dessus des boutons.
+  const rising = app.mode === 'walk' && !park.riding ? THREE.MathUtils.clamp(-walk.camPitch / 0.4, 0, 1) : 0;
+  const panel = app.mode === 'domino' || app.mode === 'coaster' || app.mode === 'balade' || app.mode === 'stands' || rising ? document.querySelector(`.mode.${app.mode}`).offsetHeight * (rising || 1) : 0;
+  const share = panel / Math.max(1, window.innerHeight);
+  const wanted = app.mode === 'domino' ? Math.min(0.42, share * 0.85) : Math.min(0.24, share * 0.5);
+  covered += (wanted - covered) * (snap ? 1 : Math.min(1, dt * 3));
+  if (covered > 0.005) camera.setViewOffset(window.innerWidth, window.innerHeight, 0, (window.innerHeight * covered) / 2, window.innerWidth, window.innerHeight);
+  else if (camera.view?.enabled) camera.clearViewOffset();
+}
+
+// ---------- Une image ou deux ----------
+// Où se trouve un joueur : sur son siège quand il est monté, sinon au sol.
+const spots = [new THREE.Vector3(), new THREE.Vector3()];
+const abeam = new THREE.Vector3(); // de travers, dans la barque
+function focusOf(p, out) {
+  if (p.guest.riding) return p.guest.rider.group.getWorldPosition(out);
+  return out.copy(p.walk.pos);
+}
+const attraction = (g) => (g.riding && !g.riding.rest ? g.base : null);
+
+function decideViews() {
+  const full = { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
+  const one = (who) => [{ p: who, rect: full, camera, cam: camState }];
+  const [a, b] = players;
+  if (!b || (app.mode !== 'walk' && app.mode !== 'coaster' && app.mode !== 'balade')) return one(b ? null : a);
+  let distance = 0, forced = false;
+  if (app.mode === 'walk') {
+    if (wardrobe.open) return one(dresser);
+    distance = focusOf(a, spots[0]).distanceTo(focusOf(b, spots[1]));
+    // L'un sur un manège et pas l'autre, ou un regard depuis son siège : chacun sa vue.
+    forced = attraction(a.guest) !== attraction(b.guest) || players.some((p) => p.guest.riding && p.guest.view === 'bord');
+  }
+  if (!screen2.split(distance, forced)) {
+    if (screen2.mode !== 'one' || app.mode !== 'walk') return one(null);
+    // « Une seule vue » : celui qui demande la vue à bord prend tout l'écran.
+    return one(lead.guest.riding && lead.guest.view === 'bord' ? lead : null);
+  }
+  const [left, right] = screen2.halves(full.w, full.h);
+  return [{ p: a, rect: left, camera, cam: camState }, { p: b, rect: right, camera: camera2, cam: cam2 }];
+}
+
+// La découpe change : la toile et le rendu avec halo suivent.
+function applyLayout() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const key = views.map((v) => `${v.rect.x},${v.rect.y},${v.rect.w},${v.rect.h}`).join('|') + `@${pixelRatio}`;
+  if (key === layoutKey) return;
+  layoutKey = key;
+  const ratio = views.length > 1 ? Math.min(pixelRatio, 1) : pixelRatio;
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(w, h, false);
+  composer.setPixelRatio(ratio);
+  composer.setSize(views[0].rect.w, views[0].rect.h);
+}
+
+function relayout() {
+  const before = views.length;
+  views = decideViews();
+  if (views.length !== before) {
+    // La seconde image naît à l'endroit de la première, puis rejoint sa place.
+    if (views.length === 2) {
+      cam2.pos.copy(camState.pos);
+      cam2.target.copy(camState.target);
+      cam2.up.copy(camState.up);
+      cam2.fov = camState.fov;
+      const [a, b] = players;
+      // Sortant de la vue commune, chacun part du regard qu'ils avaient ensemble.
+      if (app.mode === 'walk' && !b.guest.riding) (b.walk.camYaw = a.walk.camYaw), (b.walk.camPitch = a.walk.camPitch);
+      Object.assign(b.look, look);
+      b.coasterView = app.coasterView;
+      b.boatView = app.baladeView;
+    }
+    document.body.classList.toggle('split', views.length > 1);
+  }
+  applyLayout();
+}
+
+// La promenade vue par un joueur, ou par les deux ensemble.
+function walkPose(v, out) {
+  const p = v.p, aspect = v.rect.w / v.rect.h;
+  for (const o of players) o.walk.aspect = aspect;
+  if (p) {
+    if (p.guest.riding) p.guest.cameraPose(out);
+    else {
+      p.walk.cameraPose(out);
+      out.cut = p.guest.cut;
+      p.guest.cut = false;
+    }
+    return;
+  }
+  const [a, b] = players;
+  const A = focusOf(a, spots[0]), B = focusOf(b, spots[1]);
+  if (a.guest.riding && b.guest.riding && a.guest.base === b.guest.base) {
+    // Ensemble sur le même manège : on recule juste assez pour les tenir tous les deux.
+    a.guest.cameraPose(out);
+    const spread = A.distanceTo(B), middle = aim.addVectors(A, B).multiplyScalar(0.5);
+    const away = abeam.subVectors(out.pos, out.target);
+    const reach = away.length() + spread * 0.8;
+    out.target.copy(middle);
+    out.pos.copy(middle).addScaledVector(away.normalize(), reach);
+  } else {
+    sharedPose(out, A, B, a.walk, aspect);
+    if (a.walk.course) a.walk.fitView(out.pos, Math.min(A.y, B.y));
+    out.cut = a.guest.cut || b.guest.cut;
+  }
+  a.guest.cut = b.guest.cut = false;
+  a.walk.lens.copy(out.pos);
+  b.walk.lens.copy(out.pos);
+}
+
+function poseFor(v, i, dt, out) {
+  const p = v.p, camera = v.camera;
+  out.cut = false;
+  out.climb = 0;
+  if (app.mode === 'menu') {
+    const a = reducedMotion ? 0.12 : 0.12 + Math.sin(time * 0.07) * 0.42;
+    out.pos.set(12 + Math.sin(a) * 128, 58, Math.cos(a) * 128);
+    out.target.set(14, -12, -10);
+    out.up.set(0, 1, 0);
+    out.fov = 54;
+    out.stiff = 3;
+  } else if (app.mode === 'domino') arena.cameraPose(out, look, camera.aspect, time, dt, 1 - covered);
+  else if (app.mode === 'walk') walkPose(v, out);
+  else if (app.mode === 'stands') stands.cameraPose(out, camera.aspect);
+  else if (app.mode === 'balade') {
+    const who = p ?? players[0], view = viewOf(who), eyes = p ? p.look : look;
+    sail().cameraPose(view, out, eyes);
+    // À deux dans la barque, on recule un peu pour voir son voisin, et chacun garde son côté.
+    if (view === 'barque' && players.length > 1) {
+      const boat = app.river ? cruises.world.boat.group : balade.boat;
+      const used = (app.river ? cruises.world.boat.back : null) ?? 1.5;
+      const extra = 2.3 - rider.group.position.z - used;
+      const shift = aim.set(0, 0, 1).applyQuaternion(boat.quaternion).multiplyScalar(-extra);
+      if (p) shift.add(abeam.set(p.n === 1 ? 0.3 : -0.3, 0, 0).applyQuaternion(boat.quaternion));
+      out.pos.add(shift);
+      out.pos.y += 0.2;
+      out.target.add(shift);
+      out.target.y -= 1.2; // le regard plonge un peu sur les deux passagers
+    }
+  } else {
+    const who = p ?? players[0], view = viewOf(who), eyes = p ? p.look : look;
+    const seat = players.length === 1 ? 0 : p ? p.n - 1 : -1;
+    // Le réalisateur de la vue cinéma n'avance qu'une fois par image.
+    const told = i === 1 && viewOf(players[0]) === 'cinema';
+    voyages.world.cameraPose(view, out, time, told ? 0 : dt, eyes, seat);
+    if (view === 'bord') {
+      // Regarder autour de soi pendant le tour.
+      const dir = out.target.clone().sub(out.pos);
+      dir.applyAxisAngle(out.up, eyes.yaw);
+      const right = dir.clone().cross(out.up).normalize();
+      dir.applyAxisAngle(right, eyes.pitch);
+      out.target.copy(out.pos).add(dir);
+    }
+  }
+}
+
+function updateCamera(dt) {
+  relayout();
+  if (views.length === 1) liftView(dt, camState.snap);
+  else for (const v of views) v.camera.view?.enabled && v.camera.clearViewOffset();
+  views.forEach((v, i) => aimCamera(v, i, dt));
+}
+
+function aimCamera(v, i, dt) {
+  const camera = v.camera, camState = v.cam, out = v.p ? v.p.pose : pose;
+  const aspect = v.rect.w / v.rect.h;
+  if (Math.abs(camera.aspect - aspect) > 0.001) {
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+  }
+  poseFor(v, i, dt, out);
+  const eyes = v.p && isSplit() ? v.p.look : look;
+  const snap = camState.snap || out.cut;
+  const k = snap ? 1 : 1 - Math.exp(-out.stiff * dt);
+  const onboard = app.mode === 'coaster' && viewOf(v.p ?? players[0]) === 'bord';
+  v.onboard = onboard;
+  camState.pos.y += out.climb;
+  camState.target.y += out.climb;
+  camState.pos.lerp(out.pos, onboard ? 1 : k);
+  camState.target.lerp(out.target, onboard ? 1 : k);
+  camState.up.lerp(out.up, onboard ? 1 : k).normalize();
+  camState.fov += (out.fov - camState.fov) * (snap ? 1 : Math.min(1, dt * 5));
+  camState.snap = false;
+  camera.position.copy(camState.pos);
+  if (onboard && !reducedMotion) {
+    const shake = Math.max(0, voyages.world.speed - 14) * 0.0022;
+    camera.position.x += (Math.random() - 0.5) * shake;
+    camera.position.y += (Math.random() - 0.5) * shake;
+  }
+  camera.up.copy(camState.up);
+  camera.lookAt(camState.target);
+  const zoomed = camState.fov * (1 + (app.mode === 'walk' || app.mode === 'menu' ? 0 : eyes.zoom));
+  const fov = camera.aspect < 1 ? Math.min(92, zoomed * 1.22) : zoomed;
+  if (Math.abs(camera.fov - fov) > 0.01) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+  show.frame(v, dt, { camera, state: camState, who: v.p?.guest ?? null, mode: app.mode });
+}
+
+const aim = new THREE.Vector3();
+
+// Le parc : chacun marche, joue et monte dans les manèges.
+function walkStep(dt) {
+  const free = app.mode === 'walk' && !wardrobe.open && !show.director.model;
+  const [a, b] = players;
+  // Vue commune : « devant » désigne la même direction pour les deux.
+  const shared = b && together() && !a.guest.riding && !b.guest.riding;
+  if (shared) (b.walk.camYaw = a.walk.camYaw), (b.walk.camPitch = a.walk.camPitch);
+  for (const p of players) {
+    feeler = p;
+    p.walk.update(dt, time, p.input, free && !p.guest.riding);
+  }
+  feeler = null;
+  if (b && free) bumpPlayers(a, b);
+  if (shared) (b.walk.camYaw = a.walk.camYaw), (b.walk.camPitch = a.walk.camPitch);
+  park.cameras = views.map((v) => v.camera);
+  park.update(dt, time, players.map((p) => ({ active: free, x: p.input.mx, y: p.input.my, boost: p.input.run || p.input.held })));
+  if (app.mode === 'walk') showDeck();
+  for (const p of players) {
+    const door = hub.update(time, p.walk, app.mode === 'walk' && !p.guest.riding);
+    if (door !== null) enter(p, { mode: 'coaster', door });
+    const gate = courses.update(time, p.walk, app.mode === 'walk' && !p.guest.riding);
+    if (gate) enter(p, { mode: gate === 'in' ? 'tracks' : 'park' });
+  }
+  courses.group.visible = players.some((p) => p.walk.course);
+  announceTrack(dt);
+  // Celui qui attendait s'en va : le rendez-vous est oublié.
+  if (meet && Math.hypot(meet.by.walk.pos.x - meet.x, meet.by.walk.pos.z - meet.z) > 8 && !meet.by.guest.riding) cancelMeet();
+}
+
+// Le nom de la piste s'affiche quand on arrive sur elle.
+let trackZone = '', trackTimer = 0, trackWait = 0;
+function announceTrack(dt) {
+  trackTimer -= dt;
+  trackWait -= dt;
+  if (walk.course && trackWait <= 0) {
+    trackWait = 0.5;
+    const { name } = courses.place(walk.pos);
+    if (name !== trackZone) {
+      trackZone = name;
+      trackTimer = 4;
+      $('zone').textContent = name;
+    }
+  }
+  if (!walk.course) trackZone = '';
+  if (app.mode === 'walk') $('zone').classList.toggle('show', Boolean(walk.course) && trackTimer > 0);
+}
+
+// Les deux promeneurs ne se traversent pas non plus.
+let bumpRest = 0;
+function bumpPlayers(a, b) {
+  if (a.guest.riding || b.guest.riding) return;
+  // « fast » est celui qui arrive sur l'autre : il est retenu, et l'autre fait un pas de côté.
+  const [fast, slow] = Math.abs(a.walk.speed) + a.walk.vel.length() >= Math.abs(b.walk.speed) + b.walk.vel.length() ? [a.walk, b.walk] : [b.walk, a.walk];
+  const dx = slow.pos.x - fast.pos.x, dz = slow.pos.z - fast.pos.z, d = Math.hypot(dx, dz);
+  const room = a.walk.hero.travel.radius + b.walk.hero.travel.radius;
+  if (d >= room || Math.abs(fast.pos.y - slow.pos.y) > 1) return;
+  const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0, overlap = room - d;
+  const pace = Math.hypot(fast.vel.x, fast.vel.z);
+  const moving = pace > 0.5;
+  const back = moving ? 0.8 : 0.5;
+  fast.pos.x -= nx * overlap * back;
+  fast.pos.z -= nz * overlap * back;
+  slow.pos.x += nx * overlap * (1 - back);
+  slow.pos.z += nz * overlap * (1 - back);
+  if (moving) {
+    const px = -fast.vel.z / pace, pz = fast.vel.x / pace;
+    const side = Math.sign(nx * px + nz * pz) || 1;
+    slow.pos.x += px * side * overlap;
+    slow.pos.z += pz * side * overlap;
+  }
+  for (const w of [fast, slow]) w.obstacles.resolve(w.pos, w.hero.travel.radius, w.pos.y);
+  const closing = (fast.vel.x - slow.vel.x) * nx + (fast.vel.z - slow.vel.z) * nz;
+  if (closing > 3 && time > bumpRest) {
+    bumpRest = time + 0.7;
+    fast.speed *= 0.5;
+    slow.speed *= 0.5;
+    park.folk.shout({ at: slow.pos, h: 1.8 }, 'Hé !', 1.1);
+    sound.boing();
+  }
+}
+
+// Le ciel et le soleil suivent celui dont on dessine l'image.
+const aloft = new THREE.Vector3();
+function sky(v) {
+  if (app.mode === 'walk') {
+    // Sur un manège, les ombres suivent le siège, même tout là-haut.
+    if (v.p) focusOf(v.p, aim);
+    else aim.addVectors(focusOf(players[0], aim), focusOf(players[players.length - 1], aloft)).multiplyScalar(0.5);
+  } else if (app.mode === 'balade') aim.copy(balade.boat.position);
+  else aim.set(0, 0, 0);
+  atmosphere.update(settings.style, app.dusk, aim, time, v.camera, app.night, show.weather.sky);
+}
+
+// Repères au-dessus des têtes, panneaux de chacun.
+const seatSpot = new THREE.Vector3();
+function duoStep() {
+  const inPark = app.mode === 'walk';
+  players.forEach((p, i) => {
+    const mark = marks[i];
+    mark.visible = inPark && !wardrobe.open;
+    if (!mark.visible) return;
+    if (p.guest.riding) mark.position.copy(p.guest.rider.group.getWorldPosition(seatSpot)).y += 2.1;
+    else mark.position.copy(p.walk.pos).y += p.walk.hero.id === 'horse' ? 3.1 : 2.45;
+  });
+  if (!inPark) return;
+  const full = { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
+  const halves = isSplit() ? views.map((v) => v.rect) : [{ ...full, w: Math.ceil(full.w / 2) }, { ...full, x: Math.ceil(full.w / 2), w: Math.floor(full.w / 2) }];
+  hud2.place(halves, isSplit(), `${isSplit()}${halves.map((r) => `${r.x},${r.y},${r.w},${r.h}`).join('|')}`);
+  players.forEach((p, i) => hud2.show(i, card(p)));
+}
+
+function label(p, key) {
+  if (p.n === 1 && !padActive) return KEYBOARD[key] ?? '';
+  if (ARROWS[key]) return ARROWS[key];
+  const name = p.pad.labels[key];
+  return SYMBOLS[name] ?? name ?? '';
+}
+function card(p) {
+  const g = p.guest, w = p.walk, ride = g.riding, spot = g.spot, other = players[2 - p.n];
+  const chip = (key, text, letter = '') => [label(p, key), letter, text];
+  const actions = ride
+    ? [
+      chip('y', g.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', 'y'),
+      ...(ride.noSpeed ? [] : [chip('x', `Vitesse : ${g.speedName}`, 'x')]),
+      chip('b', ride.rest ? 'Se lever' : 'Descendre', 'b'),
+      chip('a', g.actName, 'a'),
+      ...(g.heightName ? [chip('up', `Hauteur : ${g.heightName}`)] : []),
+      ...(ride.size && !(g.base.lift && g.base.lift.level === undefined) ? [chip('rb', g.sizeName)] : []),
+    ]
+    : [
+      ...w.hero.actions.map((a, i) => chip('yxb'[i], a.name, 'yxb'[i])),
+      chip('a', w.landing ? 'Réception !' : spot ? VERBS[spot.kind] : 'Sauter', 'a'),
+      chip('rt', w.hero.id === 'walk' ? 'Courir' : 'Accélérer'),
+      chip('rb', 'Véhicule'),
+    ];
+  let hint = '';
+  const a = label(p, 'a'), b = label(p, 'b'), y = label(p, 'y');
+  if (meet) {
+    hint = meet.by === p
+      ? `En attente du joueur ${other.n} devant ${meet.where}. ${a} : y aller maintenant. ${b} : annuler.`
+      : `Le joueur ${other.n} vous attend devant ${meet.where}. Rejoignez-le, ou maintenez ${y} pour y aller.`;
+  } else if (g.waiting) hint = `Le manège attend le joueur ${other.n}. ${a} : partir sans attendre.`;
+  else if (!ride && other.guest.waiting) hint = `Le joueur ${other.n} vous attend : ${other.guest.riding.name}.`;
+  else if (spot && !ride) hint = `${a} : ${spot.label}`;
+  return { title: ride ? ride.name : TRAVELS.find((t) => t.id === w.hero.id).name, points: `${number(w.score)} pts`, actions, hint };
+}
+
+const AMBIENT = { nuages: 'montagnes', ocean: 'abysses', espace: 'cosmos', dinos: 'jungle', neige: 'flocons', canyon: 'western', ville: 'neon', foret: 'feerie' };
+// Chaque manège a son air.
+const RIDE_MUSIC = { roue: 'azur', fleurs: 'azur', petite: 'azur', lucioles: 'azur', nuages: 'azur', titan: 'azur', chute: 'envol', pieuvre: 'marins', mine: 'turbo', carrousel: 'carrousel', chaises: 'envol', tasses: 'tasses', pirate: 'marins', toboggan: 'glissade', autos: 'turbo' };
+// Chaque coin du parc aussi : on ne quitte l'air d'un lieu qu'après s'en être un peu éloigné.
+const PLACE_MUSIC = [
+  ...WHEELS.map((w) => ({ track: { roue: 'gourmand', fleurs: 'musette', petite: 'comptine', lucioles: 'comptine', titan: 'musette' }[w.id] ?? 'gourmand', x: w.x, z: w.z, r: w.deck + 3 })),
+  { track: 'turbo', x: SKATE.x, z: SKATE.z, r: 32 },
+  { track: 'kermesse', x: COASTER.x, z: COASTER.z, r: 42 },
+  { track: 'lagon', x: OCTOPUS.x, z: OCTOPUS.z, r: 22 },
+  { track: 'foire', x: TOWER.x, z: TOWER.z, r: 20 },
+  { track: 'lagon', x: LAGOON.x, z: LAGOON.z, r: LAGOON.r + 12 },
+  { track: 'foire', x: 0, z: -68, r: 40 },
+];
+let place = null;
+function placeMusic({ x, z }) {
+  const from = (p) => Math.hypot(x - p.x, z - p.z) - p.r;
+  if (!place || from(place) > 5) place = PLACE_MUSIC.find((p) => from(p) < 0) ?? null;
+  return place?.track ?? 'promenade';
+}
+let lastHeight = 0, zoneTimer = 0;
+function update(dt) {
+  hintTimer -= dt;
+  document.body.classList.toggle('hints', hintTimer > 0);
+  time += dt;
+  show.tick(dt, time, app.evening, music);
+  padStep(dt);
+  if (pendingMode) {
+    const next = pendingMode;
+    pendingMode = null;
+    // Au retour, on ne repasse pas aussitôt la porte.
+    if (next === 'domino') for (const p of players) p.walk.pos.z += 2.6;
+    setMode(next);
+  }
+  for (const p of players) readInput(p);
+  look.idle += dt;
+  if (players[1]) players[1].look.idle += dt;
+  for (const l of players.map((p) => p.look)) {
+    if (!drag && l.idle > 5) {
+      l.yaw *= Math.exp(-2 * dt);
+      l.pitch *= Math.exp(-2 * dt);
+    }
+  }
+  for (const p of players) p.walk.dragged -= dt;
+  partyStep(dt);
+
+  const riding = app.mode === 'coaster';
+  if (app.mode === 'domino') {
+    arena.update(dt, time, true);
+    updateCamera(dt);
+    arena.prepare(camState.target, camera.position, settings.style);
+    sound.wind(0);
+  } else if (app.mode === 'stands') {
+    updateCamera(dt);
+    stands.update(dt, time, standInput(), camera, app.evening ? 1 : 0);
+    if (stands.shake > 0) {
+      stands.shake -= dt;
+      camera.position.y += Math.sin(time * 70) * Math.max(0, stands.shake) * 0.06;
+    }
+    sound.wind(0);
+  } else {
+    // Le jour avance tout seul dans le parc ; les voyages gardent leur propre ciel.
+    const hour = riding ? 0 : show.weather.dusk;
+    const wanted = app.mode === 'balade' ? nightly() : app.evening ? 1 : !riding && fireworks.active ? Math.max(0.85, hour) : hour;
+    app.dusk += Math.sign(wanted - app.dusk) * Math.min(Math.abs(wanted - app.dusk), dt * 0.9);
+    const sparkling = riding || app.mode === 'balade' ? 0 : Math.max(fireworks.active ? 1 : 0, show.weather.night);
+    app.night = (app.night ?? 0) + Math.sign(sparkling - (app.night ?? 0)) * Math.min(Math.abs(sparkling - (app.night ?? 0)), dt * 0.8);
+
+    if (riding) {
+      if (!app.loading) {
+        voyages.update(dt, time, app.dusk);
+        updateCamera(dt);
+        voyages.world.follow(camera, dt, time);
+      }
+    } else if (app.mode === 'balade' && app.river) {
+      if (!app.loading) {
+        rider.update(time);
+        if (players[1]) rider2.update(time);
+        cruises.update(dt, time, app.dusk);
+        cruises.world.confetti.update(dt);
+        updateCamera(dt);
+        cruises.world.follow(camera, dt, time);
+      }
+      sound.wind(0);
+    } else {
+      world.update(dt, time, app.dusk);
+      balade.update(dt, time, spray, app.dusk);
+      if (app.mode === 'balade') {
+        rider.update(time);
+        if (players[1]) rider2.update(time);
+      } else rider.group.visible = rider2.group.visible = false;
+      walkStep(dt);
+      confetti.update(dt);
+      spray.update(dt);
+      fireworks.update(dt);
+      updateCamera(dt);
+
+      const boatZone = app.mode === 'balade' && balade.nearCherries;
+      petals.update(dt, time, boatZone ? balade.boat.position : null);
+      sky(views[0]);
+      sound.wind(app.mode === 'walk' ? Math.max(...players.map((p) => p.walk.wind)) : 0);
+    }
+  }
+  show.update(dt, {
+    time, dusk: app.dusk, night: app.night ?? 0, mode: app.mode, camera, wardrobe: wardrobe.open,
+    walkers: app.mode === 'walk' ? players.map((p) => p.walk) : [],
+    river: app.mode === 'balade' && app.river && !app.loading ? cruises.world : null,
+  });
+  if (players[1]) duoStep();
+  if (riding && !app.loading) rideFrame(dt);
+  updateMusic(dt);
+
+  // Interface
+  $('sound-hint').hidden = sound.ctx?.state === 'running';
+  if (app.mode === 'walk' && walk.lookingUp !== app.lookingUp) {
+    app.lookingUp = walk.lookingUp;
+    document.body.classList.toggle('sky', app.lookingUp);
+    $('look-up').setAttribute('aria-pressed', String(app.lookingUp));
+  }
+  if (app.mode === 'domino') {
+    $('fallen').textContent = number(arena.fallen);
+    $('progress').style.width = `${(arena.progress * 100).toFixed(1)}%`;
+    $('clock').textContent = clockText(arena.state === 'ready' ? 0 : arena.elapsed);
+  }
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) $('toast').classList.remove('show');
+  }
+  if (app.mode === 'balade' && !app.loading && sail().zone !== app.zone) {
+    app.zone = sail().zone;
+    $('zone').classList.toggle('show', Boolean(app.zone));
+    if (app.zone) $('zone').textContent = app.zone;
+  }
+}
+
+// Compteurs, nom du lieu traversé, fondu au départ, vent et vibrations pendant un voyage.
+function rideFrame(dt) {
+  const w = voyages.world, y = w.at(w.s).p.y;
+  $('speed').textContent = String(Math.round(w.speed * 3.6 * app.rideSpeed));
+  $('height').textContent = String(Math.max(0, Math.round(Math.abs(y))));
+  $('height-label').textContent = y < -0.5 ? 'm de profondeur' : 'm de haut';
+  $('ride-clock').textContent = clockText(Math.min(w.elapsed, w.duration) / app.rideSpeed);
+  $('ride-total').textContent = clockText(w.duration / app.rideSpeed);
+  $('ride-progress').style.width = `${(w.progress * 100).toFixed(1)}%`;
+  $('fade').style.opacity = w.fade.toFixed(3);
+  if (w.zone !== app.zone) {
+    app.zone = w.zone;
+    $('ride-zone').textContent = app.zone;
+    zoneTimer = 4.5;
+  }
+  zoneTimer -= dt;
+  // Les explications restent au départ, puis laissent la place au paysage.
+  $('ride-zone').classList.toggle('show', zoneTimer > 0 && Boolean(app.zone));
+  const underwater = w.def.id === 'ocean' && y < -1;
+  const aboardNow = players.some((p) => viewOf(p) === 'bord');
+  sound.wind(app.coasterView === 'panorama' || underwater ? 0 : w.speed * app.rideSpeed * (aboardNow ? 1 : 0.5));
+  if (padActive) {
+    rumbleTimer -= dt;
+    const k = Math.max(0, (w.speed - 12) / 16);
+    if (rumbleTimer <= 0 && k > 0) {
+      rumbleTimer = 0.12;
+      for (const p of players) if (viewOf(p) === 'bord') p.pad.rumble(Math.min(0.5, k * 0.4), Math.min(0.35, k * 0.25), 140);
+    }
+  }
+}
+
+// Chaque lieu a son morceau et son ambiance.
+function updateMusic(dt) {
+  if (!sound.ctx) return;
+  music.attach(sound.ctx, sound.master, sound.noise);
+  const mode = app.mode;
+  if (mode === 'coaster') {
+    const w = voyages.world;
+    if (!w || app.loading) return;
+    const p = w.at(w.s).p, view = app.coasterView, amb = w.def.ambience ?? {};
+    const speed = THREE.MathUtils.clamp((w.speed - 4) / 22, 0, 1);
+    const underwater = w.def.id === 'ocean' && p.y < -1;
+    if (w.speed > 16 && dt > 0 && (p.y - lastHeight) / dt < -6) music.scream(view === 'bord' ? 1 : 0.6);
+    lastHeight = p.y;
+    music.update(dt, {
+      track: AMBIENT[w.def.id], energy: speed, dusk: app.dusk, crowd: view === 'bord' ? 0.004 : 0.012,
+      rumble: view === 'panorama' ? 0 : speed * (view === 'bord' ? 1 : 0.5),
+      water: underwater ? 0.14 : 0, birds: amb.birds && !underwater, bells: amb.bells,
+    });
+  } else if (mode === 'domino') {
+    const crowd = arena.state === 'falling' ? 0.012 : arena.state === 'done' ? 0.11 : 0.03;
+    music.update(dt, { track: 'dominos', falling: arena.state === 'falling', progress: arena.progress, crowd });
+  } else if (mode === 'balade') {
+    const { music: track, ambience } = RIVERS[app.river];
+    music.update(dt, { track, energy: 0, water: ambience.water, birds: ambience.birds, bells: ambience.bells, dusk: app.dusk });
+  }
+  else if (mode === 'stands') music.update(dt, { track: 'kermesse', crowd: 0.07, birds: false, whee: true });
+  else if (mode === 'walk') {
+    const ride = park.guests.find((g) => g.riding)?.riding;
+    if (ride) music.update(dt, { track: RIDE_MUSIC[ride.id] ?? 'carrousel', crowd: 0.02, whee: Boolean(ride.boost), dusk: app.dusk });
+    else {
+      const track = walk.course ? courses.place(walk.pos).music : placeMusic(walk.pos), fair = track === 'foire' || track === 'gourmand';
+      music.update(dt, { track, crowd: fair ? 0.085 : 0.045, birds: !fair, whee: true, water: track === 'lagon' ? 0.07 : 0, dusk: app.dusk });
+    }
+  }
+  else music.update(dt, { track: 'foire', crowd: 0.06, birds: true, whee: true, dusk: app.dusk });
+}
+
+function render() {
+  if (views.length === 1) {
+    draw(views[0], 0);
+    return;
+  }
+  renderer.setScissorTest(true);
+  const h = window.innerHeight;
+  views.forEach((v, i) => {
+    const r = v.rect;
+    renderer.setViewport(r.x, h - r.y - r.h, r.w, r.h);
+    renderer.setScissor(r.x, h - r.y - r.h, r.w, r.h);
+    draw(v, i);
+  });
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, window.innerWidth, h);
+}
+
+// Une image, vue par la caméra donnée.
+function draw(v, i) {
+  const camera = v.camera;
+  // Sur les pistes, la fête est trop loin pour être dessinée.
+  const far = app.mode === 'walk' && walk.course ? 1000 : 2000;
+  if (camera.far !== far) {
+    camera.far = far;
+    camera.updateProjectionMatrix();
+  }
+  renderPass.camera = camera;
+  if (app.mode !== 'walk' && app.mode !== 'menu' && !(app.mode === 'balade' && !app.river)) show.away();
+  if (app.mode === 'balade' && app.river) {
+    const w = cruises.world;
+    if (!w || app.loading) return;
+    const L = w.def.look, real = settings.style === 'real';
+    aboard(v);
+    if (views.length > 1) w.follow(camera, 0, time);
+    renderer.toneMapping = real ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    renderer.toneMappingExposure = real ? (L.exposure ?? 1) : 1;
+    present(v, w.scene, (L.bloom ?? 0.4) * 0.55 + app.dusk * 0.2);
+    return;
+  }
+  if (app.mode === 'coaster') {
+    const w = voyages.world;
+    if (!w || app.loading) return;
+    const L = w.def.look, real = settings.style === 'real';
+    if (players.length > 1) w.train.reveal(v.p ? v.p.n - 1 : -1);
+    if (views.length > 1) w.follow(camera, 0, time);
+    renderer.toneMapping = real ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    renderer.toneMappingExposure = real ? (L.exposure ?? 1) : 1;
+    present(v, w.scene, (L.bloom ?? 0.4) * 0.55 + app.dusk * 0.2);
+    return;
+  }
+  if (app.mode === 'domino') {
+    renderer.toneMapping = THREE.NeutralToneMapping; // garde les couleurs franches
+    renderer.toneMappingExposure = 1;
+    present(v, arena.scene, arena.trails === 2 ? 0.5 : 0.3);
+    return;
+  }
+  if (app.mode === 'stands') {
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1;
+    present(v, stands.scene, app.evening ? 0.22 : 0);
+    return;
+  }
+  aboard(v);
+  if (players.length > 1) {
+    if (app.mode === 'walk') {
+      park.prepareView(v.p?.guest ?? null);
+      // Pendant qu'on se change, l'autre ne se met pas devant le miroir.
+      for (const o of players) o.walk.hero.group.visible = !o.guest.riding && !(wardrobe.open && o !== dresser);
+    }
+    // Sa propre pastille ne sert à rien sur sa propre image.
+    marks.forEach((mark, n) => (mark.visible = app.mode === 'walk' && !wardrobe.open && !(views.length > 1 && v.p?.n === n + 1)));
+    if (views.length > 1) sky(v);
+  }
+  waterUniforms.dusk.value = app.dusk;
+  show.before(camera, v.rect.h * pixelRatio, i === 0);
+  const halo = 0.14 + app.dusk * 0.3 - (app.night ?? 0) * 0.14; // les bouquets restent nets
+  present(v, scene, app.dusk > 0.3 || fireworks.active ? halo : 0);
+}
+
+// Directement à l'écran si rien n'est à ajouter ; sinon par la chaîne : halo puis retouche d'image.
+function present(v, what, halo) {
+  const retouched = show.dress(v.camera, v.cam.target, { paint: app.paint, mode: app.mode, light: lightness === 0 });
+  bloom.enabled = bloomAllowed && halo > 0;
+  renderPass.scene = what;
+  if (bloom.enabled || retouched) {
+    if (bloom.enabled) bloom.strength = halo;
+    composer.render();
+  } else renderer.render(what, v.camera);
+}
+
+// En bateau, dans la vue « Dans le bateau », on ne dessine pas celui qui regarde.
+function aboard(v) {
+  if (app.mode !== 'balade') return;
+  const inside = viewOf(v.p ?? players[0]) === 'barque';
+  // À deux, on ne cache que soi, et seulement quand l'image est la sienne.
+  const own = (n) => inside && (players.length === 1 || v.p?.n === n);
+  rider.group.visible = !own(1);
+  rider2.group.visible = Boolean(players[1]) && !own(2);
+}
+
+let lightness = 0;
+function lighten() {
+  if (pixelRatio > 1) pixelRatio = 1;
+  else if (lightness === 0) bloomAllowed = false, lightness = 1;
+  else if (lightness === 1) {
+    atmosphere.lighterShadows();
+    lightness = 2;
+  } else if (lightness === 2) {
+    scene.traverse((o) => { if (o.userData.detail) o.removeFromParent(); });
+    if (arena.sun) {
+      arena.sun.shadow.mapSize.set(1024, 1024);
+      arena.sun.shadow.map?.dispose();
+      arena.sun.shadow.map = null;
+    }
+    lightness = 3;
+  } else if (lightness === 3) pixelRatio = 0.75, lightness = 4;
+  resize();
+}
+
+let last = performance.now();
+let manual = false;
+let slow = 0, frames = 0, warm = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (manual) return;
+  const raw = (now - last) / 1000;
+  last = now;
+  const dt = Math.min(raw, 0.05);
+  update(dt);
+  render();
+  // Si l'appareil peine, on allège l'image plutôt que de laisser saccader.
+  warm += raw;
+  if (warm > 4 && raw < 0.5) {
+    frames++;
+    slow += raw;
+    if (frames === 90) {
+      if (slow / frames > 1 / 34) lighten();
+      frames = 0;
+      slow = 0;
+    }
+  }
+}
+
+// ---------- Démarrage (et reprise après une mise à jour de la page) ----------
+function start(data = {}) {
+  setStyle(data.style ?? recall('style2') ?? 'real');
+  if (data.stars) walk.restoreStars(data.stars);
+  walk.popped = data.popped ?? 0;
+  if (data.evening) $('evening').click();
+  if (recall('falls') === 'off') $('falls').click();
+  writeHelp();
+  if (sound.muted !== Boolean(data.muted)) $('mute').click();
+  setMusic(data.music ?? recall('music') !== 'off');
+  if (data.word) {
+    arena.word = data.word;
+    $('word').value = data.word;
+  }
+  arena.index = data.show ?? 0;
+  setRide(data.ride ?? 0);
+  setCoasterView(data.view ?? 'bord');
+  setRideSpeed(data.rideSpeed ?? recall('rideSpeed') ?? 1);
+  setBoatSpeed(recall('boatSpeed') ?? 1);
+  app.river = Math.min(RIVERS.length - 1, Math.max(0, Math.floor(Number(recall('river')) || 0)));
+  setTravel(data.travel ?? recall('travel') ?? 'walk');
+  setChain(Boolean(data.chain));
+  press('boat-pick', app.baladeView);
+  setMode(data.mode ?? 'menu');
+  updateCounters();
+  update(0.016);
+  render();
+  $('loading').hidden = true;
+  requestAnimationFrame(loop);
+}
+window.claude?.hot?.snapshot?.(() => ({ mode: app.mode, style: app.paint ? 'paint' : settings.style, ride: app.ride, view: app.coasterView, rideSpeed: app.rideSpeed, chain: app.chain, travel: walk.hero.id, evening: app.evening, muted: sound.muted, stars: walk.stars, popped: walk.popped, music: music.on, show: arena.index, word: arena.word }));
+
+// Accès pour les essais automatiques et les captures.
+window.__parc = {
+  show, setModel, world, app, walk, park, useSpot, players, joinSecond, leaveSecond, screen2, gamepad2, camera2,
+  get views() { return views; }, get meet() { return meet; }, get turn() { return turn; },
+  voyages, hub, courses, travelTo, focus, balade, cruises, rider, openRiver, setBoatView, stands, wardrobe, fireworks, renderer, scene, camera, gamepad, padScreen, arena, panel, music, sound, fov: () => camera.fov, setMode, setStyle, setRide, setCoasterView, setRideSpeed, setBoatSpeed, setTravel, toggleBig, setDominoView, setDominoSpeed, goBack,
+  // Les essais construisent les voyages sans attendre l'image suivante.
+  set immediate(on) { manual = on; },
+  advance(seconds, step = 1 / 30) {
+    manual = true;
+    for (let t = 0; t < seconds; t += step) update(step);
+  },
+  shot() { camState.snap = true; update(0.001); render(); },
+  resume() { manual = false; last = performance.now(); },
+};
+
+if (window.claude?.hot?.ready) window.claude.hot.ready(start);
+else start(window.claude?.hot?.data ?? {});

@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Parc Tourbillon</title>
+<meta name="claude:search" content="Parc Tourbillon is a playable 3D theme park prototype in French, with gamepad, keyboard or touch controls. Ride eight long themed coaster journeys (above the clouds, under the sea, space, dinosaurs, snow, canyon, night city, enchanted forest), take a boat past cherry blossoms and lanterns, explore a park on foot, by bike, scooter, skateboard or on horseback among balloons and fireworks, or topple 29 domino shows of up to ten thousand pieces (hypnotic figures, pictures, your own word) in six settings with colour palettes, light trails and five cameras. Fairground music and a full screen mode are included.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Shrikhand&family=Alfa+Slab+One&family=Anton&family=Baloo+2:wght@800&family=Bangers&family=Bungee&family=Chewy&family=Creepster&family=Dancing+Script:wght@700&family=Fredoka:wght@600&family=Limelight&family=Lobster&family=Luckiest+Guy&family=Modak&family=Monoton&family=Pacifico&family=Permanent+Marker&family=Pirata+One&family=Righteous&family=Rye&family=Sniglet:wght@800&display=swap">
+<style>
+/* Plan : le parc en plein écran ; l'entrée est faite de trois billets d'attraction posés en bas. */
+:root {
+  --ink: #1d2150;
+  --sugar: #fff8f0;
+  --candy: #ff4f8b;
+  --lagoon: #0c8f84;
+  --sun: #ffc531;
+  --display: 'Shrikhand', 'Cooper Black', Georgia, serif;
+  --body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #8fd6ff; }
+body { font-family: var(--body); color: var(--ink); -webkit-user-select: none; user-select: none; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.layer { position: fixed; inset: 0; pointer-events: none; padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+.layer > *, .layer button { pointer-events: auto; }
+
+/* Entrée du parc */
+#menu { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+body:not([data-mode='menu']) #menu { display: none; }
+.marquee { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
+h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.3rem, 7vw, 5rem); line-height: 1; color: var(--sugar); text-shadow: 0 0.06em 0 var(--candy), 0 0.13em 0 var(--ink); transform: rotate(-2.5deg); transform-origin: left; }
+.marquee p { margin-top: 14px; display: inline-block; background: var(--ink); color: var(--sugar); border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 0.86rem; }
+.tickets { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: 1280px; margin: 0 auto; }
+.ticket { --stub: var(--candy); position: relative; display: grid; grid-template-columns: 1fr auto; text-align: left; background: var(--sugar); border-radius: 16px; box-shadow: 0 6px 0 var(--ink); transition: transform 0.15s, box-shadow 0.15s; -webkit-mask: radial-gradient(circle 9px at calc(100% - 42px) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 42px) 100%, #0000 98%, #000) bottom / 100% 50% no-repeat; mask: radial-gradient(circle 9px at calc(100% - 42px) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 42px) 100%, #0000 98%, #000) bottom / 100% 50% no-repeat; }
+.ticket:hover { transform: translateY(-4px) rotate(-0.6deg); }
+.ticket.pad-focus { transform: translateY(-8px) rotate(-0.8deg); }
+.ticket.pad-focus::after { content: ''; position: absolute; inset: 0; border: 5px solid var(--ink); border-radius: 16px; pointer-events: none; }
+#style-menu button.pad-focus, .chip.pad-focus { outline: 4px solid var(--sun); outline-offset: 2px; }
+#padscreen { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; padding: 16px; background: rgba(29, 33, 80, 0.6); }
+#padscreen .panel { width: min(640px, 100%); max-height: 100%; overflow: auto; background: var(--sugar); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+#padscreen h2 { font-family: var(--display); font-weight: 400; font-size: 1.6rem; }
+#padscreen p { font-size: 0.9rem; line-height: 1.4; overflow-wrap: anywhere; }
+#padscreen p:empty { display: none; }
+#ps-step { font-weight: 800; font-size: 1rem; }
+#ps-live { display: flex; flex-wrap: wrap; gap: 5px; font-variant-numeric: tabular-nums; }
+#ps-live i { font-style: normal; font-size: 0.78rem; font-weight: 700; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--ink); }
+#ps-live i.on { background: var(--candy); }
+#ps-live span { flex-basis: 100%; font-size: 0.8rem; white-space: pre-wrap; }
+#padscreen .chip { border: 2px solid var(--ink); }
+.ticket:active { transform: translateY(3px); }
+.ticket span.main { padding: 13px 12px; display: block; }
+.ticket strong { display: block; font-family: var(--display); font-weight: 400; font-size: 1.22rem; line-height: 1.15; }
+.ticket small { display: block; margin-top: 4px; font-size: 0.8rem; font-weight: 500; line-height: 1.35; }
+.ticket span.stub { writing-mode: vertical-rl; display: flex; align-items: center; justify-content: center; width: 42px; border-left: 2px dashed var(--ink); background: var(--stub); color: var(--ink); font-weight: 800; font-size: 0.8rem; border-radius: 0 16px 16px 0; }
+.ticket:nth-child(2) { --stub: var(--sun); }
+.ticket:nth-child(3) { --stub: #5fe0cf; }
+.ticket:nth-child(4) { --stub: #b69bff; }
+.ticket:nth-child(5) { --stub: #8fd4ff; }
+.ticket:nth-child(6) { --stub: #ffb27a; }
+#sound-hint { display: inline-block; margin-top: 8px; }
+
+/* Fête foraine */
+body[data-mode='stands'] .mode.stands { display: flex; }
+body[data-mode='stands'] #scene { cursor: crosshair; touch-action: none; }
+.mode.stands { width: 100%; gap: 8px; }
+.mode.stands .readout { position: fixed; left: calc(14px + env(safe-area-inset-left)); top: 66px; flex-direction: column; gap: 0; padding: 6px 12px; }
+.mode.stands .readout b { font-size: 1.2rem; }
+#stand-msg { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100% - 320px)); border-radius: 14px; line-height: 1.35; font-size: 0.9rem; pointer-events: none; }
+#stand-gauge { position: relative; width: min(380px, 80vw); height: 22px; border-radius: 99px; background: var(--ink); border: 3px solid var(--sugar); overflow: hidden; }
+#stand-gauge[hidden] { display: none; }
+#stand-wind { padding: 3px 14px; border-radius: 999px; background: var(--sugar); color: var(--ink); box-shadow: 0 3px 0 var(--ink); font-weight: 800; font-size: 0.82rem; }
+#stand-wind[hidden] { display: none; }
+body[data-mode='stands'] #toast { top: 30%; }
+/* Sur petit écran, le message passe sous les commandes du haut au lieu de les couvrir. */
+@media (max-height: 520px) { body.touch[data-mode='walk'] #toast { top: 164px; } }
+@media (orientation: portrait) and (max-width: 600px) { body[data-mode='walk'] #toast { top: 236px; } }
+#stand-zone { position: absolute; top: 0; bottom: 0; background: var(--sun); }
+#stand-mark { position: absolute; top: 0; bottom: 0; width: 7px; margin-left: -4px; background: #fff; border-radius: 4px; box-shadow: 0 0 8px #fff; }
+#stand-again.big { background: var(--candy); }
+#pops { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.pop { position: absolute; transform: translate(-50%, -50%); font-family: var(--display); font-size: 1.6rem; color: var(--sugar); text-shadow: 0 3px 0 var(--ink), 0 0 12px rgba(29, 33, 80, 0.9); white-space: nowrap; animation: pop 1.1s ease-out forwards; }
+.pop.big { font-size: 2.6rem; color: var(--sun); }
+@keyframes pop { from { margin-top: 0; opacity: 1; } 70% { opacity: 1; } to { margin-top: -80px; opacity: 0; } }
+@media (max-width: 960px) { .mode.stands .readout, #stand-msg { top: 128px; } }
+@media (max-width: 720px), (max-height: 520px) {
+  .mode.stands .readout { position: static; flex-direction: row; gap: 9px; padding: 4px 10px; }
+  .mode.stands .readout div { font-size: 0.7rem; gap: 3px; }
+  .mode.stands .readout b { font-size: 0.95rem; min-width: 0; }
+  #stand-msg { position: static; transform: none; max-width: 100%; width: auto; font-size: 0.76rem; padding: 4px 10px; }
+}
+@media (max-height: 520px) {
+  .mode.stands { gap: 4px; }
+  .mode.stands .chip { padding: 5px 12px; font-size: 0.78rem; }
+  .mode.stands .chip.big { font-size: 0.9rem; padding: 6px 18px; }
+  #stand-gauge { height: 16px; }
+}
+
+/* Arène des dominos */
+body[data-mode='domino'] .mode.domino { display: flex; }
+body[data-mode='domino'] #evening { display: none; }
+.mode.domino { width: 100%; gap: 8px; }
+.browse { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
+.browse > * { pointer-events: auto; }
+.browse .showbar small { display: block; font-size: 0.7rem; font-weight: 500; }
+.browse .showbar.cards strong { min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip[aria-pressed='true'] { background: var(--ink); color: var(--sugar); }
+#domino-settings { display: none; position: fixed; right: calc(14px + env(safe-area-inset-right)); top: 70px; bottom: 76px; width: 368px; overflow-y: auto; flex-direction: column; gap: 7px; padding: 10px 12px; border-radius: 18px; background: rgba(29, 33, 80, 0.9); pointer-events: auto; scrollbar-width: thin; }
+#domino-settings .set { display: flex; flex: none; flex-direction: column; gap: 3px; color: var(--sugar); font-weight: 800; font-size: 0.82rem; }
+#domino-settings .seg { border-radius: 16px; box-shadow: none; color: var(--ink); }
+#domino-settings .seg button { padding: 5px 9px; font-size: 0.77rem; }
+#domino-settings > .chip { padding: 6px 12px; font-size: 0.78rem; }
+#domino-settings > .chip { box-shadow: none; flex: none; }
+body.tuning #domino-settings { display: flex; }
+body.tuning .mode.domino .browse, body.tuning .mode.domino > .help { display: none !important; }
+.browse .showbar.cards canvas { height: 44px; }
+.mode.domino > .help { display: none !important; }
+.meter { width: min(520px, 90%); height: 10px; border-radius: 999px; background: rgba(29, 33, 80, 0.75); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--candy), var(--sun), #5fe0cf); }
+.showbar { display: flex; gap: 8px; max-width: 100%; overflow-x: auto; padding: 4px 4px 8px; pointer-events: auto; scrollbar-width: thin; }
+.showbar button { flex: none; background: var(--sugar); border-radius: 12px; padding: 8px 12px; font-weight: 700; font-size: 0.82rem; box-shadow: 0 4px 0 var(--ink); text-align: left; }
+.showbar button small { display: block; font-weight: 500; font-size: 0.72rem; }
+.showbar button[aria-pressed='true'] { background: var(--ink); color: var(--sugar); }
+.row.center { justify-content: center; }
+.chip.big { font-size: 1.05rem; padding: 10px 22px; background: var(--sun); }
+.chip:disabled { opacity: 0.6; cursor: default; }
+#word { font: inherit; font-weight: 800; text-transform: uppercase; width: 12.5em; border: 2px solid var(--ink); border-radius: 999px; padding: 8px 14px; background: var(--sugar); color: var(--ink); -webkit-user-select: text; user-select: text; }
+body.falling .browse { display: none; }
+body.clean[data-mode='domino'] .mode.domino > :not(.row) { display: none !important; }
+body.clean[data-mode='domino'] .mode.domino .row > :not(#domino-hide) { display: none; }
+@media (max-width: 960px) { #domino-settings { top: 128px; bottom: 124px; width: 320px; } }
+@media (max-height: 520px) {
+  #domino-settings { top: 62px; bottom: 112px; width: 310px; }
+  body.tuning .mode.domino > .readout, body.tuning .mode.domino > .meter { display: none; }
+}
+@media (max-width: 720px) {
+  #domino-settings { position: static; width: 100%; max-height: 38vh; top: auto; bottom: auto; }
+  .mode.domino .row .chip { padding: 7px 10px; font-size: 0.78rem; }
+  .mode.domino .row .chip.big { font-size: 0.95rem; padding: 8px 16px; }
+  .browse .seg { border-radius: 18px; justify-content: center; }
+  .browse .seg button { padding: 6px 9px; font-size: 0.76rem; }
+  .browse .showbar.cards strong { white-space: normal; min-height: 2.3em; }
+}
+
+
+/* Voyages */
+.trip { display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(520px, 94%); }
+.trip .meter { width: 100%; }
+.readout span { font-weight: 800; }
+.help.about { max-width: 640px; border-radius: 16px; line-height: 1.4; }
+.showbar.cards { gap: 10px; }
+.showbar.cards button { width: 124px; padding: 5px; }
+.showbar.cards canvas { display: block; width: 100%; height: 50px; border-radius: 8px; object-fit: cover; }
+.showbar.cards strong { display: block; margin-top: 4px; font-size: 0.78rem; line-height: 1.15; min-height: 2.3em; }
+body[data-mode='coaster'] .mode.coaster { width: 100%; gap: 8px; }
+.mode.coaster .help { display: none !important; }
+body.clean[data-mode='coaster'] .mode.coaster > :not(.row) { display: none !important; }
+body[data-mode='balade'] .mode.balade { align-self: stretch; min-width: 0; }
+.mode.balade > .showbar { max-width: 100%; }
+.mode.balade .help { display: none !important; }
+body.clean[data-mode='coaster'] .mode.coaster .row > :not(#ride-hide) { display: none; }
+body[data-mode='coaster'] #hud-pad { display: none; }
+#fade { position: fixed; inset: 0; background: #0b0a1e; opacity: 0; pointer-events: none; z-index: 0; }
+#scene { z-index: 0; }
+.layer { z-index: 1; }
+#toast, #stick { z-index: 2; }
+
+/* La croix de la manette surligne n'importe quel bouton. */
+button.pad-focus, input.pad-focus { outline: 4px solid var(--sun) !important; outline-offset: 2px; }
+
+/* Sélecteurs */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: var(--sugar); border-radius: 999px; padding: 4px; box-shadow: 0 4px 0 var(--ink); }
+.seg button, .chip { border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 0.86rem; white-space: nowrap; }
+.seg button[aria-pressed='true'] { background: var(--ink); color: var(--sugar); }
+.chip { background: var(--sugar); box-shadow: 0 4px 0 var(--ink); }
+#look-up[aria-pressed='true'], #run[aria-pressed='true'], #dress[aria-pressed='true'] { background: var(--ink); color: var(--sugar); }
+/* Les touches, dessinées comme sur la manette ou le clavier. */
+.key { display: inline-grid; place-content: center; flex: none; min-width: 23px; height: 23px; padding: 0 5px; border-radius: 999px; background: var(--ink); color: #fff; font: 800 0.76rem/1 'Figtree', sans-serif; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3); }
+.key:empty { display: none; }
+.key.k-a { background: #2f9e52; }
+.key.k-b { background: #d13c4b; }
+.key.k-x { background: #2f6fd0; }
+.key.k-y { background: #c98a06; }
+body.touch:not(.pad) .key { display: none; }
+/* Promenade : la fête à gauche (croix), les actions à droite (boutons), le reste au milieu. */
+.mode.walk .readout { position: fixed; left: calc(14px + env(safe-area-inset-left)); top: 66px; flex-direction: column; gap: 0; padding: 6px 12px; }
+.mode.walk .readout b { font-size: 1.1rem; min-width: 2.6ch; }
+@media (max-width: 960px) { .mode.walk .readout { top: 128px; } }
+.mode.walk > .cluster { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); display: grid; grid-template: repeat(3, 58px) / repeat(3, 94px); gap: 4px; pointer-events: none; }
+#cross { left: calc(14px + env(safe-area-inset-left)); }
+#deck { right: calc(14px + env(safe-area-inset-right)); }
+.cluster > button { pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 3px; border-radius: 17px; background: var(--sugar); box-shadow: 0 4px 0 var(--ink); font-weight: 800; font-size: 0.74rem; line-height: 1.08; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cluster > .up { grid-area: 1 / 2; }
+.cluster > .left { grid-area: 2 / 1; }
+.cluster > .right { grid-area: 2 / 3; }
+.cluster > .down { grid-area: 3 / 2; }
+.cluster > button.pressed, .cluster > button:active, #run.pressed { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); background: var(--sun); }
+#look-up[aria-pressed='true'], #dress[aria-pressed='true'] { background: var(--ink); color: var(--sugar); }
+.cluster > button.wait { opacity: 0.55; }
+#do.land { background: #7ee08f; animation: pulse 0.35s ease-in-out infinite alternate; }
+@keyframes pulse { to { transform: scale(1.1); } }
+.mode.walk > #middle { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; width: max-content; max-width: 94vw; pointer-events: none; }
+#middle button { pointer-events: auto; }
+#play { display: flex; align-items: center; gap: 9px; padding: 10px 20px 10px 12px; border-radius: 999px; background: var(--sun); box-shadow: 0 5px 0 var(--ink); font-weight: 800; font-size: 1.05rem; }
+#play[hidden] { display: none; }
+#play .key { min-width: 29px; height: 29px; font-size: 0.9rem; }
+#gear { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+#run { display: flex; align-items: center; gap: 7px; padding: 8px 14px 8px 8px; border-radius: 999px; background: var(--sugar); box-shadow: 0 4px 0 var(--ink); font-weight: 800; font-size: 0.82rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+#mount { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; background: var(--ink); color: var(--sugar); }
+#mount strong { min-width: 9.5em; text-align: center; font-size: 0.86rem; }
+#mount button { display: flex; align-items: center; gap: 4px; padding: 5px 9px; border-radius: 999px; background: var(--sugar); color: var(--ink); font-weight: 800; }
+#mount button i { font-style: normal; font-size: 1.05rem; line-height: 1; }
+#mount .key { background: var(--ink); }
+@media (max-width: 1100px) { .mode.walk > .cluster { grid-template: repeat(3, 54px) / repeat(3, 76px); } .cluster > button { font-size: 0.68rem; } }
+@media (max-width: 899px) { body:not(.touch) .mode.walk > #middle, body.pad .mode.walk > #middle { bottom: calc(200px + env(safe-area-inset-bottom)); } }
+body.touch:not(.pad) .mode.walk > #cross { bottom: calc(154px + env(safe-area-inset-bottom)); }
+body.touch:not(.pad) .mode.walk > #middle { bottom: calc(344px + env(safe-area-inset-bottom)); }
+@media (max-height: 520px) {
+  .mode.walk .readout { position: fixed; top: 64px; flex-direction: column; padding: 3px 9px; }
+  .mode.walk .readout div { font-size: 0.68rem; gap: 3px; }
+  .mode.walk .readout b { font-size: 0.86rem; }
+  .mode.walk > .cluster { grid-template: repeat(3, 46px) / repeat(3, 70px); bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .cluster > button { font-size: 0.64rem; gap: 1px; border-radius: 13px; }
+  .cluster .key { min-width: 18px; height: 18px; font-size: 0.64rem; }
+  body.touch:not(.pad) .mode.walk > #cross { left: 148px; bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .mode.walk > #middle, body.pad .mode.walk > #middle, body:not(.touch) .mode.walk > #middle, body.touch:not(.pad) .mode.walk > #middle { bottom: auto; top: 62px; }
+  #play { font-size: 0.86rem; padding: 6px 14px 6px 8px; }
+}
+/* Les pastilles d'aide : discrètes, quelques secondes à l'arrivée. */
+.tips { display: none; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 94vw; pointer-events: none !important; }
+body.hints .tips { display: flex; }
+.tips span { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px 3px 4px; border-radius: 999px; background: rgba(29, 33, 80, 0.7); color: var(--sugar); font-weight: 700; font-size: 0.73rem; }
+.tips .key { background: var(--sugar); color: var(--ink); }
+body.touch:not(.pad) .tips { display: none !important; }
+body.clean .tips, body.tuning .mode.domino .tips { display: none !important; }
+#open-settings { display: flex; align-items: center; gap: 7px; }
+/* Le panneau des réglages. */
+#settings { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; padding: 14px; background: rgba(12, 10, 40, 0.55); }
+#settings[hidden] { display: none; }
+#settings .panel { width: min(430px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 16px 18px; border-radius: 22px; background: var(--ink); color: var(--sugar); box-shadow: 0 10px 0 rgba(0, 0, 0, 0.3); }
+#settings h2 { font-family: var(--display); font-weight: 400; font-size: 1.6rem; text-align: center; }
+#settings .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; border-bottom: 1px solid rgba(255, 248, 240, 0.14); font-weight: 700; font-size: 0.86rem; }
+#settings .seg, #settings .chip { color: var(--ink); box-shadow: none; }
+#settings .chip[aria-pressed='true'], #settings .seg button[aria-pressed='true'] { background: var(--sun); color: var(--ink); }
+#settings .row { margin-top: 6px; }
+#settings .note { font-size: 0.72rem; line-height: 1.35; opacity: 0.8; margin-top: -4px; }
+/* ---------- À deux ---------- */
+#duo { position: fixed; inset: 0; z-index: 1; pointer-events: none; display: none; }
+body.duo[data-mode='walk']:not(.dressing) #duo { display: block; }
+body.duo[data-mode='walk'] .mode.walk > .cluster, body.duo[data-mode='walk'] .mode.walk > #middle, body.duo[data-mode='walk'] .mode.walk > .readout { display: none; }
+body.duo[data-mode='walk'] #stick { display: none; }
+.duo-half { position: absolute; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; padding: 8px 8px calc(10px + env(safe-area-inset-bottom)); overflow: hidden; }
+.duo-head { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 3px 12px 3px 4px; border-radius: 999px; background: var(--ink); color: var(--sugar); font-weight: 800; font-size: 0.8rem; white-space: nowrap; }
+.duo-n { display: inline-grid; place-content: center; width: 22px; height: 22px; border-radius: 50%; background: #ff4f8b; color: #fff; }
+.duo-half[data-n='2'] .duo-n { background: #0c9a8f; }
+.duo-points { font-variant-numeric: tabular-nums; opacity: 0.85; }
+.duo-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; }
+.duo-acts span { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 3px; border-radius: 999px; background: var(--sugar); box-shadow: 0 3px 0 var(--ink); font-weight: 800; font-size: 0.72rem; white-space: nowrap; }
+.duo-acts span:not(:has(.key)) { padding-left: 9px; }
+.duo-acts .key { min-width: 19px; height: 19px; font-size: 0.66rem; }
+.duo-hint { max-width: 100%; padding: 5px 12px; border-radius: 13px; background: var(--sun); box-shadow: 0 3px 0 var(--ink); font-weight: 800; font-size: 0.78rem; line-height: 1.3; text-align: center; }
+#duo-line { position: absolute; background: var(--ink); }
+/* Image coupée : les grands panneaux des voyages et des balades se font discrets. */
+body.split[data-mode='coaster'] .mode.coaster > :not(.row, .trip), body.split[data-mode='balade'] .mode.balade > :not(.row, .zone) { display: none; }
+@media (max-width: 960px) { .duo-head { font-size: 0.7rem; } .duo-acts span { font-size: 0.64rem; } .duo-hint { font-size: 0.68rem; } }
+body.riding:not(.sizing) .mode.walk #mount { display: none; }
+body.sizing #mount strong { min-width: 13em; }
+.flash { position: fixed; inset: 0; background: #fff; pointer-events: none; z-index: 60; animation: flash 0.7s ease-out forwards; }
+@keyframes flash { from { opacity: 0.95; } to { opacity: 0; } }
+/* Le panneau du personnage, sur le côté : le promeneur reste visible en face. */
+#wardrobe { display: none; position: fixed; right: calc(14px + env(safe-area-inset-right)); top: 70px; bottom: 20px; width: 340px; overflow-y: auto; flex-direction: column; gap: 9px; padding: 12px 14px; border-radius: 18px; background: rgba(29, 33, 80, 0.92); pointer-events: auto; scrollbar-width: thin; }
+#wardrobe .set { display: flex; flex: none; flex-direction: column; gap: 4px; color: var(--sugar); font-weight: 800; font-size: 0.82rem; }
+#wardrobe .seg { border-radius: 16px; box-shadow: none; color: var(--ink); }
+#wardrobe .seg button { padding: 5px 9px; font-size: 0.77rem; }
+#wardrobe .seg button.swatch { width: 29px; height: 29px; padding: 0; border: 2px solid rgba(29, 33, 80, 0.25); }
+#wardrobe .seg button.swatch[aria-pressed='true'] { outline: 3px solid var(--sun); outline-offset: 1px; }
+#wardrobe > .chip { flex: none; box-shadow: none; }
+/* Monté dans un manège, hors des autos : le manche ne sert plus. */
+body.riding.touch:not(.driving)[data-mode='walk'] #stick { display: none; }
+body.dressing[data-mode='walk'] #wardrobe { display: flex; }
+body.dressing[data-mode='walk'] .mode.walk > :not(#wardrobe) { display: none; }
+body.dressing #stick { display: none !important; }
+@media (max-width: 960px) { #wardrobe { top: 128px; width: 310px; } }
+@media (max-width: 720px) { #wardrobe { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 46vh; } }
+@media (max-height: 520px) { #wardrobe { top: 62px; bottom: 8px; width: 300px; } }
+/* Les yeux au ciel : on ne garde que les trois boutons, le reste laisse la place au spectacle. */
+body.sky[data-mode='walk'] .mode.walk > :not(#cross, #wardrobe) { display: none; }
+#combo { position: fixed; left: 50%; top: 31%; transform: translateX(-50%); z-index: 2; pointer-events: none; text-align: center; font-family: var(--display); font-size: clamp(1.5rem, 5vw, 2.4rem); color: var(--sugar); text-shadow: 0 3px 0 var(--ink), 0 0 16px rgba(29, 33, 80, 0.85); white-space: nowrap; }
+#combo[hidden] { display: none; }
+#combo span { display: block; height: 7px; margin: 4px auto 0; width: 140px; border-radius: 99px; background: rgba(29, 33, 80, 0.7); overflow: hidden; }
+#combo i { display: block; height: 100%; background: var(--sun); }
+#evening[aria-pressed='true'] { background: var(--ink); color: var(--sugar); }
+
+/* Jeu */
+#hud { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+body[data-mode='menu'] #hud { display: none; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none !important; }
+.top > * { pointer-events: auto; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bottom { display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none !important; }
+.bottom > * { pointer-events: auto; }
+.mode { display: none; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
+.mode > * { pointer-events: auto; }
+body[data-mode='coaster'] .mode.coaster, body[data-mode='balade'] .mode.balade, body[data-mode='walk'] .mode.walk { display: flex; }
+.readout { display: flex; gap: 16px; background: var(--ink); color: var(--sugar); border-radius: 14px; padding: 8px 16px; font-variant-numeric: tabular-nums; }
+.readout div { display: flex; align-items: baseline; gap: 6px; font-weight: 500; font-size: 0.82rem; }
+.readout b { font-family: var(--display); font-weight: 400; font-size: 1.45rem; min-width: 2.2ch; text-align: right; }
+.zone { font-family: var(--display); font-size: clamp(1.4rem, 4vw, 2.3rem); color: var(--sugar); text-shadow: 0 2px 0 var(--ink), 0 0 18px rgba(29, 33, 80, 0.8); opacity: 0; transition: opacity 0.8s; text-align: center; pointer-events: none !important; }
+.zone.show { opacity: 1; }
+#toast { position: fixed; left: 50%; top: 22%; transform: translate(-50%, -8px); width: max-content; max-width: calc(100% - 32px); background: var(--sugar); border-radius: 14px; padding: 10px 18px; font-weight: 700; text-align: center; box-shadow: 0 5px 0 var(--candy); opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: none; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+#stick { position: fixed; bottom: calc(22px + env(safe-area-inset-bottom)); display: none; touch-action: none; }
+#stick { left: calc(20px + env(safe-area-inset-left)); width: 118px; height: 118px; border-radius: 50%; background: rgba(255, 248, 240, 0.45); border: 3px solid var(--sugar); }
+#knob { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); }
+body[data-mode='walk'].touch #stick { display: block; }
+.help { font-size: 0.82rem; font-weight: 700; background: rgba(29, 33, 80, 0.82); color: var(--sugar); border-radius: 999px; padding: 6px 14px; text-align: center; }
+body.touch .help.keys { display: none; }
+.help.pad { display: none; max-width: 760px; border-radius: 16px; line-height: 1.45; }
+body:not(.touch) .marquee #pad-menu { display: inline-block; margin-top: 8px; }
+body.pad .help.pad { display: block; }
+body.pad .marquee #pad-menu { display: inline-block; margin-top: 8px; }
+body.pad .help.keys, body.pad .help.pointer { display: none; }
+body.pad #stick { display: none !important; }
+/* Les descriptions restent sur les cartes : rien ne s'affiche en bas. */
+.help.about { display: none !important; }
+
+#loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; padding: 24px; background: var(--ink); color: var(--sugar); z-index: 5; }
+#loading strong { font-family: var(--display); font-weight: 400; font-size: 2rem; }
+
+@media (min-width: 721px) and (max-width: 999px) { .tickets { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .tickets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ticket small { display: none; }
+  .ticket span.stub { font-size: 0.64rem; }
+  .help.keys, .help.about { display: none; }
+  .showbar.cards button { width: 106px; }
+  .showbar.cards canvas { height: 46px; }
+  .ticket span.main { padding: 9px 14px; }
+  .ticket strong { font-size: 1.1rem; }
+  .ticket small { font-size: 0.78rem; }
+  .seg button, .chip { padding: 7px 11px; font-size: 0.8rem; }
+}
+@media (max-height: 520px) {
+  h1 { font-size: 2rem; }
+  .marquee p { display: none; }
+  .tickets { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .ticket small { display: none; }
+  .ticket strong { font-size: 0.92rem; }
+  .ticket span.main { padding: 9px 8px; }
+  #show-info, .help.keys, .help.about { display: none; }
+  body.hints .mode.coaster .help, body.hints .mode.balade .help { display: none !important; }
+  .showbar.cards canvas { display: none; }
+  .showbar.cards strong { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* ---------- Billets et affiches de fête foraine ---------- */
+/* Les enseignes en bois, les billets perforés, les ampoules autour des affiches. */
+.marquee header h1::after { content: ''; display: block; width: 100%; height: 12px; margin-top: 8px; background: radial-gradient(circle, #ffe27a 0 3.2px, #ffb52e 3.3px 4.2px, transparent 4.8px) 0 0 / 20px 12px repeat-x; animation: bulbs 0.9s steps(2) infinite; }
+@keyframes bulbs { to { background-position-x: 40px; } }
+.marquee p { border-radius: 0; padding-left: 22px; padding-right: 22px; clip-path: polygon(0 0, 100% 0, calc(100% - 11px) 50%, 100% 100%, 0 100%, 11px 50%); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.74rem; }
+.marquee p.help { border-radius: 0; }
+.ticket { background: radial-gradient(rgba(122, 82, 40, 0.09) 0.6px, transparent 1px) 0 0 / 7px 7px, linear-gradient(180deg, #fffaf0, #fbedd4); }
+.ticket span.main { position: relative; padding-top: 19px; }
+.ticket span.main::before { content: ''; position: absolute; left: 7px; right: 6px; top: 6px; height: 7px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--stub) 0 9px, transparent 9px 18px); }
+.ticket strong { font-family: 'Rye', var(--display); font-size: 1.08rem; }
+.ticket span.main::after { content: 'Billet pour un tour'; display: block; margin-top: 8px; padding-top: 5px; border-top: 1.5px dashed rgba(29, 33, 80, 0.35); font-size: 0.6rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.65; }
+.ticket span.stub { font-family: 'Anton', var(--body); font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.28) 0 6px, transparent 6px 12px); }
+.chip, .seg { box-shadow: inset 0 0 0 2px var(--ink), 0 4px 0 var(--ink); }
+.chip.big:not([aria-pressed='true']) { background: repeating-linear-gradient(135deg, var(--sun) 0 14px, #ffd65e 14px 28px); }
+.showbar button:not(.pad-focus):not(:focus-visible) { outline: 1.5px dashed rgba(122, 120, 150, 0.55); outline-offset: -5px; }
+.cluster > button { box-shadow: inset 0 0 0 2px var(--ink), 0 4px 0 var(--ink); }
+#play { box-shadow: inset 0 0 0 3px var(--sugar), inset 0 0 0 5px var(--ink), 0 5px 0 var(--ink); }
+.readout { outline: 1.5px dashed rgba(255, 248, 240, 0.45); outline-offset: -4px; }
+#toast { padding: 13px 24px; box-shadow: 0 5px 0 var(--candy); outline: 2px dashed rgba(29, 33, 80, 0.45); outline-offset: -6px; }
+.zone.show::before, .zone.show::after { content: '\2605'; display: inline-block; margin: 0 0.35em; color: var(--sun); font-size: 0.6em; vertical-align: 0.2em; }
+#settings .panel { border: 3px solid var(--sun); box-shadow: 0 0 0 3px var(--ink), 0 12px 0 3px rgba(0, 0, 0, 0.3); background: radial-gradient(rgba(255, 248, 240, 0.07) 0.7px, transparent 1.2px) 0 0 / 9px 9px, var(--ink); }
+#settings .panel::before { content: ''; flex: none; height: 24px; margin: -16px -18px 0; background: radial-gradient(circle at 50% 0, var(--candy) 13px, transparent 14px) 0 9px / 28px 15px repeat-x, linear-gradient(var(--candy), var(--candy)) 0 0 / 100% 10px no-repeat; }
+#settings h2 { font-family: 'Rye', var(--display); color: var(--sun); }
+#settings .seg, #settings .chip { box-shadow: none; }
+#padscreen .panel { border: 3px solid var(--ink); box-shadow: 0 0 0 4px var(--sun); }
+#wardrobe, #domino-settings { border: 2px solid var(--sun); }
+#padscreen h2 { font-family: 'Rye', var(--display); }
+#loading { background: repeating-conic-gradient(from 0deg at 50% 44%, #232a66 0 9deg, #1d2150 9deg 18deg); }
+#loading strong { font-family: 'Rye', var(--display); color: var(--sun); text-shadow: 0 3px 0 var(--candy); }
+#loading p { justify-self: center; padding: 5px 16px; border-radius: 999px; background: var(--sugar); color: var(--ink); font-weight: 800; }
+
+/* Les nouveaux réglages. */
+#settings .line.stack { flex-direction: column; align-items: stretch; gap: 6px; }
+#settings .line.stack .seg { justify-content: center; border-radius: 16px; }
+#settings .line.stack .seg button { padding: 5px 9px; font-size: 0.77rem; }
+#first-name { font: inherit; font-weight: 800; text-transform: uppercase; width: 10em; border: 0; border-radius: 999px; padding: 7px 13px; background: var(--sugar); color: var(--ink); -webkit-user-select: text; user-select: text; }
+
+/* La brume des nuages, les bandes de cinéma et la vue maquette. */
+#cloud-veil { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 0.35s; background: radial-gradient(ellipse at 30% 40%, rgba(255, 255, 255, 0.98), rgba(236, 240, 250, 0.82) 70%), #eef1f8; }
+#bars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+#bars::before, #bars::after { content: ''; position: absolute; left: 0; right: 0; height: 7vh; background: #0b0a1e; transition: transform 0.45s ease; }
+#bars::before { top: 0; transform: translateY(-101%); }
+#bars::after { bottom: 0; transform: translateY(101%); }
+#bars.on::before, #bars.on::after { transform: none; }
+#model-exit { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3; }
+body.model[data-mode='walk'] .mode.walk, body.model[data-mode='walk'] #stick, body.model #duo { display: none !important; }
+
+/* Les transitions : deux pans de toile rayée et un médaillon. */
+#wipe { position: fixed; inset: 0; z-index: 4; pointer-events: none; visibility: hidden; overflow: hidden; }
+#wipe.run, #wipe.calm { visibility: visible; }
+#wipe .flap { position: absolute; top: 0; bottom: 0; width: 51%; background: radial-gradient(circle at 50% 100%, var(--flap) 17px, transparent 18px) 0 100% / 36px 36px repeat-x, repeating-linear-gradient(90deg, var(--flap) 0 46px, #fff3df 46px 92px); background-color: transparent; box-shadow: 0 0 30px rgba(0, 0, 0, 0.35); }
+#wipe .flap.left { left: 0; }
+#wipe .flap.right { right: 0; }
+#wipe .badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 10px; padding: 20px 30px 16px; border-radius: 26px; background: var(--ink); border: 4px solid var(--sun); color: var(--sugar); text-align: center; }
+#wipe svg { width: min(170px, 34vmin); height: auto; }
+#wipe .turning { transform-origin: 100px 92px; animation: turn 2.4s linear infinite; }
+#wipe strong { font-family: 'Rye', var(--display); font-weight: 400; font-size: clamp(1.2rem, 4.5vw, 2rem); }
+#wipe.run .flap.left { animation: flap-left 1.35s cubic-bezier(0.6, 0, 0.3, 1) both; }
+#wipe.run .flap.right { animation: flap-right 1.35s cubic-bezier(0.6, 0, 0.3, 1) both; }
+#wipe.run .badge { animation: badge 1.35s ease both; }
+#wipe.calm { animation: fade-out 0.9s ease both; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes flap-left { 0%, 42% { transform: none; } 100% { transform: translateX(-103%); } }
+@keyframes flap-right { 0%, 42% { transform: none; } 100% { transform: translateX(103%); } }
+@keyframes badge { 0%, 40% { opacity: 1; scale: 1; } 75%, 100% { opacity: 0; scale: 1.18; } }
+@keyframes fade-out { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (max-width: 720px) { .ticket span.main { padding-top: 17px; } .ticket span.main::after { display: none; } .ticket strong { font-size: 0.98rem; } }
+@media (max-height: 520px) { .marquee header h1::after, .ticket span.main::after { display: none; } .ticket span.main { padding-top: 15px; } .ticket strong { font-size: 0.8rem; } }
+@media (prefers-reduced-motion: reduce) { .marquee header h1::after, #wipe .turning { animation: none; } #bars { display: none; } }
+</style>
+</head>
+<body data-mode="menu">
+<canvas id="scene" aria-label="Vue en 3D du parc"></canvas>
+
+<main id="menu" class="layer">
+  <div class="marquee">
+    <header>
+      <h1>Parc Tourbillon</h1>
+      <p>Première version d'essai</p><br>
+      <p class="help pad" id="pad-menu">Manette : cliquez sur le jeu, puis appuyez sur un bouton</p>
+      <p class="help" id="sound-hint">Cliquez n'importe où pour lancer la musique</p>
+    </header>
+    <div class="row">
+      <div class="seg" id="style-menu" role="group" aria-label="Style graphique">
+        <button type="button" data-value="toon" aria-pressed="false">Dessin animé</button>
+        <button type="button" data-value="real" aria-pressed="true">Réaliste</button>
+        <button type="button" data-value="paint" aria-pressed="false">Aquarelle</button>
+      </div>
+      <button type="button" class="chip" id="open-pad" data-pad>Manette</button>
+      <button type="button" class="chip" data-music aria-pressed="true">Musique activée</button>
+      <button type="button" class="chip" data-big>Grand écran</button>
+    </div>
+  </div>
+  <nav class="tickets" aria-label="Choisir une activité">
+    <button type="button" class="ticket" data-go="coaster">
+      <span class="main"><strong>Grands voyages</strong><small>Nuages, océan, espace, dinosaures, neige, Far West, ville de nuit et forêt enchantée.</small></span>
+      <span class="stub">8 voyages</span>
+    </button>
+    <button type="button" class="ticket" data-go="balade">
+      <span class="main"><strong>Balade enchantée</strong><small>En bateau : Venise, lagon, Nil, jungle, fjord, chocolat, lanternes, royaume des contes.</small></span>
+      <span class="stub">11 balades</span>
+    </button>
+    <button type="button" class="ticket" data-go="walk">
+      <span class="main"><strong>Promenade</strong><small>À pied, à vélo, en scooter ou à cheval : éclatez, rebondissez, lancez le feu d'artifice.</small></span>
+      <span class="stub">8 allures</span>
+    </button>
+    <button type="button" class="ticket" data-go="pistes">
+      <span class="main"><strong>Parc des pistes</strong><small>Trois boucles à dévaler : bosses, collines, tremplins, un pont et des arches.</small></span>
+      <span class="stub">3 pistes</span>
+    </button>
+    <button type="button" class="ticket" data-go="stands">
+      <span class="main"><strong>Fête foraine</strong><small>Chamboule-tout, bowling, basket, pêche aux canards, pince à peluches : gagnez des lots.</small></span>
+      <span class="stub">10 jeux</span>
+    </button>
+    <button type="button" class="ticket" data-go="domino">
+      <span class="main"><strong>Arène des dominos</strong><small>Figures hypnotiques, tableaux, votre mot et grande finale, dans six décors.</small></span>
+      <span class="stub">29 spectacles</span>
+    </button>
+  </nav>
+</main>
+
+<div id="hud" class="layer">
+  <div class="top">
+    <button type="button" class="chip" data-go="menu">Retour à l'entrée</button>
+    <div class="row">
+      <button type="button" class="chip" id="open-settings"><b class="key" data-key="menu"></b> Réglages</button>
+    </div>
+  </div>
+  <div class="bottom">
+    <div class="mode coaster">
+      <p class="zone" id="ride-zone" aria-live="polite"></p>
+      <div class="trip">
+        <div class="readout">
+          <div><b id="speed">0</b> km/h</div>
+          <div><b id="height">0</b> <span id="height-label">m de haut</span></div>
+          <div><span id="ride-clock">0:00</span> / <span id="ride-total">0:00</span></div>
+        </div>
+        <div class="meter" aria-hidden="true"><i id="ride-progress"></i></div>
+      </div>
+      <p class="help about" id="ride-about"></p>
+      <div class="showbar cards" id="ride-pick" role="group" aria-label="Choisir un voyage"></div>
+      <div class="row center">
+        <div class="seg" id="view-pick" role="group" aria-label="Caméra">
+          <button type="button" data-value="bord" aria-pressed="true">À bord</button>
+          <button type="button" data-value="suivi" aria-pressed="false">Suivi</button>
+          <button type="button" data-value="cinema" aria-pressed="false">Cinéma</button>
+          <button type="button" data-value="panorama" aria-pressed="false">Panorama</button>
+        </div>
+        <div class="seg" id="ride-speed" role="group" aria-label="Vitesse du voyage">
+          <button type="button" data-value="0.5" aria-pressed="false">Contemplatif</button>
+          <button type="button" data-value="1" aria-pressed="true">Normal</button>
+          <button type="button" data-value="1.5" aria-pressed="false">Vif</button>
+          <button type="button" data-value="2" aria-pressed="false">Turbo</button>
+        </div>
+        <button type="button" class="chip" id="chain" aria-pressed="false">Enchaîner les voyages</button>
+        <button type="button" class="chip" id="ride-hide">Masquer le panneau</button>
+      </div>
+      <div class="tips" data-hints="coaster"></div>
+    </div>
+    <div class="mode balade">
+      <p class="zone" id="zone" aria-live="polite"></p>
+      <p class="help about" id="river-about"></p>
+      <div class="showbar cards" id="river-pick" role="group" aria-label="Choisir une balade"></div>
+      <div class="row center">
+        <div class="seg" id="boat-pick" role="group" aria-label="Caméra">
+          <button type="button" data-value="barque" aria-pressed="true">Dans le bateau</button>
+          <button type="button" data-value="cinema" aria-pressed="false">Vue cinéma</button>
+          <button type="button" data-value="ciel" aria-pressed="false">Vue du ciel</button>
+        </div>
+        <div class="seg" id="boat-speed" role="group" aria-label="Vitesse du bateau">
+          <button type="button" data-value="0.5" aria-pressed="false">Tranquille</button>
+          <button type="button" data-value="1" aria-pressed="true">Normale</button>
+          <button type="button" data-value="2" aria-pressed="false">Vive</button>
+          <button type="button" data-value="4" aria-pressed="false">Express</button>
+        </div>
+      </div>
+      <div class="tips" data-hints="balade"></div>
+    </div>
+    <div class="mode walk">
+      <div class="readout">
+        <div><b id="stars">0 / 12</b> étoiles</div>
+        <div><b id="popped">0</b> ballons éclatés</div>
+        <div><b id="points">0</b> points</div>
+      </div>
+      <div class="cluster" id="cross" role="group" aria-label="La fête">
+        <button type="button" class="up" id="look-up" aria-pressed="false"><b class="key" data-key="up"></b><span>Ciel</span></button>
+        <button type="button" class="left" id="party-confetti"><b class="key" data-key="left"></b><span>Confettis</span></button>
+        <button type="button" class="right" id="dress" aria-pressed="false"><b class="key" data-key="right"></b><span>Personnage</span></button>
+        <button type="button" class="down" id="party-fire"><b class="key" data-key="down"></b><span>Feu d'artifice</span></button>
+      </div>
+      <div class="cluster" id="deck" role="group" aria-label="Actions">
+        <button type="button" class="up" id="act-0"><b class="key k-y" data-key="y"></b><span>Saluer</span></button>
+        <button type="button" class="left" id="act-1"><b class="key k-x" data-key="x"></b><span>Danser</span></button>
+        <button type="button" class="right" id="act-2"><b class="key k-b" data-key="b"></b><span>Salto</span></button>
+        <button type="button" class="down" id="do"><b class="key k-a" data-key="a"></b><span>Sauter</span></button>
+      </div>
+      <div id="middle">
+        <button type="button" id="play" hidden><b class="key k-a" data-key="enter"></b><span></span></button>
+        <div id="gear">
+          <button type="button" id="run"><b class="key" data-key="rt"></b><span>Courir</span></button>
+          <div id="mount">
+            <button type="button" id="travel-prev" aria-label="Moyen de transport précédent"><b class="key" data-key="lb"></b><i>‹</i></button>
+            <strong id="travel-name">À pied</strong>
+            <button type="button" id="travel-next" aria-label="Moyen de transport suivant"><i>›</i><b class="key" data-key="rb"></b></button>
+          </div>
+        </div>
+      </div>
+      <div id="wardrobe" role="group" aria-label="Mon personnage"></div>
+    </div>
+    <div class="mode stands">
+      <div class="readout">
+        <div><b id="stand-score">0</b> points</div>
+        <div><b id="stand-left">0</b> <span id="stand-left-label">balles</span></div>
+        <div><b id="stand-best">0</b> record</div>
+        <div><b id="stand-prizes">0</b> peluches</div>
+      </div>
+      <p class="help" id="stand-msg" role="status"></p>
+      <p id="stand-wind" hidden></p>
+      <div id="stand-gauge" aria-hidden="true" hidden><i id="stand-zone"></i><u id="stand-mark"></u></div>
+      <div class="row center">
+        <button type="button" class="chip big" id="stand-action">Lancer</button>
+        <button type="button" class="chip" id="stand-again">Rejouer</button>
+        <button type="button" class="chip" id="stand-level">Niveau : facile</button>
+      </div>
+      <div class="showbar" id="stand-pick" role="group" aria-label="Choisir un stand"></div>
+      <div class="tips" data-hints="stands"></div>
+    </div>
+    <div class="mode domino">
+      <div class="readout">
+        <div><b id="fallen">0</b> / <span id="total">0</span> dominos</div>
+        <div><b id="clock">0:00</b></div>
+      </div>
+      <div class="meter" aria-hidden="true"><i id="progress"></i></div>
+      <div class="browse">
+        <div class="seg" id="show-cats" role="group" aria-label="Famille de spectacles"></div>
+        <div class="showbar cards" id="show-pick" role="group" aria-label="Spectacle"></div>
+        <p class="help" id="show-info"></p>
+      </div>
+      <div id="domino-settings" role="group" aria-label="Réglages"></div>
+      <div class="row center">
+        <input id="word" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Votre mot" aria-label="Votre mot ou prénom" hidden>
+        <button type="button" class="chip big" id="topple">Faire tomber</button>
+        <button type="button" class="chip" id="stop" hidden>Arrêter</button>
+        <button type="button" class="chip" id="surprise">Surprise</button>
+        <button type="button" class="chip" id="domino-chain" aria-pressed="false">Enchaîner les spectacles</button>
+        <button type="button" class="chip" id="domino-camera">Caméra : Réalisateur</button>
+        <button type="button" class="chip" id="domino-tune" aria-pressed="false">Réglages</button>
+        <button type="button" class="chip" id="domino-hide">Masquer le panneau</button>
+      </div>
+      <div class="tips" data-hints="domino"></div>
+    </div>
+  </div>
+</div>
+
+<div id="settings" role="dialog" aria-modal="true" aria-label="Réglages" hidden>
+  <div class="panel">
+    <h2>Réglages</h2>
+    <div class="line"><span>Style</span>
+      <div class="seg" id="style-hud" role="group" aria-label="Style graphique">
+        <button type="button" data-value="toon" aria-pressed="false">Dessin animé</button>
+        <button type="button" data-value="real" aria-pressed="true">Réaliste</button>
+        <button type="button" data-value="paint" aria-pressed="false">Aquarelle</button>
+      </div>
+    </div>
+    <div class="line" id="line-evening"><span>Soirée</span><button type="button" class="chip" id="evening" aria-pressed="false">Non</button></div>
+    <div class="line" id="line-cycle"><span>Le temps passe (jour et nuit)</span><button type="button" class="chip" id="cycle" aria-pressed="true">Oui</button></div>
+    <div class="line stack" id="line-weather"><span>Météo</span>
+      <div class="seg" id="weather-pick" role="group" aria-label="Météo">
+        <button type="button" data-value="auto" aria-pressed="true">Variable</button>
+        <button type="button" data-value="soleil" aria-pressed="false">Grand soleil</button>
+        <button type="button" data-value="pluie" aria-pressed="false">Pluie fine</button>
+        <button type="button" data-value="brume" aria-pressed="false">Brume</button>
+        <button type="button" data-value="neige" aria-pressed="false">Neige</button>
+      </div>
+    </div>
+    <div class="line"><span>Prénom (feux, drones, écran)</span><input id="first-name" type="text" maxlength="9" autocomplete="off" spellcheck="false" placeholder="PARC" aria-label="Votre prénom"></div>
+    <div class="line" id="line-model"><span>Vue maquette du parc</span><button type="button" class="chip" id="model">Admirer</button></div>
+    <div class="line"><span>Bruitages</span><button type="button" class="chip" id="mute" aria-pressed="true">Son activé</button></div>
+    <div class="line"><span>Musique</span><button type="button" class="chip" data-music aria-pressed="true">Musique activée</button></div>
+    <div class="line"><span>Chutes pendant les figures</span><button type="button" class="chip" id="falls" aria-pressed="true">Activées</button></div>
+    <div class="line"><span>Écran</span><button type="button" class="chip" data-big>Grand écran</button></div>
+    <div class="line"><span>Manette</span><button type="button" class="chip" id="hud-pad" data-pad>Régler les touches</button></div>
+    <div class="line"><span>Deuxième joueur</span><button type="button" class="chip" id="p2-toggle">Appuyez sur A avec la 2e manette</button></div>
+    <div class="line"><span>Écran à deux</span>
+      <div class="seg" id="split-mode" role="group" aria-label="Écran à deux">
+        <button type="button" data-value="auto" aria-pressed="true">Automatique</button>
+        <button type="button" data-value="split" aria-pressed="false">Coupé</button>
+        <button type="button" data-value="one" aria-pressed="false">Une vue</button>
+      </div>
+    </div>
+    <p class="note">Automatique : une seule vue quand les deux joueurs sont proches, deux images quand ils s'éloignent.</p>
+    <div class="line"><span>Sens de la coupure</span>
+      <div class="seg" id="split-way" role="group" aria-label="Sens de la coupure">
+        <button type="button" data-value="vertical" aria-pressed="true">Côte à côte</button>
+        <button type="button" data-value="horizontal" aria-pressed="false">Haut et bas</button>
+      </div>
+    </div>
+    <div class="row center">
+      <button type="button" class="chip" id="settings-home">Retour à l'entrée</button>
+      <button type="button" class="chip big" id="settings-close">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<div id="padscreen" role="dialog" aria-modal="true" aria-labelledby="ps-title" hidden>
+  <div class="panel">
+    <h2 id="ps-title">Manette</h2>
+    <p id="ps-name"></p>
+    <p id="ps-info"></p>
+    <div id="ps-live"></div>
+    <p id="ps-held" aria-live="polite"></p>
+    <p id="ps-step" aria-live="polite"></p>
+    <div class="row">
+      <button type="button" class="chip" id="ps-map">Réattribuer les boutons</button>
+      <button type="button" class="chip" id="ps-skip" hidden>Passer</button>
+      <button type="button" class="chip" id="ps-rumble">Faire vibrer</button>
+      <button type="button" class="chip" id="ps-reset">Réglages d'origine</button>
+      <button type="button" class="chip" id="ps-close">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<p id="toast" role="status"></p>
+<div id="combo" hidden aria-live="polite"><strong id="combo-text"></strong><span><i id="combo-gauge"></i></span></div>
+<div id="stick" aria-label="Manche de déplacement"><div id="knob"></div></div>
+
+<div id="fade" aria-hidden="true"></div>
+<div id="loading">
+  <strong id="loading-title">Parc Tourbillon</strong>
+  <p id="loading-text">Construction du parc en cours…</p>
+</div>
+
+<script>
+  if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+  window.addEventListener('error', function () {
+    var box = document.getElementById('loading');
+    if (box && !box.hidden) document.getElementById('loading-text').textContent = 'Le parc n\u2019a pas pu s\u2019ouvrir sur cet appareil. Rechargez la page, ou essayez un autre navigateur.';
+  }, true);
+</script>
+<div id="pops" aria-hidden="true"></div>
+<button type="button" class="chip big" id="model-exit" hidden>Quitter la maquette</button>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+} }
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

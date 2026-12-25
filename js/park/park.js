@@ -1,0 +1,553 @@
+// La fête foraine du parc : l'allée des stands, les attractions, les endroits où l'on peut agir
+// et la caméra quand on est monté dans un manège.
+import { THREE, mat, applyStyle } from '../core.js';
+import { sound } from '../audio.js';
+import { Passenger } from '../boats/passenger.js';
+import { buildMidway } from './midway.js';
+import { buildAttractions } from './attractions.js';
+import { buildRides2 } from './rides2.js';
+import { Folk } from './folk.js';
+import { buildDecor } from './decor.js';
+import { buildThemes } from './themes.js';
+import { buildSkate } from './skate.js';
+import { FERRIS, CAROUSEL, LAGOON, WHEELS, ICE_CREAM, ACTIVITIES, ATTRACTIONS, TOWER, OCTOPUS, COASTER, SKATE, THEMES, nearCycle } from '../layout.js';
+import { paint, ball, cyl, put, ring } from './kit.js';
+
+const UP = new THREE.Vector3(0, 1, 0);
+const eye = new THREE.Vector3(), ahead = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3();
+const turned = new THREE.Quaternion();
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const SPEEDS = [['douce', 0.5], ['normale', 1], ['rapide', 1.7], ['folle', 2.6], ['extrême', 3.8], ['turbo', 5.5]];
+// Ce que les visiteurs répondent aux gestes du promeneur.
+const ANSWERS = { wave: 'salut', pet: 'salut', bell: 'salut', horn: 'salut', lights: 'salut', dance: 'danse' };
+const IDLE = { x: 0, y: 0, boost: false };
+
+// Les endroits animés : où, combien de scènes, et les trajets de ceux qui se promènent.
+function crowdZones() {
+  const [big, flowers, small, ...giants] = WHEELS, a = ATTRACTIONS;
+  return [
+    { x: 0, z: 0, from: 9, to: 28.5, count: 19, routes: [[[-22, 0], [-9, -1], [-6, 10], [-8, 21], [-2, 25]], [[23, -3], [6, -3], [3, 12], [5, 25]], [[-5, -13], [-7, -6], [8, -7], [10, -19]]] },
+    { x: 0, z: -63, w: 13, d: 56, count: 12, routes: [[[-3.4, -35], [-3.4, -49], [-6, -52], [-6.4, -55.7], [-6, -59.6], [-3.4, -62], [-3.4, -89]], [[3.4, -89], [3.4, -62], [6, -59.6], [6.4, -55.7], [6, -52], [3.4, -49], [3.4, -36]]] },
+    { x: FERRIS.x, z: FERRIS.z, from: 10, to: big.deck, count: 6 },
+    { x: flowers.x, z: flowers.z, from: 8, to: flowers.deck, count: 5 },
+    { x: small.x, z: small.z, from: 6, to: small.deck, count: 4 },
+    { x: a.chaises.x, z: a.chaises.z, from: 10, to: 15, count: 5 },
+    { x: a.tasses.x, z: a.tasses.z, from: 9, to: 14, count: 4 },
+    { x: a.pirate.x, z: a.pirate.z, from: 8, to: 13, count: 4 },
+    { x: a.toboggan.x, z: a.toboggan.z, from: 8, to: 12, count: 3, routes: [[[-31, 13], [-36, 18], [-41, 22]]] },
+    { x: a.autos.x, z: a.autos.z, from: 12, to: 17, count: 4 },
+    { x: CAROUSEL.x, z: CAROUSEL.z, from: 11, to: 18, count: 5, routes: [[[14, 27], [18, 42], [24, 52]]] },
+    { x: 0, z: 45, w: 52, d: 16, count: 7, routes: [[[-20, 25], [-30, 34], [-34, 47], [-60, 52], [-67, 54]]] },
+    { x: 43, z: -5, w: 8, d: 30, count: 4, routes: [[[37, -20], [39, -2], [36, 14]]] },
+    // Les nouveaux quartiers, moins peuplés : on y circule à l'aise.
+    ...giants.map((w) => ({ x: w.x, z: w.z, from: Math.min(w.R * 0.42 + 3, 12), to: w.deck, count: 3 })),
+    { x: TOWER.x, z: TOWER.z, from: TOWER.r + 1, to: TOWER.r + 7, count: 3 },
+    { x: OCTOPUS.x, z: OCTOPUS.z, from: OCTOPUS.r + 1, to: OCTOPUS.r + 7, count: 3 },
+    { x: COASTER.x, z: COASTER.z - COASTER.d / 2 - 4, w: COASTER.w - 20, d: 5, count: 3 },
+    { x: SKATE.x + SKATE.w / 2 + 5, z: SKATE.z, w: 7, d: SKATE.d - 6, count: 3 },
+  ];
+}
+
+export class Park {
+  constructor(scene, world, walk, effects, games, events) {
+    this.walk = walk;
+    this.effects = effects;
+    this.events = events;
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    this.midway = buildMidway(this.group, games);
+    this.attractions = buildAttractions(this.group, world, effects);
+    this.rides2 = buildRides2(this.group, effects);
+    this.allRides = [...this.attractions.rides, ...this.rides2.rides];
+    this.spots = [
+      ...this.midway.spots,
+      ...this.allRides.map((ride) => ({ kind: 'ride', ride, x: ride.spot.x, z: ride.spot.z, r: 1.7, label: `Monter : ${ride.name}` })),
+    ];
+    walk.solids.push(...world.solids, ...this.midway.solids, ...this.attractions.solids, ...this.rides2.solids);
+    this.themes = buildThemes(this.group, world, this.spots, walk.solids);
+    this.skate = buildSkate(this.group, walk.solids);
+    // Les scènes de vie : ni sur un cercle de jeu, ni sur un obstacle, ni devant le départ.
+    const clear = [[0, 7, 6], [ACTIVITIES.tiles.x, ACTIVITIES.tiles.z, 6.5], [ACTIVITIES.dominoes.x, ACTIVITIES.dominoes.z, 6], [ACTIVITIES.balloons.x, ACTIVITIES.balloons.z, 8.6],
+      [ACTIVITIES.button.x, ACTIVITIES.button.z, 3], [ACTIVITIES.trampoline.x, ACTIVITIES.trampoline.z, 5.4], [ACTIVITIES.arena.x, ACTIVITIES.arena.z, 5], [ICE_CREAM.x, ICE_CREAM.z, 5], [LAGOON.x, LAGOON.z, LAGOON.r + 1],
+      ...(world.cleared ?? []).map((p) => [p.x, p.z, 6])];
+    // Les parcours de dominos de la place : on ne s'y installe pas.
+    const courses = walk.challenges.map(({ dom }) => {
+      const xs = dom.layout.d.map((q) => q.x), zs = dom.layout.d.map((q) => q.z);
+      return [Math.min(...xs) - 1.2, Math.max(...xs) + 1.2, Math.min(...zs) - 1.2, Math.max(...zs) + 1.2];
+    });
+    const skating = (x, z, r) => Math.abs(x - SKATE.x) < SKATE.w / 2 + 1.5 + r && Math.abs(z - SKATE.z) < SKATE.d / 2 + 1.5 + r;
+    const free = (x, z, r) => !nearCycle(x, z, r + 0.3)
+      && !skating(x, z, r)
+      && !clear.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr + r)
+      && !courses.some(([x0, x1, z0, z1]) => x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r)
+      && !this.spots.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + r + 0.6)
+      && !walk.solids.some((s) => !s.ghost && (s.hw ? Math.abs(x - s.x) < s.hw + r && Math.abs(z - s.z) < s.hd + r : Math.hypot(x - s.x, z - s.z) < s.r + r * 0.8));
+    const zones = crowdZones();
+    // On laisse le passage à ceux qui se promènent.
+    const segments = (routes) => routes.flatMap((route) => route.slice(1).map((b, i) => [route[i], b]));
+    const legs = segments(zones.flatMap((zone) => zone.routes ?? []));
+    // Les allées pavées et les lignes droites qui les relient au départ restent dégagées.
+    const lanes = segments([...world.routes, ...world.routes.map((route) => [[0, 7], route[0]]).filter(([, [x, z]]) => Math.hypot(x, z) < 34)]);
+    const off = (list, x, z, gap) => list.every(([[ax, az], [bx, bz]]) => {
+      const dx = bx - ax, dz = bz - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      return Math.hypot(x - ax - dx * k, z - az - dz * k) > gap;
+    });
+    const room = (x, z, r) => free(x, z, r) && off(legs, x, z, r + 0.6) && off(lanes, x, z, r + 2);
+    // Le décor d'abord : les scènes s'installent ensuite dans la place qui reste.
+    // Le terrain de chaque thème lui est réservé : ni fleurs ni bancs au hasard par-dessus.
+    const themed = (x, z, r) => Object.values(THEMES).some((t) => (t.w ? Math.abs(x - t.x) < t.w / 2 + r && Math.abs(z - t.z) < t.d / 2 + r : Math.hypot(x - t.x, z - t.z) < t.r + r - 1));
+    const roomDecor = (x, z, r) => free(x, z, r) && off(legs, x, z, r + 0.6) && !themed(x, z, r);
+    this.decor = buildDecor(this.group, world, roomDecor, walk.solids);
+    this.folk = new Folk(this.group, zones, room, walk.solids, walk.grid);
+    // Ce que ressentent les gens quand on les bouscule : « who.by » est le joueur fautif.
+    this.crowd = { grid: walk.grid, shout: (who, text, time) => this.folk.shout(who, text, time), onBump: (event, who) => who.by.bumped(event) };
+    this.folk.onBump = this.crowd.onBump;
+    // Les bancs où l'on peut s'asseoir.
+    this.benches = [...this.midway.benches, ...this.decor.benches, ...this.skate.benches].map((b) => ({
+      kind: 'bench', bench: b, x: b.x + Math.sin(b.ry) * 0.5, z: b.z + Math.cos(b.ry) * 0.5, r: 1.6, label: 'S’asseoir sur le banc',
+    }));
+    this.routes = legs;
+    this.cameras = null; // fournies par le jeu, pour ne dessiner que ce qu'on voit
+    // Un anneau doré au sol montre où se placer.
+    const gold = mat('#ffc531', { glow: [0.9, 2] });
+    for (const s of this.spots) s.mark = put(this.group, ring(s.r * 0.78, 0.07, 40), gold, [s.x, 0.1, s.z]);
+    this.guests = [new Guest(this, walk)];
+  }
+
+  // Le second joueur arrive dans le parc, ou le quitte.
+  addGuest(walk) {
+    const guest = new Guest(this, walk);
+    this.guests.push(guest);
+    return guest;
+  }
+  removeGuest(guest) {
+    guest.leave();
+    guest.drop();
+    this.guests = this.guests.filter((g) => g !== guest);
+    this.guests[0].who.other = null;
+    // Plus personne à attendre.
+    for (const ride of this.allRides) ride.waiting = false;
+  }
+
+  // Raccourcis vers le premier joueur.
+  get riding() { return this.guests[0].riding; }
+  get spot() { return this.guests[0].spot; }
+  get view() { return this.guests[0].view; }
+  get rider() { return this.guests[0].rider; }
+  board(ride, time) { this.guests[0].board(ride, time); }
+  leave() { this.guests[0].leave(); }
+
+  // « ctls » : pour chaque joueur, s'il a la main, et ses commandes en manège.
+  update(dt, time, ctls) {
+    const guests = this.guests, [first, second] = guests;
+    for (const g of guests) g.sense();
+    first.who.other = second ? second.who : null;
+    this.midway.update(dt, time, first.who, this.crowd);
+    this.decor.update(dt, time, first.who, this.crowd);
+    this.themes.update(dt, time, first.who);
+    this.skate.update(dt, time, first.who, this.crowd);
+    for (const g of guests) g.react();
+    if (this.cameras) this.folk.update(dt, time, first.who, this.cameras);
+    for (const g of guests) g.pushed();
+    // Quels manèges sont occupés, et par qui : « main » au premier siège, « duo » au second.
+    const on = new Map();
+    guests.forEach((g, i) => {
+      if (!g.riding) return;
+      let entry = on.get(g.base);
+      if (!entry) on.set(g.base, (entry = { main: null, duo: null, boost: false }));
+      const ctl = ctls[i] ?? IDLE;
+      entry[g.riding === g.base ? 'main' : 'duo'] = ctl;
+      entry.boost ||= ctl.boost;
+    });
+    this.attractions.update(dt, time, on);
+    this.rides2.update(dt, time, on);
+    guests.forEach((g, i) => g.seek(Boolean(ctls[i]?.active)));
+    for (const s of this.spots) s.mark.scale.setScalar(guests.some((g) => g.spot === s) ? 1.15 + Math.sin(time * 8) * 0.08 : 1 + Math.sin(time * 2 + s.x) * 0.04);
+    for (const g of guests) g.after(dt, time);
+  }
+
+  // Avant de dessiner l'image vue par « viewer » : lui seul, à bord, ne voit pas son propre corps.
+  prepareView(viewer) {
+    for (const g of this.guests) g.rider.group.visible = Boolean(g.riding) && !(g === viewer && g.view === 'bord');
+    for (const g of this.guests) if (g.riding?.front) g.riding.front.visible = g === viewer && g.view === 'bord';
+  }
+}
+
+// ---------- Un joueur dans le parc : son passager, son manège, sa friandise ----------
+export class Guest {
+  constructor(park, walk) {
+    this.park = park;
+    this.walk = walk;
+    this.who = { x: 0, y: 0, z: 0, vx: 0, vz: 0, speed: 0, radius: 0.32, push: { x: 0, z: 0 }, by: this };
+    this.lastAct = this.lastFall = null;
+    this.rider = new Passenger();
+    this.riding = null;
+    this.spot = null;
+    this.view = 'cote';
+    this.cut = false;
+    this.held = null;
+  }
+
+  // Le manège lui-même, qu'on occupe la première ou la seconde place.
+  get base() { return this.riding?.base ?? this.riding; }
+  get mates() { return this.park.guests.filter((g) => g !== this); }
+  // Le manège attend-il l'autre joueur avant de partir ?
+  get waiting() { return Boolean(this.base?.waiting); }
+
+
+
+  // Qui l'on est, où l'on va : de quoi permettre aux gens de s'écarter ou d'encaisser le choc.
+  sense() {
+    const walk = this.walk, who = this.who;
+    who.x = walk.pos.x;
+    who.z = walk.pos.z;
+    who.y = this.riding ? 99 : walk.pos.y;
+    who.vx = walk.vel.x;
+    who.vz = walk.vel.z;
+    who.speed = Math.hypot(walk.vel.x, walk.vel.z);
+    who.radius = walk.hero.travel.radius;
+    who.push.x = who.push.z = 0;
+  }
+
+  // Les passants répondent aux gestes et aux chutes.
+  react() {
+    const { walk, park } = this;
+    const { act, fall } = walk.hero;
+    if (act && act !== this.lastAct) park.folk.react(ANSWERS[act.id] ?? 'bravo', walk.pos.x, walk.pos.z);
+    if (fall && fall !== this.lastFall) park.folk.react('chute', walk.pos.x, walk.pos.z);
+    this.lastAct = act;
+    this.lastFall = fall;
+  }
+
+  pushed() {
+    const { walk, who } = this;
+    if (!who.push.x && !who.push.z) return;
+    walk.pos.x += who.push.x;
+    walk.pos.z += who.push.z;
+    walk.obstacles.resolve(walk.pos, who.radius, walk.pos.y);
+  }
+
+  // L'endroit où l'on peut agir, s'il y en a un sous nos pieds.
+  seek(active) {
+    const walk = this.walk;
+    this.spot = null;
+    if (!active || this.riding || walk.pos.y >= 1) return;
+    const within = (s) => Math.hypot(walk.pos.x - s.x, walk.pos.z - s.z) < s.r;
+    // On ne propose le banc qu'à l'arrêt ou au pas : lancé, le bouton sert à sauter par-dessus.
+    this.spot = this.park.spots.find(within) ?? (this.who.speed < 3 ? this.park.benches.find(within) : null) ?? null;
+  }
+
+  after(dt, time) {
+    if (this.riding) {
+      this.rider.update(time);
+      this.walk.hero.group.visible = false;
+      if (this.riding.done) {
+        this.finished += dt;
+        if (this.finished > 1.4) this.leave();
+      }
+    }
+    this.level(dt);
+  }
+
+  // Un choc avec quelqu'un freine, et se fait entendre.
+  bumped(event) {
+    this.walk.speed *= event === 'hard' ? 0.3 : event === 'mid' ? 0.6 : 0.85;
+    if (event === 'hard') sound.boing();
+    else if (event === 'mid') sound.tone(300, 0.2, { type: 'triangle', gain: 0.12, to: 560 });
+    else sound.tone(430, 0.12, { type: 'sine', gain: 0.07, to: 340 });
+  }
+
+  // Un banc se comporte comme un manège immobile : on s'y assoit, on regarde, on salue.
+  sit(bench) {
+    if (!bench.ride) {
+      const { x, z, ry } = bench, park = this.park;
+      const make = () => {
+        const seat = new THREE.Group();
+        seat.rotation.y = ry;
+        park.group.add(seat);
+        return seat;
+      };
+      // « along » : la place sur la longueur du banc.
+      const settle = (seat, along) => seat.position.set(x + Math.cos(ry) * along, 0, z - Math.sin(ry) * along);
+      const seat = make();
+      let other = null;
+      bench.ride = {
+        id: 'banc', name: 'Banc', pose: 'bench', seat, rest: true, noSpeed: true, distance: 4.4, swing: 0.75, eyeHeight: 1.45, places: 2, actName: 'Saluer',
+        spot: { x: x + Math.sin(ry) * 1.15, z: z + Math.cos(ry) * 1.15 },
+        board() { settle(seat, park.guests.length > 1 ? -0.44 : 0); return 0; },
+        second() {
+          other ??= make();
+          return { seat: other, board() { park.group.add(other); settle(other, 0.44); }, leave() { other.removeFromParent(); } };
+        },
+        act(rider) { rider.wave(); park.folk.react('salut', x, z); sound.note(9, 0.12); },
+      };
+    }
+    this.board(bench.ride, 0);
+  }
+
+  // Le bouton d'action : chaque manège a son geste.
+  get actName() { return this.waiting ? 'Partir' : this.riding?.actName ?? 'Saluer'; }
+  act() {
+    if (this.waiting) this.base.waiting = false; // tant pis, on part sans attendre
+    else if (this.riding?.act) this.riding.act(this.rider, this);
+    else this.rider.wave();
+  }
+
+  // LB / RB : la taille du manège, l'allure de la monture, la couleur des lumières…
+  get sizeName() {
+    const size = this.riding?.size;
+    return size ? `${size.title} : ${size.names[size.at]}` : null;
+  }
+  cycleSize(step) {
+    const size = this.riding?.size;
+    if (!size) return;
+    size.at = (size.at + step + size.names.length) % size.names.length;
+    size.set?.(size.at);
+    applyStyle(this.park.group);
+    sound.note(4 + size.at * 2, 0.12);
+  }
+
+  // Croix vers le haut : le manège monte d'un cran, jusqu'aux nuages.
+  get heightName() {
+    return this.riding ? this.base.lift?.name ?? null : null;
+  }
+  cycleHeight() {
+    const lift = this.riding && this.base.lift;
+    if (!lift) return false;
+    lift.next();
+    applyStyle(this.park.group);
+    sound.note(6 + (lift.level ?? this.base.size.at) * 2, 0.14);
+    this.park.events.height?.(this, lift.name);
+    return true;
+  }
+
+  photo() {
+    this.tell('Ouistiti !');
+    this.park.events.photo?.();
+  }
+
+  // Monte dans le manège de l'endroit désigné.
+  board(ride, time) {
+    const walk = this.walk;
+    this.leave();
+    this.drop();
+    const mate = this.mates.find((g) => g.base === ride);
+    // L'autre occupe la première place : on prend la seconde.
+    let seat = ride;
+    if (mate && mate.riding === ride) seat = Object.create(ride, { ...Object.getOwnPropertyDescriptors(ride.second()), base: { value: ride } });
+    this.riding = seat;
+    this.finished = 0;
+    if (!mate) {
+      ride.speedAt = 1;
+      ride.rate = 1;
+    }
+    seat.board?.(time);
+    seat.size?.set?.(seat.size.at);
+    // Les manèges à départ patientent tant que l'autre joueur n'est pas monté.
+    if (ride.starts) ride.waiting = !mate && this.mates.some((g) => !g.riding);
+    this.rider.sitOn(seat.seat, walk.hero.rider.look, ride.pose);
+    applyStyle(this.rider.group);
+    this.view = 'cote';
+    this.cut = true;
+    walk.vel.set(0, 0, 0);
+    walk.speed = 0;
+    walk.dragged = 0;
+    // La caméra se place du côté d'où l'on arrive.
+    seat.seat.updateWorldMatrix(true, false);
+    seat.seat.getWorldPosition(eye);
+    walk.camYaw = Math.atan2(ride.spot.x - eye.x, ride.spot.z - eye.z) + (ride.swing ?? 0);
+    walk.camPitch = 0.28;
+    walk.yawGoal = walk.pitchGoal = walk.watch = null;
+    this.base0 = { yaw: walk.camYaw, pitch: walk.camPitch };
+    if (ride.id === 'autos') {
+      ride.onBump = (hits, points, duo) => {
+        const driver = this.park.guests.find((g) => g.base === ride && (g.riding !== ride) === duo);
+        if (driver) this.park.events.bump(hits, points, driver);
+      };
+    }
+    sound.star();
+  }
+
+  leave() {
+    const ride = this.riding;
+    if (!ride) return;
+    const base = this.base;
+    this.riding = null;
+    ride.leave?.();
+    if (ride.front) ride.front.visible = true;
+    // Descendre ne doit pas rhabiller la place de celui qui reste.
+    const stays = this.mates.find((g) => g.base === base);
+    if (stays) stays.riding.rehide?.();
+    else base.waiting = false;
+    this.rider.group.removeFromParent();
+    const walk = this.walk;
+    walk.hero.group.visible = true;
+    walk.pos.set(ride.spot.x, 0, ride.spot.z);
+    // À deux, on ne descend pas l'un dans l'autre.
+    if (this.mates.some((g) => !g.riding && Math.hypot(g.walk.pos.x - walk.pos.x, g.walk.pos.z - walk.pos.z) < 0.9)) walk.pos.x += 1;
+    walk.vel.set(0, 0, 0);
+    walk.speed = 0;
+    walk.vy = 0;
+    // On se retrouve tourné vers l'attraction qu'on vient de quitter.
+    ride.seat.getWorldPosition(eye);
+    walk.facing = Math.atan2(eye.x - ride.spot.x, eye.z - ride.spot.z);
+    walk.camYaw = wrap(walk.facing + Math.PI);
+    walk.camPitch = 0.36;
+    this.cut = true;
+  }
+
+  get speedName() { return SPEEDS[this.base?.speedAt ?? 1][0]; }
+
+  cycleSpeed(step) {
+    if (!this.riding || this.riding.noSpeed) return;
+    const ride = this.base;
+    ride.speedAt = (ride.speedAt + step + SPEEDS.length) % SPEEDS.length;
+    ride.rate = SPEEDS[ride.speedAt][1];
+    sound.note(ride.speedAt * 3, 0.12);
+  }
+
+  nextView() {
+    this.view = this.view === 'bord' ? 'cote' : 'bord';
+    if (this.view === 'bord') {
+      const walk = this.walk;
+      walk.camPitch = 0.1;
+      // Dans les autos, la vue suit le volant ; ailleurs, elle part de l'avant du siège.
+      this.base0 = { yaw: walk.camYaw, pitch: 0.1 };
+    } else this.walk.camPitch = 0.28;
+    this.cut = true;
+  }
+
+  cameraPose(out) {
+    const ride = this.riding, walk = this.walk;
+    ride.seat.updateWorldMatrix(true, false);
+    if (this.view === 'bord') {
+      eye.set(0, ride.eyeHeight ?? (ride.pose === 'slide' ? 1.45 : 1.38), ride.eyeAhead ?? 0.16).applyMatrix4(ride.seat.matrixWorld);
+      ride.seat.getWorldQuaternion(turned);
+      ahead.set(0, 0, 1).applyQuaternion(turned);
+      // Sur les manèges qui penchent beaucoup, la tête reste en partie droite.
+      up.set(0, 1, 0).applyQuaternion(turned).lerp(UP, 1 - (ride.roll ?? 1)).normalize();
+      ahead.applyAxisAngle(up, wrap(walk.camYaw - this.base0.yaw) + (ride.turn ?? 0));
+      side.crossVectors(ahead, up).normalize();
+      ahead.applyAxisAngle(side, -(walk.camPitch - this.base0.pitch) - 0.08);
+      out.pos.copy(eye);
+      out.target.copy(eye).addScaledVector(ahead, 10);
+      out.up.copy(up);
+      out.fov = 74;
+      out.stiff = 1000;
+    } else {
+      ride.seat.getWorldPosition(eye);
+      eye.y += 1;
+      // Dans les autos, la caméra reste derrière le volant tant qu'on ne la tourne pas.
+      if (ride.drives && walk.dragged <= 0) walk.camYaw += wrap(ride.yaw + Math.PI - walk.camYaw) * 0.05;
+      const pitch = Math.max(-0.35, walk.camPitch), d = ride.distance * ((walk.aspect ?? innerWidth / innerHeight) < 1 ? 1.3 : 1);
+      // Autour d'un manège qui tourne, la caméra accompagne le passager par l'extérieur.
+      const yaw = ride.centre ? Math.atan2(eye.x - ride.centre.x, eye.z - ride.centre.z) + wrap(walk.camYaw - this.base0.yaw) : walk.camYaw;
+      out.pos.set(eye.x + Math.sin(yaw) * Math.cos(pitch) * d, Math.max(0.6, eye.y + Math.sin(pitch) * d), eye.z + Math.cos(yaw) * Math.cos(pitch) * d);
+      out.target.copy(eye);
+      out.up.copy(UP);
+      out.fov = 58;
+      out.stiff = ride.centre ? 14 : 7;
+    }
+    // Ce que le manège a monté ou descendu à cette image : la caméra le suit sans retard.
+    out.climb = this.base.lift?.climb ?? 0;
+    out.cut = this.cut;
+    this.cut = false;
+    return out;
+  }
+
+  // Une friandise se mange sur-le-champ, en quelques bouchées ; un ballon s'envole aussitôt.
+  take(kind) {
+    this.drop();
+    const hand = this.walk.hero.rider.arms[1].lower;
+    const g = new THREE.Group();
+    g.position.set(0, -0.34, 0.02);
+    hand.add(g);
+    // La friandise reste droite quel que soit le bras.
+    const up = new THREE.Group();
+    g.add(up);
+    const food = new THREE.Group();
+    up.add(food);
+    const color = { barbe: '#ffb0d8', pommes: '#d81f3c', crepes: '#e8b45a', ballons: ['#e2475f', '#3f7fd8', '#ffb52e', '#8b4fc4'][Math.floor(Math.random() * 4)] }[kind];
+    if (kind === 'barbe') {
+      put(up, cyl(0.01, 0.01, 0.3, 6), paint('#fff7ef'), [0, 0.12, 0]);
+      food.position.y = 0.34;
+      put(food, ball(0.14, 10, 8), paint(color, { rough: 1 }), [0, 0, 0], null, [1, 1.2, 1]);
+    } else if (kind === 'pommes') {
+      put(up, cyl(0.01, 0.01, 0.2, 6), paint('#c98a50'), [0, 0.08, 0]);
+      food.position.y = 0.22;
+      put(food, ball(0.085, 12, 10), paint(color, { rough: 0.05, metal: 0.25 }), [0, 0, 0]);
+    } else if (kind === 'crepes') {
+      food.position.y = 0.12;
+      put(food, cyl(0.12, 0.02, 0.22, 3), paint(color, { rough: 0.85 }), [0, 0, 0]);
+    } else {
+      put(up, cyl(0.004, 0.004, 1.3, 4), paint('#fff7ef'), [0, 0.65, 0]);
+      food.position.y = 1.52;
+      put(food, ball(0.24, 14, 12), paint(color, { rough: 0.12 }), [0, 0, 0], null, [1, 1.2, 1]);
+    }
+    applyStyle(g);
+    this.held = { g, up, food, kind, color, age: 0, bites: 0 };
+    this.tell(kind === 'ballons' ? 'Qu’il est beau !' : 'Miam !');
+    sound.note(7, 0.14);
+    sound.note(11, 0.12);
+  }
+
+  // Une bulle au-dessus du promeneur.
+  tell(text) {
+    this.park.folk.shout({ at: this.walk.pos, h: 1.25 }, text, 1.4);
+  }
+
+  // Les bouchées, ou le ballon qui s'échappe : à appeler après l'animation du personnage.
+  level(dt = 0) {
+    const held = this.held;
+    if (!held) return;
+    const walk = this.walk, h = walk.hero.rider;
+    held.age += dt;
+    const busy = walk.hero.act || walk.hero.fall;
+    if (held.kind === 'ballons') {
+      if (held.age > 1.4 && !held.free) {
+        // On le lâche : il monte droit vers le ciel.
+        held.free = true;
+        held.g.getWorldScale(eye);
+        held.g.getWorldPosition(held.g.position);
+        held.g.quaternion.identity();
+        held.g.scale.copy(eye);
+        this.park.group.add(held.g);
+      }
+      if (held.free) {
+        held.g.position.y += dt * (1.2 + held.age * 0.7);
+        held.g.position.x += Math.sin(held.age * 1.7) * dt * 0.4;
+        if (held.age > 9) this.drop();
+        return;
+      }
+      if (!busy) h.hand(1, 0.27, 1.04, 0.24);
+    } else {
+      // Quatre bouchées : la main monte à la bouche, la friandise diminue.
+      const PERIOD = 0.8, beat = (held.age % PERIOD) / PERIOD;
+      const lift = Math.sin(Math.min(1, beat / 0.8) * Math.PI);
+      if (!busy) {
+        h.hand(1, 0.26 - 0.2 * lift, 1.04 + 0.34 * lift, 0.24 + 0.02 * lift);
+        h.neck.rotation.x += 0.16 * Math.max(0, lift - 0.6);
+      }
+      if (Math.floor((held.age + PERIOD * 0.6) / PERIOD) > held.bites) {
+        held.bites++;
+        held.food.scale.setScalar(Math.max(0, 1 - held.bites * 0.25));
+        sound.hiss(0.09, { freq: 1500 + Math.random() * 700, q: 2.5, gain: 0.28 });
+        h.neck.getWorldPosition(eye);
+        this.park.effects.confetti.burst(eye, 7, 1.2, 0.2, held.color);
+        if (held.bites === 4) {
+          this.tell('Délicieux !');
+          sound.note(12, 0.14);
+          this.drop();
+          return;
+        }
+      }
+    }
+    held.g.getWorldQuaternion(turned);
+    held.up.quaternion.copy(turned.invert());
+  }
+
+  drop() {
+    this.held?.g.removeFromParent();
+    this.held = null;
+  }
+}
