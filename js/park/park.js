@@ -347,7 +347,7 @@ export class Guest {
       const seat = make();
       let other = null;
       bench.ride = {
-        id: 'banc', name: 'Banc', pose: 'bench', seat, rest: true, noSpeed: true, distance: 4.4, swing: 0.75, eyeHeight: 1.45, places: 2, actName: 'Saluer',
+        id: 'banc', name: 'Banc', pose: 'banc', seat, rest: true, noSpeed: true, distance: 4.4, swing: 0.75, eyeHeight: 1.45, places: 2, actName: 'Saluer',
         spot: { x: x + Math.sin(ry) * 1.15, z: z + Math.cos(ry) * 1.15 },
         board() { settle(seat, park.guests.length > 1 ? -0.44 : 0); return 0; },
         second() {
@@ -365,7 +365,7 @@ export class Guest {
   act() {
     if (this.riding && this.park.plus.experience.press(this)) return;
     if (this.waiting) this.base.waiting = false; // tant pis, on part sans attendre
-    else if (this.riding?.act) this.riding.act(this.rider, this);
+    else if (this.riding?.act) sound.action(() => this.riding.act(this.rider, this));
     else this.rider.wave();
   }
 

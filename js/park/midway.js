@@ -4,6 +4,8 @@ import { MIDWAY } from '../layout.js';
 import { paint, glow, cloth, sheet, box, cyl, ball, cone, ring, put, group, beam, bake, board, lamps, swag, bakeByArea } from './kit.js';
 import { Visitor } from './crowd.js';
 import { mural } from '../fx/paintings.js';
+import { mosaic } from './decor.js';
+import { paveMidway } from './dallage.js';
 
 // L'ordre des jeux suit celui de GAMES dans stands/index.js.
 const ROWS = [-40, -50.5, -61, -71.5, -82];
@@ -316,10 +318,10 @@ export function buildMidway(parent, games) {
   const updaters = [], solids = [], spots = [], visitors = [], bulbs = [];
   const { z0, z1 } = MIDWAY;
 
-  // Le sol pavé de l'allée.
-  const paving = mat('#e6bd86', { realColor: '#8f8272', rough: 0.9 });
-  put(still, box(16.4, 0.09, z0 - z1 - 1), paving, [0, 0.0, (z0 + z1) / 2]);
-  for (let z = z0 - 4; z > z1 + 2; z -= 5) put(still, box(3.2, 0.1, 1.1), paint('#e8a0b4', { rough: 0.85 }), [0, 0.012, z]);
+  // Le sol pavé de l'allée, avec trois rosaces au milieu.
+  put(still, box(16.4, 0.09, z0 - z1 - 1), paint('#9a8466', { rough: 0.9 }), [0, 0.0, (z0 + z1) / 2]);
+  paveMidway(root, z0, z1);
+  for (const z of [-43.5, -69, -83]) mosaic(root, 0, z, 1.9, ['#8a3f52', '#f4e2bd', '#e8a53a', '#2f7f8f'], 12);
 
   // Le portique d'entrée.
   for (const s of [-1, 1]) {
@@ -390,9 +392,9 @@ export function buildMidway(parent, games) {
   for (const [dx, dz] of [[-4.6, -2.6], [4.6, -2.6], [-4.6, 2.6], [4.6, 2.6]]) {
     const ry = Math.atan2(-dx, -dz);
     const b = group(still, fx + dx, 0, fz + dz, ry);
-    put(b, box(2.2, 0.12, 0.6), wood(), [0, 0.55, 0]);
-    put(b, box(2.2, 0.5, 0.1), wood(), [0, 1.0, -0.3]);
-    for (const x of [-0.9, 0.9]) put(b, box(0.12, 0.55, 0.55), dark(), [x, 0.28, 0]);
+    put(b, box(2.2, 0.12, 0.6), wood(), [0, 0.39, 0]);
+    put(b, box(2.2, 0.5, 0.1), wood(), [0, 0.84, -0.3]);
+    for (const x of [-0.9, 0.9]) put(b, box(0.12, 0.34, 0.55), dark(), [x, 0.17, 0]);
     benches.push({ x: fx + dx, z: fz + dz, ry });
     // Toute la longueur du banc arrête la marche ; un saut permet de le franchir.
     for (const o of [-0.75, 0, 0.75]) solids.push({ x: fx + dx + Math.cos(ry) * o, z: fz + dz - Math.sin(ry) * o, r: 0.45, h: 0.7 });

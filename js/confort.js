@@ -3,6 +3,7 @@ import { setCalm } from './core.js';
 import { sound } from './audio.js';
 import { music } from './music.js';
 import { profiles, current, add, choose, remove } from './profil.js';
+import { essayer } from './essai-son.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, className, text) => {
@@ -16,8 +17,8 @@ export const comfort = {
   level: 'normal', assist: false, slow: false, oneHand: 'non',
   text: 1, colors: 'non', captions: false, calm: false,
   distance: 1, firstPerson: false, sens: 1, invertX: false, invertY: false,
-  music: 1, fx: 1, crowd: 1, keys: {}, tips: true, pause: 45, tint: true,
-  quality: 'auto', discreet: true, voices: true,
+  music: 1, fx: 1, crowd: 1, voice: 1, actions: 1, keys: {}, tips: true, pause: 45, tint: true,
+  quality: 'auto', discreet: true,
 };
 
 // Les commandes du clavier que l'on peut changer : la touche d'origine sert d'identifiant.
@@ -32,7 +33,6 @@ export const BINDINGS = [
 ];
 
 const YES_NO = [[false, 'Non'], [true, 'Oui']];
-const VOLUME = [[0, 'Coupé'], [0.35, 'Doux'], [0.65, 'Moyen'], [1, 'Fort']];
 
 const TABS = [
   ['jeu', 'Jeu', [
@@ -66,10 +66,12 @@ const TABS = [
     { keys: true },
   ]],
   ['son', 'Son', [
-    { id: 'music', label: 'Musique', options: VOLUME },
-    { id: 'fx', label: 'Bruitages', options: VOLUME },
-    { id: 'crowd', label: 'Foule et nature', options: VOLUME },
-    { id: 'voices', label: 'Voix', options: YES_NO, note: 'La mascotte et les forains parlent avec la voix de synthèse de votre appareil.' },
+    { id: 'voice', label: 'Phrases parlées', slider: 100 },
+    { id: 'actions', label: 'Klaxons, sifflets, cloches, cheval', slider: 150 },
+    { id: 'fx', label: 'Autres bruitages', slider: 150 },
+    { id: 'music', label: 'Musique', slider: 150 },
+    { id: 'crowd', label: 'Foule et nature', slider: 150 },
+    { note: 'Glissez un curseur, ou utilisez la croix gauche et droite : un essai se répète à la force choisie.' },
   ]],
   ['famille', 'Famille', [{ profiles: true }]],
 ];
@@ -81,6 +83,9 @@ export class Confort {
     this.tab = 'jeu';
     this.waiting = null; // la commande dont on attend la nouvelle touche
     try { Object.assign(comfort, JSON.parse(api.recall('confort')) ?? {}); } catch { /* rien d'enregistré */ }
+    // Ancien réglage « Voix : Non ».
+    if (comfort.voices === false) comfort.voice = 0;
+    delete comfort.voices;
     this.build();
     this.captions = el('div');
     this.captions.id = 'captions';
@@ -88,6 +93,7 @@ export class Confort {
     document.body.append(this.captions);
     this.lastCue = new Map();
     sound.cue = (name) => this.cue(name);
+    sound.onDuck = (k) => music.duck(k);
     // La prochaine touche enfoncée devient la nouvelle commande.
     window.addEventListener('keydown', (e) => this.capture(e), true);
     this.apply();
@@ -162,6 +168,8 @@ export class Confort {
     for (const item of TABS.find(([id]) => id === this.tab)[2]) {
       if (item.keys) this.renderKeys();
       else if (item.profiles) this.renderProfiles();
+      else if (item.slider) this.renderSlider(item);
+      else if (item.note && !item.label) this.body.append(el('p', 'note', item.note));
       else if (item.action) {
         const b = this.chip(item.button, () => this.run(item.action));
         b.dataset.choice = item.action;
@@ -185,6 +193,43 @@ export class Confort {
       const again = this.node.querySelector(`[data-choice="${keep}"]`);
       if (again) this.api.focus.set(again);
     }
+  }
+
+  // Un curseur de volume : on entend l'essai tant qu'on le déplace.
+  renderSlider({ id, label, slider }) {
+    const box = el('div', 'volume');
+    const input = el('input');
+    input.type = 'range';
+    input.min = 0;
+    input.max = slider;
+    input.step = 10;
+    input.value = Math.round(comfort[id] * 100);
+    input.dataset.choice = `vol:${id}`;
+    input.setAttribute('aria-label', label);
+    const value = el('b');
+    const show = () => {
+      value.textContent = Number(input.value) ? `${input.value} %` : 'Coupé';
+      input.style.setProperty('--part', `${(input.value / slider) * 100}%`);
+    };
+    show();
+    input.addEventListener('input', () => {
+      sound.unlock();
+      comfort[id] = input.value / 100;
+      show();
+      this.save();
+      this.applySound();
+      essayer(id);
+    });
+    // Les flèches déplacent le curseur, pas le personnage.
+    input.addEventListener('keydown', (e) => { if (e.code !== 'Escape') e.stopPropagation(); });
+    box.append(input, value);
+    this.line(label, box);
+  }
+
+  applySound() {
+    sound.setLevel(comfort.fx);
+    sound.setActions(comfort.actions);
+    music.setLevels(comfort.music, comfort.crowd);
   }
 
   renderKeys() {
@@ -268,8 +313,7 @@ export class Confort {
     document.body.classList.toggle('child', comfort.level === 'enfant');
     if (!comfort.captions) this.captions.textContent = '';
     setCalm(comfort.calm);
-    sound.setLevel(comfort.fx);
-    music.setLevels(comfort.music, comfort.crowd);
+    this.applySound();
     this.api.apply();
   }
 

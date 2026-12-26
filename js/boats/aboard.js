@@ -241,10 +241,12 @@ export class Aboard {
 
   bell(p = this.api.players[0]) {
     if (!this.boat || this.on !== this.sail) return;
-    for (const delay of [0, 0.34]) {
-      sound.tone(1046, 1.1, { type: 'triangle', gain: 0.16, delay });
-      sound.tone(2093, 0.7, { gain: 0.05, delay });
-    }
+    sound.action(() => {
+      for (const delay of [0, 0.34]) {
+        sound.tone(1046, 1.1, { type: 'triangle', gain: 0.1, delay });
+        sound.tone(2093, 0.7, { gain: 0.04, delay });
+      }
+    });
     p?.pad.rumble(0.3, 0.3, 160);
     // Les oiseaux des berges s'envolent.
     this.birdTime = 4.5;

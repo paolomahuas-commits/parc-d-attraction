@@ -1,6 +1,8 @@
 // Outils partagés par les nouveautés : sièges, voix, petites annonces.
 import { THREE } from '../core.js';
 import { sound } from '../audio.js';
+import { comfort } from '../confort.js';
+import { dire } from '../voix.js';
 import { paint, box, cyl, put, group, bake, board } from '../park/kit.js';
 import { Visitor } from '../park/crowd.js';
 
@@ -66,7 +68,7 @@ export function banner(root, still, x, z, name, color, facing = 0, width = 6) {
 // ---------- La voix du forain ----------
 let voice = null;
 export function announce(text) {
-  if (sound.muted || !window.speechSynthesis) return false;
+  if (sound.muted || !comfort.voice || !window.speechSynthesis) return false;
   try {
     voice ??= window.speechSynthesis.getVoices().find((v) => v.lang?.startsWith('fr') && v.localService) ?? null;
     // Sans voix installée sur l'appareil, on se contente du jingle et du texte.
@@ -77,8 +79,7 @@ export function announce(text) {
     line.lang = voice.lang;
     line.rate = 1.08;
     line.pitch = 1.15;
-    line.volume = 0.85;
-    window.speechSynthesis.speak(line);
+    dire(line);
     return true;
   } catch {
     return false;

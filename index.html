@@ -502,13 +502,15 @@ body.model[data-mode='walk'] .mode.walk, body.model[data-mode='walk'] #stick, bo
 #carte .lieu { margin-top: -15px; position: relative; padding: 2px 11px; border-radius: 999px; border: 2px solid var(--sugar); background: var(--ink); color: var(--sugar); font-weight: 800; font-size: 0.74rem; white-space: nowrap; }
 #carte .cap { padding: 3px 10px; border-radius: 999px; background: var(--sugar); box-shadow: 0 3px 0 var(--candy); font-weight: 800; font-size: 0.72rem; line-height: 1.25; text-align: center; }
 #carte.pad-focus canvas { outline: 4px solid var(--sun); outline-offset: 2px; }
+#carte .touche { display: none; position: absolute; left: 0; top: 0; width: 26px; height: 26px; place-items: center; border-radius: 50%; border: 2px solid var(--sugar); background: var(--ink); color: #fff; font-size: 0.7rem; }
+body.pad #carte .touche { display: grid; }
 #carte.duo { right: auto; left: 50%; transform: translateX(-50%); width: 132px; top: calc(12px + env(safe-area-inset-top)); }
 #carte.duo canvas { width: 118px; height: 118px; }
 #carte.duo .cap { display: none; }
 @media (max-width: 960px), (max-height: 620px) { #carte { width: 128px; } #carte canvas { width: 118px; height: 118px; } #carte .lieu { font-size: 0.62rem; } #carte .cap { font-size: 0.62rem; } }
 @media (max-width: 960px) { #carte:not(.duo) { top: calc(128px + env(safe-area-inset-top)); } }
 @media (max-height: 520px) { #carte:not(.duo) { top: calc(60px + env(safe-area-inset-top)); width: 100px; } #carte:not(.duo) canvas { width: 90px; height: 90px; } #carte .cap { display: none; } }
-body.sky #carte, body.dressing #carte, body.model #carte { display: none !important; }
+body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: none !important; }
 
 /* ---------- Le grand plan et l'atelier ---------- */
 #plan, #atelier { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; padding: 14px; background: rgba(12, 10, 40, 0.62); }
@@ -517,7 +519,16 @@ body.sky #carte, body.dressing #carte, body.model #carte { display: none !import
 #plan h2, #atelier h2 { font-family: 'Rye', var(--display); font-weight: 400; font-size: clamp(1.2rem, 3vw, 1.7rem); }
 #plan .onglets { display: flex; gap: 6px; }
 #plan .corps, #atelier .corps { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; min-height: 0; overflow: hidden; }
-#plan .corps > canvas { width: min(68vh, 560px, 56vw); height: auto; aspect-ratio: 1; border-radius: 16px; border: 2px solid var(--ink); cursor: pointer; }
+#plan .vue { width: min(68vh, 560px, 56vw); align-self: start; }
+#plan .cadre { position: relative; }
+#plan .cadre > canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 16px; border: 2px solid var(--ink); cursor: pointer; touch-action: none; background: #b9d29a; }
+#plan .cadre > canvas.glisse { cursor: grab; }
+#plan .zooms { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; padding: 5px; border-radius: 999px; background: rgba(255, 248, 238, 0.94); border: 2px solid var(--ink); }
+#plan .zooms button { padding: 3px 11px; box-shadow: none; border: 2px solid var(--ink); font-size: 0.82rem; }
+#plan .zooms button:disabled { opacity: 0.4; }
+#plan .zooms b { min-width: 2.6ch; text-align: center; font-size: 0.82rem; }
+#plan .manette { display: none; margin-top: 5px; text-align: center; font-size: 0.76rem; font-weight: 700; }
+body.pad #plan .manette { display: block; }
 #plan .liste { overflow-y: auto; max-height: min(68vh, 560px); display: flex; flex-direction: column; gap: 9px; padding: 2px 6px 8px 2px; scrollbar-width: thin; }
 #plan h3 { display: inline-block; padding: 2px 11px; border-radius: 999px; background: var(--c); color: var(--sugar); font-size: 0.74rem; letter-spacing: 0.04em; }
 #plan section > div { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
@@ -538,11 +549,11 @@ body.sky #carte, body.dressing #carte, body.model #carte { display: none !import
 #atelier .suite { list-style-position: inside; columns: 2; font-size: 0.78rem; font-weight: 700; }
 @media (max-width: 720px) {
   #plan .corps, #atelier .corps { grid-template-columns: 1fr; overflow-y: auto; justify-items: center; }
-  #plan .corps > canvas { width: min(100%, 42vh); }
+  #plan .vue { width: min(100%, 42vh); }
   #plan .liste, #atelier .cote { max-height: none; overflow: visible; width: 100%; }
   #atelier .corps > canvas { width: 100%; }
 }
-@media (max-height: 520px) { #plan .corps > canvas { width: 62vh; } #plan .liste, #atelier .cote { max-height: 62vh; } #atelier .corps > canvas { width: min(46vw, 70vh); } #plan h2, #atelier h2 { font-size: 1.1rem; } }
+@media (max-height: 520px) { #plan .vue { width: 62vh; } #plan .manette { font-size: 0.66rem; } #plan .zooms { right: 4px; bottom: 4px; gap: 3px; padding: 2px; } #plan .zooms button { padding: 1px 8px; font-size: 0.68rem; } #plan .zooms b { font-size: 0.68rem; } #plan .liste, #atelier .cote { max-height: 62vh; } #atelier .corps > canvas { width: min(46vw, 70vh); } #plan h2, #atelier h2 { font-size: 1.1rem; } }
 
 #album { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; padding: 14px; background: rgba(12, 10, 40, 0.62); }
 #album .feuille { display: flex; flex-direction: column; gap: 10px; width: min(900px, 100%); max-height: 100%; padding: 14px 16px; border-radius: 22px; background: var(--sugar); border: 3px solid var(--ink); box-shadow: 0 0 0 4px var(--sun); }
@@ -624,6 +635,14 @@ body.clean[data-mode='coaster'] #ride-extra { display: none; }
 #confort .contenu { display: flex; flex-direction: column; gap: 9px; }
 #confort .line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 4px 0; border-bottom: 1px solid rgba(255, 248, 240, 0.14); font-weight: 700; font-size: 0.86rem; }
 #confort .seg, #confort .chip { color: var(--ink); box-shadow: none; }
+#confort .volume { display: flex; flex: 1 1 260px; align-items: center; justify-content: flex-end; gap: 10px; }
+#confort .volume b { min-width: 5.2ch; text-align: right; font-variant-numeric: tabular-nums; }
+#confort input[type='range'] { flex: 1; max-width: 300px; height: 30px; margin: 0; background: transparent; appearance: none; -webkit-appearance: none; border-radius: 12px; cursor: pointer; }
+#confort input[type='range']::-webkit-slider-runnable-track { height: 10px; border-radius: 6px; background: linear-gradient(90deg, var(--sun) var(--part), rgba(255, 248, 240, 0.25) var(--part)); }
+#confort input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -7px; border-radius: 50%; border: 3px solid var(--ink); background: var(--sugar); }
+#confort input[type='range']::-moz-range-track { height: 10px; border-radius: 6px; background: rgba(255, 248, 240, 0.25); }
+#confort input[type='range']::-moz-range-progress { height: 10px; border-radius: 6px; background: var(--sun); }
+#confort input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--ink); background: var(--sugar); }
 #confort .seg button[aria-selected='true'] { background: var(--sun); color: var(--ink); }
 #confort .seg button[aria-pressed='true'] { background: var(--sun); color: var(--ink); }
 #confort .note { font-size: 0.72rem; line-height: 1.35; opacity: 0.8; margin-top: -4px; }
@@ -913,6 +932,8 @@ body.calme #hud, body.calme #carte { opacity: 0; }
 <div id="settings" role="dialog" aria-modal="true" aria-label="Réglages" hidden>
   <div class="panel">
     <h2>Réglages</h2>
+    <div class="line"><span>Écran</span><button type="button" class="chip" data-big>Grand écran</button></div>
+    <div class="line"><span>Volume des sons et des voix</span><button type="button" class="chip" id="open-volumes">Régler</button></div>
     <div class="line"><span>Confort, caméra, commandes, profils</span><button type="button" class="chip" id="open-comfort">Ouvrir</button></div>
     <div class="line"><span>Journal de vos exploits</span><button type="button" class="chip" id="open-journal">Ouvrir</button></div>
     <div class="line"><span>Jouer à tour de rôle</span><button type="button" class="chip" id="hand-over">Passer la manette</button></div>
@@ -949,7 +970,6 @@ body.calme #hud, body.calme #carte { opacity: 0; }
     <div class="line"><span>Bruitages</span><button type="button" class="chip" id="mute" aria-pressed="true">Son activé</button></div>
     <div class="line"><span>Musique</span><button type="button" class="chip" data-music aria-pressed="true">Musique activée</button></div>
     <div class="line"><span>Chutes pendant les figures</span><button type="button" class="chip" id="falls" aria-pressed="true">Activées</button></div>
-    <div class="line"><span>Écran</span><button type="button" class="chip" data-big>Grand écran</button></div>
     <div class="line"><span>Manette</span><button type="button" class="chip" id="hud-pad" data-pad>Régler les touches</button></div>
     <div class="line"><span>Deuxième joueur</span><button type="button" class="chip" id="p2-toggle">Appuyez sur A avec la 2e manette</button></div>
     <div class="line"><span>Écran à deux</span>

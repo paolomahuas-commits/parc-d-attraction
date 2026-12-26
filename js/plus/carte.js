@@ -6,6 +6,7 @@ import { t as tr } from '../fete/langue.js';
 
 export const MAP_STYLES = [['affiche', 'Affiche'], ['boussole', 'Boussole'], ['schema', 'Schéma'], ['non', 'Aucune']];
 const INK = '#1d2150', PAPER = '#fff8ee';
+const ZOOMS = [1, 2, 4], SPAN = (WORLD_RADIUS + 8) * 2, SIZE = 900;
 
 // ---------- Les petits dessins (dans un carré de -10 à 10) ----------
 const line = (g, pts, close) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); };
@@ -52,12 +53,18 @@ export function pin(g, x, y, r, color, icon, back = PAPER) {
 
 // Le fond du plan : les quartiers en aplats, l'eau, les allées. « k » pixels par mètre.
 function background(k, routes, cycle) {
-  const size = Math.ceil((WORLD_RADIUS + 8) * 2 * k);
+  const size = Math.ceil(SPAN * k);
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d');
   g.translate(size / 2, size / 2);
   g.scale(k, k);
+  drawGround(g, routes, cycle);
+  return { canvas: c, k, size };
+}
+
+// Le même fond, tracé en mètres : net à tous les grossissements du grand plan.
+function drawGround(g, routes, cycle) {
   g.fillStyle = '#d6e8b6';
   g.beginPath();
   g.arc(0, 0, WORLD_RADIUS + 6, 0, Math.PI * 2);
@@ -89,7 +96,6 @@ function background(k, routes, cycle) {
   g.beginPath();
   g.arc(0, 0, PLAZA_RADIUS, 0, Math.PI * 2);
   g.fill();
-  return { canvas: c, k, size };
 }
 
 export class Carte {
@@ -103,12 +109,14 @@ export class Carte {
     this.cycle = cycle;
     this.base = background(2.4, routes, cycle);
     this.clock = 0;
+    this.zoom = 1;
+    this.view = { x: 0, z: 0 };
 
     this.el = document.createElement('button');
     this.el.type = 'button';
     this.el.id = 'carte';
     this.el.setAttribute('aria-label', 'Ouvrir le plan du parc');
-    this.el.innerHTML = '<canvas></canvas><span class="lieu"></span><span class="cap"></span>';
+    this.el.innerHTML = '<canvas></canvas><span class="touche" aria-hidden="true">▲</span><span class="lieu"></span><span class="cap"></span>';
     document.body.append(this.el);
     this.canvas = this.el.querySelector('canvas');
     this.el.addEventListener('click', () => { this.el.blur(); this.open(); });
@@ -129,7 +137,7 @@ export class Carte {
     this.plan.setAttribute('aria-label', 'Plan du parc');
     this.plan.innerHTML = `<div class="feuille">
       <header><h2>Le plan du parc</h2><div class="onglets"><button type="button" class="chip" data-tab="lieux" aria-pressed="true">Les lieux</button><button type="button" class="chip" data-tab="notes" aria-pressed="false">Classement</button></div><button type="button" class="chip" id="plan-close">Fermer</button></header>
-      <div class="corps"><canvas></canvas><div class="liste"></div></div>
+      <div class="corps"><div class="vue"><div class="cadre"><canvas></canvas><div class="zooms"><button type="button" class="chip" data-zoom="-1" aria-label="Dézoomer">−</button><b id="plan-echelle">×1</b><button type="button" class="chip" data-zoom="1" aria-label="Zoomer">+</button><button type="button" class="chip" data-zoom="moi">Me situer</button></div></div><p class="manette">Gâchettes : zoomer. Stick droit : déplacer le plan.</p></div><div class="liste"></div></div>
       <footer><strong id="plan-choix">Choisissez un lieu</strong><button type="button" class="chip" id="plan-guide">M’y guider</button><button type="button" class="chip big" id="plan-go">M’y emmener</button><button type="button" class="chip" id="plan-tour">Visite guidée de 5 manèges</button></footer>
     </div>`;
     document.body.append(this.plan);
@@ -142,7 +150,8 @@ export class Carte {
     on('#plan-go', () => { if (this.chosen) { const place = this.chosen; this.close(); this.onTravel(place); } });
     on('#plan-tour', () => { this.close(); this.onTour(); });
     for (const b of this.plan.querySelectorAll('[data-tab]')) b.addEventListener('click', () => { this.tab = b.dataset.tab; this.fill(); });
-    this.sheet.addEventListener('click', (e) => this.pick(e));
+    for (const b of this.plan.querySelectorAll('[data-zoom]')) b.addEventListener('click', () => (b.dataset.zoom === 'moi' ? this.locate() : this.zoomStep(Number(b.dataset.zoom))));
+    this.bindSheet();
     this.buildGuide(scene);
   }
 
@@ -197,6 +206,8 @@ export class Carte {
     this.plan.hidden = false;
     this.tab = 'lieux';
     this.chosen ??= this.target;
+    this.zoom = 1;
+    this.view = { x: 0, z: 0 };
     this.fill();
     this.onOpen?.();
   }
@@ -260,8 +271,74 @@ export class Carte {
     this.directs = directs.map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, quartier: group })) }));
   }
 
+  // ---------- Le zoom du grand plan ----------
+  // Sans point donné, on grossit autour du lieu choisi, ou autour de soi.
+  setZoom(zoom, at) {
+    const chosen = this.chosen && !this.chosen.run ? this.chosen : null;
+    const focus = at ?? (this.zoom === 1 ? chosen ?? this.players[0].walk.pos : this.view);
+    this.zoom = THREE.MathUtils.clamp(zoom, 1, ZOOMS.at(-1));
+    this.centre(focus);
+  }
+
+  zoomStep(dir) {
+    const next = dir > 0 ? ZOOMS.find((z) => z > this.zoom + 0.01) : ZOOMS.findLast((z) => z < this.zoom - 0.01);
+    if (next) this.setZoom(next);
+  }
+
+  centre({ x, z }) {
+    const room = (SPAN / 2) * (1 - 1 / this.zoom);
+    this.view = { x: THREE.MathUtils.clamp(x, -room, room), z: THREE.MathUtils.clamp(z, -room, room) };
+    this.paint();
+  }
+
+  // « dx, dz » en écrans par seconde du stick.
+  pan(dx, dz) {
+    const step = (SPAN / this.zoom) * 0.9;
+    this.centre({ x: this.view.x + dx * step, z: this.view.z + dz * step });
+  }
+
+  locate() {
+    this.zoom = Math.max(this.zoom, 2);
+    this.centre(this.players[0].walk.pos);
+  }
+
+  // Le point du parc sous le pointeur.
+  under(e) {
+    const r = this.sheet.getBoundingClientRect(), span = SPAN / this.zoom;
+    return { x: this.view.x + ((e.clientX - r.left) / r.width - 0.5) * span, z: this.view.z + ((e.clientY - r.top) / r.height - 0.5) * span };
+  }
+
+  // À la souris et au doigt : glisser déplace, la molette zoome, un simple appui choisit.
+  bindSheet() {
+    const sheet = this.sheet;
+    let drag = null, moved = false;
+    sheet.addEventListener('pointerdown', (e) => {
+      drag = { x: e.clientX, y: e.clientY, view: { ...this.view } };
+      moved = false;
+      sheet.setPointerCapture?.(e.pointerId);
+    });
+    sheet.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.hypot(dx, dy) > 6) moved = true;
+      if (!moved || this.zoom === 1) return;
+      const k = SPAN / this.zoom / sheet.getBoundingClientRect().width;
+      this.centre({ x: drag.view.x - dx * k, z: drag.view.z - dy * k });
+    });
+    for (const end of ['pointerup', 'pointercancel']) sheet.addEventListener(end, () => (drag = null));
+    sheet.addEventListener('click', (e) => { if (!moved) this.pick(e); });
+    sheet.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const at = this.under(e), before = this.zoom;
+      const zoom = THREE.MathUtils.clamp(before * (e.deltaY < 0 ? 1.25 : 0.8), 1, ZOOMS.at(-1));
+      // Le point sous le pointeur reste sous le pointeur.
+      this.setZoom(zoom, { x: at.x + (this.view.x - at.x) * (before / zoom), z: at.z + (this.view.z - at.z) * (before / zoom) });
+    }, { passive: false });
+  }
+
   choose(place) {
     this.chosen = place;
+    if (this.zoom > 1 && !place.run) this.centre(place);
     for (const b of this.list.querySelectorAll('.lieu')) b.setAttribute('aria-pressed', String(b.dataset.id === place.id));
     this.say();
     this.paint();
@@ -275,11 +352,9 @@ export class Carte {
   }
 
   pick(e) {
-    const r = this.sheet.getBoundingClientRect();
-    const span = (WORLD_RADIUS + 8) * 2;
-    const x = ((e.clientX - r.left) / r.width - 0.5) * span, z = ((e.clientY - r.top) / r.height - 0.5) * span;
+    const { x, z } = this.under(e);
     const near = this.places.map((p) => [Math.hypot(p.x - x, p.z - z), p]).sort((a, b) => a[0] - b[0])[0];
-    if (near && near[0] < 16) {
+    if (near && near[0] < Math.max(5, 16 / this.zoom)) {
       this.choose(near[1]);
       this.list.querySelector(`[data-id="${near[1].id}"]`)?.scrollIntoView({ block: 'nearest' });
     }
@@ -288,29 +363,52 @@ export class Carte {
   // Le grand plan dessiné : quartiers nommés, un dessin par manège, et vous.
   paint() {
     if (this.plan.hidden) return;
-    const size = 900, c = this.sheet;
+    const size = SIZE, c = this.sheet, zoom = this.zoom, view = this.view;
     c.width = c.height = size;
-    const g = c.getContext('2d'), k = size / ((WORLD_RADIUS + 8) * 2);
-    g.drawImage(this.base.canvas, 0, 0, size, size);
-    const at = (x, z) => [size / 2 + x * k, size / 2 + z * k];
+    const g = c.getContext('2d'), k = (size / SPAN) * zoom;
+    g.save();
+    g.translate(size / 2, size / 2);
+    g.scale(k, k);
+    g.translate(-view.x, -view.z);
+    drawGround(g, this.routes, this.cycle);
+    g.restore();
+    const at = (x, z) => [size / 2 + (x - view.x) * k, size / 2 + (z - view.z) * k];
+    const inside = (x, y, margin = 20) => x > -margin && y > -margin && x < size + margin && y < size + margin;
     for (const p of this.places) {
       const [x, y] = at(p.x, p.z), chosen = p === this.chosen;
-      if (p.icon === 'stand' && !chosen) continue;
-      pin(g, x, y, chosen ? 17 : 11, chosen ? '#ff4f8b' : p.quartier.color, p.icon);
+      if ((p.icon === 'stand' && !chosen && zoom === 1) || !inside(x, y)) continue;
+      pin(g, x, y, chosen ? 17 : zoom > 1 ? 14 : 11, chosen ? '#ff4f8b' : p.quartier.color, p.icon);
     }
     g.textAlign = 'center';
     g.textBaseline = 'middle';
+    // Les étiquettes déjà posées : on n'en pose pas une seconde par-dessus.
+    const used = [];
+    const tag = (text, x, y, fill, color, h) => {
+      const w = g.measureText(text).width + 18;
+      const cx = THREE.MathUtils.clamp(x, w / 2 + 4, size - w / 2 - 4);
+      const box = [cx - w / 2, y - h / 2, cx + w / 2, y + h / 2];
+      if (used.some((u) => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1])) return;
+      used.push(box);
+      g.fillStyle = fill;
+      g.beginPath();
+      g.roundRect(cx - w / 2, y - h / 2, w, h, h / 2);
+      g.fill();
+      g.fillStyle = color;
+      g.fillText(text, cx, y + 1);
+    };
     g.font = '800 17px Figtree, system-ui, sans-serif';
     for (const q of QUARTIERS) {
-      const name = tr(q.name);
       const [x, y] = at(q.x, q.z - (q.r ? q.r * 0.6 : q.d / 2 - 3) + (q.label ?? 0));
-      const w = g.measureText(name).width + 18, cx = THREE.MathUtils.clamp(x, w / 2 + 4, size - w / 2 - 4);
-      g.fillStyle = q.color;
-      g.beginPath();
-      g.roundRect(cx - w / 2, y - 13, w, 26, 13);
-      g.fill();
-      g.fillStyle = PAPER;
-      g.fillText(name, cx, y + 1);
+      if (inside(x, y, 0)) tag(tr(q.name), x, y, q.color, PAPER, 26);
+    }
+    // De près, chaque lieu porte son nom.
+    if (zoom > 1) {
+      g.font = `700 ${zoom > 2 ? 19 : 15}px Figtree, system-ui, sans-serif`;
+      const order = [...this.places].sort((a, b) => (b === this.chosen) - (a === this.chosen) || (a.icon === 'stand') - (b.icon === 'stand'));
+      for (const p of order) {
+        const [x, y] = at(p.x, p.z), chosen = p === this.chosen;
+        if (inside(x, y, -6)) tag(tr(p.name), x, y + (zoom > 2 ? 29 : 24), chosen ? INK : 'rgba(255, 248, 238, 0.92)', chosen ? PAPER : INK, zoom > 2 ? 27 : 22);
+      }
     }
     this.marks(g, at, 1.7);
     if (this.chosen && !this.chosen.run) {
@@ -321,6 +419,10 @@ export class Carte {
       g.arc(x, y, 24, 0, Math.PI * 2);
       g.stroke();
     }
+    this.plan.querySelector('#plan-echelle').textContent = `×${String(Math.round(zoom * 10) / 10).replace('.', ',')}`;
+    this.plan.querySelector('[data-zoom="-1"]').disabled = zoom <= 1;
+    this.plan.querySelector('[data-zoom="1"]').disabled = zoom >= ZOOMS.at(-1);
+    this.sheet.classList.toggle('glisse', zoom > 1);
   }
 
   // Les flèches des promeneurs.

@@ -53,13 +53,18 @@ export function fallSound() {
 export function moveSound(id) {
   if (id === 'bell') sound.cue('Sonnette');
   else if (id === 'horn') sound.cue('Klaxon');
+  // Le claquement de la planche reste un bruitage ordinaire.
+  if (id === 'kickflip') return sound.clack();
+  sound.action(() => playMove(id));
+}
+
+function playMove(id) {
   if (id === 'bell') for (const delay of [0, 0.14, 0.42, 0.56]) sound.tone(2100, 0.2, { type: 'triangle', gain: 0.1, delay });
   else if (id === 'horn') for (const delay of [0, 0.34]) for (const f of [392, 494]) sound.tone(f, 0.26, { type: 'square', gain: 0.07, delay });
   else if (id === 'rear') {
     sound.tone(1150, 0.35, { type: 'sawtooth', gain: 0.07, to: 800 });
     for (let i = 0; i < 6; i++) sound.tone(900 - i * 90, 0.13, { type: 'sawtooth', gain: 0.06, to: 600 - i * 70, delay: 0.3 + i * 0.1 });
   } else if (id === 'pet') for (let i = 0; i < 3; i++) sound.hiss(0.14, { freq: 340, q: 2, gain: 0.25, delay: 0.4 + i * 0.55 });
-  else if (id === 'kickflip') sound.clack();
   else if (id === 'lights') for (let i = 0; i < 4; i++) sound.tone(1500, 0.03, { type: 'square', gain: 0.04, delay: i * 0.3 });
   else if (id === 'wave') [0, 2, 4].forEach((n, i) => sound.marimba(n + 2, 0.1, i * 0.09));
   else if (id === 'dance') [0, 2, 4, 2, 5, 4, 2, 0, 3, 5, 7, 5].forEach((n, i) => sound.marimba(n, 0.11, i * 0.27));

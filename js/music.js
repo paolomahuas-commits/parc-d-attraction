@@ -547,7 +547,7 @@ export class Music {
   constructor() {
     this.ctx = null;
     this.on = true;
-    this.volume = this.crowdVolume = 1;
+    this.volume = this.crowdVolume = this.ducked = 1;
     this.name = null;
     this.state = { energy: 0.5, falling: false, progress: 0 };
     this.timers = { bird: 2, cricket: 1, scream: 0, crowd: 0, water: 0, whee: 6, bells: 3 };
@@ -557,13 +557,14 @@ export class Music {
     if (this.ctx) return;
     this.ctx = ctx;
     this.noise = noise;
+    this.master = destination;
     const gain = (value, to) => {
       const g = ctx.createGain();
       g.gain.value = value;
       g.connect(to);
       return g;
     };
-    this.bus = gain(this.on ? 1.4 * this.volume : 0, destination);
+    this.bus = gain(this.on ? 1.4 * this.volume * this.ducked : 0, destination);
     this.air = gain(this.crowdVolume, destination); // ambiances
     // Léger écho, pour que les notes respirent.
     const delay = ctx.createDelay(1);
@@ -604,7 +605,7 @@ export class Music {
 
   setOn(on) {
     this.on = on;
-    if (this.bus) this.bus.gain.setTargetAtTime(on ? 1.4 * this.volume : 0, this.ctx.currentTime, 0.1);
+    if (this.bus) this.bus.gain.setTargetAtTime(on ? 1.4 * this.volume * this.ducked : 0, this.ctx.currentTime, 0.1);
   }
 
   // La musique d'un côté, la foule et les ambiances de l'autre.
@@ -612,7 +613,61 @@ export class Music {
     this.volume = music;
     this.crowdVolume = crowd;
     this.setOn(this.on);
-    if (this.air) this.air.gain.value = crowd;
+    if (this.air) this.air.gain.value = crowd * this.ducked;
+  }
+
+  // Le temps d'une phrase parlée, musique et ambiance s'effacent un peu.
+  duck(k) {
+    this.ducked = k;
+    this.setOn(this.on);
+    if (this.air) this.air.gain.value = this.crowdVolume * k;
+  }
+
+  // L'essai du curseur : quelques notes, ou un brin de foule, à la force réglée.
+  sample(kind) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (kind === 'music') {
+      // L'air en cours s'entend déjà : on n'ajoute des notes que s'il se tait.
+      if (this.on && this.name) return;
+      const g = this.ctx.createGain();
+      g.gain.value = 1.4 * this.volume;
+      g.connect(this.master);
+      [0, 4, 7, 12].forEach((n, i) => {
+        const o = this.ctx.createOscillator(), a = this.ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.value = 392 * 2 ** (n / 12);
+        a.gain.setValueAtTime(0.0001, t + i * 0.16);
+        a.gain.exponentialRampToValueAtTime(0.1, t + i * 0.16 + 0.02);
+        a.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.16 + 0.5);
+        o.connect(a).connect(g);
+        o.start(t + i * 0.16);
+        o.stop(t + i * 0.16 + 0.55);
+      });
+      return;
+    }
+    const src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), a = this.ctx.createGain();
+    src.buffer = this.noise;
+    f.type = 'bandpass';
+    f.frequency.value = 700;
+    f.Q.value = 0.9;
+    a.gain.setValueAtTime(0.0001, t);
+    a.gain.exponentialRampToValueAtTime(0.14, t + 0.25);
+    a.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    src.connect(f).connect(a).connect(this.air);
+    src.start(t, Math.random());
+    src.stop(t + 0.95);
+    for (let i = 0; i < 3; i++) {
+      const o = this.ctx.createOscillator(), b = this.ctx.createGain(), at = t + 0.2 + i * 0.14;
+      o.frequency.setValueAtTime(1800 + i * 200, at);
+      o.frequency.exponentialRampToValueAtTime(2600, at + 0.08);
+      b.gain.setValueAtTime(0.0001, at);
+      b.gain.exponentialRampToValueAtTime(0.05, at + 0.02);
+      b.gain.exponentialRampToValueAtTime(0.0001, at + 0.1);
+      o.connect(b).connect(this.air);
+      o.start(at);
+      o.stop(at + 0.12);
+    }
   }
 
   // Le nom de tous les morceaux : les essais les jouent un à un.

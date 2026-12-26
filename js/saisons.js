@@ -28,6 +28,23 @@ function nextAfter(date = new Date()) {
 
 const COUNT = 700, SPAN = 44, TALL = 14;
 
+// Ce qui fait un vrai bonhomme de neige : yeux et sourire en charbon, boutons et bras en branches.
+// « head » et « r » : hauteur et rayon de la tête ; « mid » et « R » : ceux de la boule du milieu.
+export function snowFace(g, head, r, mid, R) {
+  const coal = paint('#23232b', { rough: 0.6 }), wood = paint('#6a4527', { rough: 0.95 });
+  const front = (y, center, radius) => Math.sqrt(Math.max(0, radius * radius - (y - center) ** 2)) + 0.004;
+  const dot = (x, y, center, radius, size) => put(g, ball(size, 10, 8), coal, [x, y, Math.sqrt(Math.max(0, front(y, center, radius) ** 2 - x * x))]);
+  for (const s of [-1, 1]) dot(s * r * 0.36, head + r * 0.34, head, r, r * 0.13);
+  for (let k = -2; k <= 2; k++) dot(k * r * 0.2, head - r * 0.42 + Math.abs(k) ** 2 * r * 0.045, head, r, r * 0.07);
+  for (const k of [0.34, 0, -0.34]) dot(0, mid + k * R, mid, R, R * 0.12);
+  for (const s of [-1, 1]) {
+    const arm = group(g, s * R * 0.88, mid + R * 0.25, 0);
+    arm.rotation.z = -s * 1.05;
+    put(arm, cyl(R * 0.06, R * 0.09, R * 1.6, 6), wood, [0, R * 0.8, 0]);
+    for (const t of [-1, 1]) put(arm, cyl(R * 0.04, R * 0.05, R * 0.55, 5), wood, [t * R * 0.16, R * 1.55, 0], [0, 0, -t * 0.65]);
+  }
+}
+
 export class Saisons {
   constructor(scene, park, walk, { store, recall }) {
     this.park = park;
@@ -87,7 +104,9 @@ export class Saisons {
     if (this.built.has(id)) return this.built.get(id);
     const root = group(this.root), solids = [], rand = rng(9 + id.length);
     this.places().forEach(([x, z], i) => {
-      const g = group(root, x, 0, z, rand() * 7);
+      // Le bonhomme de neige regarde l'allée ; les autres décors sont posés au hasard.
+      const turn = rand() * 7, facing = Math.abs(x) < 15 ? (x > 0 ? -Math.PI / 2 : Math.PI / 2) : Math.atan2(-x, -z);
+      const g = group(root, x, 0, z, id === 'hiver' && i % 2 ? facing : turn);
       if (id === 'printemps') {
         put(g, box(1.3, 0.4, 0.55), paint('#a86a3c'), [0, 0.2, 0]);
         for (let k = 0; k < 7; k++) {
@@ -117,6 +136,8 @@ export class Saisons {
         put(g, cyl(0.26, 0.26, 0.05, 14), paint('#2b2b33'), [0, 1.55, 0]);
         put(g, cyl(0.16, 0.16, 0.26, 14), paint('#2b2b33'), [0, 1.69, 0]);
         put(g, new THREE.TorusGeometry(0.21, 0.05, 8, 18).rotateX(Math.PI / 2), paint('#e2475f'), [0, 1.17, 0]);
+        put(g, box(0.1, 0.3, 0.05), paint('#e2475f'), [0.11, 1.02, 0.27], [-0.12, 0, 0.14]);
+        snowFace(g, 1.36, 0.22, 0.94, 0.3);
         solids.push({ x, z, r: 0.45, h: 1.8 });
       } else {
         put(g, cyl(0.1, 0.12, 0.4, 8), paint('#6a4a2a'), [0, 0.2, 0]);

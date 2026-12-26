@@ -220,7 +220,8 @@ export class Visitor {
     this.body.rotation.x = 0;
     if (this.mood === 'sit') {
       // Assis : les jambes devant soi, les mains sur les genoux.
-      this.group.position.y = -0.33 * size;
+      // La hanche se pose sur l'assise (45 cm), quelle que soit la taille.
+      this.group.position.y = 0.45 + 0.085 * size - 0.81 * size;
       this.legs[0].rotation.x = this.legs[1].rotation.x = -1.45;
       this.arms[0].rotation.set(-0.55, 0, -0.1);
       this.arms[1].rotation.set(-0.55, 0, 0.1);

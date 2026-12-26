@@ -11,7 +11,7 @@ const LEAF = () => paint('#3f8a3f', { rough: 1 });
 const PETALS = ['#ff5f9e', '#ffd23f', '#ff7a45', '#b06cff', '#ffffff', '#ff4f5e', '#5ab0ff'];
 
 // Une rosace de pavés peints, posée à plat.
-function mosaic(parent, x, z, radius, colors, petals = 12) {
+export function mosaic(parent, x, z, radius, colors, petals = 12) {
   const map = canvasTexture(1024, 1024, (g, w) => {
     const c = w / 2;
     const disc = (r, color) => { g.fillStyle = color; g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.fill(); };
@@ -68,9 +68,9 @@ export function buildDecor(parent, world, free, solids) {
   const bench = (x, z, ry) => {
     benches.push({ x, z, ry });
     const g = group(still, x, 0, z, ry);
-    put(g, box(1.9, 0.11, 0.6), WOOD(), [0, 0.52, 0]);
-    put(g, box(1.9, 0.46, 0.09), WOOD(), [0, 0.96, -0.3], [-0.12, 0, 0]);
-    for (const s of [-0.8, 0.8]) put(g, box(0.1, 0.52, 0.55), DARK(), [s, 0.26, 0]);
+    put(g, box(1.9, 0.11, 0.6), WOOD(), [0, 0.395, 0]);
+    put(g, box(1.9, 0.46, 0.09), WOOD(), [0, 0.83, -0.3], [-0.12, 0, 0]);
+    for (const s of [-0.8, 0.8]) put(g, box(0.1, 0.35, 0.55), DARK(), [s, 0.175, 0]);
     for (const o of [-0.65, 0, 0.65]) block(x + Math.cos(ry) * o, z - Math.sin(ry) * o, 0.42, 0.75);
   };
   const lamp = (x, z) => {

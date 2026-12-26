@@ -51,8 +51,9 @@ function buildTrain(park, walk, events) {
       put(g, cyl(0.46, 0.46, 1.25, 20).rotateX(Math.PI / 2), red, [0, 1.22, 0.45]);
       put(g, cyl(0.14, 0.2, 0.55, 12), dark, [0, 1.85, 0.75]);
       put(g, ball(0.16), glow('#ffd23f', 0.8, 2.8), [0, 1.22, 1.12]);
-      put(g, box(1.3, 1.05, 0.85, 0.1), cream, [0, 1.38, -0.72]);
-      put(g, box(1.5, 0.12, 1.05, 0.05), gold, [0, 1.97, -0.72]);
+      put(g, box(1.3, 0.45, 0.85, 0.08), cream, [0, 1.08, -0.72]);
+      for (const x of [-0.58, 0.58]) for (const z of [-1.06, -0.38]) put(g, cyl(0.05, 0.05, 1.0, 8), cream, [x, 1.78, z]);
+      put(g, box(1.5, 0.12, 1.05, 0.05), gold, [0, 2.32, -0.72]);
       wheels(g, 0.75);
     } else {
       put(g, box(1.5, 0.28, 2.25, 0.08), i % 2 ? red : paint('#3f7fd8', { rough: 0.4 }), [0, 0.56, 0]);
@@ -96,7 +97,7 @@ function buildTrain(park, walk, events) {
 
   const state = { s: stations[1].s, speed: 4, wait: 0, goal: null, last: '' };
   const ride = {
-    id: 'petit-train', name: 'Le petit train', pose: 'sit', seat, distance: 7, eyeHeight: 1.45, places: 2, follow: true, yaw: 0, pitch0: 0.07, done: false,
+    id: 'petit-train', name: 'Le petit train', pose: 'sit', seat, distance: 7, eyeHeight: 1.32, places: 2, follow: true, yaw: 0, pitch0: 0.07, done: false,
     spot: stations[0].at, actName: 'Siffler',
     station: stations[0], options: [],
     board() {

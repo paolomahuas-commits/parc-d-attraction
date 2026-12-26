@@ -4,6 +4,7 @@ import { THREE, applyStyle, mat, settings, rng, noise3 } from './core.js';
 import { sound } from './audio.js';
 import { SolidGrid } from './park/physics.js';
 import { grain } from './effects.js';
+import { snowFace } from './saisons.js';
 import { paint, glow, box, cyl, ball, cone, put, group, board, bake, lamps, swag } from './park/kit.js';
 
 export const NEIGES = { x: 0, z: -2000 };
@@ -145,9 +146,13 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
   const head = group(man, 0, 2.2, 0);
   put(head, ball(0.34, 16, 12), snow, [0, 0, 0]);
   put(head, cone(0.07, 0.34, 8).rotateX(Math.PI / 2), paint('#ff7a2e'), [0, 0, 0.46]);
-  for (const s of [-1, 1]) put(head, ball(0.045), paint('#2b2b33'), [s * 0.12, 0.1, 0.3]);
   put(head, cyl(0.4, 0.4, 0.07, 16), paint('#2b2b33'), [0, 0.3, 0]);
   put(head, cyl(0.25, 0.25, 0.4, 16), paint('#2b2b33'), [0, 0.52, 0]);
+  put(head, new THREE.TorusGeometry(0.28, 0.07, 8, 20).rotateX(Math.PI / 2), paint('#e2475f'), [0, -0.22, 0]);
+  put(head, box(0.15, 0.45, 0.07, 0.02), paint('#e2475f'), [0.16, -0.46, 0.46], [-0.3, 0, 0.14]);
+  // La tête reçoit les yeux, la bouche, les boutons et les bras, dans le repère du bonhomme.
+  const face = group(head, 0, -2.2, 0);
+  snowFace(face, 2.2, 0.34, 1.55, 0.5);
   parts.push(head);
   let stage = 0;
   const showMan = () => parts.forEach((p, i) => (p.visible = i < stage));

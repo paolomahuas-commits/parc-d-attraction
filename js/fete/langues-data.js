@@ -2202,6 +2202,22 @@ export const DICTIONNAIRE = {
   "Photographiez le jaguar": ["Photograph the jaguar", "Fotografíe al jaguar", "صوّر اليغور"],
   "Photographiez le lion et un gladiateur": ["Photograph the lion and a gladiator", "Fotografíe al león y a un gladiador", "صوّر الأسد ومصارعاً"],
   "Photographiez un paon": ["Photograph a peacock", "Fotografíe un pavo real", "صوّر طاووساً"],
+  "Phrases parlées": ["Spoken lines", "Frases habladas", "العبارات المنطوقة"],
+  "Klaxons, sifflets, cloches, cheval": ["Horns, whistles, bells, horse", "Cláxones, silbatos, campanas, caballo", "الأبواق والصفارات والأجراس والحصان"],
+  "Autres bruitages": ["Other sound effects", "Otros efectos de sonido", "المؤثرات الأخرى"],
+  "Glissez un curseur, ou utilisez la croix gauche et droite : un essai se répète à la force choisie.": ["Drag a slider, or use left and right on the D-pad: a sample repeats at the chosen volume.", "Deslice un control, o use izquierda y derecha en la cruceta: una muestra se repite al volumen elegido.", "حرّك المؤشر أو استخدم يمين ويسار على الأسهم: تتكرر عيّنة بمستوى الصوت المختار."],
+  "Volume des sons et des voix": ["Volume of sounds and voices", "Volumen de sonidos y voces", "مستوى الأصوات والكلام"],
+  "Haut de l’écran": ["Top of screen", "Parte superior", "أعلى الشاشة"],
+  "Dézoomer": ["Zoom out", "Alejar", "تصغير"],
+  "Zoomer": ["Zoom in", "Acercar", "تكبير"],
+  "Me situer": ["Find me", "Dónde estoy", "أين أنا"],
+  "Gâchettes : zoomer. Stick droit : déplacer le plan.": ["Triggers: zoom. Right stick: move the map.", "Gatillos: acercar. Stick derecho: mover el plano.", "الزنادان: التكبير. العصا اليمنى: تحريك الخريطة."],
+  "Des volumes au choix": ["Volumes as you like", "Volúmenes a su gusto", "مستويات الصوت كما تشاء"],
+  "Un curseur pour les phrases, les klaxons et sifflets, les bruitages, la musique et la foule, avec un essai qui se répète.": ["A slider for spoken lines, horns and whistles, effects, music and crowd, with a repeating sample.", "Un control para las frases, cláxones y silbatos, efectos, música y público, con una muestra que se repite.", "مؤشر للعبارات وللأبواق والصفارات وللمؤثرات وللموسيقى وللجمهور، مع عيّنة تتكرر."],
+  "Le plan à la manette": ["The map on the gamepad", "El plano con el mando", "الخريطة بذراع التحكم"],
+  "La croix vers le haut mène aux boutons du haut et au plan, qui se grossit jusqu’à quatre fois.": ["D-pad up reaches the top buttons and the map, which zooms up to four times.", "Arriba en la cruceta lleva a los botones superiores y al plano, que se amplía hasta cuatro veces.", "السهم العلوي يصل إلى الأزرار العليا وإلى الخريطة التي تُكبَّر حتى أربع مرات."],
+  "Retouches de la fête": ["Touches to the fair", "Retoques en la feria", "لمسات على المهرجان"],
+  "Un vrai pavage dans la Fête foraine, des bancs où l’on s’assied, des bonshommes de neige complets et le petit train vu de l’intérieur.": ["Real paving in the Funfair, benches you sit on, complete snowmen and the little train seen from inside.", "Un pavimento de verdad en la feria, bancos donde sentarse, muñecos de nieve completos y el trenecito visto desde dentro.", "رصف حقيقي في المدينة الترفيهية، ومقاعد للجلوس، ورجال ثلج مكتملون، والقطار الصغير من الداخل."],
 };
 
 // Les phrases à trous : $1 et $2 reprennent les parties variables, traduites à leur tour.

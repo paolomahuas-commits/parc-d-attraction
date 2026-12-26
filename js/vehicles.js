@@ -834,7 +834,7 @@ export class Traveller {
 
   hail() {
     if (this.id === 'walk') this.say('hop');
-    if (this.id === 'cheval') sound.tone(900, 0.4, { type: 'sawtooth', gain: 0.05, to: 320 });
+    if (this.id === 'cheval') sound.action(() => sound.tone(900, 0.4, { type: 'sawtooth', gain: 0.06, to: 320 }));
     else if (this.id === 'skate') sound.clack();
   }
 

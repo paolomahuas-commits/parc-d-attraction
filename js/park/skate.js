@@ -245,9 +245,9 @@ export function buildSkate(parent, solids) {
     const x = SKATE.x + u, z = SKATE.z + v;
     benches.push({ x, z, ry });
     const g = group(still, x, 0.05, z, ry);
-    put(g, box(1.9, 0.11, 0.6), paint('#b9793f', { rough: 0.75 }), [0, 0.47, 0]);
-    put(g, box(1.9, 0.46, 0.09), paint('#b9793f', { rough: 0.75 }), [0, 0.91, -0.3], [-0.12, 0, 0]);
-    for (const s of [-0.8, 0.8]) put(g, box(0.1, 0.47, 0.55), dark, [s, 0.23, 0]);
+    put(g, box(1.9, 0.11, 0.6), paint('#b9793f', { rough: 0.75 }), [0, 0.345, 0]);
+    put(g, box(1.9, 0.46, 0.09), paint('#b9793f', { rough: 0.75 }), [0, 0.79, -0.3], [-0.12, 0, 0]);
+    for (const s of [-0.8, 0.8]) put(g, box(0.1, 0.3, 0.55), dark, [s, 0.15, 0]);
     for (const o of [-0.65, 0, 0.65]) solids.push({ x: x + Math.cos(ry) * o, z: z - Math.sin(ry) * o, r: 0.42, h: 0.75 });
   };
   bench(-12, -15.6, 0);

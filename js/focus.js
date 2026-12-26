@@ -52,6 +52,14 @@ export class Focus {
       return;
     }
     this.idle = 0;
+    // Sur un curseur, gauche et droite règlent sa valeur.
+    if (this.el.type === 'range' && (dir === 'left' || dir === 'right')) {
+      const before = this.el.value;
+      this.el[dir === 'right' ? 'stepUp' : 'stepDown']();
+      // En butée, on fait tout de même entendre l'essai.
+      this.el.dispatchEvent(new Event('input', { bubbles: true }));
+      return before !== this.el.value;
+    }
     const from = this.el.getBoundingClientRect();
     const cx = from.left + from.width / 2, cy = from.top + from.height / 2;
     const flat = dir === 'left' || dir === 'right';
@@ -76,8 +84,8 @@ export class Focus {
     const el = this.el;
     if (!el) return;
     el.click();
-    // Le bouton reste en surbrillance, sauf s'il a disparu avec l'écran.
-    if (el.getClientRects().length) el.classList.add('pad-focus');
+    // Le bouton reste en surbrillance, sauf s'il a disparu avec l'écran ou si un autre écran a pris le choix.
+    if (this.el === el && el.getClientRects().length) el.classList.add('pad-focus');
   }
 
   // S'efface après quelques secondes pour laisser le bouton A à son rôle habituel.

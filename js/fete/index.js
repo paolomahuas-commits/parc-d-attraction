@@ -407,7 +407,7 @@ class Fete {
     }
     if (what === 'telescope') { this.say(STORIES.telescope); return this.cine.telescope(); }
     if (what === 'bell') {
-      for (let i = 0; i < 4; i++) sound.tone(392, 1.4, { type: 'sine', gain: 0.16, delay: i * 0.75 });
+      sound.action(() => { for (let i = 0; i < 4; i++) sound.tone(392, 1.4, { type: 'sine', gain: 0.12, delay: i * 0.75 }); });
       return this.say(STORIES.bell);
     }
     if (what === 'climbed') { this.saw('branches'); this.applause(pos); return this.reward(this.once('branches') ? 20 : 0, 'Vous voilà au sommet de l’accrobranche !'); }

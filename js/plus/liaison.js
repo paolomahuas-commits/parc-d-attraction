@@ -234,6 +234,14 @@ export function createLiaison(game) {
     music: null, // une musique imposée par le moment vécu (le sommet de la roue)
     get tour() { return tour; },
 
+    // Sur le grand plan : gâchettes ou tranches pour zoomer, stick droit pour se déplacer.
+    mapPad(pad, dt, on) {
+      if (!carte.isOpen) return;
+      const step = (on('rt') || on('rb') ? 1 : 0) - (on('lt') || on('lb') ? 1 : 0);
+      if (step) carte.zoomStep(step);
+      if (Math.hypot(pad.rx, pad.ry) > 0.2) carte.pan(pad.rx * dt, pad.ry * dt);
+    },
+
     // Un écran de choix est-il ouvert ? Le promeneur attend pendant ce temps.
     get busy() { return carte.isOpen || workshop.isOpen || hud.albumOpen || hud.open; },
     // Les réglages d'un manège n'arrêtent que celui qui est dedans.

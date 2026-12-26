@@ -327,7 +327,7 @@ function districts(parent, world, walk, lampSpots) {
   bake(still);
 }
 
-// Des repères peints : flèches sur la place, planches autour du lagon, semis d'étoiles dans l'allée.
+// Des repères peints : flèches sur la place, planches autour du lagon.
 function markings(parent) {
   const arrow = (words, color) => drawn(512, (g, s) => {
     g.translate(s / 2, s / 2);
@@ -365,17 +365,6 @@ function markings(parent) {
     // La pointe (haut du dessin) vise le quartier.
     decal(parent, arrow(words, color), 3.4, 3.4, px, pz, Math.atan2(-x, -z), 0.088, 0.92);
   }
-  const stars = drawn(512, (g, s) => {
-    const r = rng(33);
-    for (let i = 0; i < 46; i++) {
-      g.save();
-      g.translate(20 + r() * (s - 40), 20 + r() * (s - 40));
-      g.rotate(r() * 6);
-      star(g, 7 + r() * 13, ['#ffd23f', '#ff4f8b', '#12d0bc', '#ffffff', '#7c5cd6'][i % 5]);
-      g.restore();
-    }
-  });
-  for (let i = 0; i < 6; i++) decal(parent, stars, 9, 9, (i % 2 ? 1.6 : -1.6), -38 - i * 9.2, i * 1.3, 0.079, 0.75);
   // La promenade en planches, côté place, au bord du lagon.
   const wood = drawn(512, (g, s) => {
     const r = rng(14);

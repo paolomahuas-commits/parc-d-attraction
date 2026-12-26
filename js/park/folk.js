@@ -263,13 +263,13 @@ const SCENES = {
   } },
   banc: { cast: 'aa', r: 1.3, seated: true, run(s, t, [a, b]) {
     put(a, -0.34, -0.04); put(b, 0.34, -0.04);
-    sit(a, 0.55); sit(b, 0.55);
+    sit(a, 0.45); sit(b, 0.45);
     const lean = ease((t % 16 - 8) / 1.5) * (1 - ease((t % 16 - 13) / 1.5));
     a.tilt = -0.2 * lean; a.cock = -0.3 * lean; arm(b, 0, -0.4, 1.2 * lean, -0.4 * lean);
     if (lean < 0.2) { const first = (t / 4) % 2 < 1; talk(first ? a : b, t); listen(first ? b : a, t); } else s.say(a, 'coeur');
   }, setup(s) {
-    s.fixed('box', [0, 0.52, -0.04], [1.7, 0.1, 0.55], '#b9793f'); s.fixed('box', [0, 0.98, -0.32], [1.7, 0.46, 0.08], '#b9793f');
-    for (const x of [-0.72, 0.72]) s.fixed('box', [x, 0.26, -0.04], [0.1, 0.52, 0.5], '#2e2a45');
+    s.fixed('box', [0, 0.4, -0.04], [1.7, 0.1, 0.55], '#b9793f'); s.fixed('box', [0, 0.84, -0.32], [1.7, 0.46, 0.08], '#b9793f');
+    for (const x of [-0.72, 0.72]) s.fixed('box', [x, 0.18, -0.04], [0.1, 0.35, 0.5], '#2e2a45');
     s.block(0.95, 0.75);
   } },
   piqueNique: { cast: 'aaee', r: 2, seated: true, run(s, t, people) {

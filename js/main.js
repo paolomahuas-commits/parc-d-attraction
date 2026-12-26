@@ -62,7 +62,7 @@ const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2000);
 const atmosphere = new Atmosphere(renderer, scene);
 const confetti = new Confetti(scene, 8000);
 const spray = new Particles(scene, { capacity: 1600, size: 0.55, opacity: 0.8, gravity: 11, drag: 0.5, floor: 0 });
-const fireworks = new Fireworks(scene, () => sound.boom(), () => sound.whistle(), 12000);
+const fireworks = new Fireworks(scene, () => sound.boom(), () => sound.rocket(), 12000);
 const petals = new Petals(scene, isTouch ? 260 : 520);
 const effects = { confetti, spray };
 
@@ -386,8 +386,8 @@ function showDeck() {
     : walk.mate ? [...walk.hero.actions.map((a) => a.name), 'Descendre', 'Prendre le volant']
       : [...walk.hero.actions.map((a) => a.name), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? 'Lâcher la main' : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
   const run = ride ? 'Plus vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
-  // La croix vers le haut : le ciel à pied, la hauteur sur un manège.
-  const above = me.heightName ? `Hauteur\u00a0: ${me.heightName.replaceAll(' ', '\u00a0')}` : walk.lookingUp ? 'Baisser' : 'Ciel';
+  // La croix vers le haut : la hauteur sur un manège, sinon les boutons du haut à la manette, le ciel au clavier.
+  const above = me.heightName ? `Hauteur\u00a0: ${me.heightName.replaceAll(' ', '\u00a0')}` : padActive ? 'Haut de l’écran' : walk.lookingUp ? 'Baisser' : 'Ciel';
   const key = `${labels.join('|')}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}`;
   if (key === deckShown) return;
   deckShown = key;
@@ -760,9 +760,51 @@ let gestes = null; // la roue des gestes, les balles, le rocher, la plage et l'a
 let confort = null, guide = null; // les réglages de confort, le tutoriel et les astuces
 let carnet = null; // le journal, le relais de la manette et le rappel de pause
 const focus = new Focus(
-  () => (ensemble?.locked ? '#verrou button' : carnet?.isOpen ? carnet.selector : confort?.isOpen ? '#confort button' : settingsOpen() ? '#settings button' : fete?.busy ? fete.selector : app.mode === 'menu' ? '#menu button' : plus?.busy ? plus.selector : wardrobe.open ? '#wardrobe button' : '#domino-settings button'),
-  (items) => (app.mode === 'menu' && !settingsOpen() && !fete?.busy ? (items.includes(menuPick) ? menuPick : items.at(-6)) : items[0]),
+  () => (ensemble?.locked ? '#verrou button' : carnet?.isOpen ? carnet.selector : confort?.isOpen ? '#confort button, #confort input[type=range]' : settingsOpen() ? '#settings button' : fete?.busy ? fete.selector : app.mode === 'menu' ? '#menu button' : plus?.busy ? plus.selector : wardrobe.open ? '#wardrobe button' : topBar.p ? '#hud .top button, #carte, #envie-zoom' : '#domino-settings button'),
+  // En haut de l'écran, on propose d'abord le plan.
+  (items) => (app.mode === 'menu' && !settingsOpen() && !fete?.busy ? (items.includes(menuPick) ? menuPick : items.at(-6))
+    // Jamais « Retour à l'entrée » d'office : un appui distrait quitterait la promenade.
+    : (topBar.p && (items.find((el) => el.id === 'carte') ?? items.find((el) => el.id === 'open-settings'))) || items[0]),
 );
+
+// La croix vers le haut mène aux boutons du haut de l'écran et au plan : on choisit, A valide, B revient.
+const topBar = { p: null, idle: 0 };
+function openTop(p) {
+  topBar.p = p;
+  topBar.idle = 0;
+  // Le plan reste à l'écran, même pendant qu'on lève les yeux sur un feu d'artifice.
+  document.body.classList.add('haut');
+  focus.reset();
+  focus.show();
+  sound.note(7, 0.1);
+}
+function leaveTop() {
+  if (!topBar.p) return;
+  // Le stick encore poussé ne fait pas partir le promeneur.
+  topBar.p.stickLock = true;
+  topBar.p = null;
+  document.body.classList.remove('haut');
+  focus.reset();
+}
+// Vrai tant que la manette est en haut de l'écran.
+function topPad(p, dt, dir, on) {
+  if (app.mode !== 'walk' || settingsOpen() || wardrobe.open || plus.blocks(p) || fete.busy || confort?.isOpen || carnet?.isOpen) return leaveTop(), false;
+  // Le bouton « Affichage » garde son rôle : il ouvre le plan.
+  if (on('view')) return leaveTop(), false;
+  if (!focus.active) focus.show();
+  else if (dir) (focus.move(dir), (topBar.idle = 0));
+  focus.idle = 0;
+  topBar.idle += dt;
+  if (on('a')) {
+    const el = focus.el;
+    focus.click();
+    topBar.idle = 0;
+    // Le bouton de zoom se presse plusieurs fois de suite ; les autres ouvrent quelque chose.
+    if (el?.id !== 'envie-zoom') leaveTop();
+  } else if (on('menu')) (leaveTop(), openSettings());
+  else if (on('b') || topBar.idle > 10) leaveTop();
+  return true;
+}
 
 const SYMBOLS = { Croix: '✕', Rond: '○', 'Carré': '□', Triangle: '△' };
 const ARROWS = { up: '▲\uFE0E', down: '▼\uFE0E', left: '◀\uFE0E', right: '▶\uFE0E' };
@@ -823,7 +865,7 @@ function setPadActive(on) {
   padActive = on;
   document.body.classList.toggle('pad', on);
   writeHelp();
-  if (!on) focus.hide();
+  if (!on) (leaveTop(), focus.hide());
 }
 
 // ---------- Réglages ----------
@@ -849,6 +891,7 @@ function closeSettings() {
   focus.reset();
 }
 $('open-comfort').addEventListener('click', () => { closeSettings(); confort.open(); });
+$('open-volumes').addEventListener('click', () => { closeSettings(); sound.unlock(); confort.open('son'); });
 $('open-journal').addEventListener('click', () => { closeSettings(); carnet.open(); });
 $('hand-over').addEventListener('click', () => { closeSettings(); carnet.handOver(); });
 $('open-settings').addEventListener('click', (e) => { sound.unlock(); openSettings(); e.currentTarget.blur(); });
@@ -1112,6 +1155,7 @@ function playerPad(p, dt) {
   if (p.n === 1 && mode === 'walk' && !settingsOpen() && guide?.pad(gamepad, dt)) return;
   // Une scène (photo, points de vue, borne d'arcade) prend la manette pour elle.
   if (!settingsOpen() && fete.pad(p, gamepad, dt, cross, stickDir)) return;
+  if (topBar.p === p && topPad(p, dt, cross || stickDir, on)) return;
   if (mode === 'walk' && !settingsOpen() && !wardrobe.open && !guest.riding && !plus.blocks(p) && !fete.busy && wheelPad(p, dt, cross, on)) return;
   if (on('menu')) {
     if (settingsOpen()) closeSettings();
@@ -1127,6 +1171,7 @@ function playerPad(p, dt) {
   if (dressing && dresser !== p && !settingsOpen()) return; // l'autre se change : on patiente
   if (settingsOpen() || dressing || tuning || choosing || mode === 'menu') {
     if (featured && !settingsOpen() && envie?.pad(p, gamepad)) return;
+    if (!settingsOpen()) plus.mapPad(gamepad, dt, on);
     const dir = cross || (dressing ? '' : stickDir);
     if (!focus.active) focus.show();
     else if (dir) focus.move(dir);
@@ -1182,7 +1227,7 @@ function playerPad(p, dt) {
       if (on('x')) guest.cycleSpeed(1);
       if (on('rt')) guest.cycleSpeed(1, true);
       if (on('lt')) guest.cycleSpeed(-1, true);
-      if (on('up')) guest.cycleHeight();
+      if (on('up') && !guest.cycleHeight()) openTop(p);
       if (on('rs')) envie.zoom.cycle(p);
     } else {
       // B range d'abord la photo souvenir.
@@ -1193,7 +1238,8 @@ function playerPad(p, dt) {
       if (on('y')) p.queuedAct = 0;
       if (on('x')) p.queuedAct = 1;
       if (on('b')) walk.mate ? hopOut(p) : (p.queuedAct = 2);
-      if (on('up')) turner.lookUp();
+      // (Pour lever les yeux : le stick droit.)
+      if (on('up')) openTop(p);
       if (on('right') && !wardrobe.open) openWardrobe(p);
       // À pied, la gâchette gauche change le recul de la caméra ; en véhicule, elle freine.
       if (on('lt') && walk.hero.id === 'walk') turner.camDist = turner.camDist > 15 ? 7 : turner.camDist > 10 ? 18 : 12.5;
@@ -1607,7 +1653,7 @@ function readInput(p) {
   p.padJump = false;
   if (first) jumpQueued = false;
   // Pendant qu'on choisit, rien ne bouge.
-  if (settingsOpen() || (wardrobe.open && dresser !== p) || plus.blocks(p) || fete?.blocks() || ensemble?.watching(p) || gestes?.wheelOf(p).isOpen) Object.assign(input, { mx: 0, my: 0, jump: false, held: false, run: false, act: null });
+  if (settingsOpen() || topBar.p === p || (wardrobe.open && dresser !== p) || plus.blocks(p) || fete?.blocks() || ensemble?.watching(p) || gestes?.wheelOf(p).isOpen) Object.assign(input, { mx: 0, my: 0, jump: false, held: false, run: false, act: null });
 }
 
 document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
@@ -2748,8 +2794,8 @@ function drawView(v, i) {
     marks.forEach((mark, n) => (mark.visible = app.mode === 'walk' && !wardrobe.open && !(views.length > 1 && v.p?.n === n + 1)));
     if (views.length > 1) sky(v);
   } else if (app.mode === 'walk') {
-    park.plus.prepareView(park.guests[0]);
-    park.fete.prepareView(park.guests[0]);
+    // Seul aussi : à bord, on ne voit pas son propre corps (la caméra serait dans sa tête).
+    park.prepareView(park.guests[0]);
   }
   waterUniforms.dusk.value = app.dusk;
   show.before(camera, v.rect.h * pixelRatio, i === 0);

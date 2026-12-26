@@ -1,8 +1,11 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '4.3';
+export const VERSION = '4.4';
 export const DATE = '26 décembre 2026';
 
 export const NEWS = [
+  ['Des volumes au choix', 'Un curseur pour les phrases, les klaxons et sifflets, les bruitages, la musique et la foule, avec un essai qui se répète.'],
+  ['Le plan à la manette', 'La croix vers le haut mène aux boutons du haut et au plan, qui se grossit jusqu’à quatre fois.'],
+  ['Retouches de la fête', 'Un vrai pavage dans la Fête foraine, des bancs où l’on s’assied, des bonshommes de neige complets et le petit train vu de l’intérieur.'],
   ['Les sept merveilles du monde', 'Sept nouveaux voyages sur rails : Grande Muraille, Pétra, Christ Rédempteur, Machu Picchu, Chichén Itzá, Colisée et Taj Mahal, vus de l’extérieur et de l’intérieur.'],
   ['Corrections', 'Marche sans glissement, image calme sans roulis, « Courir » sous le pouce sur écran tactile, accrobranche praticable et bien d’autres retouches.'],
   ['Aventures', 'Missions, défi du jour, rang, trophées, cent étoiles cachées et une histoire pour rallumer la fête.'],

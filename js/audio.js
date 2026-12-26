@@ -9,6 +9,9 @@ class Sound {
     this.feel = () => {}; // vibration de manette, branchée par le jeu
     this.cue = () => {}; // indication à l'écran des sons importants
     this.level = 1;
+    this.actionLevel = 1; // klaxons, sifflets, cloches, cheval
+    this.ducked = 1; // moins de 1 le temps d'une phrase parlée
+    this.onDuck = () => {};
   }
   // 263. L'oreille : où elle est, et de quel côté est la droite.
   listen(x, z, rx, rz) { this.ear = { x, z, rx, rz }; }
@@ -20,17 +23,48 @@ class Sound {
     const gain = this.ctx.createGain(), pan = this.ctx.createStereoPanner();
     gain.gain.value = 1 / (1 + (d / 12) ** 2);
     pan.pan.value = d < 0.5 ? 0 : Math.max(-1, Math.min(1, ((dx * this.ear.rx + dz * this.ear.rz) / d) * Math.min(1, d / 5) * 0.85));
-    gain.connect(pan).connect(this.fx);
+    gain.connect(pan).connect(this.bus ?? this.fx);
     this.out = gain;
+    this.placed = pan;
     try {
       play();
     } finally {
-      this.out = null;
+      this.out = this.placed = null;
     }
   }
   setLevel(level) {
     this.level = level;
-    if (this.fx) this.fx.gain.value = level;
+    this.mix();
+  }
+  setActions(level) {
+    this.actionLevel = level;
+    this.mix();
+  }
+  // Le temps d'une phrase, tout le reste baisse de 35 % : la voix ressort.
+  duck(on) {
+    this.ducked = on ? 0.65 : 1;
+    this.mix();
+    this.onDuck(this.ducked);
+  }
+  mix() {
+    if (!this.fx) return;
+    this.fx.gain.value = this.level * this.ducked;
+    this.actions.gain.value = 2.5 * this.actionLevel * this.ducked;
+  }
+  // Ce que le joueur déclenche (klaxon, sifflet…) sonne plus fort, avec son propre réglage.
+  action(play) {
+    if (!this.actions) return play();
+    const before = this.bus;
+    this.bus = this.actions;
+    if (this.placed) {
+      this.placed.disconnect();
+      this.placed.connect(this.actions);
+    }
+    try {
+      return play();
+    } finally {
+      this.bus = before;
+    }
   }
   // À appeler depuis un clic ou une touche (règle des navigateurs).
   unlock() {
@@ -54,8 +88,10 @@ class Sound {
     limiter.ratio.value = 6;
     this.master.connect(limiter).connect(ctx.destination);
     this.fx = ctx.createGain(); // les bruitages, réglables à part de la musique
-    this.fx.gain.value = this.level;
     this.fx.connect(this.master);
+    this.actions = ctx.createGain();
+    this.actions.connect(this.master);
+    this.mix();
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -95,7 +131,7 @@ class Sound {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.out ?? this.fx);
+    o.connect(g).connect(this.out ?? this.bus ?? this.fx);
     o.start(t);
     o.stop(t + dur + 0.05);
   }
@@ -116,7 +152,7 @@ class Sound {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(this.out ?? this.fx);
+    s.connect(f).connect(g).connect(this.out ?? this.bus ?? this.fx);
     s.start(t, Math.random());
     s.stop(t + dur + 0.05);
   }
@@ -137,7 +173,7 @@ class Sound {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(f).connect(g).connect(this.out ?? this.fx);
+      o.connect(f).connect(g).connect(this.out ?? this.bus ?? this.fx);
       o.start(t);
       o.stop(t + dur + 0.05);
     };
@@ -184,7 +220,9 @@ class Sound {
     this.hiss(1.4, { freq: 700, to: 80, type: 'lowpass', gain: 0.55 });
     this.hiss(0.8, { freq: 5000, q: 0.8, gain: 0.08 });
   }
-  whistle() { const v = this.vary(); this.tone(600 * v, 0.6 * this.vary(), { to: 1700 * v, gain: 0.04 }); }
+  whistle() { this.action(() => { const v = this.vary(); this.tone(600 * v, 0.6 * this.vary(), { to: 1700 * v, gain: 0.1 }); }); }
+  // La fusée qui monte : un sifflement discret, qui reste avec les bruitages.
+  rocket() { const v = this.vary(); this.tone(600 * v, 0.6 * this.vary(), { to: 1700 * v, gain: 0.04 }); }
   // Rugissement : grave, long et rocailleux.
   roar() {
     this.cue('Rugissement');
@@ -196,7 +234,7 @@ class Sound {
   }
   trainWhistle() {
     this.cue('Sifflet du petit train');
-    for (const [delay, dur] of [[0, 0.5], [0.65, 1.2]]) for (const f of [466, 587, 698]) this.tone(f, dur, { type: 'triangle', gain: 0.07, delay });
+    this.action(() => { for (const [delay, dur] of [[0, 0.5], [0.65, 1.2]]) for (const f of [466, 587, 698]) this.tone(f, dur, { type: 'triangle', gain: 0.08, delay }); });
   }
   splash() { this.cue('Plouf'); this.feel(0.7, 0.7, 450); this.hiss(0.9, { freq: 2400, to: 300, type: 'lowpass', gain: 0.4 }); }
   cheer() { this.cue('Applaudissements'); this.feel(0.4, 0.7, 350); [0, 4, 7, 10].forEach((n, k) => this.note(n, 0.12 - k * 0.01)); }
