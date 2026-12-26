@@ -150,7 +150,7 @@ export class Carnet {
     line('Temps passé au parc', h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`);
     line('Distance parcourue', d.walked >= 1000 ? `${(d.walked / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(d.walked)} m`);
     line('Quartiers visités', `${Object.keys(d.quartiers).length} / ${QUARTIERS.length}`);
-    line('Véhicules essayés', `${Object.keys(d.véhicules).length} / 8`);
+    line('Véhicules essayés', `${Object.keys(d.véhicules).length} / 10`);
     line('Figures et exploits', String(d.tricks));
     line('Meilleur coup', `${d.best} points (série de ${d.combo})`);
     list('Grands voyages terminés', d.voyages, 'Aucun voyage terminé pour le moment.');

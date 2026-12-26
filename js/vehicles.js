@@ -16,6 +16,9 @@ export const TRAVELS = [
   { id: 'scooter', name: 'Scooter', top: 18, accel: 6.5, turn: 2.5, radius: 0.68 },
   { id: 'auto', name: 'Voiturette', top: 14, accel: 5, turn: 2.3, radius: 1.2 },
   { id: 'cheval', name: 'Cheval', top: 17, accel: 5, turn: 2.7, radius: 0.9 },
+  // 197. Les véhicules rares, à gagner : ils volent tant que l'on tient le bouton de saut.
+  { id: 'tapis', name: 'Tapis volant', top: 10, accel: 4, turn: 2.6, radius: 0.6, rare: true, fly: { lift: 4.5, ceiling: 26 } },
+  { id: 'jetpack', name: 'Jetpack', top: 8.5, accel: 5, turn: 3.2, radius: 0.4, rare: true, fly: { lift: 8, ceiling: 34 } },
 ];
 
 export const SCALE = 1.25;
@@ -65,6 +68,7 @@ function explorer(look) {
   const h = new Humanoid({ outline: 0.009, ...look });
   const bag = new THREE.Group();
   h.spine.add(bag);
+  h.bag = bag;
   h.dressBag = () => {
     bag.clear();
     bag.position.z = -((h.shape?.z ?? 1) - 1) * 0.12; // le sac suit la carrure
@@ -606,6 +610,88 @@ const BUILD = {
           s.move.rz = Math.sin(a.k * Math.PI) * 0.1;
           h.hand(1, 0.4, 1.7, 0.1);
         }
+      },
+    };
+  },
+
+  tapis() {
+    const group = new THREE.Group();
+    const rug = new THREE.Group();
+    group.add(rug);
+    // Le tapis, en bandes qui ondulent les unes après les autres.
+    const red = paint('#c0405a', 0.9, 0), blue = paint('#35457e', 0.9, 0), gold = paint('#ffc531', 0.4, 0.6);
+    const strips = Array.from({ length: 9 }, (_, i) => {
+      const strip = new THREE.Group();
+      strip.position.z = (i - 4) * 0.2;
+      box(strip, 1.2, 0.05, 0.2, i % 8 === 0 ? gold : i % 2 ? blue : red, [0, 0, 0]);
+      for (const x of [-0.56, 0.56]) box(strip, 0.08, 0.06, 0.2, gold, [x, 0.004, 0]);
+      rug.add(strip);
+      return strip;
+    });
+    for (let i = 0; i < 9; i++) for (const z of [-0.98, 0.98]) add(rug, new THREE.ConeGeometry(0.035, 0.16, 6), gold, { pos: [(i - 4) * 0.135, -0.03, z], rot: [z > 0 ? Math.PI / 2 : -Math.PI / 2, 0, 0], outline: 0 });
+    return {
+      group,
+      pose(h, s) {
+        const float = 0.42 + Math.sin(s.time * 2.4) * 0.05;
+        rug.position.y = float;
+        strips.forEach((strip, i) => {
+          strip.position.y = Math.sin(s.time * 6 - i * 0.8) * (0.012 + s.k * 0.045) * (0.4 + i / 8);
+        });
+        rug.rotation.z = -s.steer * 0.18;
+        // Assis en tailleur au milieu du tapis.
+        h.posture(float + 0.36, 0, 0.04 + s.k * 0.2, 0, -s.steer * 0.1);
+        for (let i = 0; i < 2; i++) {
+          const side = i ? 1 : -1;
+          h.foot(i, side * 0.14, float + 0.1, 0.38, 0.4);
+          h.hand(i, side * 0.34, float + 0.45, 0.12);
+        }
+        const a = s.act;
+        if (a?.id === 'wave') h.hand(1, 0.42, float + 1.2, 0.1 + Math.sin(a.t * 9) * 0.14);
+        else if (a?.id === 'lights') for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * (0.45 + 0.1 * Math.sin(a.t * 12)), float + 1.05, 0.2);
+        else if (a?.id === 'tour') s.move.ry = ease(a.k) * TAU;
+      },
+    };
+  },
+
+  jetpack() {
+    const group = new THREE.Group();
+    const flame = mat('#ffb02e', { glow: [1.6, 2.8] });
+    return {
+      group,
+      attach(h) {
+        const pack = new THREE.Group();
+        pack.position.set(0, 0.28, -0.24);
+        for (const x of [-0.13, 0.13]) {
+          add(pack, new THREE.CapsuleGeometry(0.1, 0.34, 4, 14), paint('#c9ccd6', 0.25, 0.85), { pos: [x, 0, 0] });
+          add(pack, new THREE.CylinderGeometry(0.06, 0.085, 0.09, 12), paint('#33294a', 0.6, 0.3), { pos: [x, -0.31, 0] });
+        }
+        box(pack, 0.34, 0.14, 0.1, paint('#e2475f', 0.4, 0.3), [0, 0.06, 0.04]);
+        this.flames = [-0.13, 0.13].map((x) => add(pack, new THREE.ConeGeometry(0.07, 0.5, 10).rotateX(Math.PI).translate(0, -0.25, 0), flame, { pos: [x, -0.34, 0], outline: 0 }));
+        h.spine.add(pack);
+        h.bag.visible = false; // le sac à dos laisse sa place
+        this.pack = pack;
+        this.wearer = h;
+      },
+      detach() {
+        this.pack.removeFromParent();
+        this.wearer.bag.visible = true;
+      },
+      pose(h, s) {
+        const lift = s.air ? 1 : 0;
+        h.posture(HIP + 0.03 - 0.06 * lift, 0, 0.08 + s.k * 0.38, 0, -s.steer * 0.12);
+        for (let i = 0; i < 2; i++) {
+          const side = i ? 1 : -1;
+          h.foot(i, side * 0.13, 0.1 + lift * 0.14 * (i ? 1 : 0.4), -lift * (0.1 + s.k * 0.2));
+          h.hand(i, side * (0.36 + lift * 0.12), 0.95 + lift * 0.1, 0.12);
+        }
+        this.flames.forEach((f, i) => {
+          f.visible = lift > 0;
+          f.scale.set(1, 0.75 + Math.abs(Math.sin(s.time * 31 + i * 2)) * 0.6, 1);
+        });
+        const a = s.act;
+        if (a?.id === 'wave') h.hand(1, 0.42, 1.75, 0.1 + Math.sin(a.t * 9) * 0.14);
+        else if (a?.id === 'lights') for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * 0.5, 1.6 + Math.sin(a.t * 12) * 0.1, 0.1);
+        else if (a?.id === 'tour') s.move.ry = ease(a.k) * TAU * 2;
       },
     };
   },

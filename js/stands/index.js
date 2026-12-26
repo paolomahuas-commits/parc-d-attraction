@@ -7,6 +7,7 @@ import { booth, box, cyl, ball, wood, canvasCloth, bulbs, twinkle, plush, reticl
 import { Chamboule, Bowling, Basket } from './throwing.js';
 import { Anneaux, Canards, Carabine, Flechettes } from './skill.js';
 import { Marteau, Taupes, Pince } from './fair.js';
+import { DuelTaupes, Chevaux, Bataille } from './duels.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -21,6 +22,10 @@ export const GAMES = [
   { id: 'flechettes', name: 'Ballons et fléchettes', short: 'Fléchettes', Game: Flechettes, colors: ['#8b4fc4', '#fff4e4'], help: 'Éclatez les ballons avec vos huit fléchettes. Les dorés valent cinq fois plus.' },
   { id: 'taupes', name: 'Tape-taupes', Game: Taupes, colors: ['#e8884a', '#fff4e4'], help: 'Tapez les taupes dès qu’elles sortent. La taupe couronnée vaut cinq fois plus.' },
   { id: 'pince', name: 'Pince à peluches', short: 'Pince', Game: Pince, colors: ['#ff6fa8', '#fff4e4'], help: 'Amenez la pince au-dessus d’une peluche, puis faites-la descendre. Cinq essais.' },
+  // À deux en même temps ; seul, on affronte un forain.
+  { id: 'duel', name: 'Duel de taupes', short: 'Duel', Game: DuelTaupes, together: true, colors: ['#3f7fd8', '#e2475f'], help: 'Tapez plus de taupes que votre adversaire, en même temps que lui. Trente secondes.' },
+  { id: 'chevaux', name: 'Course de chevaux', short: 'Chevaux', Game: Chevaux, together: true, colors: ['#2f9a5a', '#ffd34a'], help: 'Lancez vos balles dans les trous : plus le trou est haut, plus votre cheval avance.' },
+  { id: 'bataille', name: 'Bataille de ballons d’eau', short: 'Ballons d’eau', Game: Bataille, together: true, colors: ['#2f7fd8', '#9fe0ff'], help: 'Déplacez-vous, esquivez et lancez vos ballons. Quarante secondes.' },
 ];
 
 const LEVELS = ['facile', 'moyen', 'difficile'];
@@ -276,7 +281,7 @@ export class Stands {
     mesh(box(5.4, 0.06, 0.34), wood(), { parent: this.shelf, pos: [0, 2.82, z] });
     const shown = this.prizes.slice(-14);
     shown.forEach((p, i) => {
-      const toy = plush(p.kind, p.color, p.big ? 0.42 : 0.3);
+      const toy = plush(p.kind, p.color, p.giant ? 0.62 : p.big ? 0.42 : 0.3);
       toy.position.copy(this.slot(i));
       this.shelf.add(toy);
     });

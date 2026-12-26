@@ -18,6 +18,8 @@ export const ACTIONS = {
   scooter: [horn, wheelie, act('tour', 'Tour complet', 0.8, { air: true, points: 250, risk: 0.8 })],
   auto: [horn, act('lights', 'Appels de phares', 1.4), act('toupie', 'Toupie', 1.4, { points: 180, risk: 0.75 })],
   cheval: [act('rear', 'Se cabrer', 1.8, { points: 150, risk: 0.72 }), act('pet', 'Caresser', 2.4), act('tour', 'Pirouette', 1.1, { points: 180, risk: 0.78 })],
+  tapis: [act('wave', 'Saluer', 1.8), act('lights', 'Poussière d’étoiles', 1.4), act('tour', 'Pirouette', 1.1, { air: true, points: 250, risk: 0.82 })],
+  jetpack: [act('wave', 'Saluer', 1.8), act('lights', 'Signal', 1.4), act('tour', 'Vrille', 0.9, { air: true, points: 250, risk: 0.82 })],
   // À la place du passager : en voiturette, puis en tandem.
   passager: [act('wave', 'Saluer', 1.8), horn],
   porte: [act('wave', 'Saluer', 1.8), bell],

@@ -9,6 +9,7 @@ import { rideCanvas } from './rides/art.js';
 import { Hub } from './hub.js';
 import { Courses } from './park/courses.js';
 import { TRAVELS, pitchOf } from './vehicles.js';
+import { createEnvie } from './envie/index.js';
 import { Focus } from './focus.js';
 import { Atmosphere } from './sky.js';
 import { World, waterUniforms } from './world.js';
@@ -624,8 +625,11 @@ function setTravel(id) {
   $('travel-name').textContent = TRAVELS.find((t) => t.id === walk.hero.id).name;
   store('travel', walk.hero.id);
 }
+// Les véhicules rares n'apparaissent qu'une fois obtenus à la boutique.
+const myTravels = (p) => TRAVELS.filter((t) => !t.rare || t.id === p.walk.hero.id || envie?.owns(`véhicule:${t.id}`));
 function cycleTravel(side, p = players[0]) {
-  pickTravel(p, TRAVELS[(TRAVELS.findIndex((t) => t.id === p.walk.hero.id) + side + TRAVELS.length) % TRAVELS.length].id);
+  const list = myTravels(p);
+  pickTravel(p, list[(list.findIndex((t) => t.id === p.walk.hero.id) + side + list.length) % list.length].id);
 }
 function pickTravel(p, id) {
   if (p.n === 1) return setTravel(id);
@@ -644,6 +648,7 @@ function setClean(on) {
 }
 
 let toastTimer = 0;
+let envie = null;
 function toast(text) {
   $('toast').textContent = text;
   $('toast').classList.add('show');
@@ -651,7 +656,7 @@ function toast(text) {
 }
 
 function updateCounters() {
-  $('stars').textContent = `${walk?.stars ?? 0} / ${TOTAL_STARS}`;
+  $('stars').textContent = `${walk?.stars ?? 0} / ${walk?.starList.length ?? TOTAL_STARS}`;
   $('popped').textContent = String(walk?.popped ?? 0);
 }
 
@@ -1075,7 +1080,7 @@ function wheelPad(p, dt, cross, on) {
   return false;
 }
 function vehicleWheel(p) {
-  gestes.wheelOf(p).open('Véhicules', TRAVELS.map((t) => ({
+  gestes.wheelOf(p).open('Véhicules', myTravels(p).map((t) => ({
     label: t.name, sub: t.id === p.walk.hero.id ? 'en cours' : null, run: () => pickTravel(p, t.id),
   })), wheelHelp(p));
 }
@@ -1121,6 +1126,7 @@ function playerPad(p, dt) {
   const choosing = plus.blocks(p) || featured;
   if (dressing && dresser !== p && !settingsOpen()) return; // l'autre se change : on patiente
   if (settingsOpen() || dressing || tuning || choosing || mode === 'menu') {
+    if (featured && !settingsOpen() && envie?.pad(p, gamepad)) return;
     const dir = cross || (dressing ? '' : stickDir);
     if (!focus.active) focus.show();
     else if (dir) focus.move(dir);
@@ -1177,6 +1183,7 @@ function playerPad(p, dt) {
       if (on('rt')) guest.cycleSpeed(1, true);
       if (on('lt')) guest.cycleSpeed(-1, true);
       if (on('up')) guest.cycleHeight();
+      if (on('rs')) envie.zoom.cycle(p);
     } else {
       // B range d'abord la photo souvenir.
       if (on('b') && plus.hud.cardOpen) return plus.hud.closeCard();
@@ -1190,7 +1197,7 @@ function playerPad(p, dt) {
       if (on('right') && !wardrobe.open) openWardrobe(p);
       // À pied, la gâchette gauche change le recul de la caméra ; en véhicule, elle freine.
       if (on('lt') && walk.hero.id === 'walk') turner.camDist = turner.camDist > 15 ? 7 : turner.camDist > 10 ? 18 : 12.5;
-      if (on('rs')) farApart() ? rejoin(p) : turner.recentre();
+      if (on('rs')) farApart() ? rejoin(p) : envie.zoom.cycle(p);
     }
     if (on('left')) celebrate(p, 'confetti');
     if (on('down')) celebrate(p, 'fire');
@@ -1205,7 +1212,7 @@ function playerPad(p, dt) {
   if (mode === 'stands') {
     if (on('view')) return void plus.view(p);
     // Chacun son tour : seul celui qui joue lance.
-    if ((on('a') || on('rt')) && (players.length === 1 || p === players[turn])) standPress = true;
+    if ((on('a') || on('rt')) && (players.length === 1 || p === players[stands.current?.game.together ? 0 : turn])) standPress = true;
     const to = bumper || (cross === 'right' ? 1 : cross === 'left' ? -1 : 0);
     if (to) stands.select(stands.index + to);
     if (on('y')) stands.again();
@@ -1238,7 +1245,10 @@ function playerPad(p, dt) {
   }
 
   if (on('view')) return void plus.view(p);
-  if (on('rs')) lookOf.yaw = lookOf.pitch = lookOf.zoom = 0;
+  if (on('rs')) {
+    lookOf.yaw = lookOf.pitch = lookOf.zoom = 0;
+    envie.zoom.cycle(p);
+  }
   // En barque, le stick gauche tient la barre : seul le droit regarde.
   const boat = mode === 'balade';
   const sx = clamp(rx + (boat ? 0 : lx), -1, 1), sy = clamp(ry + (boat ? 0 : ly), -1, 1);
@@ -1264,6 +1274,7 @@ function playerPad(p, dt) {
     if (on('right')) boatPlay.snap(p);
   } else {
     if (on('a')) plus.catch(p);
+    if (on('right')) envie.escales.shoot();
     if (rise) lookOf.zoom = clamp(lookOf.zoom - rise * 0.15, -0.45, 0.3);
   }
 }
@@ -1318,7 +1329,7 @@ let standHeld = false; // bouton, souris ou doigt maintenu : pour prendre de la 
 function standInput() {
   const has = (...codes) => codes.some((c) => keys.has(c));
   // À deux, seule la manette de celui qui joue vise et lance.
-  const owner = players[1] ? players[turn] : players[0];
+  const owner = players[1] && !stands.current?.game.together ? players[turn] : players[0];
   const gamepad = owner.pad;
   const pad = (owner.n === 2 || padActive) && !padScreen.open;
   const axis = (v) => THREE.MathUtils.clamp(v, -1, 1);
@@ -1409,6 +1420,7 @@ window.addEventListener('keydown', (raw) => {
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !(e.target instanceof HTMLButtonElement)) (meet?.by === players[0] ? go() : playOrLeave());
     if (e.code === 'KeyV') me.riding ? (me.nextView(), (lead = players[0])) : cycleTravel(1);
     if (e.code === 'KeyJ') rejoin(players[0]);
+    if (e.code === 'KeyK') envie.zoom.cycle(players[0]);
     if (me.riding && (e.code === 'BracketLeft' || e.code === 'BracketRight' || e.code === 'PageUp' || e.code === 'PageDown')) me.cycleSize(e.code === 'BracketLeft' || e.code === 'PageDown' ? -1 : 1);
     if (e.code === 'KeyC') celebrate(players[0], 'confetti');
     if (e.code === 'KeyX') celebrate(players[0], 'fire');
@@ -1429,6 +1441,8 @@ window.addEventListener('keydown', (raw) => {
     if (boat && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) e.preventDefault();
     if (e.code === 'KeyC') stepView(1);
     if (e.code === 'KeyV') travelBars.choose(app.mode);
+    if (e.code === 'KeyK') envie.zoom.cycle(players[0]);
+    if (!boat && e.code === 'Digit4') envie.escales.shoot();
     if (e.code === 'KeyO') travelBars.options(app.mode);
     if (e.code === 'Space') { e.preventDefault(); (boat ? boatPlay : plus).catch(players[0]); }
     const act = boat && { Digit1: 'bell', Digit2: 'feed', Digit3: 'cast', Digit4: 'snap' }[e.code];
@@ -1724,7 +1738,7 @@ const goRiver = (i) => {
 const directs = [
   { name: 'Les grands voyages', color: '#3f7fd8', items: RIDES.map((r, i) => ({ id: `voyage-${i}`, name: r.name, run: () => goRide(i) })) },
   { name: 'Les balades en bateau', color: '#0c9a8f', items: RIVERS.map((r, i) => ({ id: `balade-${i}`, name: r.name, run: () => goRiver(i) })) },
-  { name: 'Les grands jeux', color: '#e2475f', items: [['dominos', 'Les spectacles de dominos', 'domino'], ['jeux', 'La fête foraine : dix jeux', 'stands']].map(([id, name, mode]) => ({ id, name, run: () => { app.rideFrom = null; setMode(mode); } })) },
+  { name: 'Les grands jeux', color: '#e2475f', items: [['dominos', 'Les spectacles de dominos', 'domino'], ['jeux', 'La fête foraine : treize jeux', 'stands']].map(([id, name, mode]) => ({ id, name, run: () => { app.rideFrom = null; setMode(mode); } })) },
 ];
 
 ensemble = new Ensemble({
@@ -1780,6 +1794,7 @@ boatPlay = new Aboard({
   block: document.querySelector('.mode.balade'),
   reward: (n, text) => fete.reward(n, text),
   photo: () => (fete.photo.want = true),
+  fished: (name, color) => envie?.escales.fished(name, color),
 });
 travelBars = new TravelBars({
   step: (group, side) => stepChoice(group, side),
@@ -1839,11 +1854,28 @@ guide = new Guide({
 });
 
 
+// 151 à 200 : missions, jetons, histoire, boutique, défis et zoom.
+envie = createEnvie({
+  THREE, app, park, walk, players, scene, camera, renderer, world, stands, arena, courses, voyages, wardrobe, spray, confetti, fireworks, show,
+  riders: [rider, rider2], toast, store, recall, updateCounters, pickTravel, putAt,
+  goPlace: (x, z, name) => ensemble.goPlace(x, z, name),
+  setMode: (mode) => setMode(mode), travelTo: (on) => travelTo(on), closeSettings: () => closeSettings(), settingsOpen: () => settingsOpen(),
+  snap: () => (camState.snap = cam2.snap = true), label: (p, key) => label(p, key), wait: (ms, fn) => setTimeout(fn, ms),
+  fete: () => fete, carnet: () => carnet,
+  zoomKey: () => (padActive ? keyName('rs') : isTouch ? '' : 'K'),
+});
+
 // Aux stands, chacun son tour : on annonce à qui c'est et l'on compare les scores du même jeu.
 const rounds = new Map();
 stands.prefix = () => (players.length > 1 ? `Au tour du joueur ${turn + 1}. ` : '');
 stands.onRound = () => {
-  if (players.length > 1) turn = 1 - turn;
+  if (players.length > 1 && !stands.current?.game.together) turn = 1 - turn;
+};
+// Aux jeux à deux en même temps, le second vise avec sa propre manette.
+stands.second = () => {
+  const pad = players[1]?.pad;
+  if (!pad) return null;
+  return { x: pad.lx + pad.rx, y: -(pad.ly + pad.ry), press: pad.pressed.has('a') || pad.pressed.has('rt') };
 };
 stands.verdict = (game) => {
   if (players.length < 2) return '';
@@ -2114,9 +2146,9 @@ function walkPose(v, out) {
 
 function poseFor(v, i, dt, out) {
   const p = v.p, camera = v.camera;
-  out.cut = false;
+  out.cut = out.staged = false;
   out.climb = 0;
-  if (fete?.cameraPose(out, dt)) return;
+  if (fete?.cameraPose(out, dt)) return void (out.staged = true);
   if (app.mode === 'menu') {
     const a = reducedMotion ? 0.12 : 0.12 + Math.sin(time * 0.07) * 0.42;
     out.pos.set(12 + Math.sin(a) * 128, 58, Math.cos(a) * 128);
@@ -2204,6 +2236,14 @@ function aimCamera(v, i, dt) {
   if (Math.abs(camera.fov - fov) > 0.01) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
+  }
+  // Le zoom sur le personnage, sauf quand une scène ou l'essayage tient déjà la caméra.
+  if (envie && !out.staged && !(app.mode === 'walk' && wardrobe.open) && (players.length === 1 || v.p || app.mode !== 'walk')) {
+    const who = v.p ?? players[0];
+    const inside = onboard
+      || (app.mode === 'balade' && viewOf(who) === 'barque')
+      || (app.mode === 'walk' && (who.guest.riding ? who.guest.view === 'bord' : who.walk.firstPerson));
+    envie.zoom.apply(camera, who, inside);
   }
   show.frame(v, dt, { camera, state: camState, who: v.p?.guest ?? null, mode: app.mode });
 }
@@ -2499,6 +2539,7 @@ function update(dt) {
   ensemble?.update(dt, time);
   guide?.update(dt);
   carnet?.update(dt, { playing: app.mode !== 'menu', walking: app.mode === 'walk' });
+  envie?.update(dt, time);
   if (app.mode === 'coaster' && voyages.world && !app.loading) {
     const w = voyages.world;
     if (!w.arrived) w.noted = false;
@@ -2624,6 +2665,7 @@ function render() {
   if (views.length === 1) {
     draw(views[0], 0);
     fete?.photo.afterRender(renderer.domElement);
+    envie?.escales.afterRender(renderer.domElement);
     return;
   }
   renderer.setScissorTest(true);
@@ -2637,6 +2679,7 @@ function render() {
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, window.innerWidth, h);
   fete?.photo.afterRender(renderer.domElement);
+  envie?.escales.afterRender(renderer.domElement);
 }
 
 // Une image, vue par la caméra donnée.
@@ -2870,8 +2913,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveS
 // ---------- Démarrage (et reprise après une mise à jour de la page) ----------
 function start(data = {}) {
   setStyle(data.style ?? recall('style2') ?? 'real');
-  if (data.stars) walk.restoreStars(data.stars);
-  walk.popped = data.popped ?? 0;
+  // Les étoiles et les ballons reviennent déjà avec la sauvegarde des aventures : on ne les efface pas.
+  walk.popped = Math.max(walk.popped, data.popped ?? 0);
+  updateCounters();
   if (data.evening) $('evening').click();
   writeHelp();
   if (sound.muted !== Boolean(data.muted)) $('mute').click();
@@ -2900,11 +2944,12 @@ function start(data = {}) {
   // 276. Qui a déjà joué découvre ce qui a changé ; 274. les statistiques ne partent qu'avec son accord.
   ensemble.compte.announce();
 }
-window.claude?.hot?.snapshot?.(() => ({ mode: app.mode, style: app.paint ? 'paint' : settings.style, ride: app.ride, view: app.coasterView, rideSpeed: app.rideSpeed, chain: app.chain, travel: walk.hero.id, evening: app.evening, muted: sound.muted, stars: walk.stars, popped: walk.popped, music: music.on, show: arena.index, word: arena.word }));
+window.claude?.hot?.snapshot?.(() => ({ mode: app.mode, style: app.paint ? 'paint' : settings.style, ride: app.ride, view: app.coasterView, rideSpeed: app.rideSpeed, chain: app.chain, travel: walk.hero.id, evening: app.evening, muted: sound.muted, popped: walk.popped, music: music.on, show: arena.index, word: arena.word }));
 
 // Accès pour les essais automatiques et les captures.
 window.__parc = {
   show, setModel, world, app, walk, park, useSpot, players, joinSecond, leaveSecond, screen2, gamepad2, camera2,
+  get envie() { return envie; },
   get plus() { return plus; },
   get ensemble() { return ensemble; },
   get fete() { return fete; },

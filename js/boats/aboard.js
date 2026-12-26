@@ -382,6 +382,7 @@ export class Aboard {
     this.count.poissons += 1;
     sound.cheer();
     p?.pad.rumble(0.5, 0.8, 260);
+    this.api.fished?.(name, color);
     this.api.reward(10, `Vous avez pêché ${name}`);
   }
 

@@ -50,7 +50,8 @@ Consignes à lire, une à une :
 3. « Change de moyen de transport. »
 4. « Va voir le Parc des neiges, puis reviens. »
 5. « Joue à deux. » (avec une seconde personne)
-6. « Fais ce que tu veux. » (cinq minutes)
+6. « Ouvre “Aventures” et réussis une mission. »
+7. « Fais ce que tu veux. » (cinq minutes)
 
 | Personne | Âge approximatif | Consigne | Réussie (seule, avec aide, abandonnée) | Temps | Ce qui a bloqué | Ce qui a fait sourire |
 |---|---|---|---|---|---|---|

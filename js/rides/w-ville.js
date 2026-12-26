@@ -296,6 +296,7 @@ export default {
       mesh(new RoundedBoxGeometry(18, 10.6, 0.5, 2, 0.2), mat('#1c1a30', { metal: 0.6 }), { parent: board, pos: [0, 0, 0] });
       for (const x of [-5, 5]) mesh(new THREE.CylinderGeometry(0.3, 0.3, p.y - GROUND, 8), mat('#2a2848', { metal: 0.6 }), { parent: board, pos: [x, -5 - (p.y - GROUND) / 2 + 3, -0.3] });
       w.add(board);
+      board.userData.sight = 'Écran géant';
     }
 
     // ---------- La rivière et le pont suspendu ----------
@@ -366,6 +367,7 @@ export default {
       for (const z of [-1.82, 1.82]) mesh(new THREE.BoxGeometry(7.2, 0.7, 0.05), mat('#ffd890', { glow: [1.6, 2.4] }), { parent: g, pos: [-0.6, 2.5, z], cast: false });
       w.add(g);
       barges.push({ g, z: i % 2 ? RIVER[0] + 17 : RIVER[1] - 17, v: (i % 2 ? 1 : -1) * rr(2.5, 4.5), at: rr(0, 1) });
+      g.userData.sight = 'Péniche';
     }
     w.animate((dt, time) => {
       const a = crossing.x - 260, L = 520;
@@ -425,6 +427,7 @@ export default {
     park.position.set(hubAt.x, hubY, hubAt.z);
     park.rotation.y = Math.atan2(aim.x - hubAt.x, aim.z - hubAt.z);
     w.add(park);
+    park.userData.sight = 'Grande roue';
     const white = mat('#e8e4ff', { realColor: '#b8b4d8', rough: 0.4, metal: 0.6 });
     for (const z of [-2.2, 2.2]) for (const x of [-1, 1]) mesh(new THREE.CylinderGeometry(0.4, 0.55, Math.hypot(13, R + 6), 10), white, { parent: park, pos: [x * 6.5, -(R + 6) / 2, z * 1.3], rot: [0, 0, x * Math.atan2(13, R + 6)] });
     const rotor = new THREE.Group();

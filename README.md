@@ -31,6 +31,7 @@ Une fois le jeu ouvert à cette adresse, le navigateur propose de l’installer,
 |---|---|
 | `js/` | Le code du jeu |
 | `js/fete/` | Spectacles, nouveaux lieux, souvenirs, traductions |
+| `js/envie/` | Missions, histoire, boutique, compagnons, quêtes, ateliers et zoom |
 | `css/` | Les écrans ajoutés |
 | `icons/` | Les icônes d’installation |
 | `presentation/` | Les images et la vidéo de la page de présentation |
@@ -46,7 +47,7 @@ npx playwright install chromium
 npm test
 ```
 
-Chaque activité est essayée : manèges, stands, dominos, voyages, barques, pistes, Parc des neiges, créations, menus, jeu à deux et musiques. L’essai « ni blocage ni cercle inaccessible » quadrille le parc à la taille d’un promeneur. On peut n’essayer qu’une famille, par exemple `npm test -- manèges stands`.
+Chaque activité est essayée : manèges, stands, dominos, voyages, barques, pistes, Parc des neiges, créations, menus, aventures, jeu à deux et musiques. L’essai « ni blocage ni cercle inaccessible » quadrille le parc à la taille d’un promeneur. On peut n’essayer qu’une famille, par exemple `npm test -- manèges stands`.
 
 Ce que ces essais ne disent pas (fluidité sur un vrai téléphone, manettes, ce qu’un enfant comprend) se vérifie avec `tests/FICHE_ESSAIS.md`.
 

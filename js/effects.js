@@ -203,6 +203,16 @@ export class Fireworks {
     this.aim.set(center.x, 0, center.z);
     for (let i = 0; i < count; i++) this.queue.push({ delay: i * 0.07, center, close: true });
   }
+  // Une fusée tirée d'un point précis jusqu'à la hauteur voulue : boule, cœur ou étoile.
+  shell(from, to, color, shape = 'sphere') {
+    this.timeLeft = Math.max(this.timeLeft, 4);
+    this.aim.set(to.x, 0, to.z);
+    this.rockets.push({ p: from.clone().setY(from.y + 0.5), target: to.y, color, shape: { heart: 2, star: 4 }[shape] ?? 0, close: false });
+    if (this.clock - this.lastLaunch > 0.1) {
+      this.lastLaunch = this.clock;
+      this.onLaunch?.();
+    }
+  }
   launch(center, close = false, shape, color, height) {
     const a = rand(0, Math.PI * 2), d = close ? rand(2, 24) : rand(4, 24);
     const p = new THREE.Vector3(center.x + Math.cos(a) * d, 0.5, center.z + Math.sin(a) * d * (close ? 1 : 0.5) - (close ? 0 : 14));

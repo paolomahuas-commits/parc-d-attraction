@@ -416,6 +416,7 @@ export default {
       g.scale.setScalar(s);
       w.add(g);
       jellies.push({ g, top, y: p.y, ph: rr(0, 6) });
+      g.userData.sight = 'Méduse';
     };
     w.along(30, { from: w.mark('tunnel', -60), to: w.mark('whales', 40), near: 6, far: 20, gap: 6, onGround: false, up: [-2, 9] }).forEach((p) => jelly(p, rr(0.5, 1.5)));
     w.along(60, { from: w.mark('abyss'), to: w.mark('wreck', -30), near: 5, far: 24, gap: 5, onGround: false, up: [-3, 10] }).forEach((p) => jelly(p, rr(0.4, 2)));
@@ -482,6 +483,7 @@ export default {
       g.scale.setScalar(size);
       w.add(g);
       swimmers.push({ g, base: w.beside(s, side, up), yaw: w.heading(s), drift, range: 22, ph: rr(0, 6), roll: 0.06 });
+      g.userData.sight = 'Baleine';
     };
     whale(w.mark('whales', 70), 21, 2, 4.4, 0.09);
     whale(w.mark('whales', 90), 27, 8, 2, 0.11);
@@ -501,10 +503,12 @@ export default {
     const mantaLook = { back: '#1c2a38', belly: '#e6eef2', level: -0.02, soft: 0.1 };
     w.along(9, { from: w.mark('tunnel', -20), to: w.mark('abyss'), near: 7, far: 18, gap: 7, onGround: false, up: [1, 8] }).forEach((p) => {
       const g = flapper('manta', [['skin', mantaLook, true], ['wing', mantaLook, true]], rr(1.1, 2.2), 0.3, 1.6, 0.4);
+      g.userData.sight = 'Raie manta';
       swimmers.push({ g, base: p, yaw: rr(0, 6.3), drift: rr(0.1, 0.22), range: 16, ph: rr(0, 6), roll: 0.12 });
     });
     w.along(12, { from: w.mark('reef'), to: w.mark('tunnel', 40), near: 5, far: 14, gap: 5, onGround: false, up: [0, 5] }).forEach((p) => {
       const g = flapper('turtle', [['accent', { back: '#5b6b2a', belly: '#b7a45a', spots: '#32401a', level: 0.05, soft: 0.1, freq: 6 }, false], ['skin', { back: '#7d8f52', belly: '#d8cf9a', level: 0 }, false], ['wing', { back: '#6c7f46', belly: '#c9c08a', spots: '#3d4a24', level: -0.1, freq: 7 }, true]], rr(0.8, 1.7), 0.34, 2, 0.45);
+      g.userData.sight = 'Tortue de mer';
       swimmers.push({ g, base: p, yaw: rr(0, 6.3), drift: rr(0.12, 0.3), range: 9, ph: rr(0, 6), roll: 0.1 });
     });
     w.animate((dt, time) => {
@@ -546,6 +550,7 @@ export default {
     screw.position.set(0, 0, -6);
     sub.add(screw);
     w.add(sub);
+    sub.userData.sight = 'Sous-marin';
     const subBase = w.beside(w.mark('abyss', 130), 24, 4);
     const subYaw = w.heading(w.mark('abyss', 130));
     w.animate((dt, time) => {
@@ -580,6 +585,7 @@ export default {
     wreck.position.set(spot.x, ground(spot.x, spot.z) - 0.6, spot.z);
     wreck.rotation.set(0.06, w.heading(w.mark('wreck', 70)) + 0.35, 0.22);
     w.add(wreck);
+    wreck.userData.sight = 'Épave';
     for (let s = w.mark('wreck', -20); s < w.mark('wreck', 200); s += 16) {
       const side = Math.floor(s / 16) % 2 ? -5.5 : 5.5;
       const p = w.beside(s, side, 0);

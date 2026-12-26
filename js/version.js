@@ -1,12 +1,11 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '3.0';
+export const VERSION = '4.0';
 export const DATE = '26 décembre 2026';
 
 export const NEWS = [
-  ['Parc des neiges', 'Un second parc, relié par le téléphérique : patinoire, luge, chalets et sapins illuminés.'],
-  ['Petit train et téléphérique', 'Visitez le parc assis, au sol ou dans les airs.'],
-  ['Vos créations', 'Composez un feu d’artifice, dessinez une piste, écrivez les règles de votre stand.'],
-  ['Un parc plus vivant', 'Des visiteurs avec leurs envies, des employés au travail, des objets que l’on renverse.'],
-  ['Le son dans l’espace', 'Les manèges et la foule s’entendent du bon côté ; la mascotte et les forains parlent.'],
-  ['Votre partie', 'Qualité réglable, sauvegarde, avis, contrôle parental et mode discret de l’interface.'],
+  ['Aventures', 'Missions, défi du jour, rang, trophées, cent étoiles cachées et une histoire pour rallumer la fête.'],
+  ['La boutique aux jetons', 'Tenues, tapis volant, jetpack, peluches, animal de compagnie et votre parcelle dans le parc.'],
+  ['De nouveaux défis', 'Courses avec fantôme et anneaux, médailles, tournoi, duel, chevaux mécaniques et ballons d’eau.'],
+  ['Quêtes et ateliers', 'Trésor, enquête, services, votre stand, photos en voyage, aquarium et parcours de dominos.'],
+  ['Zoom sur le personnage', 'Trois cadrages, avec le bouton « Zoom », la touche K ou le clic du stick droit.'],
 ];

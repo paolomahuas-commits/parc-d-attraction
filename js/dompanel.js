@@ -184,7 +184,7 @@ export class DomPanel {
       const card = this.cards[arena.index].b, bar = $('show-pick');
       bar.scrollLeft = card.offsetLeft - bar.offsetLeft - (bar.clientWidth - card.clientWidth) / 2;
     } else if (arena.show.random || arena.show.word) this.showCategory(this.category);
-    for (const card of this.cards) card.b.setAttribute('aria-pressed', String(card.i === arena.index));
+    for (const card of this.cards) card.b.setAttribute('aria-pressed', String(card.i === arena.index && !arena.custom));
     $('show-info').textContent = `${arena.show.info} ${number(arena.total)} dominos.`;
     $('total').textContent = number(arena.total);
     $('word').hidden = !arena.show.word || state === 'falling';

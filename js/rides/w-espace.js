@@ -159,6 +159,7 @@ export default {
       g.position.set(p.x, p.y - 4.4, p.z);
       g.rotation.y = w.heading(s) + yawOffset;
       w.add(g);
+      g.userData.sight = 'Station orbitale';
       mesh(new RoundedBoxGeometry(13, 1.6, 30, 3, 0.5), metal, { parent: g, pos: [0, 0, 0] });
       for (const x of [-6.6, 6.6]) for (let z = -12; z <= 12; z += 4) mesh(new THREE.SphereGeometry(0.16, 8, 6), cyan, { parent: g, pos: [x, 0.7, z], cast: false });
       for (const side of [-1, 1]) {
@@ -229,6 +230,7 @@ export default {
     // La Terre reste à bonne distance de toute la voie, atmosphère comprise.
     const earthAt = w.away(M('earth', 150), 260, -130, 250);
     const earth = planet(170, earthAt, new THREE.MeshStandardMaterial({ map: earthMap, roughness: 0.75, metalness: 0, emissive: '#0b1c3a', emissiveIntensity: 0.5 }));
+    earth.userData.sight = 'La Terre';
     const clouds = planet(172.2, earthAt, new THREE.MeshStandardMaterial({ color: '#ffffff', alphaMap: cloudMap, transparent: true, depthWrite: false, roughness: 1 }));
     const glow = halo(182, '#4aa8ff', 2.2, 1.2);
     glow.position.copy(earthAt);
@@ -247,6 +249,7 @@ export default {
       g.rotation.set(rr(-0.5, 0.5), rr(0, 6), rr(-0.3, 0.3));
       w.add(g);
       satellites.push({ g, v: rr(0.1, 0.3) });
+      g.userData.sight = 'Satellite';
     }
 
     // ---------- La Lune, frôlée de près ----------
@@ -281,6 +284,7 @@ export default {
       mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.15, 12), dark, { parent: lander, pos: [Math.cos(a) * 3.5, 0.05, Math.sin(a) * 3.5] });
     }
     stand(lander, onSphere(moonCenter, 150, M('moon', 90), 13), 0.6);
+    lander.userData.sight = 'Module lunaire';
     const flag = new THREE.Group();
     mesh(new THREE.CylinderGeometry(0.07, 0.07, 4.4, 8), metal, { parent: flag, pos: [0, 2.2, 0] });
     const cloth = canvasTexture(256, 160, (g, W, H) => {
@@ -294,8 +298,10 @@ export default {
     });
     mesh(new THREE.PlaneGeometry(3.2, 2), mat('#ffffff', { map: cloth, realColor: '#ffffff', side: THREE.DoubleSide, rough: 0.8 }), { parent: flag, pos: [1.65, 3.4, 0] });
     stand(flag, onSphere(moonCenter, 150, M('moon', 100), 8), -0.6);
+    flag.userData.sight = 'Drapeau du parc';
     const rover = () => {
       const g = new THREE.Group();
+      g.userData.sight = 'Astromobile';
       mesh(new RoundedBoxGeometry(2.4, 0.7, 3.4, 2, 0.2), metal, { parent: g, pos: [0, 1.1, 0] });
       for (const x of [-1.45, 1.45]) for (const z of [-1.3, 0, 1.3]) mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.45, 14).rotateZ(Math.PI / 2), dark, { parent: g, pos: [x, 0.55, z] });
       mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.6, 6), dark, { parent: g, pos: [0.7, 2.2, 1] });
@@ -307,6 +313,7 @@ export default {
     for (const [s, side] of [[M('moon', 95), 10], [M('moon', 106), 15], [M('moon', 186), -8], [M('moon', 300), 9], [M('moon', 312), 12]]) {
       const a = astronaut(w.pick(['#ff7a45', '#4ad9ff', '#ffd23f']));
       a.group.scale.setScalar(1.5);
+      a.group.userData.sight = 'Astronaute';
       stand(a.group, onSphere(moonCenter, 150, s, side), rr(-1, 1) + 3.1, 0.05);
       spinners.push({ wave: a, ph: rr(0, 6) });
     }
@@ -371,6 +378,7 @@ export default {
     w.scene.updateMatrixWorld(true);
     const dome = (r) => {
       const g = new THREE.Group();
+      g.userData.sight = 'Base martienne';
       mesh(new THREE.SphereGeometry(r, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat('#cfeaff', { realColor: '#bcd8ee', rough: 0.1, metal: 0.6 }), { parent: g });
       mesh(new THREE.TorusGeometry(r, 0.22, 8, 36).rotateX(Math.PI / 2), dark, { parent: g, pos: [0, 0.1, 0] });
       for (let k = 0; k < 7; k++) mesh(new THREE.SphereGeometry(0.3, 8, 6), amber, { parent: g, pos: [Math.cos(k * 0.9) * r * 0.99, 0.55, Math.sin(k * 0.9) * r * 0.99], cast: false });
@@ -382,6 +390,7 @@ export default {
     for (const [s, side] of [[58, 9], [160, -9], [166, -12]]) {
       const a = astronaut('#ffd23f');
       a.group.scale.setScalar(1.5);
+      a.group.userData.sight = 'Astronaute';
       stand(a.group, onSphere(marsCenter, 120, M('mars', s), side, marsMesh), rr(2.2, 4), 0.05);
       spinners.push({ wave: a, ph: rr(0, 6) });
     }
@@ -402,6 +411,7 @@ export default {
       c.set(palette[i % palette.length]).lerp(new THREE.Color(palette[(i + 1) % palette.length]), k);
     });
     const saturn = planet(165, saturnAt, new THREE.MeshStandardMaterial({ map: bands, roughness: 0.85, emissive: '#2a1c10', emissiveIntensity: 0.5 }));
+    saturn.userData.sight = 'La géante aux anneaux';
     const saturnGlow = halo(175, '#ffd9a0', 2.6, 0.7);
     saturnGlow.position.copy(saturnAt);
     w.add(saturnGlow);
@@ -446,6 +456,7 @@ export default {
         const u = saucer();
         w.add(u);
         ufos.push({ u, center, i, count });
+        u.userData.sight = 'Soucoupe volante';
       }
     }
 
@@ -455,6 +466,7 @@ export default {
     head.scale.setScalar(4);
     comet.add(head);
     w.add(comet);
+    comet.userData.sight = 'Comète';
     const tailItems = [];
     for (let i = 0; i < 150; i++) {
       const t = Math.pow(i / 150, 1.2);

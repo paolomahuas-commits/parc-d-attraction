@@ -146,6 +146,7 @@ export default {
         for (const a of [-1.2, 1.2]) mesh(new THREE.SphereGeometry(0.3, 10, 8), lamp, { parent: g, pos: [Math.sin(a) * 4.5, 1.65, Math.cos(a) * 4.5], cast: false });
         w.add(g);
         platforms[side].push(g.position.clone());
+        g.userData.sight = 'Cabane perchée';
         house++;
       }
     }
@@ -276,6 +277,7 @@ export default {
     const gate = w.at(M('castle', 40)).p;
     palace.rotation.y = Math.atan2(gate.x - heart.x, gate.z - heart.z);
     w.add(palace);
+    palace.userData.sight = 'Château des fées';
     w.billboards([{ x: heart.x, y: level + 20, z: heart.z, w: 70, h: 52 }], { color: '#ffd8a8', shade: '#c890ff', opacity: 0.2, additive: true, fog: false });
     const lily = [];
     for (let i = 0; i < 90; i++) {
@@ -292,6 +294,7 @@ export default {
       h.group.scale.setScalar(1.35);
       w.add(h.group);
       unicorns.push({ h, a: (i / 5) * Math.PI * 2 + rr(-0.2, 0.2), r: POND + 3 + (i % 2) * 2.5 });
+      h.group.userData.sight = 'Licorne';
     }
     w.animate((dt, time) => {
       for (const u of unicorns) {

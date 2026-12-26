@@ -51,7 +51,7 @@ export class Arena {
     this.spin = 0;
   }
 
-  get show() { return SHOWS[this.index]; }
+  get show() { return this.custom ?? SHOWS[this.index]; }
   get total() { return this.dominoes?.count ?? 0; }
   get fallen() {
     if (!this.dominoes || this.state === 'ready') return 0;
@@ -381,6 +381,21 @@ export class Arena {
   select(index) {
     this.build();
     this.index = (index + SHOWS.length) % SHOWS.length;
+    this.custom = null;
+    this.load();
+  }
+
+  // Un numéro composé par le joueur : son parcours, une énigme ou la machine.
+  play(def) {
+    this.build();
+    this.wait = 0;
+    this.custom = def;
+    this.load();
+    def.props?.(this.nearGroup, this);
+    applyStyle(this.nearGroup);
+  }
+
+  load() {
     this.dominoes?.dispose();
     this.dominoes = new Dominoes(this.show.build(this.word, this.seed));
     this.dominoes.paint(this.palette);
@@ -453,6 +468,7 @@ export class Arena {
 
   update(dt, time, active) {
     if (!this.built || !active) return;
+    this.custom?.update?.(dt, this);
     const dom = this.dominoes;
     this.t += dt;
     this.clickWait -= dt;

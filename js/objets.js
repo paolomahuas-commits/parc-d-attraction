@@ -14,7 +14,7 @@ const tint = (geometry, color) => {
 };
 
 // Couche les brins d'herbe qui poussent dans le rectangle donné.
-function mow(scene, x, z, hw, hd) {
+export function mow(scene, x, z, hw, hd) {
   const M = new THREE.Matrix4(), none = new THREE.Matrix4().makeScale(0, 0, 0);
   scene.traverse((o) => {
     if (!o.isInstancedMesh || !o.userData.tufts) return;

@@ -243,6 +243,7 @@ export default {
     const cars = [loco, wagon('#7a4a2a', 1), wagon('#2f6a5a', 0), wagon('#a8582e', 0), wagon('#7a4a2a', 2)];
     const gaps = [0, 6.6, 12.6, 18.6, 24.6];
     for (const car of cars) w.add(car);
+    cars[0].userData.sight = 'Train à vapeur';
     const puffs = Array.from({ length: 22 }, (_, i) => ({ x: 0, y: -50, z: 0, s: 1, k: i / 22 }));
     const steam = w.billboards(puffs, { color: '#f4ece4', shade: '#b8aca4', opacity: 0.85 });
     const offsets = steam.geometry.attributes.offset, sizes = steam.geometry.attributes.size;
@@ -294,6 +295,7 @@ export default {
         h.group.scale.setScalar(rr(1.1, 1.3));
         w.add(h.group);
         horses.push({ h, s: s + rr(-13, 13), side: side + rr(-4, 4), ph: rr(0, 6), dist: 0, speed: rr(7.5, 10) });
+        h.group.userData.sight = 'Cheval sauvage';
       }
     };
     const coats = ['#8a5230', '#4a2c1a', '#c89a66', '#e8e0d0', '#2a1c14', '#a86a3a'];
@@ -411,6 +413,7 @@ export default {
       g.rotation.y = w.heading(s);
       mesh(new THREE.BoxGeometry(1.3, 0.9, 1.9), iron, { parent: g, pos: [0, 0.5, 0] });
       mesh(rocky(new THREE.SphereGeometry(0.8, 10, 8), 0.45, 4, 3), gold, { parent: g, pos: [0, 1.05, 0], scale: [0.8, 0.55, 1.1] });
+      g.userData.sight = 'Chariot d’or';
       w.add(g);
     }
 

@@ -106,7 +106,8 @@ export default {
     // Le grand sapin décoré, sur la place.
     const feast = w.away(M('village', 66), -22, 0, 11);
     feast.y = ground(feast.x, feast.z) - 0.3;
-    mesh(pine(true), mat('#ffffff', { vertexColors: true, realColor: '#ffffff', rough: 0.95, side: THREE.DoubleSide }), { parent: w.scene, pos: feast.toArray(), scale: [2.6, 2.6, 2.6] });
+    const tree = mesh(pine(true), mat('#ffffff', { vertexColors: true, realColor: '#ffffff', rough: 0.95, side: THREE.DoubleSide }), { parent: w.scene, pos: feast.toArray(), scale: [2.6, 2.6, 2.6] });
+    tree.userData.sight = 'Grand sapin';
     const balls = [];
     for (let i = 0; i < 130; i++) {
       const t = i / 130, a = t * 40, r = (1 - t) * 5.8 + 0.5;
@@ -221,6 +222,7 @@ export default {
       mesh(new THREE.SphereGeometry(0.142, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(shirts[(i + 2) % shirts.length]), { parent: h.neck, pos: [0, 0.256, -0.012] });
       w.add(h.group);
       skaters.push({ h, r: rr(7, lakeR - 26), speed: rr(2.6, 4.4) * (i % 3 ? 1 : -1), ph: rr(0, 6.3), cx: rr(-9, 9), cz: rr(-7, 7) });
+      h.group.userData.sight = 'Patineur';
     }
     w.animate((dt, time, world) => {
       if (Math.hypot(world.at(world.s, world.tmp2).p.x - lakeAt.x, world.tmp2.p.z - lakeAt.z) > 260) return;

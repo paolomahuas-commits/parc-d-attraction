@@ -117,7 +117,8 @@ export class Layout {
       for (const j of d[i].next) {
         const gap = Math.hypot(d[j].x - d[i].x, d[j].z - d[i].z);
         const touch = Math.asin(clamp((gap - T * d[j].h) / d[i].h, 0.02, 0.98));
-        const when = at[i] + timeFor(touch) * Math.sqrt(d[i].h) * d[i].slow;
+        // « delay » : le temps qu'une bille ou une bascule prend le relais.
+        const when = at[i] + timeFor(touch) * Math.sqrt(d[i].h) * d[i].slow + (d[i].delay ?? 0);
         if (when < at[j] - 1e-9) {
           at[j] = when;
           queue.push(j);

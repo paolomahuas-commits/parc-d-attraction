@@ -213,6 +213,128 @@ const results = [];
     if (out.left !== 1) return 'le second joueur n’est pas reparti';
   });
 
+  // 151 à 200 : les aventures, les ateliers, les pistes chronométrées, le zoom et la mémoire.
+  const envie = (fn, arg) => page.evaluate(fn, arg);
+  const until = (done) => envie((src) => {
+    const p = window.__parc, ok = (0, eval)(src);
+    for (let i = 0; i < 80 && !ok(p); i++) p.advance(2);
+    return ok(p);
+  }, done.toString());
+  await test('envie', 'tous les écrans des aventures', async () => {
+    await walkMode();
+    const empty = await envie(() => {
+      const p = window.__parc, e = p.envie, out = [];
+      const screens = {
+        accueil: () => e.home(), missions: () => e.missions(), histoire: () => e.story_(), trophées: () => e.trophies(), bilan: () => e.summary(),
+        quêtes: () => e.quetes.home(), pistes: () => e.pistes.home(), défis: () => e.defis.home(), boutique: () => e.boutique.home(),
+        tenues: () => e.boutique.outfits(), véhicules: () => e.boutique.vehicles(), effets: () => e.boutique.effects(), parcelle: () => e.boutique.parcels(),
+        compagnons: () => e.compagnons.home(), chambre: () => e.monde.room(), carte: () => e.monde.map(), album: () => e.escales.album(),
+        aquarium: () => e.escales.aquarium(), ateliers: () => e.ateliers.home(), créateur: () => e.ateliers.creator(),
+        énigmes: () => e.ateliers.puzzles(), machine: () => e.ateliers.machineHome(), service: () => e.quetes.openShop(),
+      };
+      for (const [name, open] of Object.entries(screens)) {
+        open();
+        p.advance(0.3);
+        if (!p.fete.screen.isOpen || !document.querySelector('#fete-screen h2').textContent) out.push(name);
+        p.fete.screen.close();
+        p.advance(0.1);
+      }
+      return out;
+    });
+    if (empty.length) return `écrans muets : ${empty.join(', ')}`;
+  });
+  await test('envie', 'les énigmes de dominos ont leur solution', async () => {
+    await walkMode();
+    const count = await envie(async () => (await import(new URL('js/envie/catalogue.js', location.href))).PUZZLES.length);
+    for (let i = 0; i < count; i++) {
+      await envie(async (i) => {
+        const { PUZZLES } = await import(new URL('js/envie/catalogue.js', location.href));
+        const a = window.__parc.envie.ateliers;
+        a.launch(a.puzzleShow(PUZZLES[i], 0));
+      }, i);
+      if (!(await until((p) => p.arena.state === 'done' && p.arena.fallen === p.arena.total))) return `énigme ${i + 1} : la chaîne s’arrête`;
+    }
+  });
+  await test('envie', 'un parcours dessiné et la machine tombent en entier', async () => {
+    await envie(() => {
+      const a = window.__parc.envie.ateliers;
+      a.creator();
+      a.draft.points = [[-8, -4], [0, -5], [7, 1], [-1, 5]];
+      a.playDraft();
+    });
+    if (!(await until((p) => p.arena.state === 'done' && p.arena.fallen === p.arena.total))) return 'le parcours s’arrête';
+    await envie(() => {
+      window.__parc.envie.ateliers.machineHome();
+      [...document.querySelectorAll('#fete-screen .grid button')].find((b) => b.textContent.startsWith('Lancer')).click();
+    });
+    if (!(await until((p) => p.arena.state === 'done' && p.arena.fallen === p.arena.total))) return 'la machine s’arrête';
+  });
+  await test('envie', 'les sept chapitres rallument la fête', async () => {
+    await walkMode();
+    const chapter = await envie(async () => {
+      const { CHAPTERS } = await import(new URL('js/envie/catalogue.js', location.href));
+      const p = window.__parc, e = p.envie;
+      for (const c of CHAPTERS) {
+        for (const task of c.tasks) e.add(task.key, task.goal);
+        p.advance(2);
+      }
+      return e.data.chapter;
+    });
+    if (chapter !== 8) return `histoire arrêtée au chapitre ${chapter}`;
+  });
+  await test('envie', 'le tapis volant s’achète et s’envole', async () => {
+    await walkMode();
+    await envie(() => {
+      const p = window.__parc;
+      p.ensemble.goPlace(0, 7, 'Entrée');
+      p.fete.jetons = 5000;
+      p.envie.boutique.vehicles();
+      [...document.querySelectorAll('#fete-screen .grid button')].find((b) => b.textContent.startsWith('Tapis volant')).click();
+      p.fete.screen.close();
+      p.advance(0.5);
+    });
+    await page.keyboard.down('Space');
+    const height = await envie(() => { window.__parc.advance(3); return window.__parc.walk.pos.y; });
+    await page.keyboard.up('Space');
+    await envie(() => { window.__parc.advance(6); window.__parc.setTravel('walk'); window.__parc.advance(0.5); });
+    if (!(height > 3)) return `il reste à ${height.toFixed(1)} m`;
+  });
+  await test('envie', 'le zoom rapproche la caméra', async () => {
+    await walkMode();
+    const distance = () => envie(() => window.__parc.camera.position.distanceTo(window.__parc.walk.pos));
+    // Après un feu d'artifice, le regard reste levé : on le remet droit avant de mesurer.
+    await envie(() => {
+      const p = window.__parc;
+      p.ensemble.goPlace(0, 7, 'Entrée');
+      p.walk.watch = p.walk.pitchGoal = null;
+      p.walk.recentre();
+      p.advance(2);
+    });
+    const far = await distance();
+    await page.keyboard.press('KeyK');
+    await page.keyboard.press('KeyK');
+    await envie(() => window.__parc.advance(2));
+    const near = await distance();
+    await page.keyboard.press('KeyK');
+    await envie(() => window.__parc.advance(1));
+    if (!(near < far * 0.6)) return `de ${far.toFixed(1)} à ${near.toFixed(1)} m`;
+  });
+  await test('envie', 'étoiles, ballons et points retrouvés après rechargement', async () => {
+    await walkMode();
+    await envie(() => {
+      const p = window.__parc, star = p.walk.starList[3];
+      p.walk.popped = 7;
+      p.walk.score = 340;
+      p.walk.pos.set(star.m.position.x, Math.max(0, star.y - 1.4), star.m.position.z);
+      p.advance(1.5);
+      p.envie.save();
+    });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__parc && document.getElementById('loading').hidden, null, { timeout: 180000 });
+    const back = await envie(() => { window.__parc.setMode('walk'); window.__parc.advance(1); const w = window.__parc.walk; return [w.popped, w.score, w.starList[3].got]; });
+    if (back[0] !== 7 || back[1] !== 340 || !back[2]) return `retrouvé : ${back.join(', ')}`;
+  });
+
   const failed = results.filter((r) => r.failure);
   console.log(`\n${results.length - failed.length} essai(s) réussi(s) sur ${results.length}.`);
   await browser.close();

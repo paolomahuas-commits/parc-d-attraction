@@ -104,6 +104,11 @@ const volcan = {
     for (const c of ['#7ff0ff', '#ff8ae0', '#ffd23f']) w.scatter(new THREE.OctahedronGeometry(0.6).scale(0.5, 1.6, 0.5), mat(c, { glow: [1.7, 2.8] }), crystals.filter((k) => k.c === c).map((k) => ({ ...k, c: null })), { cast: false });
     w.hoops([M('erupt', 40), M('erupt', 66)], ['#ff6a1a', '#ffd23f'], { radius: 4 });
     w.particles({ count: 700, box: 60, color: '#ff9a3a', size: 0.22, fall: -1.8, sway: 0.8, additive: true });
+    // Un repère pour photographier le cratère.
+    const mouth = new THREE.Object3D();
+    mouth.position.set(crater.x, high - 8, crater.z);
+    mouth.userData.sight = 'Cratère en éruption';
+    w.add(mouth);
     // Des bombes de lave jaillissent du cratère.
     let clock = 2;
     w.updaters.push((dt) => {
@@ -220,6 +225,7 @@ const bonbons = {
       }
       g.position.copy(f.p).addScaledVector(f.u, 0.9);
       g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), f.t);
+      g.userData.sight = 'Beignet géant';
       w.scene.add(g);
       w.on(s, () => w.audible && sound.marimba(8 + k, 0.14));
     }
@@ -314,6 +320,7 @@ const corps = {
     const heartGeo = new THREE.ExtrudeGeometry(shape, { depth: 3.4, bevelEnabled: true, bevelSize: 1.6, bevelThickness: 1.8, bevelSegments: 6, curveSegments: 20 }).translate(0, -1, -1.7);
     const heart = w.mesh(heartGeo, mat('#d81e3c', { rough: 0.3, glow: [0.35, 0.9] }));
     heart.position.copy(centre);
+    heart.userData.sight = 'Cœur';
     let beat = 0, last = 0;
     w.updaters.push((dt, time) => {
       beat = (time * 1.25) % 1;

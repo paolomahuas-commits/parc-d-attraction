@@ -28,7 +28,7 @@ export const BINDINGS = [
   ['KeyE', 'Première action', 'E'], ['KeyR', 'Deuxième action', 'R'], ['KeyT', 'Troisième action', 'T'],
   ['KeyC', 'Confettis', 'C'], ['KeyX', 'Feu d’artifice', 'X'], ['KeyL', 'Ciel', 'L'], ['KeyP', 'Personnage', 'P'],
   ['KeyJ', 'Rejoindre l’autre joueur', 'J'],
-  ['KeyG', 'Plan', 'G'], ['KeyM', 'Réglages', 'M'], ['KeyF', 'Grand écran', 'F'],
+  ['KeyG', 'Plan', 'G'], ['KeyM', 'Réglages', 'M'], ['KeyF', 'Grand écran', 'F'], ['KeyK', 'Zoom sur le personnage', 'K'],
 ];
 
 const YES_NO = [[false, 'Non'], [true, 'Oui']];

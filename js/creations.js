@@ -286,7 +286,7 @@ export class Creations {
     const text = `${r.name} : ${r.game.name}. Objectif ${r.goal} points${r.counter ? `, ${r.count} ${r.counter[1]}` : ''}. À gagner : ${r.prize}.`;
     this.show('Mon stand', text, [
       { label: 'Nom', sub: r.name, run: turn('name', NAMES) },
-      { label: 'Jeu', sub: r.game.name, run: turn('game', GAMES) },
+      { label: 'Jeu', sub: r.game.name, run: turn('game', GAMES.filter((g) => !g.together)) },
       ...(r.counter ? [{ label: r.counter[0] === 'time' ? 'Durée' : 'Nombre d’essais', sub: `${r.count} ${r.counter[1]}`, run: turn('tries', TRIES) }] : []),
       { label: 'Objectif', sub: `${r.goal} points`, run: turn('goal', GOALS) },
       { label: 'Difficulté', sub: ['Facile', 'Moyenne', 'Difficile'][s.level], run: turn('level', [0, 1, 2]) },

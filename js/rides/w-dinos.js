@@ -297,7 +297,12 @@ export default {
       w.add(g);
       walkers.push({ g, x, z, yaw, drift, range, sink, ph: rr(0, 6) });
     };
-    for (const h of herds) settle(make(h.name, h.size), h.p.x, h.p.z, h.yaw + h.turn, h.drift, h.range, 0.15);
+    const KINDS = { brachio: 'Brachiosaure', trike: 'Tricératops', stego: 'Stégosaure' };
+    for (const h of herds) {
+      const g = make(h.name, h.size);
+      g.userData.sight = KINDS[h.name];
+      settle(g, h.p.x, h.p.z, h.yaw + h.turn, h.drift, h.range, 0.15);
+    }
     w.animate((dt, time) => {
       for (const c of walkers) {
         if (!c.range) continue;
@@ -320,6 +325,7 @@ export default {
       r.g.position.set(p.x, ground(p.x, p.z) - 0.25, p.z);
       r.g.rotation.y = yaw;
       w.add(r.g);
+      r.g.userData.sight = 'Tyrannosaure';
       rexes.push({ ...r, size, roar: 0, done: false, s });
     }
     w.animate((dt, time, world) => {
@@ -350,6 +356,7 @@ export default {
     const fliers = [];
     const flier = (center, radius, height, size, speed) => {
       const g = make('ptero', size);
+      g.userData.sight = 'Ptérodactyle';
       w.add(g);
       fliers.push({ g, center, radius, height, speed, ph: rr(0, 6.3) });
     };

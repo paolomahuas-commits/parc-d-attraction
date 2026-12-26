@@ -427,7 +427,7 @@ export class Walk {
         this.stars++;
         this.effects.confetti.burst(p, 90, 8, 1.1, '#ffd23f');
         sound.star();
-        if (this.stars === TOTAL_STARS) {
+        if (this.stars === this.starList.length) {
           this.events.toast('Bravo, vous avez trouvé toutes les étoiles !');
           this.fireworks.show(finder.pos.clone());
         }
@@ -561,11 +561,6 @@ export class Walk {
     this.head.pitch += (pitch - this.head.pitch) * k;
   }
 
-  restoreStars(count) {
-    this.starList.slice(0, count).forEach((s) => { s.got = true; s.m.visible = false; });
-    this.stars = count;
-  }
-
   setTravel(id) {
     this.hero.set(id);
     this.speed = 0;
@@ -660,7 +655,8 @@ export class Walk {
     for (let i = 0; i < steps; i++) {
       const px = this.pos.x, pz = this.pos.z;
       this.pos.addScaledVector(this.vel, dt / steps);
-      this.obstacles.resolve(this.pos, margin, this.pos.y, hit);
+      // En vol, au-dessus des toits, plus rien n'arrête.
+      if (!(travel.fly && this.pos.y > 7)) this.obstacles.resolve(this.pos, margin, this.pos.y, hit);
       // Le flanc d'une rampe est trop haut pour une marche : il arrête comme un mur.
       const tooHigh = (x, z) => this.floorAt(x, z) - this.pos.y > 0.45;
       if (tooHigh(this.pos.x, this.pos.z)) {
@@ -673,7 +669,7 @@ export class Walk {
     }
     if (touched) this.speed *= Math.exp(-4 * dt);
     // Les véhicules s'arrêtent au bord de l'eau : on ne s'y baigne qu'à pied.
-    if (!onFoot && this.inWater()) {
+    if (!onFoot && !travel.fly && this.inWater()) {
       const back = Math.atan2(this.pos.x - LAGOON.x, this.pos.z - LAGOON.z);
       this.pos.x = LAGOON.x + Math.sin(back) * (LAGOON.r - 0.6);
       this.pos.z = LAGOON.z + Math.cos(back) * (LAGOON.r - 0.6);
@@ -686,7 +682,7 @@ export class Walk {
       else if (d > most) { this.pos.x = ROCHER.x + (dx / d) * most; this.pos.z = ROCHER.z + (dz / d) * most; }
     }
     // Foncer de face dans un obstacle à vive allure fait tomber.
-    if (bumped && this.falls && active && pace > (this.level === 'expert' ? 6.5 : 9.5) && travel.id !== 'auto') this.crash(true, 'Aïe ! Freinez avant l’obstacle.');
+    if (bumped && this.falls && active && pace > (this.level === 'expert' ? 6.5 : 9.5) && travel.id !== 'auto' && !travel.fly) this.crash(true, 'Aïe ! Freinez avant l’obstacle.');
     const far = Math.hypot(this.pos.x, this.pos.z);
     if (this.course) this.course.keepInside(this.pos);
     else if (far > WORLD_RADIUS) { this.pos.x *= WORLD_RADIUS / far; this.pos.z *= WORLD_RADIUS / far; }
@@ -715,10 +711,10 @@ export class Walk {
       } else if (floor < this.pos.y && this.pos.y - floor <= 0.6) this.pos.y = floor;
     }
     const grounded = this.pos.y <= floor + 0.02 && this.vy <= 0;
-    if (jump && grounded && !onTr && travel.id !== 'auto') {
+    if (jump && grounded && !onTr && travel.id !== 'auto' && !travel.fly) {
       this.vy = travel.id === 'walk' ? 9 : 7.5;
       this.hero.hail();
-    } else if (jump && !grounded && !this.airDone && this.pos.y > floor + 0.3) {
+    } else if (jump && !grounded && !this.airDone && this.pos.y > floor + 0.3 && !travel.fly) {
       // Un second appui en l'air : la figure.
       this.airDone = true;
       this.perform(2, false);
@@ -726,6 +722,13 @@ export class Walk {
     if (grounded && !this.vy) this.airDone = false;
     if (act !== null) this.perform(act);
     this.vy -= 25 * dt;
+    if (travel.fly) {
+      // Tant que le bouton est tenu, on monte ; lâché, on redescend en douceur.
+      if (held && active && !this.hero.fall) this.vy = Math.min(travel.fly.lift, this.vy + 55 * dt);
+      else this.vy = Math.max(this.vy, -3.2);
+      if (this.pos.y >= travel.fly.ceiling && this.vy > 0) this.vy = 0;
+      this.airDone = false;
+    }
     const falling = this.vy;
     this.pos.y += this.vy * dt;
     if (this.pos.y <= floor) {
@@ -1097,9 +1100,9 @@ export class Walk {
   cameraPose(out) {
     if (this.posing) return this.portrait(out);
     if (this.firstPerson) return this.eyes(out);
-    // Sur les pistes, la vue suit entièrement le relief.
-    const course = this.course;
-    const y = course ? this.pos.y : Math.min(this.pos.y, 9);
+    // Sur les pistes et en vol, la vue suit entièrement la hauteur.
+    const course = this.course, whole = course || this.hero.travel.fly;
+    const y = whole ? this.pos.y : Math.min(this.pos.y, 9);
     // Dans une maison ou un labyrinthe, on regarde d'en haut, sans les murs devant l'objectif.
     const indoor = this.indoor;
     const sky = Math.max(0, -this.camPitch), pitch = Math.max(0, this.camPitch, indoor?.pitch ?? 0);
@@ -1109,7 +1112,7 @@ export class Walk {
     const dist = THREE.MathUtils.lerp(indoor ? Math.min(this.camDist * this.zoomPref, indoor.dist) : this.camDist * this.zoomPref, near, low);
     this.hero.rider.neck.getWorldPosition(eye);
     const under = Math.max(0.42, eye.y - this.pos.y + 0.25 - 1.7);
-    const height = y * (course ? 1 : 0.6) + THREE.MathUtils.lerp(1.7, under, low);
+    const height = y * (whole ? 1 : 0.6) + THREE.MathUtils.lerp(1.7, under, low);
     const sin = Math.sin(this.camYaw), cos = Math.cos(this.camYaw);
     const side = 0.55 * low; // un peu de côté, pour que la tête ne masque pas le ciel
     // La caméra s'avance devant les échoppes au lieu de les traverser, et prend un peu de hauteur.
@@ -1127,7 +1130,7 @@ export class Walk {
     if (sky > 0) {
       const tilt = sky + Math.atan2(y * 0.15, dist) * (1 - low);
       out.target.set(out.pos.x - sin * Math.cos(tilt) * 10, out.pos.y + Math.sin(tilt) * 10, out.pos.z - cos * Math.cos(tilt) * 10);
-    } else out.target.set(this.pos.x, y * (course ? 1 : 0.75) + 1.7, this.pos.z);
+    } else out.target.set(this.pos.x, y * (whole ? 1 : 0.75) + 1.7, this.pos.z);
     out.up.copy(UP);
     out.fov = 58 + this.boost * 9;
     out.stiff = 9;

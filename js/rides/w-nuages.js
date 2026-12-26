@@ -125,6 +125,7 @@ export default {
       b.scale.setScalar(s);
       w.add(b);
       fleet.push({ b, y: p.y, ph: w.rand(0, 6) });
+      b.userData.sight = 'Montgolfière';
     };
     w.along(26, { from: w.mark('balloons', -20), to: w.mark('castle', 20), near: 12, far: 62, gap: 11, onGround: false, up: [-12, 10] }).forEach((p, i) => fly(p, w.rand(0.9, 1.6), i));
     w.along(34, { near: 70, far: 260, gap: 40, onGround: false, up: [-10, 45] }).forEach((p, i) => fly(p, w.rand(1.2, 2.6), i + 3));
@@ -145,6 +146,7 @@ export default {
     keep.position.copy(heart);
     keep.scale.setScalar(0.95);
     w.add(keep);
+    keep.userData.sight = 'Château des nuages';
 
     // Arcs-en-ciel à traverser.
     const hues = ['#ff3b3b', '#ff8c2e', '#ffd23f', '#5fd05a', '#35b8e8', '#4a6fe0', '#8a55c8'];
@@ -156,6 +158,7 @@ export default {
       g.rotation.y = Math.atan2(f.t.x, f.t.z);
       w.add(g);
       hues.forEach((c, k) => mesh(new THREE.TorusGeometry(10.5 - k * 0.55, 0.28, 8, 72, Math.PI), mat(c, { glow: [0.55, 1], rough: 0.5 }), { parent: g, cast: false }));
+      g.userData.sight = 'Arc-en-ciel';
       for (const side of [-1, 1]) w.billboards([0, 1, 2].map((k) => {
         const p = w.beside(s, side * (8.5 + k * 1.6), -3 + k * 0.4);
         return { x: p.x, y: p.y, z: p.z, s: 8 - k };
@@ -172,6 +175,7 @@ export default {
     for (const [rz, x, y] of [[0, 0, 5], [0, 0, -5], [Math.PI / 2, 5, 0], [Math.PI / 2, -5, 0]]) mesh(new THREE.BoxGeometry(0.3, 4.2, 4), mat('#ffd23f'), { parent: ship, pos: [x * 0.75, y * 0.75, -12], rot: [0, 0, rz] });
     mesh(new THREE.CapsuleGeometry(1.1, 4.4, 4, 10).rotateX(Math.PI / 2), mat('#fff3e0', { rough: 0.5 }), { parent: ship, pos: [0, -5.6, 1] });
     w.add(ship);
+    ship.userData.sight = 'Dirigeable';
     const home = w.beside(w.mark('home', 80), 48, 14);
     w.animate((dt, time) => {
       ship.position.set(home.x + Math.sin(time * 0.05) * 30, home.y + Math.sin(time * 0.3) * 1.5, home.z + Math.cos(time * 0.05) * 30);
