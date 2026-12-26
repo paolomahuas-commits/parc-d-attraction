@@ -375,6 +375,7 @@ export class RideWorld {
       out.pos.x += look.yaw * 0.8;
       this.at(this.s - 2, this.tmp2);
       out.target.copy(this.tmp2.p).addScaledVector(this.tmp2.u, 1);
+      this.gaze(out.target, 1);
       out.fov = 66;
       out.stiff = 14;
       return out;
@@ -386,6 +387,7 @@ export class RideWorld {
       const side = new THREE.Vector3().crossVectors(f.u, f.t).normalize();
       out.pos.copy(f.p).addScaledVector(f.u, 1.72).addScaledVector(f.t, -0.3).addScaledVector(side, seat < 0 ? 0 : seat ? -0.3 : 0.3);
       out.target.copy(out.pos).addScaledVector(f.t, 8).addScaledVector(f.u, -1.7);
+      this.glance(out);
       out.up.copy(f.u);
       if (reducedMotion) steady(out.up, f.t);
       out.fov = 74 + (reducedMotion ? 0 : Math.min(20, this.v * 0.7));
@@ -395,6 +397,7 @@ export class RideWorld {
       out.pos.copy(f.p).addScaledVector(f.u, 2.3);
       if (seat) out.pos.addScaledVector(new THREE.Vector3().crossVectors(f.u, f.t).normalize(), seat < 0 ? -0.25 : -0.5);
       out.target.copy(out.pos).addScaledVector(f.t, 8).addScaledVector(f.u, -1.3);
+      this.glance(out);
       out.up.copy(f.u);
       if (reducedMotion) steady(out.up, f.t);
       out.fov = 72 + (reducedMotion ? 0 : Math.min(20, this.v * 0.7));
@@ -402,10 +405,14 @@ export class RideWorld {
     } else if (view === 'suivi') {
       const back = this.at(this.s - 15, this.tmp2);
       const side = new THREE.Vector3().crossVectors(UP, back.t).setY(0).normalize();
-      const offset = back.p.clone().addScaledVector(side, 3.5);
+      // Près d'un monument, la caméra se place de l'autre côté pour le garder dans le cadre.
+      const seen = this.admired(this.s);
+      const flip = seen && side.dot(seen.point.clone().sub(back.p)) > 0 ? -1 : 1;
+      const offset = back.p.clone().addScaledVector(side, 3.5 * flip * (seen ? 1 + seen.k : 1));
       offset.y += 5;
       this.at(this.s - 2, this.tmp2);
       out.target.copy(this.tmp2.p).add(new THREE.Vector3(0, 1.2, 0));
+      this.gaze(out.target, 0.8);
       out.pos.copy(offset).sub(out.target).applyAxisAngle(UP, look.yaw).add(out.target);
       out.pos.y += look.pitch * 12;
       this.lift(out.pos);
@@ -413,6 +420,7 @@ export class RideWorld {
       out.stiff = 5;
     } else if (view === 'cinema') {
       this.director(out, time, dt);
+      this.gaze(out.target, 0.7);
       // Le changement de plan doit être franc pour chacun de ceux qui le regardent.
       this.seen ??= [];
       if (this.seen[seat] !== this.shot) out.cut = true;
@@ -423,12 +431,54 @@ export class RideWorld {
       const d = 30 * (innerWidth < innerHeight ? 1.35 : 1);
       const p = this.at(this.s - 4, this.tmp2).p;
       out.target.set(p.x, p.y + 1, p.z);
+      this.gaze(out.target, 0.5);
       out.pos.set(p.x + Math.cos(a) * d, p.y + 9 + look.pitch * 25, p.z + Math.sin(a) * d);
       this.lift(out.pos, 2.5);
       out.fov = 58;
       out.stiff = 4;
     }
+    // Dans une galerie, la caméra suit la voie : les monuments ne la repoussent pas.
+    if (view !== 'bord' && this.masses && !this.inside(this.s)) this.outside(out.pos);
     return out;
+  }
+
+  // « Admirer » : entre deux distances, les caméras se tournent vers un point remarquable.
+  admire(from, to, point, k = 0.45) { (this.admires ??= []).push({ from, to, point: new THREE.Vector3(...point), k }); }
+  admired(s) {
+    for (const a of this.admires ?? []) {
+      const fade = Math.min(1, (s - a.from) / 14, (a.to - s) / 14);
+      if (fade > 0) return { point: a.point, k: a.k * fade };
+    }
+    return null;
+  }
+  gaze(target, share) {
+    const seen = this.admired(this.s);
+    if (seen) target.lerp(seen.point, seen.k * share);
+  }
+  // À bord, la tête se tourne un peu vers ce qu'il faut voir, sans quitter la voie des yeux.
+  glance(out) {
+    const seen = this.admired(this.s);
+    if (!seen) return;
+    const reach = out.target.distanceTo(out.pos);
+    const toward = seen.point.clone().sub(out.pos).setLength(reach).add(out.pos);
+    out.target.lerp(toward, seen.k * 0.6).sub(out.pos).setLength(reach).add(out.pos);
+  }
+
+  // Les monuments : la caméra extérieure les contourne au lieu d'entrer dans la pierre.
+  mass(x, z, r, top) { (this.masses ??= []).push({ x, z, r, top }); }
+  outside(pos) {
+    for (const m of this.masses) {
+      if (m.push) { m.push(pos); continue; }
+      const d = Math.hypot(pos.x - m.x, pos.z - m.z);
+      if (d >= m.r || pos.y >= m.top) continue;
+      // On sort par le plus court : par le côté ou par le dessus.
+      if (m.top - pos.y < m.r - d) pos.y = m.top;
+      else {
+        const k = m.r / Math.max(d, 0.01);
+        pos.x = m.x + (pos.x - m.x) * k;
+        pos.z = m.z + (pos.z - m.z) * k;
+      }
+    }
   }
 
   inside(s) {
@@ -436,12 +486,13 @@ export class RideWorld {
   }
 
   // La caméra « cinéma » change de plan toutes les quelques secondes.
-  director(out, time, dt) {
+  director(out, time, dt, tries = 0) {
     const KINDS = ['passage', 'cote', 'face', 'large', 'passage', 'haut'];
     let shot = this.shot;
     if (!shot || shot.t > shot.length || (shot.kind === 'passage' && this.s - shot.s > 34)) {
       this.shotIndex = ((this.shotIndex ?? -1) + 1) % KINDS.length;
-      const kind = KINDS[this.shotIndex];
+      // Après trois plans bouchés, on revient près de la voie, où la vue est toujours dégagée.
+      const kind = tries < 3 ? KINDS[this.shotIndex] : 'proche';
       shot = this.shot = { kind, t: 0, s: this.s, length: kind === 'passage' ? 7 : 6.5, side: this.shotIndex % 2 ? 1 : -1 };
       if (kind === 'passage') {
         const ahead = Math.min(this.track.length - 1, this.s + Math.max(14, this.v * 2));
@@ -473,6 +524,9 @@ export class RideWorld {
       out.pos.copy(p).addScaledVector(flat, 17).addScaledVector(side, shot.side * 3);
       out.pos.y += 3.5;
       out.fov = 50;
+    } else if (shot.kind === 'proche') {
+      const back = this.at(this.s - 17, this.tmp2);
+      out.pos.copy(back.p).addScaledVector(back.u, 4);
     } else if (shot.kind === 'large') {
       out.pos.copy(p).addScaledVector(side, shot.side * 34).addScaledVector(flat, -14);
       out.pos.y += 13;
@@ -484,6 +538,75 @@ export class RideWorld {
       out.stiff = 2.5;
     }
     this.lift(out.pos);
+    // Dans les merveilles, les monuments et les arbres sont grands : un plan bouché ne reste pas.
+    if (this.def.merveille && shot.kind !== 'proche' && (shot.check || shot.t >= (shot.look ?? 0))) {
+      // Au changement de plan, on vérifie tout de suite ; ensuite, un rayon par image.
+      const first = shot.look === undefined;
+      shot.check ??= this.sightlines(out.target.clone(), out.pos.clone());
+      let step = shot.check.next();
+      while (first && !step.done) step = shot.check.next();
+      if (!step.done) return;
+      shot.check = null;
+      shot.look = shot.t + 0.4;
+      shot.bad = step.value ? (shot.bad ?? 0) + 1 : 0;
+      if (shot.bad && (first || shot.bad > 1)) {
+        this.shot = null;
+        this.director(out, time, dt, tries + 1);
+      }
+    }
+  }
+  // Le plan est-il bouché ? Soit un obstacle proche occupe le premier plan, soit les trois visées
+  // vers le train (centre, gauche, droite) sont toutes arrêtées.
+  *sightlines(target, pos) {
+    if (!this.occluders) {
+      this.occluders = [];
+      this.scene.traverse((o) => {
+        if (!o.isMesh || o.material.transparent) return;
+        for (let up = o; up; up = up.parent) if (up === this.train.group) return;
+        const geo = o.geometry;
+        // Les très grands maillages coûteraient trop cher : le relief est vérifié à part.
+        if ((geo.index ?? geo.attributes.position).count >= 60000) return;
+        // Ce qui est tout petit ne masque rien.
+        if (!o.isInstancedMesh) {
+          if (!geo.boundingSphere) geo.computeBoundingSphere();
+          if (geo.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 1.2) return;
+        }
+        this.occluders.push(o);
+      });
+      this.ray = new THREE.Raycaster();
+    }
+    const from = new THREE.Vector3(), dir = new THREE.Vector3();
+    const view = new THREE.Vector3().subVectors(target, pos).normalize();
+    for (const turn of [0, -0.3, 0.3]) {
+      this.ray.set(pos, dir.copy(view).applyAxisAngle(UP, turn));
+      this.ray.near = 0.1;
+      this.ray.far = Math.min(6, pos.distanceTo(target) - 4);
+      if (this.ray.intersectObjects(this.occluders, false).length) return true;
+      yield;
+    }
+    const across = new THREE.Vector3().subVectors(pos, target).cross(UP).normalize();
+    for (const shift of [0, -2, 2]) {
+      from.copy(target).addScaledVector(across, shift);
+      dir.subVectors(pos, from);
+      const far = dir.length();
+      dir.divideScalar(far);
+      let hit = false;
+      if (this.ground) {
+        for (let k = 1; k < 10 && !hit; k++) {
+          const d = (far * k) / 10;
+          hit = this.ground(from.x + dir.x * d, from.z + dir.z * d) > from.y + dir.y * d + 0.5;
+        }
+      }
+      if (!hit) {
+        this.ray.set(from, dir);
+        this.ray.near = 4;
+        this.ray.far = far;
+        hit = this.ray.intersectObjects(this.occluders, false).length > 0;
+      }
+      if (!hit) return false;
+      yield;
+    }
+    return true;
   }
 
   // ---------- Outils de décor ----------

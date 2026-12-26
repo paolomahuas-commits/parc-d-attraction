@@ -135,6 +135,25 @@ const results = [];
     });
   }
 
+  await test('voyages', 'les portes de la gare', async () => {
+    const missed = [];
+    for (let i = 0; i < voyages.length; i++) {
+      await walkMode();
+      // On se place devant la porte, puis dedans : le voyage annoncé doit partir.
+      const got = await run((i) => {
+        const p = window.__parc, hub = p.hub, walk = p.walk, portal = hub.portals[i];
+        const before = hub.landing(i);
+        walk.pos.set(before.x, 0, before.z);
+        p.advance(0.3);
+        walk.pos.set(portal.x, 0, portal.z);
+        p.advance(0.3);
+        return p.app.mode === 'coaster' ? p.app.ride : p.app.mode;
+      }, i);
+      if (got !== i) missed.push(`${voyages[i]} : ${got}`);
+    }
+    if (missed.length) return missed.join(', ');
+  });
+
   const rivers = await run(async () => (await import(new URL('js/boats/index.js', location.href))).RIVERS.map((r) => r.name));
   for (const [i, name] of rivers.entries()) {
     await test('barques', name, async () => {

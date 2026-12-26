@@ -53,10 +53,13 @@ export function createLiaison(game) {
   // ---------- Les lieux de la carte ----------
   const rides = park.plus.all.map((ride) => ({ id: ride.id, name: ride.name, x: ride.spot.x, z: ride.spot.z, icon: ICONS[ride.id] ?? 'etoile', ride }));
   const stands = park.spots.filter((s) => s.kind === 'stand').map((s, i) => ({ id: `stand-${i}`, name: s.label.replace(/^Jouer : /, ''), x: s.x, z: s.z, icon: 'stand', quartier: 'fete', stand: s }));
-  const door = game.hub.landing(5);
+  // La galerie des sept merveilles occupe le milieu de la gare ; les autres arches l'encadrent.
+  const door = game.hub.landing(2);
+  const gallery = game.hub.landing(14);
   const gate = game.courses.back(0, 1);
   const others = [
-    { id: 'voyages', name: 'Les onze voyages', x: door.x, z: door.z, icon: 'huit', quartier: 'place' },
+    { id: 'voyages', name: 'Les grands voyages', x: door.x, z: door.z, icon: 'huit', quartier: 'place' },
+    { id: 'merveilles', name: 'Les sept merveilles', x: gallery.x, z: gallery.z, icon: 'etoile', quartier: 'place' },
     { id: 'pistes', name: 'Le parc des pistes', x: gate.x, z: gate.z, icon: 'skate', quartier: 'place' },
     { id: 'manoir', name: 'La Maison Hantée', x: PLUS.manoir.x + PLUS.manoir.w / 2 + 3, z: PLUS.manoir.z, icon: 'maison', quartier: 'frissons' },
     { id: 'glaces', name: 'Le Palais des Glaces', x: PLUS.glaces.x, z: PLUS.glaces.z + PLUS.glaces.d / 2 + 2.5, icon: 'miroir', quartier: 'frissons' },
@@ -115,7 +118,7 @@ export function createLiaison(game) {
     else if (place.ride) ({ x: tx, z: tz } = place.ride.seat.getWorldPosition(walk.pos.clone()));
     else if (place.stand) tx = place.x * 2;
     else if (place.id === 'pistes') (tx = 8), (tz = -13.5);
-    else if (place.id === 'voyages') (tx = place.x * 2), (tz = place.z * 2);
+    else if (place.id === 'voyages' || place.id === 'merveilles') (tx = place.x * 2), (tz = place.z * 2);
     else if (PLUS[place.id]) ({ x: tx, z: tz } = PLUS[place.id]);
     if (place.stand) tz = place.z;
     game.putAt(walk, place.x, place.z, Math.atan2(tx - place.x, tz - place.z) || 0);

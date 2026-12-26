@@ -93,6 +93,62 @@ export class Builder {
     return this;
   }
 
+  // Courbe libre passant par des points [x, y, z, { m, v }] : pour contourner un monument et le
+  // traverser. « m » pose un repère, « v » change l'allure à partir de ce point (-1 : chaîne,
+  // 0 : gravité). La voie se penche d'elle-même vers l'intérieur des virages.
+  spline(points, { v = 11, bank = 0.6 } = {}) {
+    const start = this.pos.clone();
+    const list = [start.clone().addScaledVector(heading(this.yaw), -6), start, ...points.map((p) => new THREE.Vector3(p[0], p[1], p[2]))];
+    const a = list[list.length - 2], b = list[list.length - 1];
+    list.push(b.clone().multiplyScalar(2).sub(a));
+    const curve = new THREE.CatmullRomCurve3(list, false, 'centripetal');
+    const n = list.length - 1;
+    const samples = [];
+    const prev = start.clone();
+    let speed = v;
+    for (let j = 1; j < n - 1; j++) {
+      const opts = j >= 2 ? points[j - 2][3] ?? {} : {};
+      if (opts.m) this.marks[opts.m] = this.pts.length - 1 + samples.length;
+      if (opts.v !== undefined) speed = opts.v;
+      const steps = Math.max(4, Math.ceil(list[j].distanceTo(list[j + 1]) / 0.4));
+      for (let i = 1; i <= steps; i++) {
+        const p = curve.getPoint((j + i / steps) / n);
+        samples.push({ p, speed, d: p.distanceTo(prev) });
+        prev.copy(p);
+      }
+    }
+    const last = points[points.length - 1][3];
+    if (last?.m) this.marks[last.m] = this.pts.length - 1 + samples.length;
+    // Courbure mesurée sur quelques mètres : l'inclinaison reste douce.
+    const dirs = samples.map((s, i) => s.p.clone().sub(samples[Math.max(0, i - 1)]?.p ?? start).setY(0).normalize());
+    dirs[0] = dirs[1].clone();
+    let lean = new THREE.Vector3();
+    const leans = samples.map((s, i) => {
+      const i0 = Math.max(0, i - 8), i1 = Math.min(samples.length - 1, i + 8);
+      let len = 0;
+      for (let k = i0 + 1; k <= i1; k++) len += samples[k].d;
+      const turn = dirs[i1].clone().sub(dirs[i0]).divideScalar(Math.max(0.5, len));
+      const pace = s.speed > 0 ? s.speed : 14;
+      const angle = Math.min(0.6, Math.atan((pace * pace * turn.length()) / 9.81) * bank);
+      return turn.lengthSq() > 1e-9 ? turn.normalize().multiplyScalar(angle) : new THREE.Vector3();
+    });
+    samples.forEach((s, i) => {
+      lean.set(0, 0, 0);
+      const i0 = Math.max(0, i - 10), i1 = Math.min(samples.length - 1, i + 10);
+      for (let k = i0; k <= i1; k++) lean.add(leans[k]);
+      lean.divideScalar(i1 - i0 + 1);
+      const angle = lean.length();
+      const up = UP.clone().multiplyScalar(Math.cos(angle));
+      if (angle > 1e-5) up.addScaledVector(lean, Math.sin(angle) / angle);
+      this.v = Math.max(0, s.speed);
+      this.push(s.p, up, s.speed < 0 ? FLAG.LIFT : s.speed === 0 ? FLAG.FREE : FLAG.GLIDE);
+    });
+    this.pos.copy(samples[samples.length - 1].p);
+    const end = this.pos.clone().sub(samples[samples.length - 6].p);
+    this.yaw = Math.atan2(end.x, end.z);
+    return this;
+  }
+
   open(step = 0.5) {
     const pts = this.pts;
     const cum = [0];

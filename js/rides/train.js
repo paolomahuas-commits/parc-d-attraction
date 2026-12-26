@@ -86,7 +86,7 @@ export class Train {
         realBody.add(human.group);
         riders.push({ arms: [arms, human.arms], persons: [person, human.group], human, lag: r() * 0.5, phase: r() * 6 });
       }
-      this.cars.push({ car, riders, joy: 0, show: dressCar(theme.train, car, k, CARS) });
+      this.cars.push({ car, riders, joy: 0, show: dressCar(theme.train, car, k, CARS, theme.costume) });
     }
     // Le siège du joueur en vue « À bord » : avant gauche du premier wagon.
     this.own = this.cars[0].riders[1].human;

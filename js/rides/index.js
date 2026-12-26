@@ -14,8 +14,9 @@ import canyonDef from './w-canyon.js';
 import villeDef from './w-ville.js';
 import foretDef from './w-foret.js';
 import extra from './w-extra.js';
+import merveilles from './merveilles.js';
 
-export const RIDES = [nuages, ocean, espace, dinos, neige, canyonDef, villeDef, foretDef, ...extra];
+export const RIDES = [nuages, ocean, espace, dinos, neige, canyonDef, villeDef, foretDef, ...extra, ...merveilles];
 
 // Durée réelle d'un voyage, calculée en parcourant son tracé.
 export function durationOf(def) {

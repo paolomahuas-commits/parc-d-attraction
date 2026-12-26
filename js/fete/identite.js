@@ -72,7 +72,7 @@ export function drawLogo(g, w, h, { plate = false, turn = 0.2 } = {}) {
 }
 
 export const POSTERS = [
-  { title: 'Grand Huit', sub: 'Onze voyages à couper le souffle', a: '#3f7fd8', b: '#1d2150', art: 'huit' },
+  { title: 'Grand Huit', sub: 'Dix-huit voyages à couper le souffle', a: '#3f7fd8', b: '#1d2150', art: 'huit' },
   { title: 'Grandes Roues', sub: 'De dix à cinquante mètres de rayon', a: '#ff7a45', b: '#8a2f5a', art: 'roue' },
   { title: 'La Parade', sub: 'Chars, fanfare et danseurs', a: '#e2475f', b: '#5a1d50', art: 'etoiles' },
   { title: 'Marché Gourmand', sub: 'Dix spécialités à goûter', a: '#2fae5f', b: '#145a4a', art: 'gourmand' },

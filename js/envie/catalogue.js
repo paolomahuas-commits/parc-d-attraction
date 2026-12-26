@@ -205,6 +205,13 @@ export const VOYAGE_MISSIONS = {
   volcan: { text: 'Photographiez une merveille du volcan', goal: 1 },
   bonbons: { text: 'Photographiez une douceur géante', goal: 1 },
   corps: { text: 'Photographiez un habitant du corps humain', goal: 1 },
+  muraille: { text: 'Photographiez deux habitants de la Grande Muraille', goal: 2 },
+  petra: { text: 'Photographiez un chameau', goal: 1, only: 'Chameau' },
+  christ: { text: 'Photographiez deux curiosités de Rio', goal: 2 },
+  machu: { text: 'Photographiez deux trésors du Machu Picchu', goal: 2 },
+  chichen: { text: 'Photographiez le jaguar', goal: 1, only: 'Jaguar' },
+  colisee: { text: 'Photographiez le lion et un gladiateur', goal: 2 },
+  taj: { text: 'Photographiez un paon', goal: 1, only: 'Paon' },
 };
 
 // 193. Les énigmes : une file coupée, et trois places possibles pour la pièce manquante.

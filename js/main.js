@@ -114,7 +114,7 @@ const park = new Park(scene, world, walk, effects, GAMES, {
 });
 const me = park.guests[0]; // le premier joueur, dans le parc
 const courses = new Courses(scene);
-walk.solids.push(...courses.entrySolids, ...balade.solids);
+walk.solids.push(...courses.entrySolids, ...balade.solids, ...hub.solids);
 const arena = new Arena(renderer, {
   change: showArena,
   done: () => {
@@ -276,7 +276,7 @@ function setMode(mode) {
     showArena();
   }
   if (mode === 'walk') {
-    if (!walk.course) toast('La fête est devant vous, le parc des pistes un peu à droite, les onze voyages derrière. La carte est en haut à droite.');
+    if (!walk.course) toast('La fête est devant vous, le parc des pistes un peu à droite, les grands voyages et les sept merveilles derrière. La carte est en haut à droite.');
   }
   fete?.modeChanged(mode, from);
   if (mode === 'menu') showResume();
@@ -458,7 +458,7 @@ function backToWalk() {
   setMode('walk');
 }
 
-// ---------- Les onze voyages ----------
+// ---------- Les grands voyages ----------
 const clockText = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const durations = RIDES.map(durationOf);
 const rideButtons = RIDES.map((def, i) => {
@@ -2412,7 +2412,8 @@ function card(p) {
   return { title: ride ? ride.name : w.mate ? 'Passager' : TRAVELS.find((t) => t.id === w.hero.id).name, points: `${number(w.score)} pts`, actions, hint };
 }
 
-const AMBIENT = { nuages: 'montagnes', ocean: 'abysses', espace: 'cosmos', dinos: 'jungle', neige: 'flocons', canyon: 'western', ville: 'neon', foret: 'feerie', volcan: 'western', bonbons: 'comptine', corps: 'cosmos' };
+const AMBIENT = { nuages: 'montagnes', ocean: 'abysses', espace: 'cosmos', dinos: 'jungle', neige: 'flocons', canyon: 'western', ville: 'neon', foret: 'feerie', volcan: 'western', bonbons: 'comptine', corps: 'cosmos',
+  muraille: 'dragon', petra: 'desert', christ: 'bossa', machu: 'andes', chichen: 'maya', colisee: 'rome', taj: 'raga' };
 // Chaque manège a son air.
 const RIDE_MUSIC = { roue: 'azur', fleurs: 'azur', petite: 'azur', lucioles: 'azur', nuages: 'azur', titan: 'azur', chute: 'envol', pieuvre: 'marins', mine: 'turbo', carrousel: 'carrousel', chaises: 'envol', tasses: 'tasses', pirate: 'marins', toboggan: 'glissade', autos: 'turbo',
   grand: 'turbo', faucon: 'envol', rafting: 'lagon', aquagliss: 'glissade', fantome: 'feerie', cibles: 'western', tyrolienne: 'envol', elastique: 'envol', catapulte: 'turbo', soufflerie: 'azur', chenille: 'kermesse', karts: 'turbo', etoiles: 'comptine', atelier: 'turbo' };

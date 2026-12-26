@@ -317,9 +317,9 @@ const DRESS = {
     return moves;
   },
 
-  // Le dragon de la forêt enchantée.
-  dragon(g, k, head, tail) {
-    const skin = mat('#2f9a6a', { rough: 0.55 }), belly = mat('#ffd878', { rough: 0.6 }), membrane = mat('#8b4fd0', { rough: 0.5, side: THREE.DoubleSide }), bone = mat('#1f6a4a', { rough: 0.5 });
+  // Le dragon de la forêt enchantée ; d'autres voyages le repeignent à leurs couleurs.
+  dragon(g, k, head, tail, c = {}) {
+    const skin = mat(c.skin ?? '#2f9a6a', { rough: 0.55 }), belly = mat(c.belly ?? '#ffd878', { rough: 0.6 }), membrane = mat(c.membrane ?? '#8b4fd0', { rough: 0.5, side: THREE.DoubleSide }), bone = mat(c.bone ?? '#1f6a4a', { rough: 0.5 });
     const moves = [];
     for (const s of [-1, 1]) {
       add(g, ball(1, 0.19, 0.34, 1.02), skin, [s * 0.79, 0.5, 0]);
@@ -386,13 +386,13 @@ function weld(group) {
 }
 
 // Habille un wagon et rend une fonction qui anime le costume.
-export function dressCar(kind, car, k, count) {
+export function dressCar(kind, car, k, count, colors) {
   const dress = DRESS[kind];
   if (!dress) return null;
   if (k === 0) palette = new Map(); // nouveau train
   const group = new THREE.Group();
   car.add(group);
-  const moves = dress(group, k, k === 0, k === count - 1);
+  const moves = dress(group, k, k === 0, k === count - 1, colors);
   weld(group);
   return (time, speed, distance) => moves.forEach((move) => move(time, speed, distance));
 }

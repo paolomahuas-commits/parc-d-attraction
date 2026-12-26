@@ -18,6 +18,12 @@ const SPLASH = {
   espace: { kind: 'warp', colors: ['180,220,255', '210,170,255'] },
   nuages: { kind: 'mist', colors: ['255,255,255'] },
   ville: { kind: 'drop', colors: ['255,120,200', '90,230,255'] },
+  muraille: { kind: 'leaf', colors: ['232,120,60', '240,180,60'] },
+  petra: { kind: 'sand', colors: ['232,160,120', '200,120,90'] },
+  christ: { kind: 'mist', colors: ['255,255,255'] },
+  machu: { kind: 'mist', colors: ['255,255,255'] },
+  chichen: { kind: 'leaf', colors: ['110,190,80', '180,200,90'] },
+  taj: { kind: 'glow', colors: ['255,190,210', '255,230,200'] },
   volcan: { kind: 'ember', colors: ['255,150,50', '255,90,30'] },
   bonbons: { kind: 'sprinkle', colors: ['255,79,139', '138,232,255', '255,210,63', '143,224,122'] },
   corps: { kind: 'bubble', colors: ['255,150,170', '255,255,255'] },
@@ -89,6 +95,7 @@ export class VoyagePlus {
         else if (s > from && s < from + L) {
           const p = offset(from, s, tmp.p, tmp.u, tmp.t);
           if (world.ground && p.y < world.ground(p.x, p.z) + 2) ok = false;
+          if (world.blocked?.(p, s)) ok = false;
           for (let i = 0; ok && i < t.N; i += 4) {
             if (Math.abs(i * t.ds - s) > 45 && t.P[i].distanceToSquared(p) < 30) ok = false;
           }
@@ -172,7 +179,7 @@ export class VoyagePlus {
       for (; at < s + 90; at += 6) {
         sample(t, at, tmp);
         const flag = t.F[tmp.i];
-        if (flag !== FLAG.STATION && flag !== FLAG.LIFT && tmp.u.y > 0.7 && !data.branches.some((b) => at > b.from - 14 && at < b.to + 14)) break;
+        if (flag !== FLAG.STATION && flag !== FLAG.LIFT && tmp.u.y > 0.7 && !(world.blocked && (world.inside(at) || world.blocked(tmp.p, at))) && !data.branches.some((b) => at > b.from - 14 && at < b.to + 14)) break;
       }
       if (at >= s + 90) continue;
       const g = new THREE.Group();

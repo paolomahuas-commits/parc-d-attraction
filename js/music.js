@@ -22,6 +22,7 @@ const CHORDS = {
   C: [48, 60, 64, 67], G7: [43, 59, 62, 65], F: [41, 60, 65, 69], G: [43, 59, 62, 67], D7: [38, 60, 62, 66], A7: [45, 61, 64, 67],
   Dm: [38, 62, 65, 69], Bb: [46, 62, 65, 70], Gm: [43, 62, 67, 70], D: [38, 62, 66, 69], Bm: [47, 62, 66, 71], A: [45, 61, 64, 69],
   'F#m': [42, 61, 66, 69], Am: [45, 60, 64, 69], C7: [48, 60, 64, 70], E7: [40, 59, 62, 68],
+  Cm: [48, 60, 63, 67], Eb: [39, 58, 63, 67], Em: [40, 59, 64, 67],
 };
 
 const TRACKS = {
@@ -432,6 +433,112 @@ Object.assign(TRACKS, {
       for (const b of [1, 3]) m.hat(t + b * spb, 0.03);
       for (const b of [0, 2]) m.kick(t + b * spb, 0.16);
       beatTune(m, tune, t, spb, (at, f, length) => m.whistle(at, f, length * 0.5, 0.035));
+    },
+  },
+});
+
+// ---------- Un air pour chacune des sept merveilles ----------
+Object.assign(TRACKS, {
+  // La Grande Muraille : cithare, flûte et gong sur une gamme de cinq notes.
+  dragon: {
+    bpm: 96, beats: 4, chords: 'C Am C G Am C G C',
+    tune: bars(['E5:1 G5:1 A5:1 C6:1', 'A5:1.5 G5:.5 E5:2', 'G5:1 A5:.5 C6:.5 D6:1 E6:1', 'D6:3 -:1', 'E6:1 D6:1 C6:1 A5:1', 'G5:1.5 A5:.5 C6:2', 'D6:.5 C6:.5 A5:.5 G5:.5 E5:1 G5:1', 'C6:3 -:1']),
+    bar(m, i, [root, ...chord], tune, spb, t) {
+      m.pad(t, freq(root), 4 * spb, 0.028);
+      [0, 2, 3, 2, 0, 2, 3, 2].forEach((k, step) => m.pluck(t + step * 0.5 * spb, freq((chord[k % 3]) + (k > 2 ? 12 : 0)), 0.03, 0.5));
+      for (const b of [0, 2]) m.kick(t + b * spb, 0.16);
+      for (const b of [1, 2.5, 3]) m.wood(t + b * spb, 760, 0.05);
+      beatTune(m, tune, t, spb, (at, f, length) => m.whistle(at, f, length * 0.95, 0.06));
+      if (i % 4 === 0) { m.cymbal(t, 0.03); m.bell(t, freq(root), 0.09); }
+    },
+  },
+  // Pétra : luth et percussions sur la route des caravanes.
+  desert: {
+    bpm: 92, beats: 4, chords: 'D D Gm D Cm Gm Eb D',
+    tune: bars(['D5:1.5 D#5:.5 F#5:2', 'G5:.5 F#5:.5 D#5:.5 F#5:.5 D5:2', 'G5:1.5 A5:.5 A#5:1 A5:1', 'F#5:3 -:1', 'C6:1 A#5:.5 A5:.5 G5:2', 'A#5:.5 A5:.5 G5:.5 F#5:.5 G5:2', 'D#5:1 G5:1 F#5:.5 D#5:.5 D5:1', 'D5:3 -:1']),
+    bar(m, i, [root, ...chord], tune, spb, t, { energy }) {
+      m.pad(t, freq(root), 4 * spb, 0.034);
+      for (const b of [0, 2]) m.kick(t + b * spb, 0.26 * (0.7 + energy * 0.4));
+      for (const b of [0.5, 1.5, 3, 3.5]) m.wood(t + b * spb, b < 3 ? 1100 : 820, 0.06);
+      for (let k = 0; k < 8; k++) m.hat(t + k * 0.5 * spb, k % 2 ? 0.016 : 0.008);
+      for (const b of [0, 1.5, 2, 3]) m.pluck(t + b * spb, freq(chord[0] - 12), 0.07, 0.3);
+      beatTune(m, tune, t, spb, (at, f, length) => {
+        m.brass(at, f / 2, length * 0.9, 0.04);
+        m.pluck(at, f, 0.06, Math.min(0.5, length));
+      });
+    },
+  },
+  // Rio : une bossa nova ensoleillée.
+  bossa: {
+    bpm: 130, beats: 4, chords: 'Dm G7 C A7 Dm G7 C C',
+    tune: bars(['F5:1.5 A5:1 C6:.5 A5:1', 'B5:1.5 G5:1 F5:1.5', 'E5:1.5 G5:1 C6:.5 B5:1', 'C#6:1.5 A5:.5 G5:2', 'A5:1.5 D6:1 F6:.5 E6:1', 'D6:1.5 B5:1 G5:1.5', 'C6:2 E5:1 G5:1', 'C6:3 -:1']),
+    bar(m, i, [root, ...chord], tune, spb, t) {
+      for (const [b, p] of [[0, 0], [1.5, 7], [2, 0], [3.5, 7]]) m.pluck(t + b * spb, freq(root + p), 0.15, 0.35);
+      for (const b of i % 2 ? [1, 2.5] : [0, 1.5, 3]) {
+        for (const n of chord) m.pluck(t + b * spb, freq(n), 0.036, 0.3);
+        m.wood(t + b * spb, 1500, 0.035);
+      }
+      for (let k = 0; k < 8; k++) m.hat(t + k * 0.5 * spb, k % 2 ? 0.022 : 0.01);
+      for (const b of [0, 2]) m.kick(t + b * spb, 0.12);
+      beatTune(m, tune, t, spb, (at, f, length) => m.whistle(at, f / 2, length * 0.9, 0.065));
+    },
+  },
+  // Le Machu Picchu : flûte de pan et charango.
+  andes: {
+    bpm: 104, beats: 4, chords: 'Am G Am E7 C G Am Am',
+    tune: bars(['A5:.5 C6:.5 E6:1 D6:.5 C6:.5 A5:1', 'B5:.5 D6:.5 G5:1 B5:2', 'C6:.5 E6:.5 A6:1 G6:.5 E6:.5 C6:1', 'B5:1.5 G#5:.5 E5:2', 'E6:1 G6:.5 E6:.5 C6:1 E6:1', 'D6:1 B5:.5 D6:.5 G6:2', 'E6:.5 D6:.5 C6:.5 B5:.5 A5:2', 'A5:3 -:1']),
+    bar(m, i, [root, ...chord], tune, spb, t) {
+      for (let k = 0; k < 8; k++) for (const n of chord) m.pluck(t + k * 0.5 * spb, freq(n + 12), k % 3 === 0 ? 0.022 : 0.011, 0.16);
+      for (const b of [0, 1.5, 2]) m.kick(t + b * spb, 0.2);
+      m.pluck(t, freq(root), 0.15, 0.6);
+      m.pluck(t + 2 * spb, freq(root + 7), 0.11, 0.5);
+      beatTune(m, tune, t, spb, (at, f, length) => {
+        m.whistle(at, f / 2, length * 0.95, 0.06);
+        m.pad(at, f / 2, length, 0.012);
+      });
+    },
+  },
+  // Chichén Itzá : tambours de bois et ocarina.
+  maya: {
+    bpm: 104, beats: 4, chords: 'Em Em G D Em C D Em',
+    tune: bars(['E5:1 G5:.5 A5:.5 B5:2', 'B5:.5 D6:.5 B5:.5 A5:.5 G5:2', 'D6:1.5 B5:.5 G5:1 B5:1', 'A5:3 -:1', 'E6:1 D6:.5 B5:.5 D6:2', 'C6:1 G5:1 E5:2', 'F#5:1 A5:1 D6:1 A5:1', 'E5:3 -:1']),
+    bar(m, i, [root, ...chord], tune, spb, t, { energy }) {
+      m.pad(t, freq(root - 12), 4 * spb, 0.04);
+      for (const [b, p] of [[0, 0.3], [0.5, 0.14], [1.5, 0.22], [2, 0.3], [2.75, 0.14], [3.5, 0.2]]) m.kick(t + b * spb, p * (0.7 + energy * 0.4));
+      for (const b of [0.75, 1, 1.75, 2.5, 3, 3.25]) m.wood(t + b * spb, b % 1 ? 480 : 640, 0.065);
+      for (let k = 0; k < 8; k++) m.hat(t + k * 0.5 * spb, k % 4 === 2 ? 0.026 : 0.01);
+      beatTune(m, tune, t, spb, (at, f, length) => m.whistle(at, f, length * 0.9, 0.055));
+    },
+  },
+  // Le Colisée : fanfare et marche des légions.
+  rome: {
+    bpm: 108, beats: 4, chords: 'C F C G7 Am F G7 C',
+    tune: bars(['C5:.75 C5:.25 C5:.5 E5:.5 G5:2', 'A5:1 F5:1 C6:2', 'G5:.75 G5:.25 G5:.5 E5:.5 C6:2', 'B5:1 D6:1 G5:2', 'C6:1.5 B5:.5 A5:1 E5:1', 'F5:1 A5:1 C6:1 F6:1', 'D6:.5 D6:.5 D6:.5 B5:.5 G5:1 B5:1', 'C6:3 -:1']),
+    bar(m, i, [root, ...chord], tune, spb, t, { energy }) {
+      for (const b of [0, 2]) {
+        m.kick(t + b * spb, 0.3);
+        m.pluck(t + b * spb, freq(b ? root + 7 : root), 0.17, 0.5);
+      }
+      for (const b of [1, 1.75, 3, 3.5, 3.75]) m.snare(t + b * spb, b % 1 ? 0.045 : 0.09);
+      for (const b of [1, 3]) for (const n of chord) m.organ(t + b * spb, freq(n), spb * 0.45, 0.02);
+      beatTune(m, tune, t, spb, (at, f, length) => m.brass(at, f, length * 0.88, 0.055 + energy * 0.015));
+      if (i % 4 === 0) m.cymbal(t, 0.045);
+    },
+  },
+  // Le Taj Mahal : bourdon, cordes pincées et tablas.
+  raga: {
+    bpm: 72, beats: 4, chords: 'C C C C C C C C',
+    tune: bars(['B4:1 D5:1 E5:2', 'F#5:1 E5:.5 D5:.5 E5:2', 'G5:1.5 F#5:.5 A5:2', 'G5:.5 F#5:.5 E5:.5 D5:.5 C5:2', 'E5:1 F#5:1 A5:1 B5:1', 'C6:2.5 B5:.5 A5:1', 'G5:.5 A5:.5 F#5:.5 G5:.5 E5:1 D5:1', 'C5:3 -:1']),
+    bar(m, i, [root], tune, spb, t) {
+      m.pad(t, freq(root), 4 * spb, 0.04);
+      m.pad(t, freq(root + 7), 4 * spb, 0.022);
+      [55, 60, 60, 48].forEach((n, k) => m.pluck(t + k * spb, freq(n), 0.04, 1.1));
+      for (const [b, f, p] of [[0, 180, 0.09], [0.75, 520, 0.05], [1.5, 520, 0.05], [2, 180, 0.08], [2.5, 620, 0.04], [3, 520, 0.06], [3.33, 620, 0.04], [3.66, 620, 0.04]]) m.wood(t + b * spb, f, p);
+      beatTune(m, tune, t, spb, (at, f, length) => {
+        m.pluck(at, f, 0.11, Math.min(1.2, length));
+        m.pluck(at + 0.09, f * 2, 0.025, 0.3);
+        m.pad(at, f, length * 0.9, 0.012);
+      });
     },
   },
 });
