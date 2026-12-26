@@ -33,7 +33,7 @@ export class DuoScreen {
     if (this.mode === 'one') return false;
     if (this.mode === 'split') return true;
     // Une marge évite que l'écran se coupe et se recolle sans cesse.
-    this.far = distance > (this.far ? 9 : 14);
+    this.far = distance > (this.far ? 18 : 28);
     return this.far || forced;
   }
 
@@ -63,7 +63,8 @@ export function sharedPose(out, a, b, walk, aspect) {
     out.pos.set(mid.x + sin * d, Math.max(0.7, mid.y * 0.6 + 1.1), mid.z + cos * d);
     out.target.set(out.pos.x - sin * Math.cos(sky) * 10, out.pos.y + Math.sin(sky) * 10, out.pos.z - cos * Math.cos(sky) * 10);
   } else {
-    const dist = (walk.camDist + spread * 1.05) * narrow;
+    // Au-delà de quatorze mètres la caméra recule moins vite : les joueurs restent lisibles.
+    const dist = (walk.camDist + Math.min(spread, 14) * 1.05 + Math.max(0, spread - 14) * 0.7) * narrow;
     const down = Math.max(0.34, walk.camPitch) + Math.min(0.22, spread / 90);
     out.pos.set(mid.x + sin * Math.cos(down) * dist, mid.y + 1.5 + Math.sin(down) * dist, mid.z + cos * Math.cos(down) * dist);
     out.target.set(mid.x, mid.y + 1.2, mid.z);

@@ -440,6 +440,7 @@ export class Music {
   constructor() {
     this.ctx = null;
     this.on = true;
+    this.volume = this.crowdVolume = 1;
     this.name = null;
     this.state = { energy: 0.5, falling: false, progress: 0 };
     this.timers = { bird: 2, cricket: 1, scream: 0, crowd: 0, water: 0, whee: 6, bells: 3 };
@@ -455,8 +456,8 @@ export class Music {
       g.connect(to);
       return g;
     };
-    this.bus = gain(this.on ? 1.4 : 0, destination);
-    this.air = gain(1, destination); // ambiances
+    this.bus = gain(this.on ? 1.4 * this.volume : 0, destination);
+    this.air = gain(this.crowdVolume, destination); // ambiances
     // Léger écho, pour que les notes respirent.
     const delay = ctx.createDelay(1);
     delay.delayTime.value = 0.23;
@@ -496,7 +497,15 @@ export class Music {
 
   setOn(on) {
     this.on = on;
-    if (this.bus) this.bus.gain.setTargetAtTime(on ? 1.4 : 0, this.ctx.currentTime, 0.1);
+    if (this.bus) this.bus.gain.setTargetAtTime(on ? 1.4 * this.volume : 0, this.ctx.currentTime, 0.1);
+  }
+
+  // La musique d'un côté, la foule et les ambiances de l'autre.
+  setLevels(music, crowd) {
+    this.volume = music;
+    this.crowdVolume = crowd;
+    this.setOn(this.on);
+    if (this.air) this.air.gain.value = crowd;
   }
 
   // Change de morceau avec un fondu.
@@ -515,7 +524,14 @@ export class Music {
     this.out.connect(this.bus);
     this.out.connect(this.echo);
     this.barIndex = 0;
-    this.nextBar = t + 0.25;
+    this.nextBar = this.began = t + 0.25;
+  }
+
+  // Le nombre de temps écoulés dans l'air en cours : pour danser en mesure.
+  get beat() {
+    const track = TRACKS[this.name];
+    if (!track || !this.ctx || !this.on || this.began === undefined) return null;
+    return Math.max(0, this.ctx.currentTime - this.began) * track.bpm / 60;
   }
 
   // Programme les mesures jusqu'à l'instant donné.

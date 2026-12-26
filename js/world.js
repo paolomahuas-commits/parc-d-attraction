@@ -1,7 +1,7 @@
 // Décor : sol, allées, lagon, arbres, collines, grande roue, carrousel, chapiteaux, guirlandes.
 import { chasing, rippling } from './fx/common.js';
 import { THREE, RoundedBoxGeometry, mergeGeometries, mat, mesh, instanced, setInstance, rng, rocky, canvasTexture } from './core.js';
-import { PLAZA_RADIUS, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WHEELS, WORLD_RADIUS, occupied } from './layout.js';
+import { PLAZA_RADIUS, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WHEELS, WORLD_RADIUS, occupied, inBeach } from './layout.js';
 import { realTrees, grassTufts } from './nature.js';
 import { buildHorizon } from './horizon.js';
 import { noise3 } from './core.js';
@@ -264,7 +264,8 @@ export class World {
     for (let i = 0; i < 150; i++) {
       const a = r() * Math.PI * 2;
       const d = LAGOON.r + 0.4 + r() * 1.6;
-      const s = 0.35 + r() * r() * 1.3;
+      // Pas de rochers sur la plage.
+      const s = (0.35 + r() * r() * 1.3) * (inBeach(a) ? 0 : 1);
       setInstance(rocks, i, LAGOON.x + Math.cos(a) * d, s * 0.25, LAGOON.z + Math.sin(a) * d, s, s * 0.7, s, 0, r() * 6, 0);
     }
   }

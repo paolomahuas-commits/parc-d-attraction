@@ -1,3 +1,4 @@
+import { reducedMotion } from '../core.js';
 // Le raccord entre les nouveautés 51 à 100 et le jeu : la carte et le plan, le tableau de bord des
 // manèges, les jeux à bord des grands voyages, les photos, le film et la visite guidée.
 import { sound } from '../audio.js';
@@ -73,6 +74,8 @@ export function createLiaison(game) {
     if (at) others.push({ id, name, x: at.x, z: at.z, icon, quartier });
   }
   carte.setPlaces([...others, ...rides, ...stands]);
+  carte.setDirects(game.directs);
+  let planMode = app.mode; // le lieu à l'image précédente
 
   const screenOpened = () => {
     focus.reset();
@@ -82,14 +85,25 @@ export function createLiaison(game) {
   carte.onClose = () => focus.reset();
   workshop.onOpen = screenOpened;
   workshop.onClose = () => focus.reset();
-  carte.onGuide = (place) => toast(`Suivez les flèches roses : ${place.name}.`);
+  carte.onGuide = (place) => {
+    toWalk();
+    toast(`Suivez les flèches roses : ${place.name}.`);
+  };
   carte.onArrive = (place) => {
     sound.star();
     if (!tour) toast(`Vous y êtes : ${place.name}.`);
   };
 
   // Se poser devant un lieu, tourné vers lui.
+  // 241 et 242. La carte s'ouvre de partout : on rejoint d'abord la promenade.
+  const toWalk = () => {
+    if (app.mode === 'walk') return;
+    app.rideFrom = null;
+    game.setMode('walk');
+  };
   function travel(place) {
+    if (place.run) return place.run();
+    toWalk();
     game.setModel(false);
     game.wardrobe.toggle(false);
     carte.target = null;
@@ -234,7 +248,7 @@ export function createLiaison(game) {
 
     // Le bouton « Affichage » : le plan à pied, les réglages du manège à bord.
     view(p) {
-      if (app.mode !== 'walk') return false;
+      if (app.mode !== 'walk') return carte.open(), true;
       if (p.guest.riding && !p.guest.riding.rest) {
         hud.who = p.guest;
         hud.toggleOptions();
@@ -253,7 +267,7 @@ export function createLiaison(game) {
     },
 
     voyageStep(dt, time, steer) {
-      voyage.update(dt, time, { steer, players: players.length, onboard: app.coasterView === 'bord', reduced: game.reducedMotion });
+      voyage.update(dt, time, { steer, players: players.length, onboard: app.coasterView === 'bord', reduced: reducedMotion });
     },
 
     // Avant le dessin : la photo demandée, sans rien changer à ce qui est montré ensuite.
@@ -268,10 +282,10 @@ export function createLiaison(game) {
 
     update(dt, time) {
       const walking = app.mode === 'walk';
-      if (!walking) {
-        if (carte.isOpen) carte.close();
-        if (workshop.isOpen) workshop.close();
-      }
+      // La carte reste ouverte partout (241) ; elle se ferme quand on change de lieu.
+      if (carte.isOpen && app.mode !== planMode) carte.close();
+      planMode = app.mode;
+      if (!walking && workshop.isOpen) workshop.close();
       const seated = (p) => p.guest.riding && !p.guest.riding.rest;
       const rider = walking ? players.find((p) => hud.open && p.guest === hud.who && seated(p)) ?? players.find(seated) : null;
       const stats = rider ? experience.stats(rider.guest) : null;

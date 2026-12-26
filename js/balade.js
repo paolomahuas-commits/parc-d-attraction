@@ -300,11 +300,11 @@ export class Balade {
   get nearCherries() { return this.u > 0.02 && this.u < 0.34; }
 
   update(dt, time, spray, dusk) {
-    this.u = (this.u + (dt * 4.6 * this.speed) / this.length) % 1;
-    const p = this.side(this.u, 0, 0, this.tmpP);
+    this.u = (this.u + (dt * 4.6 * this.speed * (this.mult ?? 1)) / this.length) % 1;
+    const p = this.side(this.u, this.off ?? 0, 0, this.tmpP);
     this.boat.position.set(p.x, 0.04 + Math.sin(time * 1.5) * 0.05, p.z);
     this.curve.getTangentAt(this.u, this.tmpT);
-    this.boat.rotation.set(Math.sin(time * 1.1) * 0.012, Math.atan2(this.tmpT.x, this.tmpT.z), Math.sin(time * 1.3) * 0.02);
+    this.boat.rotation.set(Math.sin(time * 1.1) * 0.012, Math.atan2(this.tmpT.x, this.tmpT.z) + (this.helm ?? 0) * 0.22, Math.sin(time * 1.3) * 0.02 + (this.helm ?? 0) * 0.05);
     this.rig.animate?.(dt, time);
     this.updateLanterns(time);
     const pos = this.fliesPoints.geometry.attributes.position;
@@ -332,6 +332,11 @@ export class Balade {
       out.target.copy(out.pos).addScaledVector(dir, 10).add(new THREE.Vector3(0, -0.6, 0));
       out.fov = 70;
       out.stiff = 6;
+    } else if (view === 'proue') {
+      out.pos.copy(b).addScaledVector(fwd, 3.4).add(new THREE.Vector3(0, 1.4, 0));
+      out.target.copy(out.pos).addScaledVector(dir, 10).add(new THREE.Vector3(0, -0.4, 0));
+      out.fov = 70;
+      out.stiff = 7;
     } else if (view === 'ciel') {
       const roof = this.inCave || (this.u > 0.3 && this.u < 0.6);
       this.side(this.u - 20 / this.length, roof ? 1 : 8, roof ? 4.5 : 22, out.pos);

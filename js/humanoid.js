@@ -9,6 +9,29 @@ export const HIP = 0.91;
 export const DEFAULT_LOOK = {
   hairStyle: 'court', hair: '#6a3d22', skin: '#e9b48c', eyes: '#3f7fc4', shirt: '#f2b42c', trim: '#fff0cf',
   pants: '#2a6f86', shoes: '#e2475f', belt: '#5a3520', cap: false, capColor: '#12a89a',
+  face: 'ovale', build: 'normale', age: 'adulte', glasses: 'sans', beard: 'sans', voice: 'moyenne',
+};
+
+// Forme du visage (largeur, hauteur, profondeur), silhouette et âge.
+const FACE_SHAPES = { ovale: [1, 1, 1], rond: [1.1, 0.95, 1.05], carre: [1.11, 0.98, 1.03], fin: [0.9, 1.05, 0.95] };
+const BUILDS = {
+  fine: { x: 0.85, z: 0.86, limb: 0.85, shoulder: 0.93 },
+  normale: { x: 1, z: 1, limb: 1, shoulder: 1 },
+  ronde: { x: 1.27, z: 1.4, limb: 1.22, shoulder: 1.14 },
+  sportive: { x: 1.16, z: 1.08, limb: 1.16, shoulder: 1.1 },
+};
+const AGES = {
+  enfant: { size: 0.73, head: 1.34, stoop: 0 },
+  ado: { size: 0.89, head: 1.12, stoop: 0 },
+  adulte: { size: 1, head: 1, stoop: 0 },
+  aine: { size: 0.95, head: 1.02, stoop: 0.17 },
+};
+// Les expressions : ouverture et largeur de la bouche, hauteur des sourcils, ouverture des yeux.
+const FACES = {
+  rire: { my: 2.3, mx: 1.3, brow: 0.009, eyes: 0.28, shake: 0.45 },
+  surprise: { my: 2.7, mx: 0.6, brow: 0.021, eyes: 1.35 },
+  joie: { my: 1.7, mx: 1.48, brow: 0.012, eyes: 0.68 },
+  peur: { my: 2.3, mx: 0.78, brow: 0.024, eyes: 1.45, shake: 0.2 },
 };
 
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -133,6 +156,11 @@ export class Humanoid {
     this.front = new THREE.Vector3(0, 0, 1);
     this.seed = Math.random() * 4;
     this.worn = [];
+    this.baseScale = scale;
+    this.anchored = false; // sur un véhicule : les appuis restent à leur place, quelle que soit la taille
+    this.shape = BUILDS.normale;
+    this.stoop = 0;
+    this.mood = null;
     // Le courant d'air qu'il reçoit, lu par sa chemise et ses cheveux.
     this.flow = { value: 0 };
     this.cloth = { soft: softPair(), shirt: shirtPair(this.flow), mane: manePair(this.flow) };
@@ -145,12 +173,13 @@ export class Humanoid {
     this.dress();
   }
 
-  wear(bones, geometries, { pair = MATTE, outline = this.outline, y = 0 } = {}) {
+  wear(bones, geometries, { pair = MATTE, outline = this.outline, y = 0, fat = null } = {}) {
     if (!geometries.length) return null;
     for (const one of geometries) if (!one.attributes.fabric) woven(one, 0);
     const g = mergeGeometries(geometries);
     geometries.forEach((one) => one.dispose());
     if (y) g.translate(0, -y, 0);
+    if (fat) g.scale(fat[0], 1, fat[1]);
     return [bones].flat().map((bone) => {
       const m = mesh(g, pair, { parent: bone, outline });
       m.position.y = y;
@@ -168,6 +197,14 @@ export class Humanoid {
     this.fists?.open.dispose();
     this.fists?.closed.dispose();
     const L = this.look;
+    const age = AGES[L.age] ?? AGES.adulte, face0 = FACE_SHAPES[L.face] ?? FACE_SHAPES.ovale;
+    const shape = (this.shape = BUILDS[L.build] ?? BUILDS.normale);
+    this.stoop = age.stoop;
+    this.root.scale.setScalar(this.baseScale * age.size);
+    this.neck.scale.set(face0[0], face0[1], face0[2]).multiplyScalar(1.14 * age.head);
+    for (const a of this.arms) a.upper.position.x = a.s * 0.197 * shape.shoulder;
+    for (const l of this.legs) l.upper.position.x = l.s * 0.088 * (1 + Math.max(0, shape.x - 1) * 0.55);
+    const trunk = [shape.x, shape.z], limb = [shape.limb, shape.limb];
     const bits = (model, name, hex, shade, kind = 0) => {
       const g = part(model, name);
       return g ? [woven(paint(g, hex, shade), kind)] : [];
@@ -183,13 +220,16 @@ export class Humanoid {
     };
     const headParts = [...bits('head', 'skin', L.skin, blush), ...bits('head', 'ear', L.skin, blush), ...bits('head', 'earIn', darker(L.skin, 0.72))];
     let style = L.hairStyle;
-    if (L.cap && !['queue', 'long', 'none'].includes(style)) style = 'rase';
+    if (L.cap && !['queue', 'long', 'carre', 'none'].includes(style)) style = 'rase';
     if (L.cap) headParts.push(...bits('cap', 'cap', L.capColor, grain(0.08), WOOL), ...bits('cap', 'capTrim', L.trim, null, WOOL));
     this.wear(this.neck, headParts);
     // Les cheveux à part : ils volent au vent.
-    if (style !== 'none') {
+    if (style === 'carre' || style === 'crete') this.wear(this.neck, madeHair(style, L.hair, L.cap), { pair: this.cloth.mane, outline: 0 });
+    else if (style !== 'none') {
       this.wear(this.neck, [...bits(`hair_${style}`, 'hair', L.hair, strands(0.5, 80)), ...bits(`hair_${style}`, 'tie', L.capColor)], { pair: this.cloth.mane, outline: 0 });
     }
+    if (L.glasses === 'rondes' || L.glasses === 'carrees') this.wear(this.neck, glassesParts(L.glasses), { pair: GLOSS, outline: 0 });
+    if (L.beard === 'moustache' || L.beard === 'barbe') this.wear(this.neck, beardParts(L.beard, L.hair), { pair: MATTE, outline: 0 });
 
     const face = faceParts(L);
     this.wear(this.neck, face.lines, { pair: MATTE, outline: 0 });
@@ -198,18 +238,18 @@ export class Humanoid {
     this.eyes = this.wear(this.neck, face.eyes, { pair: GLOSS, outline: 0, y: EYE_Y })[0];
 
     const { soft, shirt } = this.cloth;
-    this.wear(this.spine, [...bits('torso', 'shirt', L.shirt, grain(0.1), COTTON), ...bits('torso', 'trim', L.trim, null, WOOL), ...bits('torso', 'metal', '#cfd6e0')], { pair: shirt });
-    this.wear(this.hips, [...bits('pelvis', 'pants', L.pants, grain(0.12), DENIM), ...bits('pelvis', 'belt', L.belt, null, LEATHER), ...bits('pelvis', 'metal', '#f1c14a')], { pair: soft });
-    this.wear(this.arms.map((a) => a.upper), [...bits('upperArm', 'shirt', L.shirt, grain(0.1), COTTON), ...bits('upperArm', 'trim', L.trim, null, WOOL), ...bits('upperArm', 'skin', L.skin)], { pair: soft });
-    this.hands = this.wear(this.arms.map((a) => a.lower), bits('foreArm', 'skin', L.skin), { pair: soft });
+    this.wear(this.spine, [...bits('torso', 'shirt', L.shirt, grain(0.1), COTTON), ...bits('torso', 'trim', L.trim, null, WOOL), ...bits('torso', 'metal', '#cfd6e0')], { pair: shirt, fat: trunk });
+    this.wear(this.hips, [...bits('pelvis', 'pants', L.pants, grain(0.12), DENIM), ...bits('pelvis', 'belt', L.belt, null, LEATHER), ...bits('pelvis', 'metal', '#f1c14a')], { pair: soft, fat: trunk });
+    this.wear(this.arms.map((a) => a.upper), [...bits('upperArm', 'shirt', L.shirt, grain(0.1), COTTON), ...bits('upperArm', 'trim', L.trim, null, WOOL), ...bits('upperArm', 'skin', L.skin)], { pair: soft, fat: limb });
+    this.hands = this.wear(this.arms.map((a) => a.lower), bits('foreArm', 'skin', L.skin), { pair: soft, fat: limb });
     // La même main, refermée : elle prend la place de l'autre quand il serre quelque chose.
     const grip = bits('foreArm', 'grip', L.skin);
-    this.fists = grip.length ? { open: this.hands[0].geometry.clone(), closed: grip[0] } : null;
-    this.wear(this.legs.map((l) => l.upper), bits('thigh', 'pants', L.pants, grain(0.12), DENIM), { pair: soft });
+    this.fists = grip.length ? { open: this.hands[0].geometry.clone(), closed: grip[0].scale(limb[0], 1, limb[1]) } : null;
+    this.wear(this.legs.map((l) => l.upper), bits('thigh', 'pants', L.pants, grain(0.12), DENIM), { pair: soft, fat: limb });
     this.wear(this.legs.map((l) => l.lower), [
       ...bits('shin', 'pants', L.pants, grain(0.12), DENIM), ...bits('shin', 'trim', darker(L.pants, 0.72), null, DENIM), ...bits('shin', 'sock', '#f4f1ea', null, WOOL),
       ...bits('shin', 'shoe', L.shoes, null, LEATHER), ...bits('shin', 'sole', '#f7f4ee'), ...bits('shin', 'stripe', L.trim),
-    ], { pair: soft });
+    ], { pair: soft, fat: limb });
   }
 
   // Referme ou ouvre une main.
@@ -235,27 +275,58 @@ export class Humanoid {
     const t = (time + this.seed) % 3.7;
     this.eyes.scale.y = t < 0.16 ? Math.max(0.08, Math.abs(t - 0.08) / 0.08) : 1;
     const surprise = Math.max(joy, Math.max(0, Math.sin(time * 0.7 + this.seed * 3) - 0.82) * 5);
-    if (this.brows) this.brows.position.y = BROW_Y + Math.min(1, surprise) * 0.012;
+    let brow = Math.min(1, surprise) * 0.012;
     const chat = Math.max(0, Math.sin(time * 0.43 + this.seed * 5) - 0.75) * 4 * Math.abs(Math.sin(time * 8));
-    if (this.mouth) {
-      this.mouth.scale.y = 1 + Math.max(joy * 1.15, chat * 0.5);
-      this.mouth.scale.x = 1 + joy * 0.18;
+    let my = 1 + Math.max(joy * 1.15, chat * 0.5), mx = 1 + joy * 0.18, open = this.eyes.scale.y;
+    const mood = this.mood;
+    if (mood) {
+      mood.end ??= time + mood.time;
+      if (time > mood.end || mood.end - time > mood.time + 0.5) this.mood = null;
+      else {
+        const f = FACES[mood.name], k = THREE.MathUtils.clamp(Math.min((time - mood.end + mood.time) * 5, (mood.end - time) * 4), 0, 1);
+        const pulse = f.shake ? Math.sin(time * 19) * f.shake : 0;
+        my = THREE.MathUtils.lerp(my, f.my + pulse, k);
+        mx = THREE.MathUtils.lerp(mx, f.mx, k);
+        brow = THREE.MathUtils.lerp(brow, f.brow, k);
+        open = THREE.MathUtils.lerp(open, f.eyes, k);
+      }
     }
+    this.eyes.scale.y = open;
+    if (this.brows) this.brows.position.y = BROW_Y + brow;
+    if (this.mouth) {
+      this.mouth.scale.y = my;
+      this.mouth.scale.x = mx;
+    }
+  }
+
+  // Rire, surprise, joie ou peur, le temps de « time » secondes.
+  express(name, time = 2.4) {
+    if (FACES[name]) this.mood = { name, time, end: null };
   }
 
   // Bassin et buste : hauteur, avancée, inclinaison et rotation.
   posture(y = HIP, z = 0, lean = 0, twist = 0, tilt = 0) {
-    this.hips.position.set(0, y, z);
+    const k = this.root.scale.x / this.baseScale;
+    const fixed = this.anchored && k !== 1;
+    this.root.position.y = fixed ? y * (1 - k) * this.baseScale : 0;
+    this.hips.position.set(0, y, fixed ? z / k : z);
     this.hips.rotation.set(lean * 0.35, twist, tilt * 0.5);
-    this.spine.rotation.set(lean * 0.65, -twist * 1.6, tilt * 0.5);
-    this.neck.rotation.set(-lean * 0.7, twist * 0.6, -tilt);
+    this.spine.rotation.set(lean * 0.65 + this.stoop, -twist * 1.6, tilt * 0.5);
+    this.neck.rotation.set(-lean * 0.7 - this.stoop * 0.8, twist * 0.6, -tilt);
     this.root.updateMatrixWorld(true);
+  }
+
+  // Un point donné dans le repère du personnage, ramené dans celui de son squelette.
+  inside(x, y, z) {
+    const k = this.root.scale.x / this.baseScale;
+    if (!this.anchored || k === 1) return this.target.set(x, y, z);
+    return this.target.set(x / k, (y - this.root.position.y / this.baseScale) / k, z / k);
   }
 
   // Pied posé au point (x, y, z) du personnage : la cheville est un peu au-dessus de la semelle.
   foot(i, x, y, z, spread = 0) {
     const leg = this.legs[i];
-    this.target.set(x, y + 0.03, z).sub(this.hips.position).applyQuaternion(q.copy(this.hips.quaternion).invert());
+    this.inside(x, y + 0.03, z).sub(this.hips.position).applyQuaternion(q.copy(this.hips.quaternion).invert());
     this.pole.set(leg.s * spread, 0, 1);
     reach(leg.upper, leg.lower, this.target, THIGH, SHIN - 0.01, this.pole, this.front);
   }
@@ -266,7 +337,7 @@ export class Humanoid {
     const arm = this.arms[i];
     this.hips.updateMatrix();
     this.spine.updateMatrix();
-    this.target.set(x, y, z).applyMatrix4(basis.copy(this.hips.matrix).multiply(this.spine.matrix).invert());
+    this.inside(x, y, z).applyMatrix4(basis.copy(this.hips.matrix).multiply(this.spine.matrix).invert());
     this.pole.set(arm.s * 0.8, -0.3, -1);
     reach(arm.upper, arm.lower, this.target, UPPER, FORE, this.pole, this.front);
   }
@@ -281,30 +352,84 @@ export class Humanoid {
   }
 
   // Marche et course : « phase » avance avec la distance, « k » va de 0 (arrêt) à 1 (course).
-  walk(phase, k, time, air = 0) {
+  // « ground(x, z) » : la hauteur du sol sous ce point, pour poser chaque pied sur la marche.
+  walk(phase, k, time, air = 0, { ground = null, turn = 0 } = {}) {
     const run = THREE.MathUtils.smoothstep(k, 0.5, 0.95);
     const move = Math.min(1, k * 3);
     const stride = (0.32 + run * 0.32) * move;
     const lift = (0.11 + run * 0.22) * move;
     const bob = Math.abs(Math.sin(phase)) * (0.035 + run * 0.055) * move;
-    this.posture(HIP - 0.035 * move - run * 0.04 + bob + Math.sin(time * 1.7) * 0.004, 0, 0.05 * move + run * 0.26, Math.sin(phase) * 0.09 * move);
+    const feet = [0, 1].map((i) => {
+      const a = phase + (i ? Math.PI : 0);
+      const z = air > 0 ? (i ? 0.16 : -0.12) : Math.sin(a) * stride;
+      // Le talon attaque, puis la pointe repousse le sol derrière.
+      const y = air > 0 ? 0.22 + (i ? 0.12 : 0) : Math.max(0, Math.cos(a)) * lift + Math.max(0, -Math.sin(a)) * Math.max(0, -Math.cos(a)) * 0.09 * move;
+      const step = ground && !air ? ground((i ? 1 : -1) * 0.11, z) : 0;
+      return { a, z, y, step };
+    });
+    const low = Math.min(0, feet[0].step, feet[1].step);
+    // Au repos, on respire et l'on passe doucement d'un pied sur l'autre.
+    const shift = Math.sin(time * 0.43 + this.seed * 2) * 0.028 * (1 - move) + Math.sin(phase) * 0.02 * move * (1 - run);
+    const bank = THREE.MathUtils.clamp(-turn * (0.02 + run * 0.035) * move, -0.13, 0.13);
+    this.posture(HIP - 0.035 * move - run * 0.04 + bob + Math.sin(time * 1.7) * 0.004 + low * 0.8, 0, 0.05 * move + run * 0.27, Math.sin(phase) * 0.11 * move, bank + shift * 0.7);
+    this.hips.position.x = shift;
+    this.root.updateMatrixWorld(true);
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1;
-      const a = phase + (i ? Math.PI : 0);
-      let y = Math.max(0, Math.cos(a)) * lift;
-      let z = Math.sin(a) * stride;
-      let hy = 0.86 + run * 0.24 - Math.abs(Math.sin(a)) * 0.02;
+      const { a, z, y, step } = feet[i];
+      let hy = 0.86 + run * 0.24 - Math.abs(Math.sin(a)) * 0.02 + Math.max(0, -Math.sin(a)) * 0.05 * move;
       let hz = -Math.sin(a) * (0.24 + run * 0.16) * move + 0.05 + run * 0.12;
       if (air > 0) {
-        y = 0.22 + (i ? 0.12 : 0);
-        z = i ? 0.16 : -0.12;
         hy = 1.42;
         hz = 0.22;
       }
-      this.foot(i, s * 0.11, y, z);
-      this.hand(i, s * (0.27 - run * 0.02 + (air > 0 ? 0.18 : 0)), hy, hz);
+      this.foot(i, s * 0.11, y + step, z);
+      this.hand(i, s * (0.27 * this.shape.shoulder - run * 0.02 + (air > 0 ? 0.18 : 0)), hy, hz);
     }
   }
+}
+
+// Coiffures modelées sur place : le carré et la crête.
+function madeHair(style, hex, capped = false) {
+  const locks = (g) => paint(g, hex, strands(0.5, 80));
+  if (style === 'carre') {
+    const sides = locks(new THREE.SphereGeometry(0.146, 26, 14, Math.PI * 0.8, Math.PI * 1.4, Math.PI * 0.32, Math.PI * 0.45).scale(0.99, 1.06, 1.05).translate(0, 0.215, -0.008));
+    // Sous la casquette, seuls les côtés dépassent.
+    return capped ? [sides] : [locks(new THREE.SphereGeometry(0.146, 26, 14, 0, Math.PI * 2, 0, Math.PI * 0.34).scale(0.99, 1.06, 1.05).translate(0, 0.215, -0.008)), sides];
+  }
+  const tufts = [locks(new THREE.SphereGeometry(0.128, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.36).translate(0, 0.21, -0.006))];
+  for (let i = 0; i < 9; i++) {
+    const a = 0.85 - i * 0.29;
+    const g = new THREE.ConeGeometry(0.028, 0.11 - Math.abs(i - 3) * 0.006, 7);
+    g.translate(0, 0.04, 0).rotateX(a).translate(0, 0.2 + Math.cos(a) * 0.135, Math.sin(a) * 0.135);
+    tufts.push(locks(g));
+  }
+  return tufts;
+}
+
+function glassesParts(kind) {
+  const out = [], rim = '#2b2440';
+  const z = faceZ(EYE_X, EYE_Y) + 0.016;
+  for (const s of [-1, 1]) {
+    if (kind === 'rondes') out.push(paint(new THREE.TorusGeometry(0.031, 0.0038, 8, 26).translate(s * EYE_X, EYE_Y, z), rim));
+    else {
+      for (const y of [-0.025, 0.025]) out.push(paint(new THREE.BoxGeometry(0.066, 0.0065, 0.006).translate(s * EYE_X, EYE_Y + y, z), rim));
+      for (const x of [-0.031, 0.031]) out.push(paint(new THREE.BoxGeometry(0.0065, 0.056, 0.006).translate(s * EYE_X + x, EYE_Y, z), rim));
+    }
+    out.push(arc([V(s * 0.074, EYE_Y + 0.006, z), V(s * 0.114, EYE_Y + 0.008, z - 0.05), V(s * 0.126, EYE_Y, 0.004)], 0.0032, rim));
+  }
+  out.push(arc([V(-0.014, EYE_Y + 0.008, z), V(0, EYE_Y + 0.018, z + 0.004), V(0.014, EYE_Y + 0.008, z)], 0.0032, rim));
+  return out;
+}
+
+function beardParts(kind, hex) {
+  const dark = `#${new THREE.Color(hex).multiplyScalar(0.85).getHexString()}`;
+  const on = (x, y, out = 0.004) => V(x, y, faceZ(x, y) + out);
+  const out = [-1, 1].map((s) => arc([on(s * 0.004, 0.151, 0.008), on(s * 0.022, 0.149, 0.008), on(s * 0.04, 0.14, 0.004)], 0.0075, dark));
+  if (kind === 'barbe') {
+    for (const [r, y] of [[0.02, 0.092], [0.016, 0.108]]) out.push(arc([on(-0.082, y + 0.05, 0), on(-0.055, y + 0.012), on(0, y - 0.004), on(0.055, y + 0.012), on(0.082, y + 0.05, 0)], r, dark));
+  }
+  return out;
 }
 
 // Astronaute : combinaison blanche, casque à visière dorée.

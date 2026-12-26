@@ -1,5 +1,7 @@
 // « Mon personnage » : des modèles tout prêts, puis coiffure et couleurs au choix.
 import { DEFAULT_LOOK } from './humanoid.js';
+import { sound } from './audio.js';
+import { pitchOf } from './vehicles.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,7 +15,13 @@ const MODELS = [
 ];
 
 const CHOICES = [
-  { id: 'hairStyle', label: 'Coiffure', options: [['court', 'Courte'], ['queue', 'Queue de cheval'], ['long', 'Longue'], ['boucles', 'Bouclée'], ['chignons', 'Chignons'], ['rase', 'Rase']] },
+  { id: 'age', label: 'Âge', options: [['enfant', 'Enfant'], ['ado', 'Ado'], ['adulte', 'Adulte'], ['aine', 'Aîné']] },
+  { id: 'build', label: 'Silhouette', options: [['fine', 'Fine'], ['normale', 'Normale'], ['ronde', 'Ronde'], ['sportive', 'Sportive']] },
+  { id: 'face', label: 'Visage', options: [['ovale', 'Ovale'], ['rond', 'Rond'], ['carre', 'Carré'], ['fin', 'Fin']] },
+  { id: 'hairStyle', label: 'Coiffure', options: [['court', 'Courte'], ['queue', 'Queue de cheval'], ['long', 'Longue'], ['boucles', 'Bouclée'], ['chignons', 'Chignons'], ['carre', 'Au carré'], ['crete', 'Crête'], ['rase', 'Rase']] },
+  { id: 'glasses', label: 'Lunettes', options: [['sans', 'Sans'], ['rondes', 'Rondes'], ['carrees', 'Carrées']] },
+  { id: 'beard', label: 'Barbe', options: [['sans', 'Sans'], ['moustache', 'Moustache'], ['barbe', 'Barbe']] },
+  { id: 'voice', label: 'Voix', options: [['aigue', 'Aiguë'], ['moyenne', 'Moyenne'], ['grave', 'Grave']] },
   { id: 'cap', label: 'Casquette', options: [['1', 'Avec'], ['0', 'Sans']] },
   { id: 'hair', label: 'Cheveux', colors: ['#1c1412', '#4a2a18', '#6a3d22', '#a8662c', '#e3b454', '#8a2f1a', '#d9d9de', '#e2589a', '#3f7fd8'] },
   { id: 'skin', label: 'Peau', colors: ['#f8d9c0', '#f2c6a0', '#e9b48c', '#c98d66', '#a66e48', '#8d5a3a', '#6a4028'] },
@@ -66,7 +74,11 @@ export class Wardrobe {
       for (const option of choice.options ?? choice.colors.map((c) => [c, ''])) {
         const [value, text] = option;
         const wanted = choice.id === 'cap' ? value === '1' : value;
-        const b = button(group, text, () => this.wear({ ...this.look, [choice.id]: wanted }));
+        const b = button(group, text, () => {
+          this.wear({ ...this.look, [choice.id]: wanted });
+          // La voix se fait entendre quand on la choisit.
+          if (choice.id === 'voice' || choice.id === 'age') sound.voice('salut', pitchOf(this.look));
+        });
         if (choice.colors) {
           b.className = 'swatch';
           b.style.background = value;
@@ -110,7 +122,7 @@ export class Wardrobe {
     if (on && who) {
       this.walk = who.walk;
       this.key = who.key;
-      this.look = { ...who.walk.hero.rider.look };
+      this.look = { ...(who.walk.hero.base ?? who.walk.hero.rider.look) };
       this.mark();
     }
     const walk = this.walk;

@@ -236,11 +236,11 @@ export class RiverWorld {
   reset() { this.u = 0.01; }
 
   update(dt, time, toon = false) {
-    this.u = (this.u + (dt * RIVER_SPEED * this.speed) / this.length) % 1;
+    this.u = (this.u + (dt * RIVER_SPEED * this.speed * (this.mult ?? 1)) / this.length) % 1;
     const boat = this.boat.group;
-    this.side(this.u, 0, 0, boat.position);
+    this.side(this.u, this.off ?? 0, 0, boat.position);
     boat.position.y = 0.06 + Math.sin(time * 1.5) * 0.05;
-    boat.rotation.set(Math.sin(time * 1.1) * 0.014, this.heading(this.u), Math.sin(time * 1.3) * 0.022);
+    boat.rotation.set(Math.sin(time * 1.1) * 0.014, this.heading(this.u) + (this.helm ?? 0) * 0.22, Math.sin(time * 1.3) * 0.022 + (this.helm ?? 0) * 0.05);
     this.boat.animate?.(dt, time);
     this.water.uniforms.time.value = time;
     this.water.uniforms.toon.value = toon ? 1 : 0;
@@ -264,6 +264,14 @@ export class RiverWorld {
       out.target.copy(out.pos).addScaledVector(dir, 10);
       out.target.y -= 0.8;
       out.fov = 72;
+      out.stiff = 7;
+    } else if (view === 'proue') {
+      // À la proue, au ras de l'eau, rien ne gêne le regard.
+      const yaw = Math.atan2(fwd.x, fwd.z) + look.yaw;
+      out.pos.copy(b).addScaledVector(fwd, 3.4);
+      out.pos.y += 1.35;
+      out.target.set(out.pos.x + Math.sin(yaw) * Math.cos(look.pitch) * 10, out.pos.y + Math.sin(look.pitch) * 10 - 0.4, out.pos.z + Math.cos(yaw) * Math.cos(look.pitch) * 10);
+      out.fov = 70;
       out.stiff = 7;
     } else if (view === 'ciel') {
       // Sous une voûte, la vue d'ensemble reste à mi-hauteur.

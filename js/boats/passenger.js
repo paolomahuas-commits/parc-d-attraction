@@ -29,13 +29,22 @@ export class Passenger {
 
   wave() { this.asked = true; }
   cheer() { this.hurray = true; }
+  // Peur dans la chute, fou rire dans les tasses : le visage, et parfois les bras.
+  react(kind) {
+    this.body.express(kind, kind === 'rire' ? 3.2 : 2.4);
+    if (kind === 'peur' || kind === 'joie') this.hurray = true;
+    if (kind === 'rire') this.giggle = true;
+  }
 
   update(time) {
     const h = this.body, pose = this.pose;
     const slide = pose === 'slide', bench = pose === 'bench';
     // Un signe de la main demandé dure deux secondes.
     if (this.asked) { this.asked = false; this.until = time + 2; }
-    if (this.hurray) { this.hurray = false; this.armsUp = time + 3; }    h.posture(slide ? 0.42 : bench ? 0.68 : 0.5, 0, slide ? -0.35 : pose === 'straddle' ? 0.08 : -0.06, 0, 0);
+    if (this.hurray) { this.hurray = false; this.armsUp = time + 3; }
+    if (this.giggle) { this.giggle = false; this.laughing = time + 3; }
+    const shake = time < (this.laughing ?? 0) ? Math.sin(time * 14) * 0.07 : 0;
+    h.posture(slide ? 0.42 : bench ? 0.68 : 0.5, 0, (slide ? -0.35 : pose === 'straddle' ? 0.08 : -0.06) + shake, 0, 0);
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1;
       if (pose === 'straddle') {

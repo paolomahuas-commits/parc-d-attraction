@@ -167,7 +167,29 @@ body.clean[data-mode='coaster'] .mode.coaster > :not(.row) { display: none !impo
 body[data-mode='balade'] .mode.balade { align-self: stretch; min-width: 0; }
 .mode.balade > .showbar { max-width: 100%; }
 .mode.balade .help { display: none !important; }
-body.clean[data-mode='coaster'] .mode.coaster .row > :not(#ride-hide) { display: none; }
+.travel-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; max-width: 96vw; pointer-events: auto; }
+.stepper { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--sugar); box-shadow: 0 4px 0 var(--ink); }
+.stepper button { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 9px; border-radius: 999px; }
+.stepper i { font-style: normal; font-size: 1.35rem; font-weight: 800; line-height: 1; }
+.stepper span { display: flex; flex-direction: column; align-items: center; min-width: 7.2em; line-height: 1.15; }
+.stepper small { font-size: 0.66rem; font-weight: 800; opacity: 0.65; }
+.stepper strong { font-size: 0.92rem; white-space: nowrap; }
+.travel-bar .chip { display: inline-flex; align-items: center; gap: 7px; min-height: 46px; }
+body.clean .travel-bar > :not([data-act='options']) { display: none; }
+/* À bord : la croix des distractions à gauche, la barre et la prise à droite, au-dessus des réglages. */
+.boat-cross { position: fixed; left: calc(14px + env(safe-area-inset-left)); bottom: calc(96px + env(safe-area-inset-bottom)); display: grid; grid-template: repeat(3, 48px) / repeat(3, 76px); gap: 3px; pointer-events: none; }
+.boat-cross button { pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 14px; background: var(--sugar); box-shadow: 0 4px 0 var(--ink); font-weight: 800; font-size: 0.72rem; }
+.boat-cross .up { grid-area: 1 / 2; }
+.boat-cross .left { grid-area: 2 / 1; }
+.boat-cross .right { grid-area: 2 / 3; }
+.boat-cross .down { grid-area: 3 / 2; }
+.boat-helm { position: fixed; right: calc(14px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); display: flex; gap: 8px; pointer-events: auto; touch-action: none; }
+.boat-helm button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 66px; min-height: 58px; border-radius: 18px; background: var(--sugar); box-shadow: 0 4px 0 var(--ink); font-weight: 800; font-size: 0.75rem; user-select: none; }
+.boat-count { align-self: center; font-weight: 800; font-size: 0.8rem; padding: 3px 13px; border-radius: 999px; background: rgba(29, 33, 80, 0.82); color: var(--sugar); text-align: center; order: -1; }
+body.clean .boat-cross, body.clean .boat-helm, body.clean .boat-count, body.split .boat-cross, body.split .boat-helm { display: none; }
+@media (max-width: 700px), (max-height: 520px) { .boat-cross { grid-template: repeat(3, 40px) / repeat(3, 62px); bottom: calc(150px + env(safe-area-inset-bottom)); } .boat-helm { bottom: calc(150px + env(safe-area-inset-bottom)); gap: 5px; } .boat-helm button { min-width: 52px; min-height: 48px; } .boat-helm [data-turn] span { display: none; } }
+body.touch:not(.pad) .travel-bar { gap: 7px; }
+@media (max-width: 700px) { .stepper span { min-width: 5.6em; } .travel-bar .chip { min-height: 40px; padding: 6px 11px; } }
 body[data-mode='coaster'] #hud-pad { display: none; }
 #fade { position: fixed; inset: 0; background: #0b0a1e; opacity: 0; pointer-events: none; z-index: 0; }
 #scene { z-index: 0; }
@@ -203,6 +225,31 @@ body.touch:not(.pad) .key { display: none; }
 .cluster > .left { grid-area: 2 / 1; }
 .cluster > .right { grid-area: 2 / 3; }
 .cluster > .down { grid-area: 3 / 2; }
+.cluster > .mid { grid-area: 2 / 2; background: var(--sun); }
+body.riding #gestes { visibility: hidden; }
+#travel-name { pointer-events: auto; cursor: pointer; }
+/* La roue des gestes et des véhicules. */
+.roue { position: fixed; left: 50%; top: 50%; z-index: 3; width: 0; height: 0; --r: min(168px, 33vmin); }
+.roue[hidden] { display: none; }
+body.duo .roue[data-p='1'] { left: 25%; }
+body.duo .roue[data-p='2'] { left: 75%; }
+.roue::before { content: ''; position: absolute; left: calc(var(--r) * -1.45); top: calc(var(--r) * -1.45); width: calc(var(--r) * 2.9); height: calc(var(--r) * 2.9); border-radius: 50%; background: radial-gradient(closest-side, rgba(29, 33, 80, 0.86) 62%, rgba(29, 33, 80, 0)); }
+.roue button { position: absolute; left: calc(var(--x) * var(--r)); top: calc(var(--y) * var(--r)); transform: translate(-50%, -50%); width: min(112px, 23vmin); min-height: min(58px, 13vmin); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 5px; border-radius: 18px; background: var(--sugar); box-shadow: 0 4px 0 var(--ink); font-weight: 800; font-size: clamp(0.66rem, 2.3vmin, 0.86rem); line-height: 1.1; text-align: center; }
+.roue button small { font-weight: 700; font-size: 0.82em; opacity: 0.66; }
+.roue button.vise { background: var(--sun); transform: translate(-50%, -50%) scale(1.13); }
+.roue button:disabled { opacity: 0.42; }
+.roue p { position: absolute; transform: translate(-50%, -50%); width: max-content; max-width: min(210px, 40vmin); text-align: center; color: var(--sugar); }
+.roue-titre { top: -10px; font-family: var(--display); font-size: clamp(1.1rem, 4vmin, 1.5rem); }
+.roue-aide { top: 20px; font-weight: 700; font-size: clamp(0.6rem, 2vmin, 0.74rem); line-height: 1.3; opacity: 0.85; }
+/* La jauge d'équilibre. */
+.jauge { position: fixed; left: 50%; top: 24%; z-index: 2; width: min(300px, 40vw); height: 22px; margin-left: calc(min(300px, 40vw) / -2); border-radius: 999px; background: linear-gradient(90deg, #d13c4b, #ffc531 24%, #2f9e52 40% 60%, #ffc531 76%, #d13c4b); box-shadow: 0 4px 0 var(--ink), inset 0 0 0 3px var(--ink); pointer-events: none; }
+.jauge[hidden] { display: none; }
+.jauge i { position: absolute; top: -5px; width: 8px; height: 32px; margin-left: -4px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 2px var(--ink); }
+.jauge span { position: absolute; top: 28px; left: 0; right: 0; text-align: center; font-weight: 800; font-size: 0.74rem; color: #fff; text-shadow: 0 1px 3px #000; }
+.jauge.bord { animation: pulse 0.2s ease-in-out infinite alternate; }
+body.duo .jauge { width: min(220px, 30vw); margin-left: calc(min(220px, 30vw) / -2); }
+body.duo .jauge[data-p='1'] { left: 25%; }
+body.duo .jauge[data-p='2'] { left: 75%; }
 .cluster > button.pressed, .cluster > button:active, #run.pressed { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); background: var(--sun); }
 #look-up[aria-pressed='true'], #dress[aria-pressed='true'] { background: var(--ink); color: var(--sugar); }
 .cluster > button.wait { opacity: 0.55; }
@@ -560,10 +607,79 @@ body:not([data-mode='coaster']) #voyage-fx { display: none; }
 #ride-extra { font-weight: 800; font-size: 0.82rem; padding: 3px 13px; border-radius: 999px; background: rgba(29, 33, 80, 0.82); color: var(--sugar); }
 #ride-extra:empty { display: none; }
 body.clean[data-mode='coaster'] #ride-extra { display: none; }
+/* Confort et commandes (219 à 240). */
+#confort { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 14px; background: rgba(12, 10, 40, 0.55); }
+#confort[hidden] { display: none; }
+#confort .panel { width: min(560px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 16px 18px; border-radius: 22px; background: var(--ink); color: var(--sugar); box-shadow: 0 10px 0 rgba(0, 0, 0, 0.3); }
+#confort h2 { font-family: var(--display); font-weight: 400; font-size: 1.6rem; text-align: center; }
+#confort .tabs { justify-content: center; align-self: center; border-radius: 20px; }
+#confort .contenu { display: flex; flex-direction: column; gap: 9px; }
+#confort .line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 4px 0; border-bottom: 1px solid rgba(255, 248, 240, 0.14); font-weight: 700; font-size: 0.86rem; }
+#confort .seg, #confort .chip { color: var(--ink); box-shadow: none; }
+#confort .seg button[aria-selected='true'] { background: var(--sun); color: var(--ink); }
+#confort .seg button[aria-pressed='true'] { background: var(--sun); color: var(--ink); }
+#confort .note { font-size: 0.72rem; line-height: 1.35; opacity: 0.8; margin-top: -4px; }
+#confort .touches { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 18px; }
+#confort .touches span { flex: 1; }
+#confort .touches .key { display: inline-grid; background: var(--sugar); color: var(--ink); }
+#confort input { font: inherit; font-weight: 700; padding: 7px 12px; border-radius: 999px; border: 0; background: var(--sugar); color: var(--ink); width: 11em; }
+#confort .chip:disabled { opacity: 0.6; }
+/* Les sons importants, écrits. */
+#captions { position: fixed; left: calc(14px + env(safe-area-inset-left)); top: 40%; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; pointer-events: none; }
+#captions p { padding: 4px 11px; border-radius: 999px; background: rgba(29, 33, 80, 0.86); color: var(--sugar); font-weight: 800; font-size: 0.8rem; }
+#captions p::before { content: '♪ '; opacity: 0.7; }
+/* Le tutoriel et les astuces. */
+#guide { position: fixed; left: 50%; top: 66px; z-index: 3; transform: translateX(-50%); width: min(400px, calc(100% - 28px)); display: flex; flex-direction: column; gap: 5px; padding: 11px 14px; border-radius: 18px; background: var(--sugar); box-shadow: 0 5px 0 var(--sun); text-align: center; }
+#guide[hidden], #guide.away, #astuce[hidden] { display: none; }
+#guide.won { box-shadow: 0 5px 0 #2f9e52; }
+#guide strong { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
+#guide p { font-weight: 700; font-size: 0.86rem; }
+#guide small { font-weight: 700; font-size: 0.72rem; opacity: 0.7; }
+#guide small:empty { display: none; }
+#guide .row { display: flex; gap: 8px; }
+#guide .chip { font-size: 0.8rem; padding: 6px 14px; box-shadow: 0 3px 0 var(--ink); }
+#astuce { position: fixed; left: 50%; top: 66px; z-index: 2; transform: translateX(-50%); width: max-content; max-width: min(380px, calc(100% - 28px)); padding: 7px 15px; border-radius: 18px; background: rgba(29, 33, 80, 0.88); color: var(--sugar); font-weight: 700; font-size: 0.8rem; text-align: center; pointer-events: none; }
+/* La boussole vers le lieu choisi. */
+#cap-but { position: fixed; left: 50%; top: 14px; z-index: 2; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; max-width: 60vw; padding: 5px 6px 5px 10px; border-radius: 999px; background: var(--ink); color: var(--sugar); font-weight: 800; font-size: 0.8rem; box-shadow: 0 4px 0 var(--candy); }
+#cap-but[hidden], #rejoindre[hidden] { display: none; }
+#cap-but i { display: inline-block; font-style: normal; font-size: 1.05rem; line-height: 1; color: var(--sun); }
+#cap-but span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cap-but button { flex: none; width: 24px; height: 24px; border-radius: 999px; background: var(--sugar); color: var(--ink); font-weight: 800; }
+#rejoindre { position: fixed; left: 50%; bottom: 76px; z-index: 2; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+@media (max-width: 899px) { #cap-but { top: 116px; max-width: 80vw; } #pause-rappel { top: 160px; border-radius: 18px; } }
+/* Journal, relais et rappel de pause. */
+.voile { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 14px; background: rgba(12, 10, 40, 0.62); }
+.voile[hidden] { display: none; }
+.voile .panel { width: min(520px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border-radius: 22px; background: var(--ink); color: var(--sugar); box-shadow: 0 10px 0 rgba(0, 0, 0, 0.3); }
+.voile h2 { font-family: var(--display); font-weight: 400; font-size: 1.6rem; text-align: center; }
+.voile .line { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid rgba(255, 248, 240, 0.14); font-weight: 700; font-size: 0.86rem; }
+.voile .note { font-size: 0.76rem; line-height: 1.4; opacity: 0.82; }
+.voile .row.wrap { flex-wrap: wrap; gap: 8px; }
+.voile .chip { color: var(--ink); box-shadow: none; }
+.voile .chip.on { background: var(--sun); }
+#pause-rappel { position: fixed; left: 50%; top: 62px; z-index: 3; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 28px); padding: 8px 10px 8px 16px; border-radius: 999px; background: var(--sugar); box-shadow: 0 5px 0 var(--sun); font-weight: 700; font-size: 0.82rem; }
+#pause-rappel[hidden] { display: none; }
+#pause-rappel .chip { padding: 5px 12px; box-shadow: 0 3px 0 var(--ink); }
+/* Mode enfant : un seul bouton d'action à l'écran. */
+.cluster.simple > :not(.down) { visibility: hidden; }
+/* Daltonisme : l'image du parc et la petite carte sont corrigées. */
+body[data-colors='protan'] #scene, body[data-colors='protan'] #carte { filter: url(#cb-protan); }
+body[data-colors='deuter'] #scene, body[data-colors='deuter'] #carte { filter: url(#cb-deuter); }
+body[data-colors='tritan'] #scene, body[data-colors='tritan'] #carte { filter: url(#cb-tritan); }
+/* Tactile à deux pouces : un grand bouton d'action sous le pouce droit. */
+body.touch:not(.pad) .mode.walk > #deck > .down { transform-origin: 50% 80%; scale: 1.14; background: var(--sun); }
+#resume[hidden] { display: none; }
 </style>
 <link rel="stylesheet" href="css/fete.css">
 </head>
 <body data-mode="menu">
+<!-- 233. Correction des couleurs pour les daltoniens. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="cb-protan" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0 -0.255 1.255 0 0 0 0.303 -0.545 1.242 0 0 0 0 0 1 0"/></filter>
+  <filter id="cb-deuter" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0 -0.438 1.438 0 0 0 0.262 -0.562 1.3 0 0 0 0 0 1 0"/></filter>
+  <filter id="cb-tritan" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1.05 -0.382 0.332 0 0 0 1.234 -0.234 0 0 0 0 1 0 0 0 0 0 1 0"/></filter>
+</svg>
+
 <canvas id="scene" aria-label="Vue en 3D du parc"></canvas>
 
 <main id="menu" class="layer">
@@ -584,6 +700,7 @@ body.clean[data-mode='coaster'] #ride-extra { display: none; }
       <button type="button" class="chip" data-music aria-pressed="true">Musique activée</button>
       <button type="button" class="chip" data-big>Grand écran</button>
     </div>
+    <div class="row"><button type="button" class="chip big" id="resume" hidden></button></div>
   </div>
   <nav class="tickets" aria-label="Choisir une activité">
     <button type="button" class="ticket" data-go="coaster">
@@ -633,6 +750,7 @@ body.clean[data-mode='coaster'] #ride-extra { display: none; }
         <p id="ride-extra"></p>
       </div>
       <p class="help about" id="ride-about"></p>
+      <div class="stock" hidden>
       <div class="showbar cards" id="ride-pick" role="group" aria-label="Choisir un voyage"></div>
       <div class="row center">
         <div class="seg" id="view-pick" role="group" aria-label="Caméra">
@@ -651,15 +769,18 @@ body.clean[data-mode='coaster'] #ride-extra { display: none; }
         <button type="button" class="chip" id="race" aria-pressed="false">Course de deux trains</button>
         <button type="button" class="chip" id="ride-hide">Masquer le panneau</button>
       </div>
+      </div>
       <div class="tips" data-hints="coaster"></div>
     </div>
     <div class="mode balade">
       <p class="zone" id="zone" aria-live="polite"></p>
       <p class="help about" id="river-about"></p>
+      <div class="stock" hidden>
       <div class="showbar cards" id="river-pick" role="group" aria-label="Choisir une balade"></div>
       <div class="row center">
         <div class="seg" id="boat-pick" role="group" aria-label="Caméra">
           <button type="button" data-value="barque" aria-pressed="true">Dans le bateau</button>
+          <button type="button" data-value="proue" aria-pressed="false">À la proue</button>
           <button type="button" data-value="cinema" aria-pressed="false">Vue cinéma</button>
           <button type="button" data-value="ciel" aria-pressed="false">Vue du ciel</button>
         </div>
@@ -669,6 +790,7 @@ body.clean[data-mode='coaster'] #ride-extra { display: none; }
           <button type="button" data-value="2" aria-pressed="false">Vive</button>
           <button type="button" data-value="4" aria-pressed="false">Express</button>
         </div>
+      </div>
       </div>
       <div class="tips" data-hints="balade"></div>
     </div>
@@ -683,6 +805,7 @@ body.clean[data-mode='coaster'] #ride-extra { display: none; }
         <button type="button" class="left" id="party-confetti"><b class="key" data-key="left"></b><span>Confettis</span></button>
         <button type="button" class="right" id="dress" aria-pressed="false"><b class="key" data-key="right"></b><span>Personnage</span></button>
         <button type="button" class="down" id="party-fire"><b class="key" data-key="down"></b><span>Feu d'artifice</span></button>
+        <button type="button" class="mid" id="gestes"><b class="key" data-key="wheel"></b><span>Gestes</span></button>
       </div>
       <div class="cluster" id="deck" role="group" aria-label="Actions">
         <button type="button" class="up" id="act-0"><b class="key k-y" data-key="y"></b><span>Saluer</span></button>
@@ -751,6 +874,9 @@ body.clean[data-mode='coaster'] #ride-extra { display: none; }
 <div id="settings" role="dialog" aria-modal="true" aria-label="Réglages" hidden>
   <div class="panel">
     <h2>Réglages</h2>
+    <div class="line"><span>Confort, caméra, commandes, profils</span><button type="button" class="chip" id="open-comfort">Ouvrir</button></div>
+    <div class="line"><span>Journal de vos exploits</span><button type="button" class="chip" id="open-journal">Ouvrir</button></div>
+    <div class="line"><span>Jouer à tour de rôle</span><button type="button" class="chip" id="hand-over">Passer la manette</button></div>
     <div class="line"><span>Style</span>
       <div class="seg" id="style-hud" role="group" aria-label="Style graphique">
         <button type="button" data-value="toon" aria-pressed="false">Dessin animé</button>
@@ -828,6 +954,7 @@ body.clean[data-mode='coaster'] #ride-extra { display: none; }
 
 <p id="toast" role="status"></p>
 <div id="combo" hidden aria-live="polite"><strong id="combo-text"></strong><span><i id="combo-gauge"></i></span></div>
+<button type="button" class="chip" id="rejoindre" hidden><b class="key" data-key="rs"></b> Rejoindre l’autre joueur</button>
 <div id="stick" aria-label="Manche de déplacement"><div id="knob"></div></div>
 
 <div id="fade" aria-hidden="true"></div>

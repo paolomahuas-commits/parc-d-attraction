@@ -76,6 +76,14 @@ export class Screen {
       const strong = document.createElement('strong');
       strong.textContent = item.label;
       b.append(strong);
+      if (item.art) {
+        const art = document.createElement('canvas');
+        art.width = item.art.width;
+        art.height = item.art.height;
+        art.getContext('2d').drawImage(item.art, 0, 0);
+        art.setAttribute('aria-hidden', 'true');
+        b.prepend(art);
+      }
       if (item.sub) {
         const small = document.createElement('small');
         small.textContent = item.sub;

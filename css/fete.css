@@ -125,3 +125,9 @@ html[lang='ar'] .ticket span.main::after { content: 'تذكرة لجولة وا�
 
 /* L'arabe se lit de droite à gauche ; les commandes, elles, ne changent pas de côté. */
 html[lang='ar'] button, html[lang='ar'] p, html[lang='ar'] h2, html[lang='ar'] h3, html[lang='ar'] small, html[lang='ar'] strong, html[lang='ar'] span, html[lang='ar'] li { unicode-bidi: plaintext; }
+
+/* Le choix d'un voyage ou d'une balade : des cartes illustrées, comme des affiches. */
+#fete-screen[data-kind='parcours'] .feuille { width: min(980px, 100%); }
+#fete-screen[data-kind='parcours'] .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+#fete-screen .grid button canvas { display: block; width: 100%; height: auto; border-radius: 9px; }
+#fete-screen[data-kind='options'] .feuille { width: min(560px, 100%); }

@@ -67,6 +67,7 @@ function explorer(look) {
   h.spine.add(bag);
   h.dressBag = () => {
     bag.clear();
+    bag.position.z = -((h.shape?.z ?? 1) - 1) * 0.12; // le sac suit la carrure
     const color = new THREE.Color(h.look.shoes);
     const dark = `#${color.clone().multiplyScalar(0.68).getHexString()}`;
     add(bag, new RoundedBoxGeometry(0.27, 0.33, 0.15, 3, 0.065), paint(h.look.shoes, 0.65, 0), { pos: [0, 0.27, -0.185], outline: 0.009 });
@@ -76,37 +77,167 @@ function explorer(look) {
   return h;
 }
 
+// La hauteur de la voix : choisie par le joueur, plus aiguë chez les enfants.
+export const pitchOf = (look) => ({ aigue: 1.38, grave: 0.72 }[look.voice] ?? 1) * ({ enfant: 1.28, ado: 1.12, aine: 0.92 }[look.age] ?? 1);
+// Sur ces véhicules, les appuis ne bougent pas avec la taille du promeneur.
+const ANCHORED = new Set(['auto', 'velo', 'cheval', 'scooter']);
+
+// Les gestes de la roue : expressions, danses en mesure, petits mouvements.
+function emote(h, s, a) {
+  const e = env(a.k, 0.12, 0.14);
+  const beat = (s.beat ?? a.t * 2.2) * Math.PI;
+  if (a.id === 'rire') {
+    const shake = Math.sin(a.t * 14) * 0.06;
+    h.posture(HIP - 0.04 * e, 0, (-0.16 + shake) * e);
+    for (let i = 0; i < 2; i++) h.foot(i, (i ? 1 : -1) * 0.13, 0, 0);
+    h.hand(0, lerp(-0.27, -0.07, e), lerp(0.86, 1.05 + shake, e), lerp(0.05, 0.2, e));
+    h.hand(1, lerp(0.27, 0.1, e), lerp(0.86, 1.0 + shake, e), lerp(0.05, 0.2, e));
+  } else if (a.id === 'surprise') {
+    for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * lerp(0.27, 0.17, e), lerp(0.86, 1.52, e), lerp(0.05, 0.19, e));
+    s.move.dy = Math.sin(Math.min(1, a.t * 2.8) * Math.PI) * 0.16;
+  } else if (a.id === 'joie') {
+    const hop = Math.abs(Math.sin(a.t * 7.5));
+    s.move.dy = hop * 0.22 * e;
+    for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * lerp(0.27, 0.42, e), lerp(0.86, 1.95 + hop * 0.08, e), 0.06);
+  } else if (a.id === 'peur') {
+    const tremble = Math.sin(a.t * 34) * 0.012 * e;
+    h.posture(HIP - 0.16 * e, -0.06 * e, 0.2 * e);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * 0.13, 0, i ? 0.1 : -0.16 * e);
+      h.hand(i, side * lerp(0.27, 0.1, e) + tremble, lerp(0.86, 1.32, e), lerp(0.05, 0.3, e));
+    }
+  } else if (a.id === 'twist') {
+    const turn = Math.sin(beat) * 0.6 * e;
+    h.posture(HIP - (0.09 + Math.abs(Math.sin(beat * 0.5)) * 0.05) * e, 0, 0.12 * e, turn);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * 0.16, 0, side * -turn * 0.12);
+      h.hand(i, side * 0.27 - Math.sin(beat) * 0.22 * e, lerp(0.86, 1.04, e), 0.3 * e + side * Math.sin(beat) * 0.16 * e);
+    }
+  } else if (a.id === 'disco') {
+    const up = Math.floor((s.beat ?? a.t * 2.2) / 1) % 2 === 0;
+    h.posture(HIP - Math.abs(Math.sin(beat)) * 0.07 * e, 0, 0, Math.sin(beat * 0.5) * 0.2 * e, Math.sin(beat) * 0.12 * e);
+    for (let i = 0; i < 2; i++) h.foot(i, (i ? 1 : -1) * 0.17, 0, 0);
+    h.hand(0, -0.22, lerp(0.86, 0.96, e), 0.06);
+    if (up) h.hand(1, lerp(0.27, 0.56, e), lerp(0.86, 2.02, e), 0.1);
+    else h.hand(1, lerp(0.27, -0.24, e), lerp(0.86, 0.72, e), 0.26);
+  } else if (a.id === 'valse') {
+    const three = (s.beat ?? a.t * 2.2) % 3;
+    h.posture(HIP - 0.02 + Math.sin((three / 3) * Math.PI) * 0.06 * e, 0, -0.04 * e, 0, Math.sin(a.t * 1.6) * 0.07 * e);
+    for (let i = 0; i < 2; i++) {
+      const lift = Math.max(0, Math.sin(beat + i * Math.PI)) * 0.09 * e;
+      h.foot(i, (i ? 1 : -1) * 0.12, lift, Math.sin(beat * 0.5 + i * Math.PI) * 0.18 * e);
+    }
+    h.hand(0, lerp(-0.27, -0.42, e), lerp(0.86, 1.38, e), lerp(0.05, 0.24, e));
+    h.hand(1, lerp(0.27, 0.14, e), lerp(0.86, 1.16, e), lerp(0.05, 0.34, e));
+    s.move.ry = a.k * TAU * 2;
+  } else if (a.id === 'robot') {
+    const step = Math.floor((s.beat ?? a.t * 2.2) * 2) % 4;
+    h.posture(HIP, 0, 0, [-0.35, 0, 0.35, 0][step]);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, high = (step + i * 2) % 4 < 2;
+      h.foot(i, side * 0.12, 0, 0);
+      h.hand(i, side * (high ? 0.4 : 0.26), high ? 1.5 : 1.06, high ? 0.08 : 0.3);
+    }
+    h.neck.rotation.y += [0.5, 0, -0.5, 0][step];
+  } else if (a.id === 'tape') {
+    h.hand(1, lerp(0.27, 0.24, e), lerp(0.86, 1.74, e), lerp(0.05, 0.36 + Math.sin(a.k * Math.PI * 3) * 0.1, e));
+  } else if (a.id === 'lancer') {
+    const back = a.k < 0.4;
+    h.posture(HIP - 0.03, 0, back ? -0.1 : 0.22, back ? 0.3 : -0.15);
+    h.foot(0, -0.12, 0, 0.18);
+    h.foot(1, 0.12, 0, -0.16);
+    h.hand(1, back ? 0.36 : 0.14, back ? 1.55 : 1.5 - (a.k - 0.4) * 0.9, back ? -0.24 : 0.56);
+    h.hand(0, -0.3, 1.1, 0.3);
+  }
+}
+
+// Assis, nager, grimper, porter, tenir la main : ce qui dure tant qu'on ne bouge pas autrement.
+function stance(h, s) {
+  const p = s.stance, t = s.time;
+  if (p.kind === 'sit') {
+    const seat = p.seat;
+    // Sur un rebord, le bassin recule au-dessus de la margelle, derrière les pieds.
+    h.posture(seat ? seat + 0.1 : 0.2, seat ? -0.3 : 0, seat ? -0.03 : -0.16);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * 0.14, 0.02, seat ? 0.2 : 0.7 - i * 0.1);
+      h.hand(i, side * (seat ? 0.25 : 0.31), seat ? seat + 0.05 : 0.08, seat ? -0.3 : -0.24);
+    }
+    h.neck.rotation.y += Math.sin(t * 0.37) * 0.35;
+  } else if (p.kind === 'swim') {
+    const moving = Math.min(1, s.k * 3);
+    h.posture(HIP, 0, 0.05);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, a = t * 4.6 + i * Math.PI;
+      if (moving > 0.3) {
+        h.foot(i, side * 0.11, 0.12, Math.sin(t * 9 + i * Math.PI) * 0.2);
+        h.hand(i, side * 0.3, 1.2 + Math.cos(a) * 0.72, 0.08 + Math.max(0, Math.sin(a)) * 0.34);
+      } else {
+        h.foot(i, side * (0.14 + Math.sin(t * 3 + i * Math.PI) * 0.08), 0.18 + Math.cos(t * 3 + i * Math.PI) * 0.1, Math.sin(t * 3 + i * Math.PI) * 0.18);
+        h.hand(i, side * (0.5 + Math.sin(t * 2.4) * 0.12), 1.18, 0.24 + Math.cos(t * 2.4) * 0.16);
+      }
+    }
+    // Couché sur l'eau quand on avance, debout quand on flotte : seuls la tête et les bras dépassent.
+    p.lie = (p.lie ?? 0) + (moving - (p.lie ?? 0)) * Math.min(1, s.dt * 4);
+    s.move.rx = 0.16 + p.lie * 1.1;
+    s.move.py = HIP;
+    s.move.dy = -1.22 + p.lie * 0.3 + Math.sin(t * 2.6) * 0.035;
+    h.neck.rotation.x -= p.lie * 1.05;
+  } else if (p.kind === 'climb') {
+    const phase = p.y * 8.5;
+    h.posture(HIP, 0.02, 0.06);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, swing = Math.sin(phase + i * Math.PI);
+      h.foot(i, side * 0.14, 0.12 + Math.max(0, swing) * 0.34, 0.24);
+      h.hold(i, side * 0.22, 1.56 + Math.max(0, -swing) * 0.36, 0.34);
+    }
+    h.neck.rotation.x -= 0.35;
+  } else if (p.kind === 'carry') {
+    for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * p.wide, 1.04, 0.34);
+  } else if (p.kind === 'hand') {
+    h.hand(p.arm, (p.arm ? 1 : -1) * 0.41, 0.9 + Math.sin(t * 3) * 0.015, 0.03);
+  }
+}
+
+// Saluer, danser, saluer de loin, salto : les gestes à pied, partagés avec l'ami qui vous accompagne.
+export function actPose(h, s, a) {
+  if (a.id !== 'wave' && a.id !== 'dance' && a.id !== 'salto') return emote(h, s, a);
+  if (a.id === 'wave') {
+    const e = env(a.k);
+    h.hand(1, lerp(0.27, 0.46 + Math.sin(a.t * 11) * 0.13, e), lerp(0.86, 1.86, e), lerp(0.05, 0.12, e));
+  } else if (a.id === 'dance') {
+    const beat = s.beat != null ? s.beat * Math.PI : a.t * 7.4, e = env(a.k, 0.1, 0.1);
+    h.posture(HIP - (0.06 + Math.abs(Math.sin(beat)) * 0.07) * e, 0, 0.05, Math.sin(beat * 0.5) * 0.5 * e, Math.sin(beat) * 0.14 * e);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, up = Math.sin(beat * 0.5 + i * Math.PI) > 0;
+      h.foot(i, side * (0.13 + Math.max(0, Math.sin(beat * 0.5 + i * Math.PI)) * 0.16 * e), Math.max(0, Math.sin(beat + i * Math.PI)) * 0.15 * e, 0);
+      h.hand(i, side * (up ? 0.36 : 0.45), lerp(0.86, up ? 1.82 + Math.sin(beat) * 0.1 : 1.05, e), up ? 0.12 : 0.3);
+    }
+    s.move.ry = ease(smooth(a.k, 0.62, 0.86)) * TAU;
+  } else if (a.id === 'salto') {
+    const tuck = Math.sin(a.k * Math.PI);
+    h.posture(HIP - tuck * 0.1, 0, tuck * 0.7);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * 0.11, tuck * 0.52, tuck * 0.2);
+      h.hand(i, side * 0.25, lerp(0.86, 0.95, tuck), 0.05 + tuck * 0.4);
+    }
+    Object.assign(s.move, { rx: ease(a.k) * TAU, py: 1.0 });
+  }
+}
+
 // Chaque véhicule renvoie son objet et la façon dont le promeneur s'y tient.
 const BUILD = {
   walk() {
     return {
       group: new THREE.Group(),
       pose(h, s) {
-        h.walk(s.phase, s.k, s.time, s.air ? 1 : 0);
-        const a = s.act;
-        if (!a) return;
-        if (a.id === 'wave') {
-          const e = env(a.k);
-          h.hand(1, lerp(0.27, 0.46 + Math.sin(a.t * 11) * 0.13, e), lerp(0.86, 1.86, e), lerp(0.05, 0.12, e));
-        } else if (a.id === 'dance') {
-          const beat = a.t * 7.4, e = env(a.k, 0.1, 0.1);
-          h.posture(HIP - (0.06 + Math.abs(Math.sin(beat)) * 0.07) * e, 0, 0.05, Math.sin(beat * 0.5) * 0.5 * e, Math.sin(beat) * 0.14 * e);
-          for (let i = 0; i < 2; i++) {
-            const side = i ? 1 : -1, up = Math.sin(beat * 0.5 + i * Math.PI) > 0;
-            h.foot(i, side * (0.13 + Math.max(0, Math.sin(beat * 0.5 + i * Math.PI)) * 0.16 * e), Math.max(0, Math.sin(beat + i * Math.PI)) * 0.15 * e, 0);
-            h.hand(i, side * (up ? 0.36 : 0.45), lerp(0.86, up ? 1.82 + Math.sin(beat) * 0.1 : 1.05, e), up ? 0.12 : 0.3);
-          }
-          s.move.ry = ease(smooth(a.k, 0.62, 0.86)) * TAU;
-        } else if (a.id === 'salto') {
-          const tuck = Math.sin(a.k * Math.PI);
-          h.posture(HIP - tuck * 0.1, 0, tuck * 0.7);
-          for (let i = 0; i < 2; i++) {
-            const side = i ? 1 : -1;
-            h.foot(i, side * 0.11, tuck * 0.52, tuck * 0.2);
-            h.hand(i, side * 0.25, lerp(0.86, 0.95, tuck), 0.05 + tuck * 0.4);
-          }
-          Object.assign(s.move, { rx: ease(a.k) * TAU, py: 1.0 });
-        }
+        const kind = s.stance?.kind;
+        h.walk(s.phase, s.k, s.time, s.air && kind !== 'swim' && kind !== 'climb' ? 1 : 0, { ground: kind ? null : s.ground, turn: s.turn });
+        if (s.stance) stance(h, s);
+        if (s.act) actPose(h, s, s.act);
       },
     };
   },
@@ -266,10 +397,30 @@ const BUILD = {
     const frame = paint('#e8485f', 0.3, 0.55), metal = chrome(), leather = paint('#4a2f1d', 0.6, 0);
     const B = V(0, 0.34, -0.05), S = V(0, 0.85, -0.22), H = V(0, 0.87, 0.36), R = V(0, 0.34, -0.55), F = V(0, 0.34, 0.57);
     for (const [a, b] of [[B, S], [S, H], [H, B]]) tube(group, a, b, 0.026, frame);
+    const stays = [];
     for (const x of [-0.045, 0.045]) {
-      tube(group, V(x, B.y, B.z), V(x, R.y, R.z), 0.015, frame);
-      tube(group, V(x, S.y - 0.04, S.z), V(x, R.y, R.z), 0.015, frame);
+      stays.push(tube(group, V(x, B.y, B.z), V(x, R.y, R.z), 0.015, frame));
+      stays.push(tube(group, V(x, S.y - 0.04, S.z), V(x, R.y, R.z), 0.015, frame));
     }
+    // Le tandem : une seconde selle, un guidon et un pédalier derrière.
+    const BACK = 0.57, tandem = new THREE.Group();
+    tandem.visible = false;
+    group.add(tandem);
+    const B2 = V(0, B.y, B.z - BACK), S2 = V(0, S.y, S.z - BACK), R2 = V(0, R.y, R.z - BACK);
+    for (const [a, b] of [[B, B2], [B2, S2], [S2, S], [S2, B]]) tube(tandem, a, b, 0.024, frame);
+    for (const x of [-0.045, 0.045]) {
+      tube(tandem, V(x, B2.y, B2.z), V(x, R2.y, R2.z), 0.015, frame);
+      tube(tandem, V(x, S2.y - 0.04, S2.z), V(x, R2.y, R2.z), 0.015, frame);
+    }
+    box(tandem, 0.11, 0.055, 0.28, leather, [0, 0.93, -0.25 - BACK]);
+    tube(tandem, S2, V(0, 0.92, -0.24 - BACK), 0.017, metal);
+    tube(tandem, S, V(0, 1.06, -0.26), 0.015, metal);
+    tube(tandem, V(-0.21, 1.06, -0.26), V(0.21, 1.06, -0.26), 0.016, metal);
+    const crank2 = new THREE.Group();
+    crank2.position.copy(B2);
+    tandem.add(crank2);
+    add(crank2, new THREE.TorusGeometry(0.1, 0.012, 6, 24).rotateY(Math.PI / 2), metal);
+    const pedals2 = [-1, 1].map((side) => box(tandem, 0.11, 0.03, 0.09, rubber(), [side * 0.11, B2.y, B2.z]));
     box(group, 0.11, 0.055, 0.28, leather, [0, 0.93, -0.25]);
     tube(group, S, V(0, 0.92, -0.24), 0.017, metal);
     const front = new THREE.Group();
@@ -293,16 +444,33 @@ const BUILD = {
     let turning = 0;
     return {
       group,
+      get turning() { return turning; },
       pose(h, s) {
         spin(wheels, s.distance);
         front.rotation.y = s.steer * 0.34;
+        group.visible = s.place !== 'passenger';
+        tandem.visible = s.place === 'driver';
+        for (const stay of stays) stay.visible = !s.place;
+        wheels[1].position.z = s.place ? R2.z : R.z;
+        if (s.place === 'passenger') {
+          // Derrière : mêmes gestes que devant, au rythme du même pédalier.
+          h.group.position.z = -BACK;
+          const t = s.crank ?? 0;
+          h.posture(0.99 + Math.sin(t * 2) * 0.008, -0.23, 0.46, 0, Math.sin(t) * 0.02);
+          for (let i = 0; i < 2; i++) h.foot(i, (i ? 1 : -1) * 0.11, B.y + Math.cos(t + i * Math.PI) * 0.16 + 0.04, B.z + Math.sin(t + i * Math.PI) * 0.16 - 0.02);
+          h.hold(0, -0.18, 1.07, 0.3);
+          h.hold(1, 0.18, 1.07, 0.3);
+          if (s.act?.id === 'wave') h.hand(0, -0.5 + Math.sin(s.act.t * 11) * 0.1, 1.9, 0.1);
+          return;
+        }
         if (s.throttle) turning += s.dt * (1.5 + s.k * 6.5);
-        crank.rotation.x = turning;
+        crank.rotation.x = crank2.rotation.x = turning;
         h.posture(0.99 + Math.sin(turning * 2) * 0.008, -0.23, 0.52, 0, -s.steer * 0.1 + Math.sin(turning) * 0.02 * s.k);
         pedals.forEach((pedal, i) => {
           const a = turning + i * Math.PI;
           const y = B.y + Math.cos(a) * 0.16, z = B.z + Math.sin(a) * 0.16;
           pedal.position.set((i ? 1 : -1) * 0.11, y, z);
+          pedals2[i].position.set((i ? 1 : -1) * 0.11, y, z - BACK);
           h.foot(i, (i ? 1 : -1) * 0.11, y + 0.04, z - 0.02);
         });
         h.hold(0, -0.2, 1.07, 0.33 + s.steer * 0.07);
@@ -382,7 +550,7 @@ const BUILD = {
     group.add(steering);
     const ring = add(steering, new THREE.TorusGeometry(0.16, 0.022, 8, 28), dark);
     add(ring, new THREE.BoxGeometry(0.3, 0.03, 0.02), dark);
-    tube(group, V(0, 0.84, 0.42), V(0, 1.04, 0.28), 0.02, dark);
+    const column = tube(group, V(0, 0.84, 0.42), V(0, 1.04, 0.28), 0.02, dark);
     // Fanion au bout d'une antenne.
     tube(group, V(0.5, 0.7, -0.88), V(0.5, 2.45, -0.88), 0.008, chrome());
     const flag = add(group, new THREE.ConeGeometry(0.11, 0.34, 3).rotateX(-Math.PI / 2).scale(0.12, 1, 1), paint('#ff4f8b', 0.6, 0), { pos: [0.5, 2.36, -1.05] });
@@ -409,6 +577,21 @@ const BUILD = {
         front.forEach((f) => { f.pivot.rotation.y = s.steer * 0.42; });
         ring.rotation.z = -s.steer * 1.1;
         flag.rotation.y = Math.sin(s.time * (4 + s.k * 8)) * 0.3;
+        // À deux, la caisse s'élargit : le volant à gauche, le passager à droite.
+        group.visible = s.place !== 'passenger';
+        group.scale.x = s.place ? 1.2 : 1;
+        steering.position.x = column.position.x = s.place === 'driver' ? 0.21 : 0;
+        if (s.place) h.group.position.x = s.place === 'driver' ? 0.25 : -0.25;
+        if (s.place === 'passenger') {
+          h.posture(0.84, -0.33, 0.03, 0, 0);
+          h.foot(0, -0.12, 0.45, 0.26);
+          h.foot(1, 0.12, 0.45, 0.26);
+          h.hand(0, -0.17, 0.93, 0.02);
+          h.hand(1, 0.17, 0.93, 0.02);
+          if (s.act?.id === 'wave') h.hand(0, -0.46 + Math.sin(s.act.t * 11) * 0.1, 1.72, 0.06);
+          else if (s.act?.id === 'horn') h.hand(1, 0.2, 1.08 + Math.abs(Math.sin(s.act.t * 15)) * 0.03, 0.34);
+          return;
+        }
         h.posture(0.84, -0.33, 0.06, 0, -s.steer * 0.06);
         h.foot(0, -0.12, 0.45, 0.26);
         h.foot(1, 0.12, 0.45, 0.26);
@@ -481,15 +664,26 @@ export class Traveller {
     this.beat = 0;
     this.act = null;
     this.fall = null;
+    this.place = null; // à deux sur le même véhicule : « driver » ou « passenger »
+    this.crank = 0;
     this.set('walk');
   }
 
   get travel() { return TRAVELS.find((t) => t.id === this.id); }
-  get actions() { return ACTIONS[this.id]; }
+  get actions() { return ACTIONS[this.place === 'passenger' ? (this.id === 'velo' ? 'porte' : 'passager') : this.id]; }
 
+  // « base » garde l'allure choisie ; à deux, le haut prend la couleur du joueur.
   restyle(look) {
-    this.rider.restyle(look);
+    this.base = { ...(this.base ?? this.rider.look), ...look };
+    this.rider.restyle(this.tint ? { ...this.base, shirt: this.tint } : this.base);
     this.rider.dressBag();
+  }
+
+  paint(color) {
+    if ((this.tint ?? null) === color) return false;
+    this.tint = color;
+    this.restyle({});
+    return true;
   }
 
   set(id) {
@@ -528,15 +722,27 @@ export class Traveller {
     return def;
   }
 
+  // Un geste de la roue (expression, danse) ; la voix et le visage suivent.
+  emote(def) {
+    if (this.act || this.fall) return false;
+    this.act = { ...def, t: 0 };
+    moveSound(def.id);
+    return true;
+  }
+
   // La figure est manquée : le promeneur tombe, reste un instant à terre, puis se relève.
   tumble(forward = false) {
     this.act = null;
     this.fall = { t: 0, time: 2.3, forward };
     fallSound();
+    this.say('aie', 0.05);
   }
 
   // Klaxon ou hennissement au moment du saut.
+  say(kind, delay = 0) { sound.voice(kind, pitchOf(this.rider.look), delay); }
+
   hail() {
+    if (this.id === 'walk') this.say('hop');
     if (this.id === 'cheval') sound.tone(900, 0.4, { type: 'sawtooth', gain: 0.05, to: 320 });
     else if (this.id === 'skate') sound.clack();
   }
@@ -588,13 +794,22 @@ export class Traveller {
         this.act = null;
       } else act = { id: this.act.id, t: this.act.t, k: this.act.t / this.act.time };
     }
-    const move = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0 };
+    const move = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dy: 0 };
     // Chaque image repart de sa place : seules la pose et la chute en cours peuvent l'en écarter.
+    this.rider.anchored = ANCHORED.has(this.id);
     this.seat();
-    this.current.pose(this.rider, { ...state, act, move, distance: this.distance });
+    this.current.pose(this.rider, { ...state, act, move, distance: this.distance, place: this.place, crank: this.crank });
     this.tilt.rotation.set(move.rx, move.ry, move.rz);
     pivot.set(move.px, move.py, move.pz);
     this.tilt.position.copy(pivot).sub(pivot.applyEuler(this.tilt.rotation));
+    if (this.act?.spin) {
+      // Figure composée avec les deux manches : on tourne autour du bassin.
+      const k = ease(Math.min(1, this.act.t / this.act.time));
+      this.tilt.rotation.set(this.act.spin[0] * k, this.act.spin[1] * k, this.act.spin[2] * Math.sin(k * Math.PI));
+      pivot.set(0, 0.9, 0);
+      this.tilt.position.copy(pivot).sub(pivot.applyEuler(this.tilt.rotation));
+    }
+    this.tilt.position.y += move.dy;
     if (this.fall) {
       this.fall.t += state.dt;
       if (this.fall.t >= this.fall.time) this.fall = null;

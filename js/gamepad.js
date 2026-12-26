@@ -17,9 +17,9 @@ function standard() {
 
 // Noms imprimés sur chaque marque, à la même position.
 const LABELS = {
-  xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', menu: 'Menu', view: 'Affichage' },
-  playstation: { a: 'Croix', b: 'Rond', x: 'Carré', y: 'Triangle', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', menu: 'Options', view: 'Partage' },
-  nintendo: { a: 'B', b: 'A', x: 'Y', y: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', menu: '+', view: '−' },
+  xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', menu: 'Menu', view: 'Affichage', rs: 'RS' },
+  playstation: { a: 'Croix', b: 'Rond', x: 'Carré', y: 'Triangle', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', menu: 'Options', view: 'Partage', rs: 'R3' },
+  nintendo: { a: 'B', b: 'A', x: 'Y', y: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', menu: '+', view: '−', rs: 'RS' },
 };
 
 function kindOf(id) {
@@ -52,9 +52,16 @@ export class Gamepads {
     this.repeat = { dir: '', wait: 0 };
     this.crossRepeat = { dir: '', wait: 0 };
     this.rest = new Map(); // position au repos des axes de chaque manette
+    this.oneHand = 'non'; // 'gauche' ou 'droite' : toute la partie tient dans une main
+    this.raw = new Set();
   }
 
-  get labels() { return LABELS[this.kind]; }
+  get labels() {
+    const l = LABELS[this.kind];
+    if (this.oneHand === 'gauche') return { ...l, a: l.lb, rt: l.lt, rb: 'Clic stick' };
+    if (this.oneHand === 'droite') return { ...l, a: l.rb, rb: 'Clic stick', rs: '' };
+    return l;
+  }
 
   list() {
     let real = [];
@@ -136,8 +143,8 @@ export class Gamepads {
     };
     const mine = pads.filter((g) => (this.lock === null ? g.index !== this.skip : g.index === this.lock));
     const gp = mine.find(busy) ?? mine.find((g) => g.index === this.index) ?? mine[0] ?? null;
-    const before = this.held;
-    this.held = new Set();
+    const before = this.raw;
+    this.held = this.raw = new Set();
     this.pressed = new Set();
     this.current = gp;
     if (!gp) {
@@ -155,7 +162,24 @@ export class Gamepads {
     [this.rx, this.ry] = radial(this.stick(gp, this.map.rx), this.stick(gp, this.map.ry));
     this.lt = Math.max(0, this.value(gp, this.map.lt));
     this.rt = Math.max(0, this.value(gp, this.map.rt));
+    if (this.oneHand !== 'non') this.single();
     return busy(gp);
+  }
+
+  // D'une seule main : la gâchette haute agit, la basse court, le clic du stick tient lieu de RB.
+  single() {
+    const left = this.oneHand === 'gauche';
+    const moved = left ? { lb: 'a', lt: 'rt', ls: 'rb' } : { rb: 'a', rs: 'rb' };
+    const rename = (set) => new Set([...set].map((name) => moved[name] ?? name));
+    this.held = rename(this.raw);
+    this.pressed = rename(this.pressed);
+    if (left) {
+      this.rt = Math.max(this.rt, this.lt);
+      this.lt = 0;
+    } else {
+      if (Math.hypot(this.rx, this.ry) > Math.hypot(this.lx, this.ly)) [this.lx, this.ly] = [this.rx, this.ry];
+      this.rx = this.ry = 0;
+    }
   }
 
   // La croix seule : elle choisit les boutons à l'écran, sans toucher à la caméra.

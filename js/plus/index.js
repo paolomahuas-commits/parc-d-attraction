@@ -1,6 +1,7 @@
 // Point d'entrée des nouveautés 51 à 100 dans le parc : on construit les lieux et les manèges, on leur
 // donne ce dont ils ont besoin, et on les fait vivre à chaque image.
 import { THREE, applyStyle } from '../core.js';
+import { scope } from '../profil.js';
 import { nearCycle } from '../layout.js';
 import { lamps, bakeByArea, group } from '../park/kit.js';
 import { buildPlaces } from './lieux.js';
@@ -18,8 +19,8 @@ export class Plus {
     this.world = world;
     // Le jeu branche ici ses propres réactions.
     this.hooks = { say() {}, board() {}, photo() {}, souvenir() {}, mood() {} };
-    const recall = (key) => { try { return localStorage.getItem(`parc-${key}`); } catch { return null; } };
-    const store = (key, value) => { try { localStorage.setItem(`parc-${key}`, value); } catch { /* stockage fermé */ } };
+    const recall = (key) => { try { return localStorage.getItem(`parc-${scope}${key}`); } catch { return null; } };
+    const store = (key, value) => { try { localStorage.setItem(`parc-${scope}${key}`, value); } catch { /* stockage fermé */ } };
     const root = group(park.group);
     const still = group(root);
     const moving = group(root);

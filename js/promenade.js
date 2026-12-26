@@ -1,12 +1,12 @@
 // La promenade : un petit explorateur et des activités satisfaisantes à déclencher.
 import { THREE, RoundedBoxGeometry, mat, mesh, instanced, setInstance, rng, signTexture } from './core.js';
-import { SPAWN, ACTIVITIES, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WORLD_RADIUS, PASSERELLE } from './layout.js';
+import { SPAWN, ACTIVITIES, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WORLD_RADIUS, PASSERELLE, ILE, inBeach, ROCHER } from './layout.js';
 import { surfaceAt, trampolines } from './fete/sols.js';
 import { sound } from './audio.js';
 import { Dominoes } from './dominoes.js';
 import { PLAZA_DOMINOES } from './shows.js';
 import { Traveller } from './vehicles.js';
-import { TURBO } from './moves.js';
+import { TURBO, EMOTES, DANCES, BALANCE } from './moves.js';
 import { SolidGrid } from './park/physics.js';
 import { skateFloor, skateLip, onRail } from './park/skate.js';
 
@@ -23,6 +23,7 @@ function shore() {
   for (let a = 0; a < Math.PI * 2; a += step) {
     const x = LAGOON.x + Math.cos(a) * R, z = LAGOON.z + Math.sin(a) * R;
     if (x < LAGOON.x && Math.abs(z - PASSERELLE.z) < PASSERELLE.w / 2 + 1) continue;
+    if (inBeach((a + Math.PI * 2) % (Math.PI * 2))) continue; // la plage : on entre dans l'eau
     list.push({ x, z, r: 1.2 });
   }
   return list;
@@ -33,6 +34,8 @@ const SOLIDS = [
   { x: ICE_CREAM.x, z: ICE_CREAM.z, r: 5 },
   // Le lagon : une ceinture, ouverte à l'ouest pour la passerelle de l'île (131).
   ...shore(),
+  // Le rocher à grimper : au sommet, on passe au-dessus de lui.
+  { x: ROCHER.x, z: ROCHER.z, r: ROCHER.r, h: ROCHER.h - 0.3, tall: ROCHER.h },
   // Les chapiteaux : la caméra ne passe pas à travers.
   ...[[-24, 37], [-7, 43], [33, 36], [-33, -34], [31, -34]].map(([x, z]) => ({ x, z, r: 4, tall: 6.5 })),
 ];
@@ -79,6 +82,19 @@ export class Walk {
     this.boost = 0; // élan de la course, qui élargit un peu la vue
     this.combo = this.comboLeft = this.score = 0;
     this.airDone = false;
+    this.mate = null; // le conducteur, quand on est son passager
+    this.tether = null; // la personne dont on tient la main
+    this.stance = null; // assis, nage, escalade, au sommet
+    this.beat = null; // la mesure de la musique, pour danser
+    this.turnRate = 0;
+    this.balance = null; // l'aiguille d'une figure tenue en équilibre
+    this.interest = null; // ce qui attire le regard
+    this.dizzySpin = 0; // tournis en sortant d'un manège
+    // Les réglages de confort.
+    Object.assign(this, { level: 'normal', assist: false, slow: false, sens: 1, invertX: false, invertY: false, firstPerson: false, zoomPref: 1 });
+    this.safe = []; // les dernières places sûres, pour « Me replacer »
+    this.goal = null; // jouer d'une main : l'endroit touché
+    this.drifting = 0; // le temps passé en dérapage
     this.falls = true; // on peut se ramasser en ratant une figure
     this.dizzy = 0;
     this.posing = null; // face à la caméra, pour choisir son personnage
@@ -434,15 +450,15 @@ export class Walk {
   // Vrai quand une figure en cours attend d'être rattrapée : c'est le moment d'appuyer.
   get landing() {
     const a = this.hero.act;
-    if (!this.falls || !a?.risk || a.caught) return false;
-    const window = Math.min(0.3, 0.42 / a.time); // au moins quatre dixièmes de seconde pour réagir
+    if (!this.falls || !a?.risk || a.caught || BALANCE.has(a.id)) return false;
+    const window = Math.min(0.3, 0.42 / a.time) * (this.level === 'expert' ? 0.55 : 1); // au moins quatre dixièmes de seconde pour réagir
     return a.t / a.time > a.risk - window / 2;
   }
 
   // Appui pendant une figure : renvoie vrai si l'appui a servi à la rattraper.
   land() {
     const a = this.hero.act;
-    if (!this.falls || !a?.risk) return false;
+    if (!this.falls || !a?.risk || BALANCE.has(a.id)) return false;
     if (this.landing) {
       a.caught = true;
       sound.note(9, 0.14);
@@ -465,8 +481,8 @@ export class Walk {
 
   // Le joueur tourne la vue : il garde la main, rien ne la lui reprend.
   turn(yaw, pitch) {
-    this.camYaw += yaw;
-    this.camPitch = clamp(this.camPitch + pitch, PITCH_SKY, PITCH_GROUND);
+    this.camYaw += yaw * this.sens * (this.invertX ? -1 : 1);
+    this.camPitch = clamp(this.camPitch + pitch * this.sens * (this.invertY ? -1 : 1), PITCH_SKY, PITCH_GROUND);
     this.dragged = 3;
     this.yawGoal = this.pitchGoal = this.watch = null;
   }
@@ -529,8 +545,17 @@ export class Walk {
   // La tête suit le regard : à gauche, à droite et vers le ciel.
   turnHead(dt, pace) {
     const rel = wrap(this.camYaw + Math.PI - this.facing), wide = Math.abs(rel);
-    const yaw = clamp(rel, -1.25, 1.25) * clamp((2.5 - wide) / 0.6, 0, 1) * (1 - 0.65 * pace);
-    const pitch = clamp(-this.camPitch * 0.85, 0, 0.8);
+    let yaw = clamp(rel, -1.25, 1.25) * clamp((2.5 - wide) / 0.6, 0, 1) * (1 - 0.65 * pace);
+    let pitch = clamp(-this.camPitch * 0.85, 0, 0.8);
+    // 205. Sans consigne de la caméra, la tête se tourne vers ce qui attire l'œil.
+    const look = this.interest;
+    if (look && this.dragged <= 0 && pace < 0.6) {
+      const at = Math.atan2(look.x - this.pos.x, look.z - this.pos.z) - this.facing, turn = wrap(at);
+      if (Math.abs(turn) < 1.9) {
+        yaw = clamp(turn, -1.25, 1.25);
+        pitch = clamp(Math.atan2(look.y - this.pos.y - 1.6, Math.hypot(look.x - this.pos.x, look.z - this.pos.z)), -0.3, 0.8);
+      }
+    }
     const k = Math.min(1, dt * 7);
     this.head.yaw += (yaw - this.head.yaw) * k;
     this.head.pitch += (pitch - this.head.pitch) * k;
@@ -553,14 +578,43 @@ export class Walk {
     if (this.posing) this.posing.aspect = this.aspect ?? innerWidth / innerHeight;
     this.live = active;
     if (active && !this.posing) ({ mx, my, jump, held, run, act = null } = input);
+    if (this.mate) return this.carried(dt, time, act, active);
+    if (this.tether) return this.follow(dt, time, { mx, my, jump, act }, active);
     // À terre, plus rien ne répond le temps de se relever.
     if (this.hero.fall) mx = my = 0, jump = held = run = false, act = null;
+    if (this.stance?.kind === 'climb') return this.climb(dt, time, my, jump, active);
+    if (this.stance?.kind === 'sit') {
+      // Assis : on se relève dès que l'on pousse franchement, ou d'un saut.
+      if (Math.hypot(mx, my) > 0.6 || jump || this.hero.id !== 'walk') this.stance = null;
+      else mx = my = 0;
+      jump = held = run = false;
+    }
+    const swimming = this.stance?.kind === 'swim';
+    if (swimming) (jump = held = false);
+    // Jouer d'une main : on marche jusqu'au point touché.
+    if (this.goal) {
+      const dx = this.goal.x - this.pos.x, dz = this.goal.z - this.pos.z, d = Math.hypot(dx, dz);
+      if (d < 0.7 || mx || my || this.hero.fall) this.goal = null;
+      else {
+        const sin = Math.sin(this.camYaw), cos = Math.cos(this.camYaw), ux = dx / d, uz = dz / d;
+        mx = ux * cos - uz * sin;
+        my = -ux * sin - uz * cos;
+        // Bloqué contre un obstacle : on renonce.
+        if ((this.goal.left -= dt * (Math.hypot(this.vel.x, this.vel.z) < 0.4 ? 1 : -0.2)) < 0) this.goal = null;
+      }
+    }
+    // Pendant une figure en équilibre, le manche sert de balancier.
+    const lean = this.balance ? mx : 0;
+    if (this.balance) mx = 0;
+    if (this.dizzySpin > 0 && Math.hypot(mx, my) > 0.2) mx += Math.sin(time * 5.3) * 0.35 * Math.min(1, this.dizzySpin);
+    this.dizzySpin = Math.max(0, this.dizzySpin - dt);
     const len = Math.hypot(mx, my);
     if (len > 1) { mx /= len; my /= len; }
     const travel = this.hero.travel;
     let steer = 0, throttle = 0;
     const onFoot = travel.id === 'walk';
-    const top = onFoot ? (run ? travel.sprint : travel.top) : travel.top * (run ? TURBO : 1);
+    const gentle = this.slow ? 0.62 : this.level === 'enfant' ? 0.8 : 1;
+    const top = (swimming ? (run ? 3.8 : 2.4) : onFoot ? (run ? travel.sprint : travel.top) : travel.top * (run ? TURBO : 1)) * gentle;
     if (run && !onFoot && my > -0.15) my = 1; // le bouton d'accélération suffit à rouler
     if (onFoot) {
       // À pied, on va dans la direction indiquée à l'écran.
@@ -575,12 +629,21 @@ export class Walk {
       else if (my < -0.15) this.speed = Math.max(-travel.top * 0.25, this.speed + my * travel.accel * 3 * dt);
       else if (!this.flight && !this.grind) {
         // On lâche tout : le véhicule s'arrête vite et ne repart jamais de lui-même.
-        this.speed *= Math.exp(-3.4 * dt);
+        // En expert, l'élan se conserve : il faut freiner.
+        this.speed *= Math.exp((this.level === 'expert' ? -1.1 : -3.4) * dt);
         if (Math.abs(this.speed) < 0.6) this.speed = 0;
       }
-      const grip = Math.min(1, 0.45 + Math.abs(this.speed) / 4);
-      this.facing += steer * travel.turn * grip * dt * (this.speed < -0.1 ? -1 : 1);
-      this.vel.set(Math.sin(this.facing) * this.speed, 0, Math.cos(this.facing) * this.speed);
+      // Frein à main (voiturette) : l'arrière décroche, la voiture glisse.
+      const slide = travel.id === 'auto' && held && this.onGround && Math.abs(this.speed) > 3.5 && this.live;
+      if (slide) this.speed *= Math.exp(-0.75 * dt);
+      const grip = Math.min(1, 0.45 + Math.abs(this.speed) / 4) * (this.level === 'expert' ? 1 - Math.min(0.35, Math.abs(this.speed) / 40) : 1);
+      this.facing += steer * travel.turn * grip * dt * (this.speed < -0.1 ? -1 : 1) * (slide ? 1.75 : 1);
+      tmp.set(Math.sin(this.facing) * this.speed, 0, Math.cos(this.facing) * this.speed);
+      // En dérapage, la trajectoire suit le nez avec retard ; ensuite elle se rattrape.
+      const off = Math.abs(this.speed) > 3 ? Math.abs(wrap(Math.atan2(this.vel.x, this.vel.z) - Math.atan2(tmp.x, tmp.z))) : 0;
+      if (slide || (this.drifting > 0 && off > 0.12)) this.vel.lerp(tmp, Math.min(1, dt * (slide ? 1.7 : 5)));
+      else this.vel.copy(tmp);
+      this.drift(dt, slide, off);
       // La vue se replace derrière le véhicule, sauf si l'on vient de la tourner.
       if (active && this.dragged <= 0 && Math.abs(this.speed) > 0.4) {
         const goal = this.facing + Math.PI;
@@ -609,8 +672,21 @@ export class Walk {
       lip ||= this.course ? this.course.lip(px, pz, this.pos.x, this.pos.z) : skateLip(px, pz, this.pos.x, this.pos.z);
     }
     if (touched) this.speed *= Math.exp(-4 * dt);
+    // Les véhicules s'arrêtent au bord de l'eau : on ne s'y baigne qu'à pied.
+    if (!onFoot && this.inWater()) {
+      const back = Math.atan2(this.pos.x - LAGOON.x, this.pos.z - LAGOON.z);
+      this.pos.x = LAGOON.x + Math.sin(back) * (LAGOON.r - 0.6);
+      this.pos.z = LAGOON.z + Math.cos(back) * (LAGOON.r - 0.6);
+      this.speed *= 0.3;
+    }
+    // Au sommet du rocher, la rambarde retient.
+    if (this.stance?.kind === 'top') {
+      const dx = this.pos.x - ROCHER.x, dz = this.pos.z - ROCHER.z, d = Math.hypot(dx, dz), most = ROCHER.r - 0.45;
+      if (d > ROCHER.r + 1 || this.hero.id !== 'walk') this.stance = null; // parti ailleurs
+      else if (d > most) { this.pos.x = ROCHER.x + (dx / d) * most; this.pos.z = ROCHER.z + (dz / d) * most; }
+    }
     // Foncer de face dans un obstacle à vive allure fait tomber.
-    if (bumped && this.falls && active && pace > 9.5 && travel.id !== 'auto') this.crash(true, 'Aïe ! Freinez avant l’obstacle.');
+    if (bumped && this.falls && active && pace > (this.level === 'expert' ? 6.5 : 9.5) && travel.id !== 'auto') this.crash(true, 'Aïe ! Freinez avant l’obstacle.');
     const far = Math.hypot(this.pos.x, this.pos.z);
     if (this.course) this.course.keepInside(this.pos);
     else if (far > WORLD_RADIUS) { this.pos.x *= WORLD_RADIUS / far; this.pos.z *= WORLD_RADIUS / far; }
@@ -621,7 +697,7 @@ export class Walk {
     const onTr = !this.course && near(tr);
     const tl = ACTIVITIES.tiles;
     const onTiles = Math.abs(this.pos.x - tl.x) < 4.75 && Math.abs(this.pos.z - tl.z) < 4.75;
-    const floor = onTr ? 0.78 : onTiles ? 0.2 : this.floorAt(this.pos.x, this.pos.z);
+    const floor = this.stance?.kind === 'top' ? ROCHER.h : onTr ? 0.78 : onTiles ? 0.2 : this.floorAt(this.pos.x, this.pos.z);
     // Les rampes : on les descend sans quitter le sol, et leur bord fait décoller.
     if (this.onGround && this.vy <= 0) {
       const rolling = Math.hypot(this.vel.x, this.vel.z);
@@ -639,7 +715,7 @@ export class Walk {
       } else if (floor < this.pos.y && this.pos.y - floor <= 0.6) this.pos.y = floor;
     }
     const grounded = this.pos.y <= floor + 0.02 && this.vy <= 0;
-    if (jump && grounded && !onTr) {
+    if (jump && grounded && !onTr && travel.id !== 'auto') {
       this.vy = travel.id === 'walk' ? 9 : 7.5;
       this.hero.hail();
     } else if (jump && !grounded && !this.airDone && this.pos.y > floor + 0.3) {
@@ -650,6 +726,7 @@ export class Walk {
     if (grounded && !this.vy) this.airDone = false;
     if (act !== null) this.perform(act);
     this.vy -= 25 * dt;
+    const falling = this.vy;
     this.pos.y += this.vy * dt;
     if (this.pos.y <= floor) {
       this.pos.y = floor;
@@ -662,7 +739,10 @@ export class Walk {
       } else this.vy = 0;
     }
     if (!onTr) this.bounce = 0;
+    const landed = !this.onGround && this.pos.y <= floor + 0.02 && falling < -5;
     this.onGround = this.pos.y <= floor + 0.02 && this.vy <= 0;
+    this.haptics(dt, travel, landed, -falling, my);
+    this.remember(dt, touched);
     // Atterrir d'un grand saut rapporte des points.
     if (this.flight && this.onGround) {
       this.flight = false;
@@ -677,6 +757,7 @@ export class Walk {
     } else this.grind = 0;
     this.squash = Math.max(0, this.squash - dt * 3.5);
     if (!this.host) this.world(dt, time);
+    this.swim(dt, onFoot);
 
     // Animation du personnage.
     const speed = Math.hypot(this.vel.x, this.vel.z);
@@ -694,6 +775,9 @@ export class Walk {
     const air = this.pos.y > floor + 0.05;
     // Le temps de vol se garde jusqu'à la réception, même au ras du sol, pour que le saut soit compté.
     this.airTime = air || this.flight ? (this.airTime ?? 0) + dt : 0;
+    this.turnRate += (clamp(wrap(this.facing - (this.lastFacing ?? this.facing)) / Math.max(dt, 1e-3), -6, 6) - this.turnRate) * Math.min(1, dt * 8);
+    this.lastFacing = this.facing;
+    this.balancing(dt, time, lean);
     this.steerView(dt);
     this.turnHead(dt, travel.id === 'walk' ? k : 0);
     // La monture épouse la pente, et pivote en douceur après un demi-tour.
@@ -709,10 +793,14 @@ export class Walk {
     this.hero.group.rotation.set(this.tilt, this.facing + this.turnFx, 0, 'YXZ');
     // Figure non rattrapée à temps : on tombe.
     const trick = this.hero.act;
-    if (this.falls && trick?.risk && !trick.caught && trick.t / trick.time >= Math.min(0.97, trick.risk + Math.min(0.3, 0.42 / trick.time) / 2)) {
+    if (this.assist && this.landing) this.land();
+    if (this.falls && trick?.risk && !BALANCE.has(trick.id) && !trick.caught && trick.t / trick.time >= Math.min(0.97, trick.risk + (Math.min(0.3, 0.42 / trick.time) / 2) * (this.level === 'expert' ? 0.55 : 1))) {
       this.crash(trick.id === 'kickflip' || trick.id === 'wheelie' ? false : Math.random() < 0.5, `${trick.name} manqué : appuyez au moment où le bouton devient vert.`);
     }
-    const done = this.hero.update({ dt, time, speed: this.speed, k, phase: this.phase, air, airTime: this.airTime, steer, throttle, head: this.head });
+    // Une figure composée non terminée au moment de toucher terre : chute.
+    if (this.falls && this.hero.act?.spin && !air && this.hero.act.t / this.hero.act.time < 0.82 && this.hero.act.t > 0.12) this.crash(true, 'Figure trop longue : lancez-la plus tôt dans le saut.');
+    if (this.hero.act && DANCES.has(this.hero.act.id) && speed > 1.5) this.hero.act = null;
+    const done = this.hero.update({ dt, time, speed: this.speed, k, phase: this.phase, air, airTime: this.airTime, steer: this.balance ? this.balance.x * 0.3 : steer, throttle, head: this.head, stance: this.stance, ground: this.stepAt, turn: this.turnRate, beat: this.beat });
     this.stars3d(dt, time);
     // Les figures enchaînées rapportent de plus en plus.
     this.comboLeft = Math.max(0, this.comboLeft - dt);
@@ -721,10 +809,238 @@ export class Walk {
     this.trail(dt, speed, air);
   }
 
+  // 220. Fumée, crissement et points tant que la voiturette glisse.
+  drift(dt, slide, off) {
+    if (slide && off > 0.2) {
+      this.drifting += dt;
+      this.screech = (this.screech ?? 0) - dt;
+      if (this.screech <= 0) {
+        this.screech = 0.16;
+        sound.hiss(0.18, { freq: 2100 + rand(-200, 200), q: 9, gain: 0.14 });
+        sound.feel(0.15, 0.4, 90);
+        const back = tmp.set(this.pos.x - Math.sin(this.facing) * 1.2, this.pos.y + 0.2, this.pos.z - Math.cos(this.facing) * 1.2);
+        for (let i = 0; i < 3; i++) this.effects.spray.emit(back, drift.set(rand(-1, 1), rand(0.6, 1.6), rand(-1, 1)), '#e9e4ee', 0.45);
+      }
+    } else if (!slide && this.drifting > 0 && off <= 0.2) {
+      if (this.drifting > 0.6 && !this.hero.fall) this.reward(`Dérapage ${this.drifting.toFixed(1).replace('.', ',')} s`, Math.round(this.drifting * 90));
+      this.drifting = 0;
+    }
+  }
+
+  // 229. La manette vibre au galop, au freinage et à la réception.
+  haptics(dt, travel, landed, impact, my) {
+    if (!this.live) return;
+    if (landed) sound.feel(clamp(impact / 16, 0.2, 0.9), 0.3, 110);
+    this.pulse = (this.pulse ?? 0) - dt;
+    if (this.pulse > 0 || !this.onGround) return;
+    const speed = Math.abs(this.speed);
+    if (travel.id === 'cheval' && speed > 3) {
+      // Deux chocs rapprochés au galop, un seul au pas.
+      this.pulse = speed > 10 ? (this.beatHoof = !this.beatHoof) ? 0.12 : 0.3 : 0.44;
+      sound.feel(0.28, 0.08, 55);
+    } else if (travel.id !== 'walk' && my < -0.3 && speed > 4) {
+      this.pulse = 0.12;
+      sound.feel(0.08, 0.45, 70);
+    }
+  }
+
+  // 228. Les dernières places sûres : sol ferme, hors de l'eau et sans obstacle contre soi.
+  remember(dt, touched) {
+    this.saveWait = (this.saveWait ?? 0) - dt;
+    if (this.saveWait > 0 || touched || !this.onGround || this.stance || this.hero.fall || this.tether || this.inWater()) return;
+    this.saveWait = 1.5;
+    const last = this.safe.at(-1);
+    if (last && last.course === this.course && Math.hypot(last.x - this.pos.x, last.z - this.pos.z) < 1.5) return;
+    this.safe.push({ x: this.pos.x, y: this.pos.y, z: this.pos.z, facing: this.facing, course: this.course });
+    if (this.safe.length > 8) this.safe.shift();
+  }
+
+  rescue() {
+    this.letGo?.();
+    this.stance = this.goal = this.balance = this.mate = null;
+    this.hero.act = this.hero.fall = null;
+    const here = this.pos;
+    // La plus récente des places sûres à au moins quatre mètres : sinon, l'entrée.
+    const back = [...this.safe].reverse().find((s) => s.course === this.course && Math.hypot(s.x - here.x, s.z - here.z) > 4);
+    const at = back ?? (this.course ? this.safe.find((s) => s.course === this.course) : null) ?? { x: SPAWN.x, y: 0, z: SPAWN.z, facing: Math.PI };
+    this.pos.set(at.x, at.y ?? 0, at.z);
+    this.vel.set(0, 0, 0);
+    this.speed = this.vy = 0;
+    this.facing = at.facing;
+    this.camYaw = at.facing + Math.PI;
+    this.obstacles.resolve(this.pos, this.hero.travel.radius, this.pos.y);
+    sound.star();
+  }
+
+  // La hauteur du sol sous un point du personnage : chaque pied se pose sur sa marche.
+  get stepAt() {
+    if (!this.onGround) return null;
+    return (this.stepper ??= (x, z) => {
+      const sin = Math.sin(this.facing), cos = Math.cos(this.facing);
+      const height = this.floorAt(this.pos.x + (x * cos + z * sin) * 1.25, this.pos.z + (-x * sin + z * cos) * 1.25);
+      return clamp((height - this.floorAt(this.pos.x, this.pos.z)) / 1.25, -0.28, 0.28);
+    });
+  }
+
+  inWater() {
+    if (this.course) return false;
+    const { x, z, y } = this.pos;
+    if (Math.hypot(x - LAGOON.x, z - LAGOON.z) > LAGOON.r - 0.9) return false;
+    if (Math.hypot(x - ILE.x, z - ILE.z) < ILE.r - 0.4) return false;
+    return y < 0.25; // sur la passerelle, on reste au sec
+  }
+
+  // 211. Dans le lagon, on nage.
+  swim(dt, onFoot) {
+    const wet = onFoot && this.inWater();
+    if (wet && this.stance?.kind !== 'swim') {
+      this.stance = { kind: 'swim' };
+      this.hero.act = null;
+      sound.splash();
+      this.effects.spray.emit(tmp.copy(this.pos).setY(0.3), drift.set(0, 3, 0), '#cdf4ff', 0.5);
+      if (this.live) this.events.swim?.(this);
+    } else if (!wet && this.stance?.kind === 'swim') this.stance = null;
+    if (this.stance?.kind !== 'swim') return;
+    this.stroke = (this.stroke ?? 0) - dt;
+    if (this.stroke > 0) return;
+    const speed = Math.hypot(this.vel.x, this.vel.z);
+    this.stroke = speed > 0.6 ? 0.34 : 0.9;
+    for (let i = 0; i < 3; i++) this.effects.spray.emit(tmp.set(this.pos.x + rand(-0.4, 0.4), 0.12, this.pos.z + rand(-0.4, 0.4)), drift.set(rand(-0.6, 0.6), rand(0.4, 1.4), rand(-0.6, 0.6)), '#dff6ff', 0.2);
+    if (speed > 0.6) sound.hiss(0.18, { freq: 900, q: 1, gain: 0.12, to: 400 });
+  }
+
+  // 212. À l'échelle ou aux prises : haut et bas avec le manche.
+  climb(dt, time, my, jump, active) {
+    const s = this.stance;
+    if (jump || this.hero.id !== 'walk') {
+      // On lâche tout : on retombe au pied du rocher.
+      this.stance = null;
+      this.pos.set(s.x, s.y, s.z);
+      this.vy = 0;
+      return;
+    }
+    const before = s.y;
+    s.y = clamp(s.y + clamp(my, -1, 1) * 1.7 * dt, 0, ROCHER.h);
+    this.pos.set(s.x, s.y, s.z);
+    this.vel.set(0, 0, 0);
+    this.speed = this.vy = 0;
+    this.onGround = false;
+    this.facing = s.facing;
+    if (Math.floor(before * 3) !== Math.floor(s.y * 3)) sound.click(0.45);
+    if (s.y >= ROCHER.h - 0.01 && my > 0) {
+      this.stance = { kind: 'top' };
+      this.pos.set(ROCHER.x + (s.x - ROCHER.x) * 0.55, ROCHER.h, ROCHER.z + (s.z - ROCHER.z) * 0.55);
+      this.onGround = true;
+      this.hero.say('youpi');
+      this.events.summit?.(this);
+    } else if (s.y <= 0.01 && my < 0) {
+      this.stance = null;
+      this.onGround = true;
+    }
+    if (!this.host) this.world(dt, time);
+    this.steerView(dt);
+    this.turnHead(dt, 0);
+    this.hero.group.position.copy(this.pos);
+    this.hero.group.rotation.set(0, this.facing, 0, 'YXZ');
+    this.hero.update({ dt, time, speed: 0, k: 0, phase: 0, air: false, airTime: 0, steer: 0, throttle: 0, head: this.head, stance: this.stance });
+  }
+
+  // 208. La main dans la main : on suit, à côté, jusqu'à ce qu'on tire de son côté.
+  follow(dt, time, input, active) {
+    const to = this.tether.walk, side = this.tether.side;
+    if ((active && input.jump) || to.hero.id !== 'walk' || this.hero.id !== 'walk' || to.stance?.kind === 'climb') {
+      this.letGo();
+      return;
+    }
+    const right = tmp.set(-Math.cos(to.facing), 0, Math.sin(to.facing)).multiplyScalar(side * 0.72);
+    const goal = eye.copy(to.pos).add(right);
+    const step = goal.distanceTo(this.pos);
+    this.pos.lerp(goal, Math.min(1, dt * 12));
+    this.pos.y = to.pos.y;
+    this.vel.copy(to.vel);
+    Object.assign(this, { vy: 0, speed: to.speed, facing: to.facing, onGround: true, airTime: 0, boost: 0 });
+    this.stance = to.stance?.kind === 'swim' ? { kind: 'swim' } : null;
+    if (input.act !== null && input.act !== undefined) this.perform(input.act);
+    const speed = Math.hypot(to.vel.x, to.vel.z);
+    if (speed > 0.05) this.phase = to.phase;
+    if (active && this.dragged <= 0 && speed > 0.8) this.camYaw += wrap(to.camYaw - this.camYaw) * Math.min(1, dt * 2);
+    if (!this.host) this.world(dt, time);
+    this.steerView(dt);
+    this.turnHead(dt, Math.min(1, speed / 9));
+    this.hero.group.position.copy(this.pos);
+    this.hero.group.rotation.set(0, this.facing, 0, 'YXZ');
+    // La main du côté de l'autre.
+    this.hero.update({ dt, time, speed, k: Math.min(1, speed / this.hero.travel.sprint), phase: this.phase, air: false, airTime: 0, steer: 0, throttle: 0, head: this.head, stance: this.stance ?? { kind: 'hand', arm: side > 0 ? 1 : 0 }, turn: to.turnRate });
+    if (step > 6) this.letGo();
+  }
+
+  letGo() {
+    const to = this.tether?.walk;
+    this.tether = null;
+    this.stance = null;
+    if (to?.stance?.kind === 'hand') to.stance = null;
+  }
+
+  // Une expression ou une danse, à pied ; en véhicule, seul le visage change.
+  emote(id) {
+    const def = EMOTES[id];
+    if (!def || this.hero.fall) return false;
+    const face = { rire: 'rire', surprise: 'surprise', joie: 'joie', peur: 'peur' }[id];
+    if (face) {
+      this.hero.rider.express(face, def.time);
+      this.hero.say({ rire: 'rire', surprise: 'oh', joie: 'youpi', peur: 'peur' }[face]);
+    }
+    if (this.hero.id !== 'walk') return Boolean(face);
+    if (this.stance && this.stance.kind !== 'sit' && this.stance.kind !== 'top' && !face) return false;
+    this.hero.act = null;
+    return this.hero.emote(def);
+  }
+
+  // 218. L'aiguille dérive ; le manche la ramène. Trop loin, on tombe.
+  balancing(dt, time, push) {
+    const a = this.hero.act;
+    if (!a || !BALANCE.has(a.id) || !this.falls || !a.risk) { this.balance = null; return; }
+    if (!this.balance) a.time = Math.max(a.time, 3.6); // le temps de jouer avec l'aiguille
+    const b = (this.balance ??= { x: 0, v: (Math.random() < 0.5 ? -1 : 1) * 0.55 });
+    const hard = this.level === 'expert' ? 1.35 : 1;
+    b.v += ((Math.sin(time * 3.1 + b.x * 2) * 1.3 + (Math.random() - 0.5) * 3 + b.x * 2.6) * hard - push * 4.4 - (this.assist ? b.x * 4 + b.v * 2 : 0)) * dt;
+    b.v *= Math.exp(-1.2 * dt);
+    b.x += b.v * dt;
+    if (Math.abs(b.x) >= 1) {
+      this.balance = null;
+      this.crash(b.x > 0, `${a.name} : équilibre perdu. Penchez le manche à l’opposé de l’aiguille.`);
+    }
+  }
+
+  // Passager : on suit le conducteur ; on regarde, on salue, on klaxonne.
+  carried(dt, time, act, active) {
+    const m = this.mate;
+    this.course = m.course;
+    this.pos.copy(m.pos);
+    this.vel.copy(m.vel);
+    Object.assign(this, { vy: m.vy, speed: m.speed, facing: m.facing, onGround: m.onGround, flight: false, airTime: 0, boost: 0 });
+    if (active && this.dragged <= 0 && Math.abs(this.speed) > 0.4) {
+      const goal = this.facing + Math.PI;
+      this.camYaw += Math.atan2(Math.sin(goal - this.camYaw), Math.cos(goal - this.camYaw)) * Math.min(1, dt * 2.6);
+    }
+    if (!this.host) this.world(dt, time);
+    this.steerView(dt);
+    this.turnHead(dt, 0);
+    this.hero.group.position.copy(m.hero.group.position);
+    this.hero.group.quaternion.copy(m.hero.group.quaternion);
+    if (act !== null) this.hero.perform(act);
+    this.hero.crank = m.hero.current.turning ?? 0;
+    this.hero.update({ dt, time, speed: this.speed, k: 0, phase: this.phase, air: false, airTime: 0, steer: 0, throttle: 0, head: this.head });
+    // Les pirouettes et les roues arrière du conducteur emportent le passager.
+    this.hero.tilt.rotation.copy(m.hero.tilt.rotation);
+    this.hero.tilt.position.copy(m.hero.tilt.position);
+    this.comboLeft = Math.max(0, this.comboLeft - dt);
+  }
+
   reward(name, points) {
     this.combo = this.comboLeft > 0 ? Math.min(10, this.combo + 1) : 1;
     this.comboLeft = 4;
-    const won = points * this.combo;
+    const won = Math.round(points * this.combo * (this.level === 'expert' ? 1.5 : 1));
     this.score += won;
     this.events.trick(name, this.combo, won, this.score);
   }
@@ -764,8 +1080,23 @@ export class Walk {
   // Vitesse de vent entendue en roulant.
   get wind() { return this.hero.id === 'walk' ? 0 : Math.abs(this.speed) * 0.7; }
 
+  // 221. La vue à la première personne, à pied comme sur chaque véhicule.
+  eyes(out) {
+    this.hero.rider.neck.getWorldPosition(eye);
+    const sin = Math.sin(this.camYaw), cos = Math.cos(this.camYaw), flat = Math.cos(this.camPitch), up = -Math.sin(this.camPitch);
+    // Sur un guidon, l'œil reste un peu en retrait pour le voir.
+    const ahead = ['walk', 'rollers', 'skate'].includes(this.hero.id) ? 0.22 : -0.06;
+    out.pos.set(eye.x - sin * ahead, eye.y + 0.2, eye.z - cos * ahead);
+    out.target.set(out.pos.x - sin * flat * 6, out.pos.y + up * 6, out.pos.z - cos * flat * 6);
+    out.up.set(0, 1, 0);
+    out.fov = 68;
+    out.stiff = 26;
+    this.lens.copy(out.pos);
+  }
+
   cameraPose(out) {
     if (this.posing) return this.portrait(out);
+    if (this.firstPerson) return this.eyes(out);
     // Sur les pistes, la vue suit entièrement le relief.
     const course = this.course;
     const y = course ? this.pos.y : Math.min(this.pos.y, 9);
@@ -775,7 +1106,7 @@ export class Walk {
     // Pour lever les yeux, la caméra descend derrière les épaules du promeneur au lieu de passer sous terre.
     const low = THREE.MathUtils.smoothstep(sky, 0, 0.6);
     const near = this.hero.id === 'walk' ? 3.4 : 4.8;
-    const dist = THREE.MathUtils.lerp(indoor ? Math.min(this.camDist, indoor.dist) : this.camDist, near, low);
+    const dist = THREE.MathUtils.lerp(indoor ? Math.min(this.camDist * this.zoomPref, indoor.dist) : this.camDist * this.zoomPref, near, low);
     this.hero.rider.neck.getWorldPosition(eye);
     const under = Math.max(0.42, eye.y - this.pos.y + 0.25 - 1.7);
     const height = y * (course ? 1 : 0.6) + THREE.MathUtils.lerp(1.7, under, low);

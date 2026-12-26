@@ -6,7 +6,9 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 export { THREE, RoundedBoxGeometry, mergeGeometries, mergeVertices };
 
 export const isTouch = matchMedia('(pointer: coarse)').matches;
-export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const systemCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+export let reducedMotion = systemCalm;
+export const setCalm = (on) => (reducedMotion = on || systemCalm);
 export const settings = { style: 'real' };
 
 const gradData = new Uint8Array([120, 185, 240, 255]);

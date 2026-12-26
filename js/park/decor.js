@@ -1,7 +1,7 @@
 // Le décor au sol : mosaïques, parterres, bancs et réverbères, et les trois places des grandes roues
 // (un village gourmand, un jardin fleuri et une aire de jeux).
 import { THREE, mat, mesh, instanced, setInstance, rng, canvasTexture } from '../core.js';
-import { WHEELS, PLAZA_RADIUS, LAGOON, WORLD_RADIUS, CYCLEWAY } from '../layout.js';
+import { WHEELS, PLAZA_RADIUS, LAGOON, WORLD_RADIUS, CYCLEWAY, inBeach } from '../layout.js';
 import { paint, glow, cloth, box, cyl, ball, cone, ring, put, group, beam, bake, board, lamps, swag, bakeByArea } from './kit.js';
 import { Visitor } from './crowd.js';
 
@@ -211,6 +211,7 @@ export function buildDecor(parent, world, free, solids) {
   for (let a = Math.PI - 0.95; a <= Math.PI + 0.95; a += 0.038) {
     const x = LAGOON.x + Math.cos(a) * (LAGOON.r + 3.6), z = LAGOON.z + Math.sin(a) * (LAGOON.r + 3.6);
     const nx = LAGOON.x + Math.cos(a + 0.038) * (LAGOON.r + 3.6), nz = LAGOON.z + Math.sin(a + 0.038) * (LAGOON.r + 3.6);
+    if (inBeach(a - 0.02) || inBeach(a + 0.06)) continue; // la barrière s'ouvre sur la plage
     put(still, box(0.14, 0.9, 0.14), WHITE(), [x, 0.45, z]);
     put(still, ball(0.1), GOLD(), [x, 0.96, z]);
     for (const y of [0.42, 0.78]) beam(still, [x, y, z], [nx, y, nz], 0.04, WHITE(), 5);

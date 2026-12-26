@@ -117,6 +117,11 @@ export const FETE = {
   arcade: { x: -80, z: -58, w: 18, d: 14 },
   travaux: { x: -178, z: 36, w: 20, d: 22 },
 };
+// 211. La plage où l'on entre dans le lagon : une ouverture dans la barrière, au sud-ouest.
+export const PLAGE_LAGON = { x: 50.2, z: -31.8, r: 6.5 };
+export const inBeach = (angle) => angle > Math.PI + 0.25 && angle < Math.PI + 0.52;
+// 212. Le rocher à grimper : une échelle d'un côté, des prises de couleur de l'autre.
+export const ROCHER = { x: 46, z: 19, r: 2.5, h: 3.6 };
 // L'île secrète du lagon, et la passerelle qui y mène depuis la rive ouest.
 export const ILE = { x: 68, z: -14, r: 8 };
 export const PASSERELLE = { x0: 47.6, x1: 60.6, z: -14, w: 2.8 };
@@ -175,7 +180,7 @@ export const ATTRACTIONS = {
 export const occupied = (x, z, margin = 0) =>
   (Math.abs(x - MIDWAY.x) < MIDWAY.half + margin && z < MIDWAY.z0 + margin && z > MIDWAY.z1 - margin) ||
   WHEELS.some((w) => Math.hypot(x - w.x, z - w.z) < w.deck + margin) ||
-  [...Object.values(ATTRACTIONS), ...Object.values(THEMES), ...Object.values(PLUS), ...Object.values(FETE), SKATE].some((a) => (a.r
+  [...Object.values(ATTRACTIONS), ...Object.values(THEMES), ...Object.values(PLUS), ...Object.values(FETE), SKATE, PLAGE_LAGON, { x: ROCHER.x, z: ROCHER.z, r: 4.5 }].some((a) => (a.r
     ? Math.hypot(x - a.x, z - a.z) < a.r + margin
     : Math.abs(x - a.x) < a.w / 2 + margin && Math.abs(z - a.z) < a.d / 2 + margin)) ||
   nearCycle(x, z, margin);

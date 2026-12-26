@@ -196,6 +196,54 @@ export class Park {
   }
 }
 
+// 213. Chaque friandise a son geste : « lift » va du repos à la bouche, puis revient.
+function eating(h, kind, lift, beat, age) {
+  const chew = beat > 0.55 ? Math.sin(age * 22) * 0.045 : 0;
+  const near = Math.max(0, lift - 0.6);
+  if (kind === 'glace') {
+    // On lèche : la boule reste près des lèvres, la tête monte et descend.
+    const up = Math.min(1, lift * 1.5);
+    h.hand(1, 0.26 - 0.2 * up, 1.04 + 0.28 * up, 0.25);
+    h.neck.rotation.x += up * (0.1 + Math.sin(age * 9) * 0.13);
+    h.neck.rotation.z += up * 0.09;
+  } else if (kind === 'popcorn') {
+    // Le cornet dans une main, l'autre y pioche.
+    h.hand(1, 0.17, 1.02, 0.27);
+    h.hand(0, 0.1 - 0.15 * lift, 1.1 + 0.45 * lift, 0.3 - 0.08 * lift);
+    h.neck.rotation.x += 0.1 - 0.2 * near + chew;
+  } else if (kind === 'barbe') {
+    // On tire un flocon de barbe à papa, du bout des doigts.
+    h.hand(1, 0.27, 1.2, 0.24);
+    h.hand(0, 0.2 - 0.24 * lift, 1.34 + 0.21 * lift, 0.26 - 0.04 * lift);
+    h.neck.rotation.z -= 0.16 * (1 - lift);
+    h.neck.rotation.x += chew;
+  } else if (kind === 'limonade') {
+    // À la paille, puis un soupir d'aise.
+    const sip = Math.min(1, lift * 1.6);
+    h.hand(1, 0.2 - 0.13 * sip, 1.04 + 0.26 * sip, 0.25);
+    h.hand(0, -0.2 + 0.13 * sip, 1.0 + 0.24 * sip, 0.25);
+    h.neck.rotation.x += beat > 0.82 ? -0.22 : sip * 0.24;
+  } else if (kind === 'gaufre' || kind === 'crepes') {
+    // À deux mains, une bonne bouchée.
+    for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * (0.17 - 0.08 * lift), 1.04 + 0.33 * lift, 0.26);
+    h.neck.rotation.x += 0.24 * near + chew;
+  } else if (kind === 'pommes' || kind === 'fraises') {
+    // On croque de côté.
+    h.hand(1, 0.3 - 0.2 * lift, 1.06 + 0.33 * lift, 0.23);
+    h.neck.rotation.z += 0.42 * near;
+    h.neck.rotation.y += 0.3 * near;
+    h.neck.rotation.x += chew;
+  } else if (kind === 'bretzel') {
+    // On détache un morceau avant de le porter à la bouche.
+    h.hand(1, 0.14, 1.12, 0.3);
+    h.hand(0, -0.02 - 0.1 * (beat < 0.2 ? 1 - beat * 5 : 0) - 0.02 * lift, 1.12 + 0.43 * lift, 0.3 - 0.08 * lift);
+    h.neck.rotation.x += 0.1 - 0.1 * lift + chew;
+  } else {
+    h.hand(1, 0.26 - 0.2 * lift, 1.04 + 0.34 * lift, 0.24 + 0.02 * lift);
+    h.neck.rotation.x += 0.4 * near + chew;
+  }
+}
+
 // ---------- Un joueur dans le parc : son passager, son manège, sa friandise ----------
 export class Guest {
   constructor(park, walk) {
@@ -224,7 +272,7 @@ export class Guest {
     const walk = this.walk, who = this.who;
     who.x = walk.pos.x;
     who.z = walk.pos.z;
-    who.y = this.riding ? 99 : walk.pos.y;
+    who.y = this.riding || walk.mate ? 99 : walk.pos.y; // le passager ne bouscule personne
     who.vx = walk.vel.x;
     who.vz = walk.vel.z;
     who.speed = Math.hypot(walk.vel.x, walk.vel.z);
@@ -254,7 +302,7 @@ export class Guest {
   seek(active) {
     const walk = this.walk;
     this.spot = null;
-    if (!active || this.riding) return;
+    if (!active || this.riding || walk.mate) return;
     // Un rond en hauteur (excursions) ne se prend qu'à sa hauteur.
     const within = (s) => Math.hypot(walk.pos.x - s.x, walk.pos.z - s.z) < s.r && (s.y === undefined ? walk.pos.y < 1 : Math.abs(walk.pos.y - s.y) < 1.2);
     // On ne propose le banc qu'à l'arrêt ou au pas : lancé, le bouton sert à sauter par-dessus.
@@ -557,10 +605,7 @@ export class Guest {
       // Quatre bouchées : la main monte à la bouche, la friandise diminue.
       const PERIOD = 0.8, beat = (held.age % PERIOD) / PERIOD;
       const lift = Math.sin(Math.min(1, beat / 0.8) * Math.PI);
-      if (!busy) {
-        h.hand(1, 0.26 - 0.2 * lift, 1.04 + 0.34 * lift, 0.24 + 0.02 * lift);
-        h.neck.rotation.x += 0.16 * Math.max(0, lift - 0.6);
-      }
+      if (!busy) eating(h, held.kind, lift, beat, held.age);
       if (Math.floor((held.age + PERIOD * 0.6) / PERIOD) > held.bites) {
         held.bites++;
         held.food.scale.setScalar(Math.max(0, 1 - held.bites * 0.25));

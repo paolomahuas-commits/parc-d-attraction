@@ -113,6 +113,15 @@ export class Carte {
     this.canvas = this.el.querySelector('canvas');
     this.el.addEventListener('click', () => { this.el.blur(); this.open(); });
 
+    // 243. La boussole : une aiguille vers le lieu choisi, la distance, et de quoi abandonner.
+    this.compass = document.createElement('div');
+    this.compass.id = 'cap-but';
+    this.compass.hidden = true;
+    this.compass.innerHTML = '<i aria-hidden="true">▲</i><span></span><button type="button" aria-label="Arrêter le guidage">✕</button>';
+    this.compass.querySelector('button').addEventListener('click', () => { this.target = null; this.compass.hidden = true; });
+    document.body.append(this.compass);
+    this.directs = []; // voyages, balades, dominos : on y part directement
+
     this.plan = document.createElement('div');
     this.plan.id = 'plan';
     this.plan.hidden = true;
@@ -166,6 +175,7 @@ export class Carte {
   }
 
   guide(place) {
+    if (place.run) return;
     this.target = place;
     this.onGuide?.(place);
   }
@@ -223,17 +233,31 @@ export class Carte {
         section.style.setProperty('--c', q.color);
         add('h3', section, q.name);
         const row = add('div', section);
-        for (const p of inside) {
-          const b = add('button', row, p.name, 'lieu');
-          b.type = 'button';
-          b.dataset.id = p.id;
-          b.setAttribute('aria-pressed', String(p === this.chosen));
-          b.addEventListener('click', () => this.choose(p));
-        }
+        for (const p of inside) this.button(add, row, p);
+      }
+      for (const group of this.directs) {
+        const section = add('section', this.list);
+        section.style.setProperty('--c', group.color);
+        add('h3', section, group.name);
+        const row = add('div', section);
+        for (const p of group.items) this.button(add, row, p);
       }
     }
     this.say();
     this.paint();
+  }
+
+  button(add, row, p) {
+    const b = add('button', row, p.name, 'lieu');
+    b.type = 'button';
+    b.dataset.id = p.id;
+    b.setAttribute('aria-pressed', String(p === this.chosen));
+    b.addEventListener('click', () => this.choose(p));
+  }
+
+  // « directs » : [{ name, color, items : [{ id, name, run }] }].
+  setDirects(directs) {
+    this.directs = directs.map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, quartier: group })) }));
   }
 
   choose(place) {
@@ -246,7 +270,7 @@ export class Carte {
   say() {
     const p = this.chosen;
     this.plan.querySelector('#plan-choix').textContent = p ? `${tr(p.name)} (${tr(p.quartier.name)})` : 'Choisissez un lieu';
-    this.plan.querySelector('#plan-guide').disabled = !p;
+    this.plan.querySelector('#plan-guide').disabled = !p || Boolean(p.run);
     this.plan.querySelector('#plan-go').disabled = !p;
   }
 
@@ -289,7 +313,7 @@ export class Carte {
       g.fillText(name, cx, y + 1);
     }
     this.marks(g, at, 1.7);
-    if (this.chosen) {
+    if (this.chosen && !this.chosen.run) {
       const [x, y] = at(this.chosen.x, this.chosen.z);
       g.strokeStyle = '#ff4f8b';
       g.lineWidth = 4;
@@ -341,6 +365,7 @@ export class Carte {
       arrow.rotation.y = a;
       arrow.visible = true;
     });
+    this.point(walking && inside && Boolean(this.target), walk);
     this.beacon.visible = Boolean(this.target) && inside;
     if (this.beacon.visible) {
       this.beacon.position.set(this.target.x, 0, this.target.z);
@@ -364,6 +389,19 @@ export class Carte {
     g.setTransform(size / 200, 0, 0, size / 200, 0, 0);
     g.clearRect(0, 0, 200, 200);
     this[this.style](g, walk, q, time);
+  }
+
+  point(shown, walk) {
+    this.compass.hidden = !shown;
+    if (!shown) return;
+    const to = this.target, dx = to.x - walk.pos.x, dz = to.z - walk.pos.z;
+    const sin = Math.sin(walk.camYaw), cos = Math.cos(walk.camYaw);
+    // Devant la caméra : l'aiguille vers le haut ; à droite de l'écran : vers la droite.
+    const angle = Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos);
+    this.compass.querySelector('i').style.transform = `rotate(${angle.toFixed(3)}rad)`;
+    const text = `${tr(to.name)} · ${Math.round(Math.hypot(dx, dz))} m`;
+    const span = this.compass.querySelector('span');
+    if (span.textContent !== text) span.textContent = text;
   }
 
   // « Affiche » : tout le parc, le nord en haut, comme sur le dépliant de l'entrée.

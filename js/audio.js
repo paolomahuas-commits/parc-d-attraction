@@ -7,6 +7,12 @@ class Sound {
     this.muted = false;
     this.musicTimer = 0;
     this.feel = () => {}; // vibration de manette, branchée par le jeu
+    this.cue = () => {}; // indication à l'écran des sons importants
+    this.level = 1;
+  }
+  setLevel(level) {
+    this.level = level;
+    if (this.fx) this.fx.gain.value = level;
   }
   // À appeler depuis un clic ou une touche (règle des navigateurs).
   unlock() {
@@ -29,6 +35,9 @@ class Sound {
     limiter.threshold.value = -12;
     limiter.ratio.value = 6;
     this.master.connect(limiter).connect(ctx.destination);
+    this.fx = ctx.createGain(); // les bruitages, réglables à part de la musique
+    this.fx.gain.value = this.level;
+    this.fx.connect(this.master);
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -41,7 +50,7 @@ class Sound {
     this.windFilter.Q.value = 0.6;
     this.windGain = ctx.createGain();
     this.windGain.gain.value = 0;
-    src.connect(this.windFilter).connect(this.windGain).connect(this.master);
+    src.connect(this.windFilter).connect(this.windGain).connect(this.fx);
     src.start();
   }
   setMuted(m) {
@@ -66,7 +75,7 @@ class Sound {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(this.fx);
     o.start(t);
     o.stop(t + dur + 0.05);
   }
@@ -83,9 +92,37 @@ class Sound {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(this.master);
+    s.connect(f).connect(g).connect(this.fx);
     s.start(t, Math.random());
     s.stop(t + dur + 0.05);
+  }
+  // Les exclamations du personnage : une petite voix synthétique, plus ou moins aiguë.
+  voice(kind, pitch = 1, delay = 0) {
+    if (!this.ctx || this.muted) return;
+    const syllable = (from, to, dur, at, gain = 0.2) => {
+      const t = this.ctx.currentTime + delay + at;
+      const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(from * pitch, t);
+      o.frequency.exponentialRampToValueAtTime(to * pitch, t + dur);
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(820 * Math.sqrt(pitch), t);
+      f.frequency.linearRampToValueAtTime(1150 * Math.sqrt(pitch), t + dur);
+      f.Q.value = 3.2;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(f).connect(g).connect(this.fx);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    };
+    if (kind === 'hop') syllable(240, 390, 0.14, 0, 0.14);
+    else if (kind === 'aie') syllable(470, 180, 0.42, 0);
+    else if (kind === 'youpi') (syllable(300, 420, 0.13, 0), syllable(430, 640, 0.28, 0.15));
+    else if (kind === 'oh') syllable(300, 470, 0.34, 0);
+    else if (kind === 'rire') for (let i = 0; i < 4; i++) syllable(390 - i * 22, 330 - i * 22, 0.11, i * 0.15, 0.17);
+    else if (kind === 'peur') (syllable(430, 760, 0.25, 0), syllable(760, 520, 0.55, 0.24));
+    else if (kind === 'salut') (syllable(330, 400, 0.14, 0, 0.14), syllable(380, 300, 0.2, 0.16, 0.14));
   }
   note(i, gain = 0.22) {
     const f = PENTA[((i % PENTA.length) + PENTA.length) % PENTA.length];
@@ -114,9 +151,10 @@ class Sound {
     this.tone(f * 3.9, 0.07, { gain: gain * 0.35, delay });
   }
   clack() { this.feel(0.05, 0.2, 40); this.hiss(0.04, { freq: 900, q: 4, gain: 0.35 }); }
-  boing() { this.feel(0.7, 0.4, 160); this.tone(160, 0.35, { to: 520, type: 'triangle', gain: 0.3 }); }
-  star() { this.feel(0.2, 0.8, 200); [0, 2, 4, 7].forEach((n, k) => this.tone(PENTA[n + 3] * 2, 0.35, { delay: k * 0.07, gain: 0.14 })); }
+  boing() { this.cue('Rebond'); this.feel(0.7, 0.4, 160); this.tone(160, 0.35, { to: 520, type: 'triangle', gain: 0.3 }); }
+  star() { this.cue('Récompense'); this.feel(0.2, 0.8, 200); [0, 2, 4, 7].forEach((n, k) => this.tone(PENTA[n + 3] * 2, 0.35, { delay: k * 0.07, gain: 0.14 })); }
   boom() {
+    this.cue('Feu d’artifice');
     this.feel(0.8, 0.4, 280);
     this.hiss(1.4, { freq: 700, to: 80, type: 'lowpass', gain: 0.55 });
     this.hiss(0.8, { freq: 5000, q: 0.8, gain: 0.08 });
@@ -124,16 +162,18 @@ class Sound {
   whistle() { this.tone(600, 0.6, { to: 1700, gain: 0.04 }); }
   // Rugissement : grave, long et rocailleux.
   roar() {
+    this.cue('Rugissement');
     this.feel(0.9, 0.3, 700);
     this.tone(150, 1.7, { type: 'sawtooth', gain: 0.16, to: 55 });
     this.tone(97, 1.9, { type: 'square', gain: 0.07, to: 42, delay: 0.05 });
     this.hiss(1.6, { freq: 480, to: 140, q: 1.4, gain: 0.45 });
   }
   trainWhistle() {
+    this.cue('Sifflet du petit train');
     for (const [delay, dur] of [[0, 0.5], [0.65, 1.2]]) for (const f of [466, 587, 698]) this.tone(f, dur, { type: 'triangle', gain: 0.07, delay });
   }
-  splash() { this.feel(0.7, 0.7, 450); this.hiss(0.9, { freq: 2400, to: 300, type: 'lowpass', gain: 0.4 }); }
-  cheer() { this.feel(0.4, 0.7, 350); [0, 4, 7, 10].forEach((n, k) => this.note(n, 0.12 - k * 0.01)); }
+  splash() { this.cue('Plouf'); this.feel(0.7, 0.7, 450); this.hiss(0.9, { freq: 2400, to: 300, type: 'lowpass', gain: 0.4 }); }
+  cheer() { this.cue('Applaudissements'); this.feel(0.4, 0.7, 350); [0, 4, 7, 10].forEach((n, k) => this.note(n, 0.12 - k * 0.01)); }
   // Petite boîte à musique générative pour la balade.
   music(dt) {
     this.musicTimer -= dt;
