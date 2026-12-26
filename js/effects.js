@@ -72,7 +72,17 @@ export class Confetti {
   }
 }
 
-function dotTexture() {
+// Un grain rond, qui ne devient jamais une grosse tache quand il passe au ras de la caméra.
+export function grain(options) {
+  const material = new THREE.PointsMaterial({ map: dotTexture(), transparent: true, depthWrite: false, ...options });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <logdepthbuf_vertex>', 'gl_PointSize = min(gl_PointSize, scale * 0.04);\n#include <logdepthbuf_vertex>');
+  };
+  material.customProgramCacheKey = () => 'grain';
+  return material;
+}
+
+export function dotTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d');

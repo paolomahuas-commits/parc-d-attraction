@@ -56,7 +56,9 @@ export class Compagnons {
     this.toys = [];
     const toy = this.data.equip.peluche;
     if (toy && this.envie.owns('compagnon:peluche')) {
-      for (const spine of [players[0].walk.hero.rider.spine, riders[0].body.spine]) {
+      // À pied, sur les manèges du parc et dans la barque, ce n'est pas le même personnage.
+      const { hero } = players[0].walk;
+      for (const spine of [hero.rider.spine, players[0].guest.rider.body.spine, riders[0].body.spine]) {
         const p = plush(toy.kind, toy.color, 0.34);
         p.position.set(0.21, 0.44, -0.03);
         p.userData.guest = true;
@@ -154,7 +156,7 @@ export class Compagnons {
 
   // ---------- Chaque image ----------
   update(dt, time) {
-    const { app, players, spray, riders } = this.envie.game;
+    const { app, players, spray } = this.envie.game;
     const me = players[0], walk = me.walk;
     this.trail(dt, walk, spray);
     if (this.pet) this.follow(dt, time, app, me);
@@ -165,8 +167,28 @@ export class Compagnons {
       if (known.length) this.perform(known[Math.floor(Math.random() * known.length)][0]);
     }
     this.waved = waving;
-    // À bord d'un voyage, la peluche suit le passager.
-    if (app.mode === 'coaster' && this.toys[1]) this.toys[1].visible = riders[0].group.visible;
+    if (app.mode === 'coaster') this.aboard(this.envie.game.voyages.world?.train);
+  }
+
+  // Dans les grands voyages, on ne se voit pas : la peluche se perche à l'avant du wagon, sur un petit mât.
+  aboard(train) {
+    if (!train) return;
+    const toy = this.envie.owns('compagnon:peluche') ? this.data.equip.peluche : null;
+    const key = toy ? `${toy.kind}${toy.color}` : '';
+    if ((train.toyKey ?? '') === key) return;
+    train.toy?.removeFromParent();
+    train.toy = null;
+    train.toyKey = key;
+    if (!toy) return;
+    train.toy = new THREE.Group();
+    train.toy.position.set(0.7, 0, 1.2);
+    put(train.toy, cyl(0.025, 0.025, 0.66, 8), paint('#ffc531', { rough: 0.3, metal: 0.7 }), [0, 1.02, 0]);
+    const perched = plush(toy.kind, toy.color, 0.27);
+    perched.position.y = 1.36;
+    perched.rotation.y = Math.PI;
+    train.toy.add(perched);
+    applyStyle(train.toy);
+    train.cars[0].car.add(train.toy);
   }
 
   trail(dt, walk, spray) {

@@ -3,6 +3,7 @@
 import { THREE, applyStyle, rng, reducedMotion } from './core.js';
 import { paint, glow, box, cyl, ball, cone, put, group, bake } from './park/kit.js';
 import { nearCycle } from './layout.js';
+import { grain } from './effects.js';
 
 export const SEASONS = [
   { id: 'printemps', name: 'Printemps', from: [3, 20], when: 'du 20 mars au 20 juin', text: 'Pétales dans le vent et jardinières de tulipes le long des allées.', flakes: ['#ffc2dd', '#ffffff', '#ff8ab8'], fall: 0.5 },
@@ -41,7 +42,7 @@ export class Saisons {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3));
-    this.points = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.17, vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false }));
+    this.points = new THREE.Points(g, grain({ size: 0.17, vertexColors: true, opacity: 0.92 }));
     this.points.frustumCulled = false;
     this.points.visible = false;
     scene.add(this.points);

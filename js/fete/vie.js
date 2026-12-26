@@ -500,7 +500,7 @@ export class Vie {
     });
     if (season === 'noel' || season === 'carnaval') {
       const colors = season === 'noel' ? ['#ffffff'] : COLORS;
-      const n = 260, geo = season === 'noel' ? new THREE.IcosahedronGeometry(0.045, 0) : new THREE.PlaneGeometry(0.1, 0.16);
+      const n = 260, geo = season === 'noel' ? new THREE.IcosahedronGeometry(0.03, 1) : new THREE.PlaneGeometry(0.1, 0.16);
       const points = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }), n);
       points.frustumCulled = false;
       const color = new THREE.Color();

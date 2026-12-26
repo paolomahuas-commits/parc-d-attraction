@@ -3,6 +3,7 @@
 import { THREE, applyStyle, mat, settings, rng, noise3 } from './core.js';
 import { sound } from './audio.js';
 import { SolidGrid } from './park/physics.js';
+import { grain } from './effects.js';
 import { paint, glow, box, cyl, ball, cone, put, group, board, bake, lamps, swag } from './park/kit.js';
 
 export const NEIGES = { x: 0, z: -2000 };
@@ -270,7 +271,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
   const flakes = Array.from({ length: N }, () => ({ x: (rand() - 0.5) * 50, y: rand() * 16, z: (rand() - 0.5) * 50, p: rand() * 7 }));
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-  const fall = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.14, transparent: true, opacity: 0.9, depthWrite: false }));
+  const fall = new THREE.Points(geo, grain({ color: '#ffffff', size: 0.14, opacity: 0.9 }));
   fall.frustumCulled = false;
   root.add(fall);
 

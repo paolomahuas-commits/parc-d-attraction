@@ -130,6 +130,7 @@ export class Souvenirs {
       stream.getTracks().forEach((t) => t.stop());
       clearTimeout(this.limit);
       this.recorder = null;
+      this.onFoot = false;
       this.clip = chunks.length ? { blob: new Blob(chunks, { type }), name, ext: type.startsWith('video/mp4') ? 'mp4' : 'webm' } : null;
       done?.(this.clip);
     };

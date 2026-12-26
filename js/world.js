@@ -1,7 +1,7 @@
 // Décor : sol, allées, lagon, arbres, collines, grande roue, carrousel, chapiteaux, guirlandes.
 import { chasing, rippling } from './fx/common.js';
 import { THREE, RoundedBoxGeometry, mergeGeometries, mat, mesh, instanced, setInstance, rng, rocky, canvasTexture } from './core.js';
-import { PLAZA_RADIUS, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WHEELS, WORLD_RADIUS, occupied, inBeach } from './layout.js';
+import { PLAZA_RADIUS, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WHEELS, WORLD_RADIUS, MEDALLIONS, occupied, inBeach } from './layout.js';
 import { realTrees, grassTufts } from './nature.js';
 import { buildHorizon } from './horizon.js';
 import { noise3 } from './core.js';
@@ -191,6 +191,7 @@ export class World {
       if (tents.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 4.6)) return false;
       if (Math.abs(x) - 45 < 5 && Math.abs(x) - 45 > -5 && z > 10 && z < 36) return false; // gares
       if (this.riverSamples.some((p) => d(p) < 8)) return false;
+      if (Object.values(MEDALLIONS).some(([mx, mz, r]) => Math.hypot(x - mx, z - mz) < r + 0.3)) return false;
       return !this.pathSamples.some((p) => d(p) < 3.2);
     };
     this.group.add(grassTufts(free));

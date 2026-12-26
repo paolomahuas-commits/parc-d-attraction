@@ -291,7 +291,7 @@ export function createLiaison(game) {
       const stats = rider ? experience.stats(rider.guest) : null;
       hud.showRide(rider ? { guest: rider.guest, stats, filming: souvenirs.filming, canFilm: souvenirs.canFilm && Boolean(souvenirs.save) } : null);
       hud.showGame(stats?.game);
-      if (souvenirs.filming && !rider) souvenirs.stopFilm();
+      if (souvenirs.filming && !souvenirs.onFoot && !rider) souvenirs.stopFilm();
       // Un nouveau tour range la photo du précédent.
       for (const p of players) {
         const now = seated(p) ? p.guest.base : null;

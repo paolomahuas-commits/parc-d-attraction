@@ -1,6 +1,6 @@
 // La fête foraine du parc : l'allée des stands, les attractions, les endroits où l'on peut agir
 // et la caméra quand on est monté dans un manège.
-import { THREE, mat, applyStyle } from '../core.js';
+import { THREE, mat, applyStyle, reducedMotion, steady } from '../core.js';
 import { sound } from '../audio.js';
 import { Passenger } from '../boats/passenger.js';
 import { buildMidway } from './midway.js';
@@ -308,7 +308,8 @@ export class Guest {
     // Un rond en hauteur (excursions) ne se prend qu'à sa hauteur.
     const within = (s) => Math.hypot(walk.pos.x - s.x, walk.pos.z - s.z) < s.r && (s.y === undefined ? walk.pos.y < 1 : Math.abs(walk.pos.y - s.y) < 1.2);
     // On ne propose le banc qu'à l'arrêt ou au pas : lancé, le bouton sert à sauter par-dessus.
-    this.spot = this.park.spots.find(within) ?? (this.who.speed < 3 ? this.park.benches.find(within) : null) ?? null;
+    // Une invitation à un visiteur ne passe jamais devant une autre action ni devant le banc.
+    this.spot = this.park.spots.find((s) => !s.last && within(s)) ?? (this.who.speed < 3 ? this.park.benches.find(within) : null) ?? this.park.spots.find(within) ?? null;
   }
 
   after(dt, time) {
@@ -506,6 +507,7 @@ export class Guest {
       ahead.set(0, 0, 1).applyQuaternion(turned);
       // Sur les manèges qui penchent beaucoup, la tête reste en partie droite.
       up.set(0, 1, 0).applyQuaternion(turned).lerp(UP, 1 - (ride.roll ?? 1)).normalize();
+      if (reducedMotion) steady(up, ahead);
       ahead.applyAxisAngle(up, wrap(walk.camYaw - this.base0.yaw) + (ride.turn ?? 0));
       side.crossVectors(ahead, up).normalize();
       ahead.applyAxisAngle(side, -(walk.camPitch - this.base0.pitch) - 0.08);

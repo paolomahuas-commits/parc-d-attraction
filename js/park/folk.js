@@ -2,6 +2,7 @@
 // Tout le monde est dessiné en quelques appels : une forme par partie du corps, répétée pour chacun.
 import { THREE, RoundedBoxGeometry, mergeGeometries, mat, settings, rng, canvasTexture } from '../core.js';
 import { body, meet, word } from './physics.js';
+import { clothe, woven, DENIM, WOOL, COTTON, LEATHER } from '../fx/cloth.js';
 
 const SKINS = ['#f8d0b0', '#eab48c', '#c98d66', '#a66e48', '#7a4c32'];
 const HAIRS = ['#2a1a14', '#5a3420', '#a8662c', '#e3b454', '#8a2f1a', '#3b2a55'];
@@ -677,7 +678,9 @@ export class Folk {
   // Les grandes formes répétées : une par partie du corps.
   build() {
     const g = shapes();
-    const skin = mat('#ffffff', { realColor: '#ffffff', rough: 0.72 });
+    // 10. Les vêtements des scènes ont leur matière ; la peau et les accessoires restent unis.
+    for (const [geo, kind] of [[g.torso, COTTON], [g.sleeve, COTTON], [g.skirt, WOOL], [g.hips, DENIM], [g.thigh, DENIM], [g.shin, DENIM], [g.shoe, LEATHER]]) woven(geo, kind);
+    const skin = clothe(mat('#ffffff', { realColor: '#ffffff', rough: 0.72 }));
     const gloss = mat('#ffffff', { vertexColors: true, realColor: '#ffffff', rough: 0.4 });
     const n = this.scenes.reduce((k, s) => k + s.people.length, 0);
     const white = new THREE.Color(1, 1, 1);

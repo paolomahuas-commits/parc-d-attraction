@@ -1,5 +1,5 @@
 // Moteur commun des voyages : voie, gares, train, caméras, terrain et outils de décor.
-import { THREE, RoundedBoxGeometry, mergeGeometries, mat, mesh, rng, noise3, canvasTexture, applyStyle, settings, isTouch, glowMaterials } from '../core.js';
+import { THREE, RoundedBoxGeometry, mergeGeometries, mat, mesh, rng, noise3, canvasTexture, applyStyle, settings, isTouch, glowMaterials, reducedMotion, steady } from '../core.js';
 import { drive, sample, frame, FLAG } from '../track.js';
 import { trackDetails, realStation } from '../trackreal.js';
 import { Train, CARS, CAR_GAP } from './train.js';
@@ -387,7 +387,8 @@ export class RideWorld {
       out.pos.copy(f.p).addScaledVector(f.u, 1.72).addScaledVector(f.t, -0.3).addScaledVector(side, seat < 0 ? 0 : seat ? -0.3 : 0.3);
       out.target.copy(out.pos).addScaledVector(f.t, 8).addScaledVector(f.u, -1.7);
       out.up.copy(f.u);
-      out.fov = 74 + Math.min(20, this.v * 0.7);
+      if (reducedMotion) steady(out.up, f.t);
+      out.fov = 74 + (reducedMotion ? 0 : Math.min(20, this.v * 0.7));
       out.stiff = 1000;
     } else if (view === 'bord') {
       const f = this.at(this.s + 0.25, this.tmp2);
@@ -395,7 +396,8 @@ export class RideWorld {
       if (seat) out.pos.addScaledVector(new THREE.Vector3().crossVectors(f.u, f.t).normalize(), seat < 0 ? -0.25 : -0.5);
       out.target.copy(out.pos).addScaledVector(f.t, 8).addScaledVector(f.u, -1.3);
       out.up.copy(f.u);
-      out.fov = 72 + Math.min(20, this.v * 0.7);
+      if (reducedMotion) steady(out.up, f.t);
+      out.fov = 72 + (reducedMotion ? 0 : Math.min(20, this.v * 0.7));
       out.stiff = 60;
     } else if (view === 'suivi') {
       const back = this.at(this.s - 15, this.tmp2);

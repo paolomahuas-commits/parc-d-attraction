@@ -146,7 +146,7 @@ function emote(h, s, a) {
     }
     h.neck.rotation.y += [0.5, 0, -0.5, 0][step];
   } else if (a.id === 'tape') {
-    h.hand(1, lerp(0.27, 0.24, e), lerp(0.86, 1.74, e), lerp(0.05, 0.36 + Math.sin(a.k * Math.PI * 3) * 0.1, e));
+    h.hand(1, lerp(0.27, a.meet ? 0.03 : 0.24, e), lerp(0.86, 1.74, e), lerp(0.05, 0.36 + Math.sin(a.k * Math.PI * 3) * 0.1, e));
   } else if (a.id === 'lancer') {
     const back = a.k < 0.4;
     h.posture(HIP - 0.03, 0, back ? -0.1 : 0.22, back ? 0.3 : -0.15);
@@ -232,6 +232,11 @@ export function actPose(h, s, a) {
   }
 }
 
+// La cadence et l'allure suivent la vraie vitesse (en m/s), pour que les pieds ne patinent pas :
+// on marche jusqu'à 2,5 m/s, puis la course prend le relais, à grandes foulées.
+export const cadence = (v) => (Math.PI * v) / Math.min(2.8, Math.max(0.72, 0.62 + 0.2 * v));
+export const gait = (v) => (v < 1 ? v / 3 : v < 2.5 ? 1 / 3 + (v - 1) / 9 : Math.min(1, 0.5 + ((v - 2.5) / 3.5) * 0.45));
+
 // Chaque véhicule renvoie son objet et la façon dont le promeneur s'y tient.
 const BUILD = {
   walk() {
@@ -239,7 +244,7 @@ const BUILD = {
       group: new THREE.Group(),
       pose(h, s) {
         const kind = s.stance?.kind;
-        h.walk(s.phase, s.k, s.time, s.air && kind !== 'swim' && kind !== 'climb' ? 1 : 0, { ground: kind ? null : s.ground, turn: s.turn });
+        h.walk(s.phase, gait(Math.abs(s.speed)), s.time, s.air && kind !== 'swim' && kind !== 'climb' ? 1 : 0, { ground: kind ? null : s.ground, turn: s.turn });
         if (s.stance) stance(h, s);
         if (s.act) actPose(h, s, s.act);
       },
@@ -638,12 +643,12 @@ const BUILD = {
           strip.position.y = Math.sin(s.time * 6 - i * 0.8) * (0.012 + s.k * 0.045) * (0.4 + i / 8);
         });
         rug.rotation.z = -s.steer * 0.18;
-        // Assis en tailleur au milieu du tapis.
-        h.posture(float + 0.36, 0, 0.04 + s.k * 0.2, 0, -s.steer * 0.1);
+        // Assis au milieu du tapis, les jambes devant soi, les mains posées près des hanches.
+        h.posture(float + 0.15, -0.12, 0.02 + s.k * 0.2, 0, -s.steer * 0.1);
         for (let i = 0; i < 2; i++) {
           const side = i ? 1 : -1;
-          h.foot(i, side * 0.14, float + 0.1, 0.38, 0.4);
-          h.hand(i, side * 0.34, float + 0.45, 0.12);
+          h.foot(i, side * 0.16, float + 0.09, 0.62, 0.4);
+          h.hand(i, side * 0.33, float + 0.12, -0.08);
         }
         const a = s.act;
         if (a?.id === 'wave') h.hand(1, 0.42, float + 1.2, 0.1 + Math.sin(a.t * 9) * 0.14);

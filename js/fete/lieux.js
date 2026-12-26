@@ -442,9 +442,10 @@ function branches(ctx) {
     }
     addSurface(Math.min(ax, bx), z - 0.75, Math.max(ax, bx), z + 0.75, (x) => ay + ((x - ax) / (bx - ax)) * (by - ay));
     // 257. Depuis le sol, on ne passe plus à travers la rampe : elle arrête qui n'est pas dessus.
+    // La butée reste un mètre sous les planches : qui monte la touche en étant encore plus bas qu'elle.
     for (let i = 0; i < n; i++) {
       const k = (i + 0.5) / n, y = ay + (by - ay) * k;
-      if (y > 0.45 && y < 1.9) ctx.solids.push({ x: ax + (bx - ax) * k, z, hw: Math.abs(bx - ax) / n / 2, hd: 0.75, h: y - 0.3 });
+      if (y > 1.05 && y < 1.9) ctx.solids.push({ x: ax + (bx - ax) * k, z, hw: Math.abs(bx - ax) / n / 2, hd: 0.75, h: y - 1 });
     }
     rail(ax, z - 0.82, bx, z - 0.82, ay, by);
     rail(ax, z + 0.82, bx, z + 0.82, ay, by);
@@ -617,6 +618,12 @@ function climbing(ctx) {
   const r = rng(4040);
   for (let i = 0; i < 90; i++) put(ctx.still, ball(0.13 + r() * 0.07, 7, 5), paint(COLORS[i % 6]), [c.x - 3.6 + r() * 7.2, 0.6 + r() * 8, c.z + 0.85], null, [1.3, 0.8, 0.8]);
   put(ctx.still, cone(0.3, 0.45, 12), gold(), [c.x, 9.4, c.z + 1.4]);
+  // Le dos du mur, vu depuis le parc : des sommets peints et leur soleil.
+  [[-1.1, 2.7, 6.4, '#6d7fb8'], [1.9, 2.1, 4.6, '#8a9ad0'], [-2.4, 1.6, 3.2, '#4f5f96']].forEach(([x, w, h, color], i) => {
+    put(ctx.still, cone(w, h, 4), paint(color, { rough: 0.9 }), [c.x + x, h / 2, c.z + 1.84 + i * 0.06], null, [1, 1, 0.03]);
+    put(ctx.still, cone(w * 0.32, h * 0.32, 4), white(), [c.x + x, h * 0.845, c.z + 1.86 + i * 0.06], null, [1.04, 1, 0.14]);
+  });
+  put(ctx.still, ball(0.8, 18, 12), paint('#ffc531'), [c.x + 2.3, 7.3, c.z + 1.82], null, [1, 1, 0.08]);
   put(ctx.still, box(8, 0.35, 2.6), paint('#3f7fd8'), [c.x, 0.18, c.z - 0.5]);
   ctx.solids.push({ x: c.x, z: c.z + 1.4, hw: 4.1, hd: 0.55, tall: 9 });
   banner2(ctx, c.x + 6.4, c.z, 'Escalade', '#ff7a45', -Math.PI / 2, 3.6);
@@ -681,6 +688,15 @@ function concert(ctx) {
     const x = c.x - 8 + (i % 8) * 2.3 + (r() - 0.5), z = c.z - 6.5 + Math.floor(i / 8) * 2.6 + (r() - 0.5) * 0.8;
     crowd.push(actor(ctx.moving, x, z, (r() - 0.5) * 0.4, 0.9 + r() * 0.2));
   }
+  // Pendant le concert, les projecteurs de la rampe éclairent les musiciens.
+  const beams = lightsRow.map((lamp, i) => {
+    const light = new THREE.MeshBasicMaterial({ color: COLORS[i % 6], transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const ray = new THREE.Mesh(new THREE.ConeGeometry(0.95, 5.2, 14, 1, true).translate(0, -2.6, 0), light);
+    ray.position.copy(lamp.position);
+    ray.visible = false;
+    ctx.moving.add(ray);
+    return ray;
+  });
   ctx.stage = { x: c.x, z: sz, y: 1.22, front: { x: c.x, z: c.z - 1 }, band, crowd, live: false };
   ctx.updaters.push((dt, time) => {
     const live = ctx.stage.live;
@@ -702,6 +718,10 @@ function concert(ctx) {
       else poses.dance(v, time);
     });
     lightsRow.forEach((l, i) => (l.scale.setScalar(live ? 1 + Math.max(0, Math.sin(time * 7 + i * 1.4)) * 0.6 : 1)));
+    beams.forEach((ray, i) => {
+      ray.visible = live;
+      if (live) ray.rotation.set(-0.34 + Math.sin(time * 1.3 + i) * 0.14, 0, Math.sin(time * 0.9 + i * 1.7) * 0.32);
+    });
   });
   spot(ctx, c.x, c.z - 9.4, 'Concert et tombola', 'Regarder', (guest) => ctx.open('stage', guest), 1.6);
   ctx.points.concert = { x: c.x, z: c.z - 8 };

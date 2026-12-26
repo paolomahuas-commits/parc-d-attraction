@@ -1,5 +1,6 @@
 // Le décor commun des stands : baraque rayée, guirlandes, peluches à gagner.
 import { THREE, mat, mesh, canvasTexture, signTexture, RoundedBoxGeometry, rng } from '../core.js';
+import { drawWheel } from '../fete/identite.js';
 
 export const rand = rng(91);
 export const pick = (list) => list[Math.floor(rand() * list.length)];
@@ -114,6 +115,21 @@ const furry = (color) => {
   return fur.get(color);
 };
 
+// 146. L'écusson cousu sur chaque peluche : la roue d'or du parc.
+let badge = null;
+const emblem = () => {
+  badge ??= mat('#ffffff', {
+    realColor: '#ffffff',
+    rough: 0.8,
+    map: canvasTexture(128, 128, (g) => {
+      g.fillStyle = '#1d2150';
+      g.fillRect(0, 0, 128, 128);
+      drawWheel(g, 64, 64, 46, 0.2);
+    }),
+  });
+  return badge;
+};
+
 // Une peluche assise d'environ 1 unité de haut ; « scale » la redimensionne.
 export function plush(kind, color = pick(COATS[kind] ?? COATS.ours), scale = 0.5) {
   const g = new THREE.Group();
@@ -168,6 +184,7 @@ export function plush(kind, color = pick(COATS[kind] ?? COATS.ours), scale = 0.5
     for (const s of [-1, 1]) part(new THREE.ConeGeometry(0.17, 0.3, 4), furry('#ffb52e'), [s * 0.3, 0.55, -0.17], { rot: [0, 0, s * -1.1], scale: [1, 1, 0.18] });
   }
   if (kind === 'ours' || kind === 'chat') part(new THREE.TorusGeometry(0.15, 0.028, 8, 20), furry('#e2475f'), [0, 0.52, 0.03], { rot: [1.75, 0, 0] });
+  part(new THREE.CircleGeometry(0.072, 24), emblem(), [0, 0.3, kind === 'pieuvre' ? 0.262 : 0.272], { cast: false });
   g.scale.setScalar(scale);
   return g;
 }

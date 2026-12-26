@@ -55,6 +55,31 @@ const results = [];
     if (out.inaccessibles.length) return `inaccessibles : ${out.inaccessibles.map((s) => s.quoi).join(', ')}`;
   });
 
+  // L'accrobranche s'est un jour fermée à ses propres grimpeurs : on refait le chemin jusqu'au sommet.
+  await test('parc', 'monter à l’accrobranche', async () => {
+    await walkMode();
+    const at = await run(async () => (await import(new URL('js/layout.js', location.href))).FETE.branches);
+    await run(([x, z]) => {
+      const w = window.__parc.walk;
+      w.pos.set(x, 0, z);
+      w.vel.set(0, 0, 0);
+    }, [at.x - 19, at.z - 4]);
+    await page.keyboard.down('ArrowUp');
+    const top = await run(([x, z]) => {
+      const p = window.__parc;
+      let top = 0;
+      for (let i = 0; i < 90; i++) {
+        p.walk.camYaw = Math.atan2(p.walk.pos.x - x, p.walk.pos.z - z);
+        p.walk.yawGoal = null;
+        p.advance(0.06);
+        top = Math.max(top, p.walk.pos.y);
+      }
+      return top;
+    }, [at.x - 12, at.z - 4]);
+    await page.keyboard.up('ArrowUp');
+    if (top < 2.4) return `on reste à ${top.toFixed(1)} m de haut`;
+  });
+
   const rides = await run(() => window.__parc.park.allRides.map((r) => ({ id: r.id, name: r.name })));
   for (const { id, name } of rides) {
     await test('manèges', name, async () => {

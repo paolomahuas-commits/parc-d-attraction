@@ -6,7 +6,7 @@ import { THREE, mat, mesh, instanced, setInstance, applyStyle } from '../core.js
 import { sound } from '../audio.js';
 import { paint, glow, box, cyl, ball, cone, ring, put, group, beam, board } from '../park/kit.js';
 import { plush } from '../stands/kit.js';
-import { QUARTIERS, quartierAt } from '../layout.js';
+import { QUARTIERS, quartierAt, FETE } from '../layout.js';
 import { HIDDEN, ON_TRACKS } from './etoiles-data.js';
 import { ROOM, RANKS, TROPHIES, FIRSTS, BADGES } from './catalogue.js';
 import { freeSpot, addSpot, solid, block, node, gauge } from './outils.js';
@@ -112,6 +112,8 @@ export class Monde {
         // Un mât seulement là où il ne gêne personne.
         const [px, pz] = freeSpot(park, x, z, 0.5, 6);
         if (!park.room(px, pz, 0.5)) continue;
+        // L'axe de la grande entrée reste dégagé.
+        if (Math.hypot(px - FETE.entree.x, pz - FETE.entree.z) < 12) continue;
         put(this.root, cyl(0.08, 0.11, 6.4, 8), pole, [px, 3.2, pz]);
         put(this.root, ball(0.16, 8, 6), pole, [px, 6.5, pz]);
         solid(walk, px, pz, 0.22);
@@ -128,7 +130,8 @@ export class Monde {
           points.push([ax + (bx - ax) * t, 6.3 - Math.sin(t * Math.PI) * 1.1, az + (bz - az) * t]);
         }
       }
-      const lit = mat(WARM[n], { glow: [1.1, 2.6] }), dim = mat('#6d6684', { rough: 0.4 });
+      // Éteinte, une ampoule reste du verre clair : sombre, elle passerait pour une bille noire.
+      const lit = mat(WARM[n], { glow: [1.1, 2.6] }), dim = mat('#c9c4da', { realColor: '#b9b6c8', rough: 0.12, metal: 0.1 });
       const im = instanced(bulb, dim, Math.max(1, points.length), { parent: this.root, cast: false });
       points.forEach((p, i) => setInstance(im, i, ...p));
       im.count = points.length;

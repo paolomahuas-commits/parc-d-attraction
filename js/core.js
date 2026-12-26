@@ -11,6 +11,16 @@ export let reducedMotion = systemCalm;
 export const setCalm = (on) => (reducedMotion = on || systemCalm);
 export const settings = { style: 'real' };
 
+// 235. Image calme : le roulis des virages penchés est gommé. La tête ne se retourne qu'avec les vraies
+// inversions, qu'on ne peut pas redresser sans un à-coup plus désagréable encore.
+const zenith = new THREE.Vector3(0, 1, 0), level = new THREE.Vector3();
+export function steady(up, forward) {
+  const t = Math.max(0, Math.min(1, up.y / 0.5)), weight = t * t * (3 - 2 * t) * 0.92;
+  if (weight <= 0) return up;
+  level.copy(zenith).addScaledVector(forward, -forward.y).normalize();
+  return up.lerp(level, weight).normalize();
+}
+
 const gradData = new Uint8Array([120, 185, 240, 255]);
 export const gradientMap = new THREE.DataTexture(gradData, 4, 1, THREE.RedFormat);
 gradientMap.minFilter = gradientMap.magFilter = THREE.NearestFilter;

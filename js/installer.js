@@ -8,9 +8,13 @@ if (own && 'serviceWorker' in navigator) {
       // 292. Une fois le parc ouvert, on met de côté tout ce qu'il a chargé, tous ses fichiers
       // (même ceux des lieux pas encore visités) et ses polices.
       setTimeout(async () => {
-        await Promise.allSettled([...document.fonts].filter((f) => f.unicodeRange.startsWith('U+0000-00FF')).map((f) => f.load()));
         const files = await fetch('fichiers.json').then((r) => r.json()).catch(() => []);
-        reg.active?.postMessage({ keep: [location.pathname, ...files, ...performance.getEntriesByType('resource').map((r) => r.name)] });
+        // Le navigateur ne dit pas à la page quels fichiers de polices il a pris : on les lit dans leur
+        // feuille de style, et l'on garde ceux de l'écriture latine.
+        const sheet = document.querySelector('link[rel=stylesheet][href*="fonts.googleapis.com"]');
+        const css = sheet ? await fetch(sheet.href).then((r) => r.text()).catch(() => '') : '';
+        const fonts = css.split('@font-face').filter((b) => /unicode-range:\s*U\+0000-00FF/i.test(b)).map((b) => b.match(/url\(([^)]+)\)/)?.[1]).filter(Boolean);
+        reg.active?.postMessage({ keep: [location.pathname, ...files, ...fonts, ...performance.getEntriesByType('resource').map((r) => r.name)] });
       }, 8000);
     } catch { /* installation refusée par le navigateur : le jeu fonctionne sans elle */ }
   });

@@ -11,6 +11,7 @@ import { t } from './langue.js';
 const FILTERS = [['Aucun', 'none'], ['Sépia', 'sepia(0.9)'], ['Noir et blanc', 'grayscale(1) contrast(1.1)'], ['Vif', 'saturate(1.7) contrast(1.08)'], ['Rétro', 'sepia(0.45) saturate(1.35) contrast(0.92) brightness(1.06)']];
 const FRAMES = ['Aucun', 'Carte postale', 'Médaillon'];
 const POSES = ['Saluer', 'Danser', 'Salto'];
+const TAKE = 10; // secondes d'un extrait filmé à pied
 
 // Les mêmes filtres, appliqués point par point à l'image enregistrée : tous les navigateurs le savent.
 function colour(ctx, w, h, kind) {
@@ -216,8 +217,8 @@ export class Souvenir {
     this.fete.cine.play({
       kind: 'photo',
       pose: (out) => this.view(out),
-      onStep: (dt) => this.keys(dt),
-      onStop: () => { game.canvas.style.filter = ''; this.listen(false); },
+      onStep: (dt) => { this.keys(dt); this.roll(dt); },
+      onStop: () => { game.canvas.style.filter = ''; this.listen(false); if (this.take) game.plus.souvenirs.stopFilm(); },
       pad: (gamepad, dt, cross) => this.pad(gamepad, dt, cross),
       buttons: this.buttons(),
       help: t('Stick ou flèches : tourner · gâchettes ou molette : approcher'),
@@ -249,6 +250,7 @@ export class Souvenir {
       { label: `Filtre : ${FILTERS[this.filter][0]}`, run: () => { this.filter = (this.filter + 1) % FILTERS.length; this.apply(); } },
       { label: `Cadre : ${FRAMES[this.frame]}`, run: () => { this.frame = (this.frame + 1) % FRAMES.length; this.apply(); } },
       { label: 'Prendre la photo', run: () => { this.want = true; } },
+      ...(this.fete.game.plus.souvenirs.canFilm ? [{ label: this.take ? 'Arrêter le film' : 'Filmer 10 secondes', run: () => this.film() }] : []),
       { label: 'Quitter', run: () => this.fete.cine.stop() },
     ];
   }
@@ -297,8 +299,55 @@ export class Souvenir {
     return true;
   }
 
+  // ---------- 117. L'extrait vidéo, à pied ----------
+  // La vue tourne doucement autour du promeneur pendant que l'on filme.
+  film() {
+    const { game } = this.fete, { souvenirs } = game.plus;
+    if (this.take) return souvenirs.stopFilm();
+    const canvas = document.createElement('canvas');
+    canvas.width = 1280;
+    canvas.height = 2 * Math.round((640 * game.canvas.height) / game.canvas.width);
+    const started = souvenirs.startFilm(canvas, 'parc-tourbillon', (clip) => {
+      this.take = null;
+      if (this.fete.cine.current?.kind === 'photo') this.fete.cine.stop();
+      if (!clip) return game.toast('Le film n’a pas pu être gardé.');
+      if (game.app.mode === 'walk') this.showFilm(clip);
+    });
+    if (!started) return game.toast('La vidéo n’est pas possible sur cet écran.');
+    souvenirs.onFoot = true;
+    this.take = { g: canvas.getContext('2d'), start: performance.now() };
+    this.apply();
+  }
+  roll(dt) {
+    if (!this.take) return;
+    this.turn(dt * 0.3, 0, 0);
+    // Dix vraies secondes, même sur un appareil qui peine.
+    if (performance.now() - this.take.start >= TAKE * 1000) this.fete.game.plus.souvenirs.stopFilm();
+  }
+  showFilm(clip) {
+    const video = el('<video class="image" controls autoplay loop muted playsinline></video>');
+    if (this.filmUrl) URL.revokeObjectURL(this.filmUrl);
+    video.src = this.filmUrl = URL.createObjectURL(clip.blob);
+    // Là où l'aperçu n'est pas permis, il reste le bouton d'enregistrement.
+    video.addEventListener('error', () => video.remove());
+    const { plus, toast } = this.fete.game;
+    this.fete.show({
+      title: 'Votre film', text: 'Enregistrez-le, puis envoyez-le à qui vous voulez.', extra: video,
+      items: [
+        { label: 'Enregistrer la vidéo', run: () => plus.souvenirs.saveFilm().then(toast) },
+        { label: 'Fermer', run: () => this.fete.screen.close() },
+      ],
+    });
+  }
+
   // Appelé juste après le dessin de l'image : c'est le seul moment où l'on peut la relire.
   afterRender(canvas) {
+    if (this.take) {
+      // Le film garde le filtre choisi, que la toile du jeu ne porte qu'à l'écran.
+      const { g } = this.take;
+      g.filter = FILTERS[this.filter][1];
+      g.drawImage(canvas, 0, 0, g.canvas.width, g.canvas.height);
+    }
     if (!this.want) return;
     this.want = false;
     const { game, cine } = this.fete;
@@ -319,6 +368,7 @@ export class Souvenir {
     small.height = Math.round((640 * final.height) / final.width);
     small.getContext('2d').drawImage(final, 0, 0, small.width, small.height);
     game.plus.souvenirs.keep({ photo: { url: small.toDataURL('image/jpeg', 0.8) }, name: 'Photo au parc' });
+    game.envie()?.add('photos');
     game.wait(350, () => {
       cine.stop();
       this.showPicture(url, 'Votre photo', 'Elle est rangée dans votre album.', 'photo-parc-tourbillon');

@@ -272,6 +272,10 @@ function station(ctx, still, track, from, to, way, { name, color, roof = true, s
     for (const s of [-1, 0, 1]) beam(still, at((s * length) / 2.2, 2.7, height), at((s * length) / 2.2, 2.7, height + 3), 0.08, dark(), 8);
     put(still, box(2.4, 0.18, length + 0.6, 0.06), cloth(color, '#fff4e4', 18), at(0, 2.3, height + 3.1), [0, angle, 0]);
     for (const p of swag(at(-length / 2, 3.45, height + 2.9), at(length / 2, 3.45, height + 2.9), 20, 0.2)) ctx.bulbs.push(p);
+  } else {
+    // 2. Sans toiture, la guirlande court entre deux mâts.
+    for (const s of [-1, 1]) beam(still, at((s * length) / 2.2, 2.7, height), at((s * length) / 2.2, 2.7, height + 3), 0.07, dark(), 8);
+    for (const p of swag(at(-length / 2.2, 2.7, height + 3), at(length / 2.2, 2.7, height + 3), 16, 0.35)) ctx.bulbs.push(p);
   }
   ctx.solids.push(...Array.from({ length: Math.ceil(length / 1.4) }, (_, i) => {
     const [x, , z] = at(-length / 2 + 0.7 + i * 1.4, 2, 0);

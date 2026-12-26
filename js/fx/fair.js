@@ -234,16 +234,29 @@ export class Fair {
     const spin = world.spin;
     spin.updateWorldMatrix(true, true);
     this.gilding = carousel(spin, mirror);
-    patch(mirror.toon, 'eclat', (shader) => {
-      // En dessin animé, un éclat qui passe tient lieu de reflet.
+    // En dessin animé, un éclat qui passe tient lieu de reflet : sur le carrousel, puis sur les chromes
+    // et les dorures de tous les manèges (en réaliste, ils reflètent déjà le ciel).
+    const shine = (shader) => {
       shader.uniforms.uTime = U.time;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vShine;')
-        .replace('#include <project_vertex>', '#include <project_vertex>\nvShine = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          vec4 shineAt = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            shineAt = instanceMatrix * shineAt;
+          #endif
+          vShine = (modelMatrix * shineAt).xyz;`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec3 vShine;')
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb += vec3(0.45) * smoothstep(0.9, 1.0, sin((vShine.x + vShine.y * 1.6 + vShine.z) * 2.2 + uTime * 1.7));');
-    });
+    };
+    patch(mirror.toon, 'eclat', shine);
+    for (const root of [world.group, park.group]) {
+      root.traverse((o) => {
+        const real = o.userData.pair?.real;
+        if (real && real.metalness >= 0.6 && real.roughness >= 0.15 && real.roughness <= 0.35) patch(o.userData.pair.toon, 'eclat', shine);
+      });
+    }
     this.cube = null;
     this.side = null; // la face à photographier
     this.waited = 0;

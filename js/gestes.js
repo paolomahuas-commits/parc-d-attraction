@@ -5,7 +5,7 @@ import { PLAGE_LAGON, ROCHER } from './layout.js';
 import { sound } from './audio.js';
 import { Humanoid } from './humanoid.js';
 import { Roue } from './roue.js';
-import { actPose } from './vehicles.js';
+import { actPose, cadence, gait } from './vehicles.js';
 import { DANCES } from './moves.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -438,6 +438,9 @@ export class Gestes {
       partner.walk.facing = Math.atan2(w.pos.x - partner.walk.pos.x, w.pos.z - partner.walk.pos.z);
       w.facing = partner.walk.facing + Math.PI;
       partner.walk.emote('tape');
+      // Les deux mains se joignent au milieu : le partenaire fait le pas qui manque.
+      for (const o of [w, partner.walk]) if (o.hero.act?.id === 'tape') o.hero.act.meet = true;
+      this.step = { o: partner.walk, x: w.pos.x + Math.sin(w.facing) * 0.78, z: w.pos.z + Math.cos(w.facing) * 0.78, left: 0.4 };
       setTimeout(meet, 500);
       w.reward('Tape là !', 40);
       return;
@@ -504,9 +507,9 @@ export class Gestes {
     if (!holding) w.grid.resolve(at, 0.32, at.y);
     at.y = w.floorAt(at.x, at.z, w.pos.y);
     const speed = holding ? Math.hypot(w.vel.x, w.vel.z) : move / Math.max(dt, 1e-3);
-    if (speed > 0.3) f.phase = holding ? w.phase : f.phase + dt * (2.4 + speed * 1.05);
+    if (speed > 0.3) f.phase = holding ? w.phase : f.phase + dt * cadence(speed);
     body.group.rotation.y += Math.atan2(Math.sin(f.facing - body.group.rotation.y), Math.cos(f.facing - body.group.rotation.y)) * Math.min(1, dt * 10);
-    body.walk(f.phase, Math.min(1, speed / 9), time);
+    body.walk(f.phase, gait(speed), time);
     if (holding) body.hand(1, 0.41, 0.9, 0.03);
     // Vous dansez à côté de lui : il danse aussi.
     if (dance && !move && far < 4) {
@@ -594,10 +597,14 @@ export class Gestes {
     s.y = tmp.y;
     s.time += dt;
     s.wait -= dt;
+    s.scream = (s.scream ?? 0) - dt;
+    // 206. La chute fait crier, même si l'on riait l'instant d'avant ; les tasses donnent le fou rire.
+    if (vy < -4.5 && s.scream <= 0) {
+      s.scream = 4;
+      return this.react(p, 'peur', 4);
+    }
     if (s.wait > 0) return;
-    // 206. La chute fait crier, les tasses donnent le fou rire.
-    if (vy < -4.5) this.react(p, 'peur', 4);
-    else if (vy > 5 && s.time > 3) this.react(p, 'joie', 6);
+    if (vy > 5 && s.time > 3) this.react(p, 'joie', 6);
     else if (LAUGH.has(id) && s.time > 4) this.react(p, 'rire', 7);
     else if (!CALM.has(id) && s.time > 7) this.react(p, 'joie', 14);
   }
@@ -651,6 +658,7 @@ export class Gestes {
     this.clock += dt;
     this.stepBalls(dt);
     this.stepFriend(dt, time);
+    if (this.step) this.approach(dt);
     for (const p of this.walkers) {
       this.rides(p, dt);
       if (this.clock > 0.25) this.attention(p, time);
@@ -658,6 +666,15 @@ export class Gestes {
     }
     if (this.clock > 0.25) this.clock = 0;
     this.paintGauges();
+  }
+
+  // Le petit pas d'un joueur vers l'autre, en douceur.
+  approach(dt) {
+    const { o, x, z, left } = this.step, k = Math.min(1, dt / left);
+    o.pos.x += (x - o.pos.x) * k;
+    o.pos.z += (z - o.pos.z) * k;
+    o.obstacles.resolve(o.pos, o.hero.travel.radius, o.pos.y);
+    if ((this.step.left -= dt) <= 0) this.step = null;
   }
 
   // Hors de la promenade : plus de roue ni de jauge à l'écran.

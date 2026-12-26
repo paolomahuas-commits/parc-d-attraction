@@ -167,6 +167,9 @@ export function nearCycle(x, z, margin = 0) {
   return false;
 }
 
+// Les médaillons peints au sol, un par quartier : [x, z, rayon]. L'herbe ne les traverse pas.
+export const MEDALLIONS = { roues: [-96, 40, 9], lagon: [44, 6, 8], mine: [58, 92, 8], glisse: [-10, 78, 8], sensations: [66, 58, 8], carrousel: [19, 46, 6.5] };
+
 // La fête foraine : une allée qui part de la place vers le nord, entourée d'attractions.
 export const MIDWAY = { x: 0, z0: -32, z1: -97, half: 15 };
 export const ATTRACTIONS = {

@@ -214,7 +214,7 @@ export class Cine {
     put(basket, box(1.9, 0.12, 1.9), wood(), [0, 0.06, 0]);
     for (const [x, z, w, d] of [[0, 0.95, 1.9, 0.1], [0, -0.95, 1.9, 0.1], [0.95, 0, 0.1, 1.9], [-0.95, 0, 0.1, 1.9]]) put(basket, box(w, 0.85, d), paint('#b0763a', { rough: 1 }), [x, 0.52, z]);
     put(basket, box(2.06, 0.1, 2.06), gold(), [0, 0.96, 0]);
-    for (const x of [-0.9, 0.9]) for (const z of [-0.9, 0.9]) beam(basket, [x, 0.95, z], [x * 0.95, 3.5, z * 0.95], 0.03, paint('#4a3a2a'), 5);
+    for (const x of [-0.9, 0.9]) for (const z of [-0.9, 0.9]) beam(basket, [x, 0.95, z], [x * 0.95, 3.6, z * 0.95], 0.075, paint('#4a3a2a'), 6);
     put(basket, cyl(0.18, 0.22, 0.3, 10), paint('#7a7f8a', { metal: 0.8, rough: 0.3 }), [0, 3.2, 0]);
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 10), new THREE.MeshBasicMaterial({ color: '#ffb52e', toneMapped: false }));
     flame.position.y = 3.95;

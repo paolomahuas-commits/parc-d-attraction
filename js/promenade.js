@@ -5,7 +5,7 @@ import { surfaceAt, trampolines } from './fete/sols.js';
 import { sound } from './audio.js';
 import { Dominoes } from './dominoes.js';
 import { PLAZA_DOMINOES } from './shows.js';
-import { Traveller } from './vehicles.js';
+import { Traveller, cadence } from './vehicles.js';
 import { TURBO, EMOTES, DANCES, BALANCE } from './moves.js';
 import { SolidGrid } from './park/physics.js';
 import { skateFloor, skateLip, onRail } from './park/skate.js';
@@ -774,7 +774,7 @@ export class Walk {
     }
     const k = Math.min(1, speed / (travel.id === 'walk' ? travel.sprint : travel.top));
     if (this.hero.act?.id === 'dance' && speed > 1.5) this.hero.act = null;
-    if (speed > 0.05) this.phase += dt * (travel.id === 'walk' ? 2.4 + speed * 1.05 : 3 + speed * 0.75);
+    if (speed > 0.05) this.phase += dt * (travel.id === 'walk' ? cadence(speed) : 3 + speed * 0.75);
     const air = this.pos.y > floor + 0.05;
     // Le temps de vol se garde jusqu'à la réception, même au ras du sol, pour que le saut soit compté.
     this.airTime = air || this.flight ? (this.airTime ?? 0) + dt : 0;

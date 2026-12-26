@@ -110,10 +110,13 @@ function villages(parent) {
       const x = home.x + (r() - 0.5) * 66, z = home.z + (r() - 0.5) * 50, y = hill(x, z) - 0.4;
       const w = 4.5 + r() * 3, h = 4 + r() * 3.5, depth = 4.5 + r() * 2.5, turn = r() * 0.7 - 0.35;
       const facing = Math.atan2(-x, CZ - z) + turn;
-      setInstance(walls, i, x, y, z, w, h, depth, 0, facing, 0);
-      setInstance(roofs, i, x, y + h, z, w * 1.08, 4.4, depth * 1.08, 0, facing, 0);
-      setInstance(windows, i, x + Math.sin(facing) * (depth / 2 + 0.05), y + h * 0.55, z + Math.cos(facing) * (depth / 2 + 0.05), w * 0.55, 1.1, 0.2, 0, facing, 0);
-      if (angle === spots[0][0]) FAR.village.houses.push({ x, z, r: Math.max(w, depth) * 0.62 });
+      // Dans le village visité, une rue reste dégagée entre l'arrivée du petit train et l'église.
+      const street = angle === spots[0][0] && Math.hypot(x - Math.min(home.x - 4, Math.max(home.x - 26, x)), z - home.z - 1) < Math.max(w, depth) * 0.62 + 1.2;
+      const k1 = street ? 0 : 1;
+      setInstance(walls, i, x, y, z, w * k1, h * k1, depth * k1, 0, facing, 0);
+      setInstance(roofs, i, x, y + h, z, w * 1.08 * k1, 4.4 * k1, depth * 1.08 * k1, 0, facing, 0);
+      setInstance(windows, i, x + Math.sin(facing) * (depth / 2 + 0.05), y + h * 0.55, z + Math.cos(facing) * (depth / 2 + 0.05), w * 0.55 * k1, 1.1 * k1, 0.2 * k1, 0, facing, 0);
+      if (angle === spots[0][0] && !street) FAR.village.houses.push({ x, z, r: Math.max(w, depth) * 0.62 });
       walls.setColorAt(i, c.set(face[Math.floor(r() * face.length)]));
       roofs.setColorAt(i, c.set(top[Math.floor(r() * top.length)]));
     }
@@ -122,6 +125,10 @@ function villages(parent) {
     put(s, cone(4.8, 13, 4), paint('#4f5d7a'), [0, 24.5, 0], [0, Math.PI / 4, 0]);
     put(s, ball(0.7), paint('#ffc531', { metal: 0.6, rough: 0.3 }), [0, 31.5, 0]);
     put(s, new THREE.CircleGeometry(1.5, 16), glow('#fff4c2', 0.3, 1.8), [0, 14.5, 3.1]);
+    // La façade tournée vers la gare : une porte, son fronton et une rosace.
+    put(s, box(0.2, 3.6, 2.2), paint('#8a5a30'), [-3.05, 2.3, 0]);
+    put(s, cyl(1.1, 1.1, 0.2, 18), paint('#8a5a30'), [-3.05, 4.1, 0], [0, 0, Math.PI / 2]);
+    put(s, new THREE.CircleGeometry(1.3, 16), glow('#ffd98a', 0.3, 1.8), [-3.1, 9.5, 0], [0, -Math.PI / 2, 0]);
   }
   bake(church, { cast: false });
   parent.add(church);

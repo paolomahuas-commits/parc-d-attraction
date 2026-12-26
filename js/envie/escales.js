@@ -112,6 +112,7 @@ export class Escales {
     this.envie.game.toast(`Photo : ${name}${fresh ? ', nouveau dans votre album !' : '.'}`);
     if (fresh) this.envie.add('créatures');
     if (name === 'Baleine') this.envie.add('baleines');
+    this.envie.add('photos');
     this.mission(ride, name);
     this.envie.save();
   }
@@ -197,7 +198,9 @@ export class Escales {
     this.tank = { canvas, swimmers, last: 0 };
     this.swim(0);
     const total = Object.values(fish).reduce((n, f) => n + f.count, 0);
-    this.envie.show('Aquarium', total ? `${total} prises. Il reste à découvrir ${Math.max(0, 6 - Object.keys(fish).length)} espèces.` : 'Vide pour l’instant : lancez la ligne depuis la barque, en balade.', [this.envie.back(() => this.envie.trophies())], list);
+    const left = Math.max(0, 6 - Object.keys(fish).length);
+    const rest = left ? `Il reste à découvrir ${left} ${left > 1 ? 'espèces' : 'espèce'}.` : 'Toutes les espèces sont découvertes.';
+    this.envie.show('Aquarium', total ? `${total} ${total > 1 ? 'prises' : 'prise'}. ${rest}` : 'Vide pour l’instant : lancez la ligne depuis la barque, en balade.', [this.envie.back(() => this.envie.trophies())], list);
   }
 
   swim(time) {

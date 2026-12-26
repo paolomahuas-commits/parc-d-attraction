@@ -3,6 +3,7 @@ import { THREE, RoundedBoxGeometry, mergeGeometries, mat, mesh, instanced, setIn
 import { RIVER_POINTS, RIVER_ZONES, nearCycle } from './layout.js';
 import { ribbon, water, worldUV, waterUniforms } from './world.js';
 import { BOATS } from './boats/boats.js';
+import { grain } from './effects.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -291,7 +292,7 @@ export class Balade {
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.fliesPoints = new THREE.Points(geo, new THREE.PointsMaterial({ color: new THREE.Color('#e9ff7a').multiplyScalar(1.5), size: 0.15, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.fliesPoints = new THREE.Points(geo, grain({ color: new THREE.Color('#e9ff7a').multiplyScalar(1.5), size: 0.15, blending: THREE.AdditiveBlending }));
     this.fliesPoints.frustumCulled = false;
     this.group.add(this.fliesPoints);
   }

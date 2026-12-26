@@ -1,6 +1,7 @@
 // Les visiteurs du parc : de petits personnages légers qui se promènent, regardent les stands et saluent.
 import { THREE, RoundedBoxGeometry, mergeGeometries, mat, settings, rng } from '../core.js';
 import { body, meet, word } from './physics.js';
+import { clothe, DENIM, WOOL, COTTON, LEATHER } from '../fx/cloth.js';
 
 const rand = rng(404);
 const pick = (a) => a[Math.floor(rand() * a.length)];
@@ -17,8 +18,10 @@ let pair = null;
 // Chaque pièce dit quelle couleur du personnage elle porte : [forme, case de la palette].
 const SKIN = 0, HAIR = 1, EYES = 2, TOP = 3, PANT = 4, SHOE = 5, CAP = 6, WHITE = 7, LIPS = 8;
 const protos = new Map();
+// 10. La matière de chaque pièce : haut en coton, pantalon en jean, casquette en laine, chaussures en cuir.
+const FABRIC = { [TOP]: COTTON, [PANT]: DENIM, [CAP]: WOOL, [SHOE]: LEATHER };
 const dressed = (key, build, colors, cast = false) => {
-  pair ??= mat('#ffffff', { vertexColors: true, realColor: '#ffffff', rough: 0.8 });
+  pair ??= clothe(mat('#ffffff', { vertexColors: true, realColor: '#ffffff', rough: 0.8 }));
   let proto = protos.get(key);
   if (!proto) {
     const parts = build(), flat = parts.map(([g]) => (g.index ? g.toNonIndexed() : g));
@@ -27,6 +30,7 @@ const dressed = (key, build, colors, cast = false) => {
     const slots = new Uint8Array(shape.attributes.position.count);
     let from = 0;
     flat.forEach((g, i) => slots.fill(parts[i][1], from, (from += g.attributes.position.count)));
+    shape.setAttribute('fabric', new THREE.BufferAttribute(Float32Array.from(slots, (slot) => FABRIC[slot] ?? 0), 1));
     protos.set(key, (proto = { shape, slots }));
   }
   const geometry = new THREE.BufferGeometry();

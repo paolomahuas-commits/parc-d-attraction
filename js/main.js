@@ -1764,6 +1764,7 @@ fete = createFete({
   setMode: (mode) => setMode(mode), putAt, beside, closeSettings: () => closeSettings(), settingsOpen: () => settingsOpen(),
   padActive: () => padActive, actionName: () => keyName('a'), snap: () => (camState.snap = cam2.snap = true),
   wait: (ms, fn) => setTimeout(fn, ms),
+  envie: () => envie,
 });
 
 gestes = new Gestes({
@@ -2473,7 +2474,7 @@ function update(dt) {
     stands.update(dt, time, standInput(), camera, app.evening ? 1 : 0);
     if (stands.shake > 0) {
       stands.shake -= dt;
-      camera.position.y += Math.sin(time * 70) * Math.max(0, stands.shake) * 0.06;
+      if (!reducedMotion) camera.position.y += Math.sin(time * 70) * Math.max(0, stands.shake) * 0.06;
     }
     sound.wind(0);
   } else {

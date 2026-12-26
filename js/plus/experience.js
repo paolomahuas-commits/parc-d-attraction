@@ -191,7 +191,7 @@ export class Experience {
   buildInvites(park) {
     this.park = park;
     for (let i = 0; i < 2; i++) {
-      const spot = { kind: 'use', verb: 'Inviter', label: 'Inviter ce visiteur à monter avec vous', x: 0, z: -9999, r: 0, use: (guest) => this.invite(guest) };
+      const spot = { kind: 'use', verb: 'Inviter', label: 'Inviter ce visiteur à monter avec vous', x: 0, z: -9999, r: 0, last: true, use: (guest) => this.invite(guest) };
       this.invites.push(spot);
       this.ctx.spots.push(spot);
     }

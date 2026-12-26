@@ -200,8 +200,10 @@ export class Director {
 
   // Retouche la caméra une fois posée par le jeu. « state » : son réglage lissé ; « who » : à qui est l'image.
   frame(view, dt, { camera, state, who, mode }) {
-    let memory = this.views.get(view);
-    if (!memory) this.views.set(view, (memory = { y: camera.position.y, kick: 0, applied: 0 }));
+    // La mémoire suit la caméra : les vues, elles, sont redécoupées à chaque image.
+    const height = state.pos?.y ?? camera.position.y;
+    let memory = this.views.get(camera);
+    if (!memory) this.views.set(camera, (memory = { y: height, kick: 0, applied: 0 }));
     if (this.model && mode === 'walk') {
       // La maquette : tout le parc, de haut, en tournant lentement.
       const a = this.turn, r = 205 * this.reach;
@@ -212,8 +214,8 @@ export class Director {
       return;
     }
     // Plus on tombe vite, plus le champ s'ouvre.
-    const fall = dt > 0 ? (memory.y - camera.position.y) / dt : 0;
-    memory.y = camera.position.y;
+    const fall = dt > 0 ? (memory.y - height) / dt : 0;
+    memory.y = height;
     const riding = mode === 'coaster' || mode === 'walk' || mode === 'balade';
     const wanted = this.calm || Math.abs(fall) > 90 || !riding ? 0 : Math.max(0, Math.min(18, (fall - 2) * 1.35));
     memory.kick += (wanted - memory.kick) * Math.min(1, dt * (wanted > memory.kick ? 5 : 2.4));

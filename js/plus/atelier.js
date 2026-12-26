@@ -3,7 +3,7 @@ import { THREE, mat, mesh, settings, applyStyle, rng } from '../core.js';
 import { sound } from '../audio.js';
 import { Builder, FLAG, sample, frame } from '../track.js';
 import { PLUS } from '../layout.js';
-import { cloth, ball, cone, ring, beam, lamps } from '../park/kit.js';
+import { cloth, ball, cone, ring, beam, lamps, swag } from '../park/kit.js';
 import { paint, box, cyl, put, group, bake, board, gold, white, dark, chrome, wood, stone, COLORS, neighbour, banner } from './outils.js';
 import { trackRide, buildTrack } from './rail.js';
 
@@ -67,6 +67,8 @@ export function buildWorkshop(ctx) {
   });
   put(still, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(model, true), 90, 0.035, 5, true), paint('#e2475f', { rough: 0.3, metal: 0.6 }), [0, 0, 0]);
   for (let i = 0; i < 30; i += 3) beam(still, [model[i].x, 1.08, model[i].z], model[i].toArray(), 0.015, chrome(), 4);
+  // 2. La guirlande du toit, sur les deux façades.
+  for (const sz of [-2.66, 2.66]) ctx.bulbs.push(...swag([x - 3.4, 3.1, z + sz], [x + 3.4, 3.1, z + sz], 18, 0.3));
   const sign = board('L’Atelier des grands huit', '#17a8d8', 6, 1.2);
   sign.position.set(x, 3.95, z + 2.62);
   const back = sign.clone();

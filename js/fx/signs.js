@@ -14,6 +14,12 @@ const FACES = {
   'Le Canyon du Far West': ['Rye', 400], 'La Terre des Dinosaures': ['Bangers', 400], 'L’Odyssée des Étoiles': ['Righteous', 400], 'La Forêt enchantée': ['Dancing Script', 700],
   'Neige et Aurores': ['Sniglet', 800], 'Le Royaume des Nuages': ['Pacifico', 400], 'Vingt Mille Lieues': ['Pirata One', 400], 'La Ville de nuit': ['Monoton', 400],
   'Le Volcan en éruption': ['Anton', 400], 'Le Pays des Bonbons': ['Lobster', 400], 'Voyage dans le Corps humain': ['Fredoka', 600],
+  // Chaque manège a sa lettre à lui : aucune n'est partagée entre deux d'entre eux.
+  Carrousel: ['Berkshire Swash', 400], 'Tasses tournantes': ['Lobster', 400], 'Toboggan géant': ['Luckiest Guy', 400], 'Grand huit de la mine': ['Rye', 400],
+  'Le Tourbillon Royal': ['Abril Fatface', 400], 'Le Faucon suspendu': ['Ultra', 400], 'Les Rapides': ['Kaushan Script', 400], 'Aquagliss géant': ['Spicy Rice', 400],
+  'Le Train Fantôme': ['Metal Mania', 400], 'La Vallée des cibles': ['Sancreek', 400], 'La Tyrolienne': ['Yellowtail', 400], 'Le Saut à l’élastique': ['Knewave', 400],
+  'La Catapulte': ['Titan One', 400], 'La Soufflerie': ['Faster One', 400], 'La Chenille': ['Modak', 400], 'Le Grand Prix des karts': ['Racing Sans One', 400],
+  'Le Manège des Étoiles': ['Monoton', 400], 'Votre grand huit': ['Permanent Marker', 400], 'Le petit train': ['Chewy', 400], 'Le téléphérique': ['Sniglet', 800],
 };
 const OTHERS = [['Shrikhand', 400], ['Fredoka', 600], ['Righteous', 400], ['Chewy', 400]];
 const hash = (text) => [...text].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 9973, 7);

@@ -49,6 +49,8 @@ const plain = () => mat('#ffffff', { vertexColors: true, realColor: '#ffffff', r
 let common = null;
 // Pour les bras, les jambes et le bassin : une seule matière pour tout le monde.
 export const softPair = () => (common ??= patchPair(plain(), 'matieres', fabric));
+// La même trame pour la foule : chaque sommet sans matière reste uni.
+export const clothe = (pair) => patchPair(pair, 'matieres', fabric);
 
 // Le bas de la chemise bat au vent. « flow » : force du courant d'air sur ce personnage.
 export const shirtPair = (flow) => patchPair(patchPair(plain(), 'matieres', fabric), 'chemise', (shader) => {
