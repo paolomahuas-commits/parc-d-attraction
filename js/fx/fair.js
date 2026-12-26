@@ -245,6 +245,8 @@ export class Fair {
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb += vec3(0.45) * smoothstep(0.9, 1.0, sin((vShine.x + vShine.y * 1.6 + vShine.z) * 2.2 + uTime * 1.7));');
     });
     this.cube = null;
+    this.side = null; // la face à photographier
+    this.waited = 0;
 
     this.sparks = new Particles(scene, { capacity: 500, size: 0.22, additive: true, gravity: 7, drag: 0.6, floor: 0 });
     this.autos = park.allRides.find((r) => r.id === 'autos');
@@ -268,19 +270,21 @@ export class Fair {
   }
 
   // Les reflets : une photographie des alentours du carrousel, posée sur tout ce qui brille.
+  // 251. Une face par image, une fois le parc affiché : le démarrage ne les attend plus.
   capture() {
-    if (!this.cube) {
-      this.cube = new CubePhoto(this.renderer, 128, new THREE.Vector3(CAROUSEL.x, 3.2, CAROUSEL.z), { near: 0.5 });
-      const real = this.mirror.real;
-      real.envMap = this.cube.texture;
-      real.envMapIntensity = 1.5;
-      real.roughness = 0.07;
-      real.metalness = 0.92;
-      real.needsUpdate = true;
-    }
+    this.cube ??= new CubePhoto(this.renderer, 128, new THREE.Vector3(CAROUSEL.x, 3.2, CAROUSEL.z), { near: 0.5 });
     this.world.spin.visible = false;
-    this.cube.take(this.renderer, this.scene);
+    this.cube.take(this.renderer, this.scene, this.side);
     this.world.spin.visible = true;
+    if (++this.side < 6) return;
+    this.side = null;
+    const real = this.mirror.real;
+    if (real.envMap) return;
+    real.envMap = this.cube.texture;
+    real.envMapIntensity = 1.5;
+    real.roughness = 0.07;
+    real.metalness = 0.92;
+    real.needsUpdate = true;
   }
 
   count(dt, walkers) {
@@ -361,10 +365,11 @@ export class Fair {
     this.steam.uniforms.scale.value = this.sugar.uniforms.scale.value = height;
     // Les reflets : une fois, puis quand la lumière a changé.
     const nearShiny = camera.position.distanceToSquared(this.screen.centre) < 140 * 140;
-    if (live && nearShiny && (!this.cube || Math.abs(U.dusk.value - this.litAt) > 0.4)) {
+    if (live && nearShiny && this.side === null && (!this.cube || Math.abs(U.dusk.value - this.litAt) > 0.4)) {
       this.litAt = U.dusk.value;
-      this.capture();
+      this.side = 0;
     }
+    if (live && this.side !== null && ++this.waited > 12) this.capture();
     // La retransmission : seulement si l'écran est en vue, et pas à chaque image.
     if (!live || !this.filmed || this.screen.card.mesh.visible || ++this.frame % 8) return;
     if (camera.position.distanceTo(this.screen.centre) > 75) return;

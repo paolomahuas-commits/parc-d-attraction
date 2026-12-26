@@ -1,5 +1,6 @@
 // Souvenirs et partage : le mode photo (115), la carte postale au record (118), le lien ou code de défi (119)
 // et le classement entre proches, gardé sur cet appareil (120).
+import { sharingAllowed } from '../compte.js';
 import { THREE } from '../core.js';
 import { sound } from '../audio.js';
 import { GAMES } from '../stands/index.js';
@@ -170,6 +171,7 @@ export class Souvenir {
       items: [
         {
           label: 'Copier le message',
+          disabled: !sharingAllowed(),
           run: () => {
             const done = () => this.fete.game.toast('Message copié.');
             const byHand = () => { area.focus(); area.select(); this.fete.game.toast('Sélectionnez le texte, puis copiez-le.'); };

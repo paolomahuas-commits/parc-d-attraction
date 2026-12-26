@@ -1,5 +1,6 @@
 // Ce qu'on rapporte du parc : la photo prise pendant le manège (90), le film du tour (98), l'album
 // (116) et l'enregistrement sur l'appareil.
+import { sharingAllowed } from '../compte.js';
 import { THREE } from '../core.js';
 import { sound } from '../audio.js';
 
@@ -52,6 +53,8 @@ export class Souvenirs {
 
   // Renvoie une phrase à afficher.
   async download(name, ext, data) {
+    // 290. Le contrôle parental ferme aussi la sortie des images et des fichiers.
+    if (!sharingAllowed()) return 'Le contrôle parental a désactivé le partage.';
     if (!this.save) return 'L’enregistrement n’est pas possible sur cet écran.';
     try {
       await this.save(`${slug(name)}.${ext}`, typeof data === 'string' ? toBlob(data) : data);

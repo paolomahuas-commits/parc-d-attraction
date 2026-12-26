@@ -5,6 +5,7 @@ import { THREE, applyStyle, mat, mesh } from '../core.js';
 import { sound } from '../audio.js';
 import { LAGOON, FETE } from '../layout.js';
 import { announce, jingle } from '../plus/outils.js';
+import { parler } from '../voix.js';
 import { paint, box, cyl, ball, cone, ring, put, group, beam, glow, gold, white, dark, COLORS, actor, poses, near, pick, dayRandom, wrap, spot, wood, leaf } from './outils.js';
 
 const tmp = new THREE.Vector3(), up = new THREE.Vector3(), dir = new THREE.Vector3();
@@ -574,10 +575,15 @@ export class Vie {
     this.game.addSpot(s);
     this.mascot = { g, body, hands, feet, pinwheel, home, spot: s, goal: null, greeted: false };
   }
+  // 267. Ce que dit Tourbi s'affiche, et s'entend.
+  mascotSays(text) {
+    this.tell(text);
+    parler(text, { pitch: 1.6, rate: 1.05, force: true });
+  }
   // Tourbi prend les devants jusqu'au lieu demandé.
   guide(place) {
     this.mascot.goal = place;
-    this.tell(`Tourbi vous guide vers : ${place.name}. Suivez Tourbi !`);
+    this.mascotSays(`Tourbi vous guide vers : ${place.name}. Suivez Tourbi !`);
   }
   stepMascot(dt, time) {
     const m = this.mascot, me = this.walkers[0]?.walk;
@@ -593,7 +599,7 @@ export class Vie {
       facing = d > 6 ? Math.atan2(dx, dz) : Math.atan2(me.pos.x - m.g.position.x, me.pos.z - m.g.position.z);
       if (d < 7) {
         sound.star();
-        this.tell(`Nous y sommes : ${m.goal.name}. Bonne visite !`);
+        this.mascotSays(`Nous y sommes : ${m.goal.name}. Bonne visite !`);
         m.goal = null;
       }
     } else {
@@ -601,7 +607,7 @@ export class Vie {
       m.g.position.z += (m.home.z - m.g.position.z) * Math.min(1, dt * 1.5);
       const watcher = this.walkers.find(({ walk }) => near(walk.pos, m.g.position, 9));
       facing = watcher ? Math.atan2(watcher.walk.pos.x - m.g.position.x, watcher.walk.pos.z - m.g.position.z) : Math.PI;
-      if (watcher && !m.greeted) { m.greeted = true; this.tell('Bienvenue ! Je suis Tourbi. Venez me parler si vous cherchez quelque chose.'); }
+      if (watcher && !m.greeted) { m.greeted = true; this.mascotSays('Bienvenue ! Je suis Tourbi. Venez me parler si vous cherchez quelque chose.'); }
     }
     m.g.rotation.y += wrap(facing - m.g.rotation.y) * Math.min(1, dt * 6);
     m.body.position.y = hop;

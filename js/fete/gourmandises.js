@@ -1,12 +1,18 @@
 // Les spécialités du marché gourmand (134) : ce que le promeneur tient en main avant de le déguster.
 import { paint, box, cyl, ball, ring, put } from '../park/kit.js';
 
-export const FOODS = { gaufre: '#d8933a', churros: '#c9772e', glace: '#ff7ab8', popcorn: '#fff2c0', fraises: '#7a3f2a', bretzel: '#8a5a2a', limonade: '#ffe14d' };
+export const FOODS = { gaufre: '#d8933a', churros: '#c9772e', glace: '#ff7ab8', popcorn: '#fff2c0', fraises: '#7a3f2a', bretzel: '#8a5a2a', limonade: '#ffe14d', chocolat: '#7a4a2a' };
 
 export function makeFood(kind, up, food) {
   const color = paint(FOODS[kind], { rough: 0.8 });
   food.position.y = 0.13;
-  if (kind === 'gaufre') {
+  if (kind === 'chocolat') {
+    // Une tasse fumante, son anse et trois petites guimauves.
+    put(food, cyl(0.085, 0.07, 0.16, 14), paint('#e2475f', { rough: 0.3 }), [0, 0, 0]);
+    put(food, cyl(0.072, 0.072, 0.02, 14), color, [0, 0.078, 0]);
+    put(food, ring(0.045, 0.012, 14).rotateX(Math.PI / 2), paint('#e2475f', { rough: 0.3 }), [0.1, 0, 0]);
+    for (const [x, z] of [[-0.02, 0.01], [0.025, -0.015], [0.005, 0.035]]) put(food, box(0.028, 0.022, 0.028, 0.006), paint('#ffffff'), [x, 0.095, z]);
+  } else if (kind === 'gaufre') {
     put(food, box(0.2, 0.24, 0.05), color, [0, 0, 0]);
     for (let i = -1; i <= 1; i++) { put(food, box(0.2, 0.012, 0.064), paint('#b9722a'), [0, i * 0.065, 0]); put(food, box(0.012, 0.24, 0.064), paint('#b9722a'), [i * 0.055, 0, 0]); }
   } else if (kind === 'churros') {

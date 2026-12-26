@@ -2,6 +2,7 @@
 // boutique, les excursions, et ce qui prend la main sur la caméra ou sur les commandes.
 import { THREE, mat } from '../core.js';
 import { sound } from '../audio.js';
+import { parler } from '../voix.js';
 import { Screen, el, near, today, ring, put } from './outils.js';
 import { Vie, PROGRAMME, SEASONS, clock } from './vie.js';
 import { FIGURES, MEDAILLONS, SPECIALITES } from './lieux.js';
@@ -218,6 +219,7 @@ class Fete {
   }
 
   mascot() {
+    parler('Bonjour ! Que cherchez-vous ?', { pitch: 1.6, force: true });
     this.show({
       title: 'Tourbi, à votre service',
       text: 'Bonjour ! Que cherchez-vous ?',

@@ -10,6 +10,24 @@ class Sound {
     this.cue = () => {}; // indication à l'écran des sons importants
     this.level = 1;
   }
+  // 263. L'oreille : où elle est, et de quel côté est la droite.
+  listen(x, z, rx, rz) { this.ear = { x, z, rx, rz }; }
+  // Un son placé dans l'espace : plus faible au loin, et entendu du bon côté.
+  at(x, z, play, reach = 40) {
+    if (!this.ctx || this.muted || !this.ear || this.out) return play();
+    const dx = x - this.ear.x, dz = z - this.ear.z, d = Math.hypot(dx, dz);
+    if (d > reach) return;
+    const gain = this.ctx.createGain(), pan = this.ctx.createStereoPanner();
+    gain.gain.value = 1 / (1 + (d / 12) ** 2);
+    pan.pan.value = d < 0.5 ? 0 : Math.max(-1, Math.min(1, ((dx * this.ear.rx + dz * this.ear.rz) / d) * Math.min(1, d / 5) * 0.85));
+    gain.connect(pan).connect(this.fx);
+    this.out = gain;
+    try {
+      play();
+    } finally {
+      this.out = null;
+    }
+  }
   setLevel(level) {
     this.level = level;
     if (this.fx) this.fx.gain.value = level;
@@ -64,6 +82,8 @@ class Sound {
     this.windGain.gain.setTargetAtTime(k * k * 0.5, t, 0.15);
     this.windFilter.frequency.setTargetAtTime(250 + k * 900, t, 0.15);
   }
+  // 266. Un bruitage ne sonne jamais deux fois pareil : hauteur et force varient un peu.
+  vary(amount = 0.08) { return 1 + (Math.random() * 2 - 1) * amount; }
   tone(freq, dur, { type = 'sine', gain = 0.25, to = null, delay = 0 } = {}) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + delay;
@@ -75,7 +95,7 @@ class Sound {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.fx);
+    o.connect(g).connect(this.out ?? this.fx);
     o.start(t);
     o.stop(t + dur + 0.05);
   }
@@ -84,6 +104,10 @@ class Sound {
     const t = this.ctx.currentTime + delay;
     const s = this.ctx.createBufferSource();
     s.buffer = this.noise;
+    const shade = this.vary(0.14);
+    freq *= shade;
+    if (to) to *= shade;
+    gain *= this.vary(0.12);
     const f = this.ctx.createBiquadFilter();
     f.type = type;
     f.frequency.setValueAtTime(freq, t);
@@ -92,13 +116,14 @@ class Sound {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(this.fx);
+    s.connect(f).connect(g).connect(this.out ?? this.fx);
     s.start(t, Math.random());
     s.stop(t + dur + 0.05);
   }
   // Les exclamations du personnage : une petite voix synthétique, plus ou moins aiguë.
   voice(kind, pitch = 1, delay = 0) {
     if (!this.ctx || this.muted) return;
+    pitch *= this.vary(0.07);
     const syllable = (from, to, dur, at, gain = 0.2) => {
       const t = this.ctx.currentTime + delay + at;
       const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
@@ -112,7 +137,7 @@ class Sound {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(f).connect(g).connect(this.fx);
+      o.connect(f).connect(g).connect(this.out ?? this.fx);
       o.start(t);
       o.stop(t + dur + 0.05);
     };
@@ -132,7 +157,7 @@ class Sound {
   pop() {
     this.feel(0.15, 0.6, 70);
     this.hiss(0.09, { freq: 1800, gain: 0.5 });
-    this.tone(500 + Math.random() * 500, 0.12, { to: 120, gain: 0.2 });
+    this.tone(500 + Math.random() * 500, 0.12 * this.vary(), { to: 120 * this.vary(0.2), gain: 0.2 });
   }
   click(pitch = 1) { this.feel(0, 0.25, 30); this.hiss(0.035, { freq: 2600 * pitch, q: 6, gain: 0.6 }); }
   // Domino : petit « tac » de bois, plus grave et plus lourd quand la pièce est grande.
@@ -151,7 +176,7 @@ class Sound {
     this.tone(f * 3.9, 0.07, { gain: gain * 0.35, delay });
   }
   clack() { this.feel(0.05, 0.2, 40); this.hiss(0.04, { freq: 900, q: 4, gain: 0.35 }); }
-  boing() { this.cue('Rebond'); this.feel(0.7, 0.4, 160); this.tone(160, 0.35, { to: 520, type: 'triangle', gain: 0.3 }); }
+  boing() { this.cue('Rebond'); this.feel(0.7, 0.4, 160); const v = this.vary(0.14); this.tone(160 * v, 0.35 * this.vary(), { to: 520 * v, type: 'triangle', gain: 0.3 }); }
   star() { this.cue('Récompense'); this.feel(0.2, 0.8, 200); [0, 2, 4, 7].forEach((n, k) => this.tone(PENTA[n + 3] * 2, 0.35, { delay: k * 0.07, gain: 0.14 })); }
   boom() {
     this.cue('Feu d’artifice');
@@ -159,13 +184,14 @@ class Sound {
     this.hiss(1.4, { freq: 700, to: 80, type: 'lowpass', gain: 0.55 });
     this.hiss(0.8, { freq: 5000, q: 0.8, gain: 0.08 });
   }
-  whistle() { this.tone(600, 0.6, { to: 1700, gain: 0.04 }); }
+  whistle() { const v = this.vary(); this.tone(600 * v, 0.6 * this.vary(), { to: 1700 * v, gain: 0.04 }); }
   // Rugissement : grave, long et rocailleux.
   roar() {
     this.cue('Rugissement');
     this.feel(0.9, 0.3, 700);
-    this.tone(150, 1.7, { type: 'sawtooth', gain: 0.16, to: 55 });
-    this.tone(97, 1.9, { type: 'square', gain: 0.07, to: 42, delay: 0.05 });
+    const v = this.vary(0.12);
+    this.tone(150 * v, 1.7 * this.vary(), { type: 'sawtooth', gain: 0.16, to: 55 * v });
+    this.tone(97 * v, 1.9, { type: 'square', gain: 0.07, to: 42 * v, delay: 0.05 });
     this.hiss(1.6, { freq: 480, to: 140, q: 1.4, gain: 0.45 });
   }
   trainWhistle() {

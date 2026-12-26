@@ -111,6 +111,7 @@ export class Park {
       return Math.hypot(x - ax - dx * k, z - az - dz * k) > gap;
     });
     const room = (x, z, r) => free(x, z, r) && off(legs, x, z, r + 0.6) && off(lanes, x, z, r + 2);
+    this.room = room; // pour ce qui s'installe plus tard : terrasses, quilles, poubelles
     // Le décor d'abord : les scènes s'installent ensuite dans la place qui reste.
     // Le terrain de chaque thème lui est réservé : ni fleurs ni bancs au hasard par-dessus.
     const themed = (x, z, r) => Object.values(THEMES).some((t) => (t.w ? Math.abs(x - t.x) < t.w / 2 + r && Math.abs(z - t.z) < t.d / 2 + r : Math.hypot(x - t.x, z - t.z) < t.r + r - 1));
@@ -124,6 +125,7 @@ export class Park {
     this.benches = [...this.midway.benches, ...this.decor.benches, ...this.skate.benches].map((b) => ({
       kind: 'bench', bench: b, x: b.x + Math.sin(b.ry) * 0.5, z: b.z + Math.cos(b.ry) * 0.5, r: 1.6, label: 'S’asseoir sur le banc',
     }));
+    walk.solids.push(...this.plus.ctx.late);
     this.routes = legs;
     this.cameras = null; // fournies par le jeu, pour ne dessiner que ce qu'on voit
     // Un anneau doré au sol montre où se placer.
@@ -474,10 +476,12 @@ export class Guest {
 
   get speedName() { return SPEEDS[this.base?.speedAt ?? 1][0]; }
 
-  cycleSpeed(step) {
+  // « stop » : aux gâchettes, on s'arrête aux deux bouts au lieu de repartir de l'autre côté.
+  cycleSpeed(step, stop = false) {
     if (!this.riding || this.riding.noSpeed) return;
-    const ride = this.base;
-    ride.speedAt = (ride.speedAt + step + SPEEDS.length) % SPEEDS.length;
+    const ride = this.base, next = ride.speedAt + step;
+    if (stop && (next < 0 || next >= SPEEDS.length)) return;
+    ride.speedAt = (next + SPEEDS.length) % SPEEDS.length;
     ride.rate = SPEEDS[ride.speedAt][1];
     sound.note(ride.speedAt * 3, 0.12);
   }

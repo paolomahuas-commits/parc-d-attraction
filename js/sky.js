@@ -145,8 +145,12 @@ export class Atmosphere {
     return this.envCache[k];
   }
 
-  lighterShadows() {
-    this.sun.shadow.mapSize.multiplyScalar(0.5);
+  // « factor » s'applique à la taille d'origine des ombres.
+  shadows(factor) {
+    this.shadowBase ??= this.sun.shadow.mapSize.x;
+    const size = Math.round(this.shadowBase * factor);
+    if (this.sun.shadow.mapSize.x === size) return;
+    this.sun.shadow.mapSize.set(size, size);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
   }

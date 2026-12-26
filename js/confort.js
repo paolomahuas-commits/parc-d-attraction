@@ -17,6 +17,7 @@ export const comfort = {
   text: 1, colors: 'non', captions: false, calm: false,
   distance: 1, firstPerson: false, sens: 1, invertX: false, invertY: false,
   music: 1, fx: 1, crowd: 1, keys: {}, tips: true, pause: 45, tint: true,
+  quality: 'auto', discreet: true, voices: true,
 };
 
 // Les commandes du clavier que l'on peut changer : la touche d'origine sert d'identifiant.
@@ -46,6 +47,8 @@ const TABS = [
     { id: 'tips', label: 'Astuces à l’écran', options: YES_NO, note: 'Une astuce disparaît dès que la commande est acquise.' },
   ]],
   ['image', 'Affichage', [
+    { id: 'quality', label: 'Qualité de l’image', options: [['auto', 'Automatique'], ['haute', 'Haute'], ['moyenne', 'Moyenne'], ['legere', 'Légère']], note: 'Automatique : l’image s’allège seulement si l’appareil peine. Légère : pour un téléphone ou un ordinateur modeste.' },
+    { id: 'discreet', label: 'Interface discrète', options: YES_NO, note: 'Les commandes s’effacent après quelques secondes sans geste, et reviennent au moindre geste.' },
     { id: 'text', label: 'Taille des textes', options: [[1, 'Normale'], [1.15, 'Grande'], [1.3, 'Très grande']] },
     { id: 'colors', label: 'Daltonisme', options: [['non', 'Aucun'], ['deuter', 'Vert'], ['protan', 'Rouge'], ['tritan', 'Bleu']], note: 'Choisissez la couleur que vous distinguez mal : l’image est corrigée.' },
     { id: 'captions', label: 'Sons affichés à l’écran', options: YES_NO },
@@ -66,6 +69,7 @@ const TABS = [
     { id: 'music', label: 'Musique', options: VOLUME },
     { id: 'fx', label: 'Bruitages', options: VOLUME },
     { id: 'crowd', label: 'Foule et nature', options: VOLUME },
+    { id: 'voices', label: 'Voix', options: YES_NO, note: 'La mascotte et les forains parlent avec la voix de synthèse de votre appareil.' },
   ]],
   ['famille', 'Famille', [{ profiles: true }]],
 ];

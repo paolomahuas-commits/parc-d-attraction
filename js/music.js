@@ -508,6 +508,9 @@ export class Music {
     if (this.air) this.air.gain.value = crowd;
   }
 
+  // Le nom de tous les morceaux : les essais les jouent un à un.
+  get names() { return Object.keys(TRACKS); }
+
   // Change de morceau avec un fondu.
   play(name) {
     if (!this.ctx || name === this.name) return;
@@ -543,9 +546,26 @@ export class Music {
     while (this.nextBar < until) {
       const i = this.barIndex % chords.length;
       track.bar(this, i, CHORDS[chords[i]], track.tune[i], spb, this.nextBar, this.state);
+      this.enrich(track, CHORDS[chords[i]], spb, this.nextBar);
       this.nextBar += spb * track.beats;
       this.barIndex++;
     }
+  }
+
+  // 264. Plus il se passe de choses, plus l'orchestre grossit : d'abord les percussions, puis
+  // un accompagnement en arpèges, enfin la grosse caisse et les cuivres.
+  enrich(track, [, ...chord], spb, t) {
+    const level = this.intensity ?? 0;
+    if (level < 0.3) return;
+    for (let b = 0; b < track.beats; b++) {
+      this.hat(t + (b + 0.25) * spb, 0.012 + level * 0.012);
+      this.hat(t + (b + 0.75) * spb, 0.012 + level * 0.012);
+    }
+    if (level < 0.55) return;
+    for (let step = 0; step < track.beats * 2; step++) this.pluck(t + step * 0.5 * spb, freq(chord[step % 3] + 12), 0.03, 0.25);
+    if (level < 0.8) return;
+    for (let b = 0; b < track.beats; b++) this.kick(t + b * spb, 0.16);
+    for (const n of chord) this.brass(t, freq(n), spb * 0.6, 0.016);
   }
 
   // Appelé à chaque image.
@@ -678,12 +698,16 @@ export class Music {
     osc.stop(t + length + 0.1);
   }
 
+  // Deux jeux d'anches à peine désaccordés : le « musette » de l'accordéon.
   organ(t, f, length, peak, out = this.out) {
-    const osc = this.ctx.createOscillator();
-    osc.setPeriodicWave(this.organWave);
-    osc.frequency.value = f;
-    this.vibrato.connect(osc.detune);
-    this.held(osc, t, length, peak, out, 0.018);
+    for (const [cents, share] of [[-5, 0.62], [6, 0.48]]) {
+      const osc = this.ctx.createOscillator();
+      osc.setPeriodicWave(this.organWave);
+      osc.frequency.value = f;
+      osc.detune.value = cents;
+      this.vibrato.connect(osc.detune);
+      this.held(osc, t, length, peak * share, out, 0.018);
+    }
   }
 
   whistle(t, f, length, peak) {
@@ -716,11 +740,42 @@ export class Music {
     }
   }
 
-  pluck(t, f, peak, length) { this.voice(t, f, length, peak, this.out, 'triangle'); }
+  // 265. Une corde pincée calculée comme une vraie corde : une secousse qui tourne et s'amortit (Karplus-Strong).
+  string(f) {
+    const key = Math.round(f * 2);
+    let buffer = (this.strings ??= new Map()).get(key);
+    if (buffer) return buffer;
+    const rate = this.ctx.sampleRate, period = Math.max(2, Math.round(rate / f));
+    buffer = this.ctx.createBuffer(1, Math.round(rate * 1.2), rate);
+    const data = buffer.getChannelData(0), ring = new Float32Array(period);
+    for (let i = 0; i < period; i++) ring[i] = Math.random() * 2 - 1;
+    let k = 0;
+    for (let i = 0; i < data.length; i++) {
+      const next = (k + 1) % period;
+      data[i] = ring[k];
+      ring[k] = (ring[k] + ring[next]) * 0.498;
+      k = next;
+    }
+    this.strings.set(key, buffer);
+    return buffer;
+  }
 
+  pluck(t, f, peak, length) {
+    const source = this.ctx.createBufferSource();
+    source.buffer = this.string(f);
+    const g = this.ctx.createGain(), end = Math.min(1.15, length * 1.6);
+    g.gain.setValueAtTime(peak * 1.5, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + end);
+    source.connect(g).connect(this.out);
+    source.start(t);
+    source.stop(t + end + 0.02);
+  }
+
+  // Les partiels d'une lame de métal : ils s'éteignent d'autant plus vite qu'ils sont aigus.
   bell(t, f, peak) {
     this.voice(t, f, 1.3, peak, this.out);
     this.voice(t, f * 2.76, 0.45, peak * 0.3, this.out);
+    this.voice(t, f * 5.4, 0.18, peak * 0.12, this.out);
   }
 
   wood(t, f, peak) { this.voice(t, f, 0.07, peak, this.out, 'sine', 0.002); }

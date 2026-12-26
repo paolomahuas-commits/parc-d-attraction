@@ -188,5 +188,6 @@ export function grassTufts(free) {
   mesh.receiveShadow = true;
   mesh.userData.realOnly = true;
   mesh.userData.detail = true; // retiré sur les appareils modestes
+  mesh.userData.tufts = true; // pour dégager une piste après coup
   return mesh;
 }

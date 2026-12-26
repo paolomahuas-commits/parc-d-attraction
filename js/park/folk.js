@@ -866,7 +866,7 @@ export class Folk {
         p.ry += s.ry;
         const b = p.b;
         if (close || s.route || b.hit > 0 || b.ox || b.oz) {
-          const event = meet(b, x, z, 0.24 * p.w * p.h, who, dt, this.grid, { fixed: s.def.seated, alert: p.phase % 1 < 0.7, moving: Boolean(s.route) });
+          const event = meet(b, x, z, 0.24 * p.w * p.h, who, dt, this.grid, { fixed: s.def.seated, alert: p.phase % 1 < 0.7, moving: Boolean(s.route), heading: s.route ? [n, c] : null });
           if (event) {
             this.shout(p, word(event), b.long);
             this.onBump?.(event, b.who);

@@ -184,6 +184,7 @@ export class Stands {
   get def() { return GAMES[this.index]; }
 
   select(i) {
+    this.custom = null;
     this.index = (i + GAMES.length) % GAMES.length;
     const def = this.def;
     if (this.current) this.scene.remove(this.current.stand, this.current.game.group);
@@ -209,9 +210,17 @@ export class Stands {
   }
 
   get game() { return this.current.game; }
-  get level() { return this.levels[this.def.id] ?? 0; }
+  get level() { return this.custom?.level ?? this.levels[this.def.id] ?? 0; }
+
+  // 282. Un stand dont le joueur a écrit les règles : un jeu, un objectif, des essais, un vent, un lot.
+  playCustom(rules) {
+    this.select(GAMES.findIndex((g) => g.id === rules.game.id));
+    this.custom = rules;
+    this.again();
+  }
 
   cycleLevel(step) {
+    this.custom = null;
     this.levels[this.def.id] = (this.level + step + LEVELS.length) % LEVELS.length;
     this.store('niveaux', JSON.stringify(this.levels));
     this.again();
@@ -236,10 +245,19 @@ export class Stands {
     this.flushTrophy();
     $('pops').replaceChildren();
     this.game.reset();
+    const own = this.custom;
+    if (own) {
+      if (own.counter) this.game[own.counter[0]] = own.count;
+      if (this.game.windy) {
+        const k = [0, 0.4, 0.9][own.wind] * (Math.random() < 0.5 ? -1 : 1);
+        this.game.wind = k * 0.34;
+        this.showWind(own.wind ? k : null);
+      }
+    }
     $('stand-level').textContent = `Niveau : ${LEVELS[this.level]}`;
     $('stand-again').classList.remove('big');
     $('stand-action').textContent = this.game.action;
-    this.say(`${this.prefix()}${this.def.help}`);
+    this.say(own ? `${this.prefix()}${own.name} : marquez ${own.goal} points pour gagner ${own.prize}.` : `${this.prefix()}${this.def.help}`);
     this.refresh();
   }
 
@@ -298,6 +316,15 @@ export class Stands {
   }
 
   finish(game, message, prize) {
+    const own = this.custom;
+    if (own) {
+      this.played = true;
+      const won = game.score >= own.goal;
+      this.say(won ? `Objectif atteint : ${game.score} points. Vous gagnez ${own.prize} !` : `${game.score} points. Il en manquait ${own.goal - game.score}.`);
+      $('stand-again').classList.add('big');
+      if (won) this.award(undefined, undefined, false);
+      return this.refresh();
+    }
     const record = game.score > (this.best[game.id] ?? 0);
     if (record) {
       this.best[game.id] = game.score;

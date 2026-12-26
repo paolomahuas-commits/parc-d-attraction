@@ -441,6 +441,11 @@ function branches(ctx) {
       put(ctx.still, box(Math.abs(bx - ax) / n - 0.08, 0.1, 1.5), wood(), [ax + (bx - ax) * k, ay + (by - ay) * k - 0.05 - (sway ? Math.sin(Math.PI * k) * 0.12 : 0), z]);
     }
     addSurface(Math.min(ax, bx), z - 0.75, Math.max(ax, bx), z + 0.75, (x) => ay + ((x - ax) / (bx - ax)) * (by - ay));
+    // 257. Depuis le sol, on ne passe plus à travers la rampe : elle arrête qui n'est pas dessus.
+    for (let i = 0; i < n; i++) {
+      const k = (i + 0.5) / n, y = ay + (by - ay) * k;
+      if (y > 0.45 && y < 1.9) ctx.solids.push({ x: ax + (bx - ax) * k, z, hw: Math.abs(bx - ax) / n / 2, hd: 0.75, h: y - 0.3 });
+    }
     rail(ax, z - 0.82, bx, z - 0.82, ay, by);
     rail(ax, z + 0.82, bx, z + 0.82, ay, by);
   };

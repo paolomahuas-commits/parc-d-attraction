@@ -51,7 +51,8 @@ export class CubePhoto {
 
   get texture() { return this.target.texture; }
 
-  take(renderer, scene) {
+  // « only » : une seule face, pour étaler la dépense sur plusieurs images.
+  take(renderer, scene, only = null) {
     const rig = this.rig;
     if (rig.coordinateSystem !== renderer.coordinateSystem) {
       rig.coordinateSystem = renderer.coordinateSystem;
@@ -59,11 +60,12 @@ export class CubePhoto {
     }
     rig.updateMatrixWorld(true);
     rig.children.forEach((camera, i) => {
+      if (only !== null && i !== only) return;
       photograph(renderer, scene, camera, this.face);
       renderer.setRenderTarget(this.target, i);
       this.copy.render(renderer);
     });
     renderer.setRenderTarget(null);
-    this.target.texture.needsPMREMUpdate = true;
+    if (only === null || only === 5) this.target.texture.needsPMREMUpdate = true;
   }
 }

@@ -32,6 +32,8 @@ export class Plus {
     const ctx = {
       root, still, moving, world, effects, recall, store,
       rides: [], solids: [], spots: [], updaters: [], views: [], bulbs: [], rare: null,
+      // Les obstacles ajoutés après coup : le décor déjà tiré au sort ne doit pas bouger pour eux.
+      late: [],
       guests: () => park.guests,
       walkers: () => park.guests.filter((g) => !g.riding).map((guest) => ({ walk: guest.walk, guest })),
       // La place est-elle libre ? Ni piste, ni allée, ni place centrale, ni obstacle.

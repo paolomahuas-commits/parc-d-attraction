@@ -2,7 +2,6 @@
 import { THREE, mergeGeometries, noise3 } from './core.js';
 import { MODELS, SCALE } from './creatures-data.js';
 
-const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 const cache = new Map();
 
 export function geometry(model, part) {
@@ -10,9 +9,9 @@ export function geometry(model, part) {
   if (!cache.has(key)) {
     const d = MODELS[model][part];
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(bytes(d.p)), (v) => v / SCALE), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(new Int8Array(bytes(d.n)), (v) => v / 127), 3));
-    g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(d.i)), 1));
+    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(d.p), (v) => v / SCALE), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(new Int8Array(d.n), (v) => v / 127), 3));
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(d.i), 1));
     cache.set(key, g);
   }
   return cache.get(key);

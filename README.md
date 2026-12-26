@@ -34,4 +34,20 @@ Une fois le jeu ouvert à cette adresse, le navigateur propose de l’installer,
 | `css/` | Les écrans ajoutés |
 | `icons/` | Les icônes d’installation |
 | `presentation/` | Les images et la vidéo de la page de présentation |
-| `tools/` | Les scripts qui fabriquent certains modèles et données |
+| `tools/` | Les scripts qui fabriquent certains modèles et données, et la liste des fichiers |
+| `tests/` | Les essais automatiques et la fiche d’essais sur appareils |
+
+## Avant chaque mise à jour
+
+```
+cd tests
+npm install
+npx playwright install chromium
+npm test
+```
+
+Chaque activité est essayée : manèges, stands, dominos, voyages, barques, pistes, Parc des neiges, créations, menus, jeu à deux et musiques. L’essai « ni blocage ni cercle inaccessible » quadrille le parc à la taille d’un promeneur. On peut n’essayer qu’une famille, par exemple `npm test -- manèges stands`.
+
+Ce que ces essais ne disent pas (fluidité sur un vrai téléphone, manettes, ce qu’un enfant comprend) se vérifie avec `tests/FICHE_ESSAIS.md`.
+
+Quand un fichier du jeu est ajouté ou retiré, relancer `node tools/lister_fichiers.mjs`.

@@ -98,7 +98,7 @@ const probe = { x: 0, z: 0 };
 
 // Un pas de la rencontre entre le promeneur et une personne posée en (x, z) hors écart.
 // « who » : { x, z, y, vx, vz, speed, radius, push: {x, z} } ; renvoie le genre de choc, ou null.
-export function meet(b, x, z, radius, who, dt, grid, { fixed = false, alert = true, moving = false } = {}) {
+export function meet(b, x, z, radius, who, dt, grid, { fixed = false, alert = true, moving = false, heading = null } = {}) {
   // À deux joueurs, chacun ne réagit qu'au plus proche (et à pied dans le parc).
   const other = who.other;
   if (other && other.y < 1.3 && (who.y >= 1.3 || Math.hypot(x - other.x, z - other.z) < Math.hypot(x - who.x, z - who.z))) who = other;
@@ -119,6 +119,24 @@ export function meet(b, x, z, radius, who, dt, grid, { fixed = false, alert = tr
         const s = aside < 0 ? -1 : 1, k = 16 * dt;
         b.vx += -uz * s * k;
         b.vz += ux * s * k;
+      }
+    }
+    // 261. Au pas, chacun se décale de lui-même avant d'arriver au contact.
+    if (!fixed && who.speed > 0.6 && who.speed <= 6.5 && d < 2.6 && d > min) {
+      const ux = who.vx / who.speed, uz = who.vz / who.speed;
+      const ahead = dx * ux + dz * uz, aside = dx * -uz + dz * ux;
+      if (ahead > 0 && Math.abs(aside) < min + 0.35) {
+        const s = aside < 0 ? -1 : 1, k = 11 * dt * (1.2 - d / 2.6);
+        b.vx += -uz * s * k;
+        b.vz += ux * s * k;
+      }
+    } else if (heading && who.speed <= 0.6 && d < 2.6 && d > min) {
+      // Celui qui marche contourne le promeneur arrêté sur son chemin.
+      const [hx, hz] = heading, ahead = -(dx * hx + dz * hz), side = dx * hz - dz * hx;
+      if (ahead > 0 && Math.abs(side) < min + 0.4) {
+        const s = side < 0 ? -1 : 1, k = 12 * dt * (1.2 - d / 2.6);
+        b.vx += hz * s * k;
+        b.vz += -hx * s * k;
       }
     }
     if (d < min) {

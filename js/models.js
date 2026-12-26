@@ -2,13 +2,12 @@
 import { THREE, mergeGeometries, glowMaterials } from './core.js';
 import { MODELS, SCALE } from './models-data.js';
 
-const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 
 function decode(part) {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(bytes(part.p)), (v) => v / SCALE), 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(new Int8Array(bytes(part.n)), (v) => v / 127), 3));
-  g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(part.i)), 1));
+  g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(part.p), (v) => v / SCALE), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(new Int8Array(part.n), (v) => v / 127), 3));
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(part.i), 1));
   return g;
 }
 

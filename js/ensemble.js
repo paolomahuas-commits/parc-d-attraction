@@ -1,0 +1,356 @@
+// 251 à 300 : ce qui relie les nouveautés au reste du jeu (transports, saisons, second parc,
+// créations, « Ma partie », accès directs, interface discrète et spectateur).
+import { THREE } from './core.js';
+import { Saisons } from './saisons.js';
+import { buildTransports, freeSpot } from './transport.js';
+import { Compte } from './compte.js';
+import { Creations } from './creations.js';
+import { Objets } from './objets.js';
+import { Habitants } from './habitants.js';
+import { Ambiance } from './ambiance.js';
+import { sound } from './audio.js';
+import { music } from './music.js';
+import { comfort } from './confort.js';
+import { VERSION } from './version.js';
+import { RIDES } from './rides/index.js';
+import { RIVERS } from './boats/index.js';
+import { GAMES } from './stands/index.js';
+import { QUARTIERS } from './layout.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (html) => {
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  return t.content.firstChild;
+};
+// Les quartiers que la vue aérienne nomme (271).
+const LANDMARKS = ['fete', 'roues', 'lagon', 'frissons', 'farwest', 'hauteurs', 'glisse', 'envol'];
+const at = new THREE.Vector3();
+
+export class Ensemble {
+  // « game » : renderer, scene, camera, park, walk, players, app, show, courses, stands, fireworks,
+  // confetti, padScreen, store, recall, toast, setMode, putAt, travelTo, openVoyage, openRiver, snap,
+  // time(), fete(), carnet(), souvenirs(), settingsOpen(), closeSettings().
+  constructor(game) {
+    this.game = game;
+    const { park, walk, scene, store, recall, toast } = game;
+    this.timers = [];
+    this.locked = false;
+    this.spectator = null;
+    this.neiges = null;
+    this.idle = 0;
+    this.shareWait = 30;
+    this.saisons = new Saisons(scene, park, walk, { store, recall });
+    this.transports = buildTransports(park, walk, { say: toast, arrived: (back) => this.arrived(back) });
+    this.compte = new Compte({
+      show: (options) => game.fete().show(options), close: () => game.fete().screen.close(), toast,
+      renderer: game.renderer, journal: () => game.carnet()?.data, download: (name, ext, data) => game.souvenirs().download(name, ext, data),
+      padScreen: game.padScreen, saisons: this.saisons, store, recall, app: game.app, players: game.players,
+      lock: (on) => { this.locked = on; },
+    });
+    this.creations = new Creations({
+      show: (options) => game.fete().show(options), close: () => game.fete().screen.close(), toast, store, recall,
+      scene, walk, players: game.players, fireworks: game.fireworks, stands: game.stands, app: game.app, setMode: game.setMode,
+      goArea: (get, message) => this.goArea(get, message),
+    });
+    this.objets = new Objets(scene, park, walk, game.routes);
+    this.habitants = new Habitants(scene, park, game.routes);
+    this.ambiance = new Ambiance(park);
+    this.buildMenu();
+    this.buildBanner();
+    this.watchActivity();
+  }
+
+  later(seconds, run) { this.timers.push({ left: seconds, run }); }
+
+  // ---------- Le menu : accès direct (270), créations, « Ma partie », repères (271, 298) ----------
+  buildMenu() {
+    const menu = $('menu');
+    const row = el('<div class="row" id="menu-plus"></div>');
+    const chip = (id, label, run) => {
+      const b = el(`<button type="button" class="chip" id="${id}">${label}</button>`);
+      b.addEventListener('click', () => { b.blur(); run(); });
+      row.append(b);
+      return b;
+    };
+    chip('open-direct', 'Tout le parc en un clic', () => this.direct());
+    chip('open-creations', 'Mes créations', () => this.creations.home());
+    chip('open-compte', 'Ma partie', () => this.compte.home());
+    menu.querySelector('.marquee').append(row);
+    $('version').textContent = `Version ${VERSION}`;
+
+    this.landmarks = el('<div class="reperes"></div>');
+    const points = QUARTIERS.filter((q) => LANDMARKS.includes(q.id)).map((q) => ({ name: q.name, x: q.x, z: q.z, run: () => this.goPlace(q.x, q.z, q.name) }));
+    const { a } = this.transports.cable;
+    points.push({ name: 'Parc des neiges', x: a.x, z: a.z, y: 9, run: () => this.goSnow() });
+    this.marks = points.map((p) => {
+      const button = el('<button type="button" class="repere" tabindex="-1"></button>');
+      button.textContent = p.name;
+      button.addEventListener('click', () => { button.blur(); p.run(); });
+      this.landmarks.append(button);
+      return { ...p, button };
+    });
+    menu.append(this.landmarks);
+
+    const settings = $('settings').querySelector('.panel');
+    const line = (id, text, label, run) => {
+      const node = el(`<div class="line" id="${id}"><span>${text}</span><button type="button" class="chip">${label}</button></div>`);
+      node.querySelector('button').addEventListener('click', () => { this.game.closeSettings(); run(); });
+      settings.querySelector('#open-comfort').closest('.line').before(node);
+      return node;
+    };
+    line('line-compte', 'Sauvegarde, avis, nouveautés, parents', 'Ma partie', () => this.compte.home());
+    line('line-direct', 'Manèges, voyages, stands et lieux', 'Y aller', () => this.direct());
+    this.spectateLine = line('line-spectate', 'Regarder l’autre joueur sans jouer', 'Spectateur', () => this.spectate());
+    this.spectateLine.hidden = true;
+  }
+
+  // Les repères suivent la vue qui tourne ; ils s'effacent quand ils passeraient sur le titre ou les billets.
+  placeLandmarks() {
+    const { camera, app } = this.game;
+    const shown = app.mode === 'menu' && window.innerWidth >= 760 && window.innerHeight >= 620 && !this.game.fete().busy;
+    this.landmarks.hidden = !shown;
+    if (!shown) return;
+    // Ce qu'il ne faut pas recouvrir : le titre, les boutons et les billets.
+    const busy = [...$('menu').querySelectorAll('header h1, header p, .marquee .row .chip, .marquee .seg, .ticket')]
+      .map((n) => n.getBoundingClientRect()).filter((r) => r.width);
+    const taken = [];
+    for (const m of this.marks) {
+      at.set(m.x, m.y ?? 6, m.z).project(camera);
+      const x = (at.x * 0.5 + 0.5) * window.innerWidth, y = (-at.y * 0.5 + 0.5) * window.innerHeight;
+      const free = at.z < 1 && y > 24 && y < window.innerHeight - 24 && x > 70 && x < window.innerWidth - 70
+        && !busy.some((r) => x + 66 > r.left && x - 66 < r.right && y + 16 > r.top && y - 16 < r.bottom)
+        && !taken.some(([px, py]) => Math.abs(px - x) < 130 && Math.abs(py - y) < 30);
+      m.button.style.visibility = free ? 'visible' : 'hidden';
+      if (!free) continue;
+      taken.push([x, y]);
+      m.button.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+    }
+  }
+
+  // ---------- 270. Tout atteindre depuis un seul écran ----------
+  show(title, text, items) { this.game.fete().show({ title, text, items, keep: true }); }
+  close() { this.game.fete().screen.close(); }
+
+  direct() {
+    const { park } = this.game;
+    const back = { label: 'Retour', run: () => this.direct() };
+    const list = (title, entries) => () => this.show(title, '', [back, ...entries]);
+    const rides = park.allRides.filter((r) => r.spot);
+    this.show('Tout le parc en un clic', 'Choisissez un genre, puis une destination.', [
+      { label: 'Les manèges du parc', sub: `${rides.length + 1} manèges`, run: list('Les manèges du parc', [...rides.map((r) => ({ label: r.name, run: () => this.goRide(r) })), { label: 'La luge', sub: 'au Parc des neiges', run: () => this.goSnow(true) }]) },
+      { label: 'Les grands voyages', sub: `${RIDES.length} voyages`, run: list('Les grands voyages', RIDES.map((r, i) => ({ label: r.name, run: () => { this.close(); this.game.openVoyage(i); } }))) },
+      { label: 'Les balades en bateau', sub: `${RIVERS.length} balades`, run: list('Les balades en bateau', RIVERS.map((r, i) => ({ label: r.name, run: () => { this.close(); this.game.openRiver(i); } }))) },
+      { label: 'Les stands', sub: `${GAMES.length} jeux`, run: list('Les stands', GAMES.map((g, i) => ({ label: g.name, run: () => this.goStand(i) }))) },
+      { label: 'Les lieux', sub: 'Parcs, pistes, excursions', run: list('Les lieux', this.places()) },
+    ]);
+  }
+  places() {
+    const { park, courses } = this.game;
+    return [
+      { label: 'La fête foraine', run: () => this.goPlace(0, -66, 'La Fête foraine') },
+      { label: 'Le Parc des neiges', sub: 'Patinoire et luge', run: () => this.goSnow() },
+      { label: 'Le parc des pistes', sub: 'Trois boucles', run: () => { this.close(); this.walkMode(); this.game.travelTo(true); } },
+      { label: 'Ma piste', sub: 'Celle que vous avez dessinée', run: () => this.creations.drive() },
+      ...Object.values(park.excursions.areas).map((a) => ({ label: a.name, run: () => { this.close(); this.walkMode(); this.game.fete().travel(a.id); } })),
+      { label: 'L’arène des dominos', run: () => { this.close(); this.game.app.rideFrom = null; this.game.setMode('domino'); } },
+    ];
+  }
+  walkMode() {
+    const { app, setMode } = this.game;
+    this.spectator = null;
+    app.rideFrom = null;
+    if (app.mode !== 'walk') setMode('walk');
+  }
+  // Tout le monde descend et se retrouve dans le parc principal.
+  backToPark(x, z, facing = Math.PI) {
+    const { players, putAt, courses, walk, park } = this.game;
+    this.walkMode();
+    const spot = freeSpot(park, walk, x, z, 0.8);
+    players.forEach((p, i) => {
+      p.guest.leave();
+      p.walk.course = null;
+      putAt(p.walk, spot.x + i * 1.3, spot.z, facing);
+      p.walk.pos.y = 0;
+    });
+    this.game.snap();
+  }
+  goPlace(x, z, name) {
+    this.close();
+    this.backToPark(x, z);
+    this.game.show.curtain.show('walk');
+    this.game.toast(name);
+  }
+  goRide(ride) {
+    this.close();
+    const { players, time } = this.game;
+    this.backToPark(ride.spot.x, ride.spot.z);
+    for (const p of players) p.guest.board(ride, time());
+    this.game.toast(ride.name);
+    this.game.carnet()?.note('manèges', ride.name);
+  }
+  goStand(i) {
+    this.close();
+    const { app, setMode, stands } = this.game;
+    app.rideFrom = null;
+    stands.index = i;
+    if (app.mode === 'stands') stands.select(i);
+    else setMode('stands');
+  }
+
+  // ---------- Les lieux à part : le second parc (285) et la piste dessinée (281) ----------
+  enterArea(area) {
+    const { players, putAt } = this.game;
+    this.walkMode();
+    players.forEach((p, i) => {
+      p.guest.leave();
+      const where = area.arrival ? area.arrival(i, players.length) : { x: area.spawn.x + i * 1.4, z: area.spawn.z, facing: area.spawn.facing };
+      p.walk.course = area;
+      putAt(p.walk, where.x, where.z, where.facing);
+      p.walk.pos.y = area.floor(p.walk.pos.x, p.walk.pos.z, 0);
+      p.walk.camPitch = 0.34;
+      p.walk.yawGoal = p.walk.pitchGoal = p.walk.watch = null;
+      p.walk.flight = false;
+      p.walk.gateReady = false;
+    });
+    this.game.snap();
+    this.game.show.curtain.show('walk');
+  }
+  goArea(get, message) {
+    this.game.toast(message);
+    this.later(0.05, () => {
+      const area = get();
+      this.enterArea(area);
+      if (area.story) this.game.toast(area.story);
+    });
+  }
+  async buildSnow() {
+    if (!this.neiges) {
+      const { buildNeiges } = await import('./neiges.js');
+      const { park, walk, confetti, toast } = this.game;
+      this.neiges ??= buildNeiges(park, walk, { say: toast, confetti, leave: () => this.leaveSnow() });
+      this.neiges.far = 1000;
+    }
+    return this.neiges;
+  }
+  async goSnow(sledding = false) {
+    this.close();
+    if (!this.neiges) this.game.toast('Le Parc des neiges se prépare…');
+    const area = await this.buildSnow();
+    this.enterArea(area);
+    this.game.toast(area.story);
+    this.game.carnet()?.note('manèges', 'Parc des neiges');
+    if (!sledding) return;
+    const luge = this.game.park.allRides.find((r) => r.id === 'luge');
+    for (const p of this.game.players) p.guest.board(luge, this.game.time());
+  }
+  // Le retour se fait dans la cabine, depuis la gare des neiges jusqu'à celle du parc.
+  leaveSnow() {
+    const { cable } = this.transports;
+    const { players, time } = this.game;
+    this.backToPark(cable.b.x, cable.b.z);
+    cable.ride.returning = true;
+    for (const p of players) p.guest.board(cable.ride, time());
+    this.game.show.curtain.show('walk');
+  }
+  arrived(back) {
+    if (back) return this.game.toast('Vous voilà de retour au parc.');
+    this.buildSnow(); // le temps que la cabine s'ouvre
+    this.later(1.3, () => this.goSnow());
+  }
+
+  // ---------- 278. Le spectateur ----------
+  buildBanner() {
+    this.banner = el('<div id="spectateur" hidden><span></span><button type="button" class="chip">Reprendre la main</button></div>');
+    this.banner.querySelector('button').addEventListener('click', () => this.stopWatching());
+    document.body.append(this.banner);
+  }
+  spectate(p = this.game.players[0]) {
+    if (this.game.players.length < 2) return;
+    this.spectator = p;
+    this.banner.querySelector('span').textContent = `Spectateur : vous regardez le joueur ${p.n === 1 ? 2 : 1}. B pour reprendre.`;
+  }
+  stopWatching() {
+    if (!this.spectator) return;
+    this.spectator = null;
+    this.game.toast('À vous de rejouer.');
+  }
+  watching(p) { return this.spectator === p; }
+  // Celui que le spectateur regarde, s'il y en a un.
+  get watched() {
+    const { players } = this.game;
+    return this.spectator && players.length > 1 ? players.find((p) => p !== this.spectator) : null;
+  }
+
+  // ---------- 269. L'interface s'efface quand on ne touche à rien ----------
+  watchActivity() {
+    const wake = () => (this.idle = 0);
+    for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) window.addEventListener(type, wake, { passive: true });
+  }
+  calm(dt) {
+    const { app, players, settingsOpen, fete } = this.game;
+    for (const p of players) {
+      const pad = p.pad;
+      if (pad.pressed.size || Math.hypot(pad.lx, pad.ly) > 0.25 || Math.hypot(pad.rx, pad.ry) > 0.25 || pad.rt > 0.2 || pad.lt > 0.2) this.idle = 0;
+      if (Math.hypot(p.input.mx, p.input.my) > 0.1) this.idle = 0;
+    }
+    this.idle += dt;
+    const playing = app.mode === 'walk' || app.mode === 'coaster' || app.mode === 'balade';
+    document.body.classList.toggle('calme', comfort.discreet !== false && playing && this.idle > 8 && !settingsOpen() && !fete().busy);
+  }
+
+  // 264. L'action se mesure à la vitesse de l'image, et aux figures du promeneur.
+  excite(dt, camera, mode) {
+    this.eye ??= camera.position.clone();
+    const step = this.eye.distanceTo(camera.position);
+    this.eye.copy(camera.position);
+    if (dt <= 0) return;
+    const speed = step < 9 ? step / dt : 0; // un saut d'une image à l'autre n'est pas de la vitesse
+    const trick = mode === 'walk' && this.game.walk.hero.act ? 0.62 : 0;
+    const target = mode === 'menu' ? 0 : Math.max(trick, Math.min(1, (speed - 5.5) / 17));
+    const now = music.intensity ?? 0;
+    music.intensity = now + (target - now) * Math.min(1, dt * (target > now ? 1.6 : 0.4));
+  }
+
+  update(dt, time) {
+    for (const timer of this.timers) timer.left -= dt;
+    const due = this.timers.filter((t) => t.left <= 0);
+    this.timers = this.timers.filter((t) => t.left > 0);
+    for (const t of due) t.run();
+
+    const { app, players, show, courses, walk } = this.game;
+    const inPark = app.mode === 'walk' || app.mode === 'menu';
+    this.transports.update(dt, time);
+    const away = players.some((p) => p.walk.course);
+    this.saisons.update(dt, time, walk.pos, { outdoors: inPark && !away, dusk: app.dusk, light: this.light });
+
+    // 263. On écoute depuis le promeneur, tourné comme l'image.
+    const { camera } = this.game, right = camera.matrixWorld.elements;
+    const ear = app.mode === 'walk' ? walk.pos : camera.position;
+    sound.listen(ear.x, ear.z, right[0], right[2]);
+    if (inPark && !away) this.ambiance.update(dt, ear);
+    this.excite(dt, camera, app.mode);
+    const walkers = players.map((p) => ({ ...p.guest.who, y: app.mode === 'walk' ? p.guest.who.y : 99, pos: p.walk.pos }));
+    this.objets.update(dt, walkers);
+    this.habitants.update(dt, time, walkers, players[0].guest.who, Number(app.dusk));
+
+    const snow = this.neiges;
+    if (snow) snow.update(dt, time, app.mode === 'walk' ? players.filter((p) => p.walk.course === snow).map((p) => p.walk) : []);
+    const own = this.creations.area;
+    if (own) {
+      own.group.visible = app.mode === 'walk' && players.some((p) => p.walk.course === own);
+      for (const p of players) if (p.walk.course === own && own.update(time, p.walk, app.mode === 'walk' && !p.guest.riding) === 'out') this.game.travelTo(false);
+    }
+
+    if (players.length < 2) this.spectator = null;
+    this.spectateLine.hidden = players.length < 2 || Boolean(this.spectator);
+    this.banner.hidden = !this.spectator;
+    this.placeLandmarks();
+    this.calm(dt);
+    this.compte.update(dt, app.mode !== 'menu');
+    if ((this.shareWait -= dt) <= 0) {
+      this.shareWait = 600;
+      this.compte.share();
+    }
+  }
+}

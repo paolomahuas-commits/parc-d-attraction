@@ -1,0 +1,317 @@
+// 285. Le Parc des neiges : un second parc, relié par le téléphérique. Il n'est construit qu'à la première
+// visite (251) : patinoire, piste de luge, chalets, sapins illuminés et bonhomme de neige à bâtir.
+import { THREE, applyStyle, mat, settings, rng, noise3 } from './core.js';
+import { sound } from './audio.js';
+import { SolidGrid } from './park/physics.js';
+import { paint, glow, box, cyl, ball, cone, put, group, board, bake, lamps, swag } from './park/kit.js';
+
+export const NEIGES = { x: 0, z: -2000 };
+const O = NEIGES, RADIUS = 58;
+const RINK = { x: O.x - 21, z: O.z - 3, rx: 15, rz: 11 };
+const HILL = { x: O.x + 24, z: O.z - 18, r: 17, h: 8 };
+const smooth = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b);
+
+export const onRink = (x, z) => ((x - RINK.x) / RINK.rx) ** 2 + ((z - RINK.z) / RINK.rz) ** 2 < 1;
+
+// La colline de luge : une bosse douce, que l'on peut aussi gravir à pied.
+function floor(x, z) {
+  const d = Math.hypot(x - HILL.x, z - HILL.z) / HILL.r;
+  return d >= 1 ? 0 : HILL.h * (0.5 + 0.5 * Math.cos(Math.PI * d));
+}
+
+export function buildNeiges(park, walk, { say, confetti, leave }) {
+  const root = group(park.group);
+  const still = group(root), moving = group(root);
+  const solids = [];
+  const rand = rng(1931);
+  const snow = paint('#f4f9ff', { rough: 0.95 }), wood = paint('#8a5a3b', { rough: 0.85 }), dark = paint('#5a3a26', { rough: 0.9 }), white = paint('#fff7ef');
+  const area = {
+    id: 'neiges', name: 'Le Parc des neiges', music: 'flocons', solids,
+    spawn: { x: O.x, z: O.z + 24, facing: Math.PI },
+    story: 'Le Parc des neiges : la patinoire à gauche, la luge à droite, le chocolat chaud au fond.',
+    floor, ceiling: () => Infinity, lip: () => null,
+    keepInside(p) {
+      const dx = p.x - O.x, dz = p.z - O.z, d = Math.hypot(dx, dz);
+      if (d > RADIUS) {
+        p.x = O.x + (dx * RADIUS) / d;
+        p.z = O.z + (dz * RADIUS) / d;
+      }
+    },
+    place: (pos) => ({ name: onRink(pos.x, pos.z) ? 'La patinoire' : Math.hypot(pos.x - HILL.x, pos.z - HILL.z) < HILL.r ? 'La colline de luge' : 'Le Parc des neiges', music: 'flocons' }),
+  };
+  const spots = [];
+  const spot = (x, z, label, verb, run, r = 1.6, y) => {
+    const s = { kind: 'use', x, z, r, label, verb, use: (guest) => run(guest), ...(y === undefined ? {} : { y }) };
+    s.mark = put(root, new THREE.TorusGeometry(r * 0.78, 0.07, 6, 40).rotateX(Math.PI / 2), mat('#ffc531', { glow: [0.9, 2] }), [x, (y ?? 0) + 0.1, z]);
+    spots.push(s);
+    park.spots.push(s);
+    return s;
+  };
+
+  // ---------- Le sol, la colline et les montagnes ----------
+  {
+    const g = new THREE.PlaneGeometry(190, 190, 120, 120).rotateX(-Math.PI / 2);
+    const p = g.attributes.position, colors = new Float32Array(p.count * 3), c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) + O.x, z = p.getZ(i) + O.z;
+      p.setXYZ(i, x, floor(x, z), z);
+      c.set('#eef5fd').multiplyScalar(0.94 + noise3(x * 0.13, 2, z * 0.13) * 0.11).toArray(colors, i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    g.computeVertexNormals();
+    const pair = mat('#ffffff', { vertexColors: true, realColor: '#ffffff', rough: 0.95 });
+    const ground = new THREE.Mesh(g, pair[settings.style]);
+    ground.userData.pair = pair;
+    ground.receiveShadow = true;
+    root.add(ground);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + rand() * 0.2, d = 92 + rand() * 18, h = 24 + rand() * 30;
+      put(still, cone(h * 0.8, h, 7), paint('#8fa6c8', { rough: 1 }), [O.x + Math.sin(a) * d, h / 2 - 3, O.z + Math.cos(a) * d]);
+      put(still, cone(h * 0.34, h * 0.42, 7), snow, [O.x + Math.sin(a) * d, h * 0.79 - 3 + 0.3, O.z + Math.cos(a) * d]);
+    }
+  }
+
+  // ---------- Les sapins ----------
+  const fir = (x, z, size, lit = false) => {
+    const y = floor(x, z);
+    put(still, cyl(0.16 * size, 0.2 * size, 0.8 * size, 8), dark, [x, y + 0.4 * size, z]);
+    for (let k = 0; k < 3; k++) {
+      put(still, cone((1.45 - k * 0.33) * size, 1.5 * size, 10), paint('#2a6a4a', { rough: 0.9 }), [x, y + (1.3 + k * 0.85) * size, z]);
+      put(still, cone((0.78 - k * 0.18) * size, 0.45 * size, 10), snow, [x, y + (1.87 + k * 0.85) * size, z]);
+    }
+    if (lit) {
+      for (let k = 0; k < 14; k++) {
+        const a = k * 2.4, h = 0.85 + k * 0.17, r = (1.25 - k * 0.075) * size;
+        put(still, ball(0.09 * size), glow(['#ff5d97', '#8fe0ff', '#ffd23f', '#9fff9a'][k % 4], 0.8, 2.6), [x + Math.sin(a) * r, y + h * size, z + Math.cos(a) * r]);
+      }
+    }
+    solids.push({ x, z, r: 0.75 * size });
+  };
+  for (let i = 0; i < 90; i++) {
+    const a = rand() * Math.PI * 2, d = 40 + rand() * 30, x = O.x + Math.sin(a) * d, z = O.z + Math.cos(a) * d;
+    if (z > O.z + 16 && Math.abs(x - O.x) < 12) continue; // l'arrivée reste dégagée
+    if (onRink(x, z) || Math.hypot(x - HILL.x, z - HILL.z) < HILL.r - 2) continue;
+    fir(x, z, 0.9 + rand() * 0.9, i % 5 === 0);
+  }
+  fir(O.x, O.z - 4, 2.4, true);
+  put(still, ball(0.45), glow('#ffd23f', 1.4, 3), [O.x, 9.4, O.z - 4]);
+
+  // ---------- La patinoire ----------
+  {
+    const ice = new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2).scale(RINK.rx, 1, RINK.rz);
+    put(still, ice, paint('#a8dcf5', { rough: 0.08, metal: 0.25 }), [RINK.x, 0.03, RINK.z]);
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      if (Math.abs(Math.sin(a) - 1) < 0.06 || Math.abs(Math.cos(a) - 1) < 0.03) continue; // deux entrées
+      const x = RINK.x + Math.cos(a) * (RINK.rx + 0.6), z = RINK.z + Math.sin(a) * (RINK.rz + 0.6);
+      put(still, cyl(0.07, 0.07, 0.8, 8), i % 2 ? paint('#e2475f') : white, [x, 0.4, z]);
+      solids.push({ x, z, r: 0.2, h: 0.8 });
+    }
+  }
+
+  // ---------- Les chalets ----------
+  const chalet = (x, z, ry, name, color) => {
+    const g = group(still, x, 0, z, ry);
+    put(g, box(5, 2.8, 4, 0.08), wood, [0, 1.4, 0]);
+    for (let k = 0; k < 6; k++) put(g, box(5.06, 0.06, 4.06, 0.02), dark, [0, 0.35 + k * 0.45, 0]);
+    for (const s of [-1, 1]) {
+      const roof = put(g, box(3.3, 0.2, 4.8, 0.06), paint(color, { rough: 0.7 }), [s * 1.35, 3.55, 0]);
+      roof.rotation.z = -s * 0.56;
+      const cap = put(g, box(2.9, 0.16, 4.7, 0.06), snow, [s * 1.3, 3.76, 0]);
+      cap.rotation.z = -s * 0.56;
+    }
+    put(g, box(2.4, 1.2, 0.12), glow('#ffd59a', 0.55, 1.9), [0, 1.6, 2.02]);
+    put(g, box(2.7, 0.16, 0.6, 0.04), dark, [0, 0.95, 2.25]);
+    const sign = board(name, color, 3.4, 0.62);
+    sign.position.set(0, 2.62, 2.12);
+    g.add(sign);
+    lamps(g, swag([-2.5, 3, 2.3], [2.5, 3, 2.3], 13, 0.25));
+    const c = Math.cos(ry), s = Math.sin(ry);
+    for (const dx of [-1.5, 0, 1.5]) solids.push({ x: x + c * dx, z: z - s * dx, r: 2, tall: 4 });
+  };
+  chalet(O.x - 8, O.z - 28, 0.15, 'Chocolat chaud', '#c0405a');
+  chalet(O.x + 8, O.z - 29, -0.15, 'Crêpes du refuge', '#2f6fb8');
+  chalet(O.x - 36, O.z + 18, 1.9, 'Le refuge', '#2f7a4a');
+  spot(O.x - 7.6, O.z - 24.4, 'Boire un chocolat chaud', 'Déguster', (g) => g.take('chocolat'));
+  spot(O.x + 7.6, O.z - 25.4, 'Goûter une crêpe du refuge', 'Déguster', (g) => g.take('crepes'));
+
+  // ---------- Le bonhomme de neige ----------
+  const man = group(moving, O.x + 2, 0, O.z + 8);
+  const parts = [
+    put(man, ball(0.7, 20, 16), snow, [0, 0.6, 0]),
+    put(man, ball(0.5, 18, 14), snow, [0, 1.55, 0]),
+  ];
+  const head = group(man, 0, 2.2, 0);
+  put(head, ball(0.34, 16, 12), snow, [0, 0, 0]);
+  put(head, cone(0.07, 0.34, 8).rotateX(Math.PI / 2), paint('#ff7a2e'), [0, 0, 0.46]);
+  for (const s of [-1, 1]) put(head, ball(0.045), paint('#2b2b33'), [s * 0.12, 0.1, 0.3]);
+  put(head, cyl(0.4, 0.4, 0.07, 16), paint('#2b2b33'), [0, 0.3, 0]);
+  put(head, cyl(0.25, 0.25, 0.4, 16), paint('#2b2b33'), [0, 0.52, 0]);
+  parts.push(head);
+  let stage = 0;
+  const showMan = () => parts.forEach((p, i) => (p.visible = i < stage));
+  showMan();
+  solids.push({ x: man.position.x, z: man.position.z, r: 0.75, h: 1.4 });
+  spot(man.position.x, man.position.z + 1.9, 'Bâtir le bonhomme de neige', 'Rouler une boule', () => {
+    stage = stage >= 3 ? 0 : stage + 1;
+    showMan();
+    sound.note(4 + stage * 3, 0.16);
+    if (stage === 3) {
+      confetti.burst(new THREE.Vector3(man.position.x, 3, man.position.z), 120, 4, 0.5);
+      say('Le bonhomme de neige est terminé !');
+    } else say(stage ? `Boule ${stage} sur 3.` : 'On recommence.');
+  }, 1.3);
+
+  // ---------- La luge ----------
+  const run = new THREE.CatmullRomCurve3([[0, 0], [5, 3], [8, 9], [5, 14], [-2, 15.5], [-8, 14], [-10, 19], [-7, 23]]
+    .map(([dx, dz]) => new THREE.Vector3(HILL.x + dx, floor(HILL.x + dx, HILL.z + dz) + 0.05, HILL.z + dz)));
+  for (let i = 0; i <= 60; i++) {
+    const p = run.getPointAt(i / 60), t = run.getTangentAt(i / 60);
+    for (const s of [-1, 1]) put(still, ball(0.16), i % 2 ? paint('#3f9bd8') : white, [p.x - t.z * s * 1.1, p.y + 0.08, p.z + t.x * s * 1.1]);
+  }
+  const sled = group(moving);
+  put(sled, box(0.72, 0.09, 1.6, 0.04), paint('#e2475f', { rough: 0.35 }), [0, 0.19, 0.05]);
+  put(sled, box(0.5, 0.24, 0.42, 0.08), paint('#ffc531'), [0, 0.34, -0.36]);
+  for (const s of [-1, 1]) put(sled, box(0.07, 0.07, 1.8, 0.02), wood, [s * 0.3, 0.07, 0.1]);
+  const seat = new THREE.Group();
+  seat.position.set(0, 0.1, -0.36);
+  sled.add(seat);
+  const state = { u: 0, wait: 0 };
+  const place = () => {
+    const p = run.getPointAt(state.u), t = run.getTangentAt(state.u);
+    sled.position.copy(p);
+    sled.rotation.set(Math.atan2(-t.y, Math.hypot(t.x, t.z)), Math.atan2(t.x, t.z), 0, 'YXZ');
+    luge.yaw = sled.rotation.y;
+  };
+  const end = run.getPointAt(1);
+  const luge = {
+    id: 'luge', name: 'La luge', pose: 'car', seat, distance: 7, eyeHeight: 1.35, places: 1, follow: true, yaw: 0, done: false, options: [], actName: 'Crier de joie',
+    spot: { x: end.x, z: end.z + 2.4 },
+    board() {
+      state.u = 0;
+      state.wait = 1.2;
+      luge.done = false;
+      place();
+      return 0;
+    },
+    second() { return { seat, board() {}, leave() {} }; },
+    leave() {},
+    act(rider) { rider.cheer(); sound.tone(560, 0.5, { type: 'triangle', gain: 0.09, to: 980 }); },
+  };
+  place();
+  park.allRides.push(luge);
+  const lugeSpot = spot(luge.spot.x, luge.spot.z, 'Faire de la luge', 'Glisser', () => {});
+  lugeSpot.kind = 'ride';
+  lugeSpot.ride = luge;
+
+  // ---------- Les allées damées, les réverbères et les congères ----------
+  {
+    const path = paint('#d5e2f1', { rough: 0.95 });
+    const strip = (x0, z0, x1, z1, w = 2.6) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      put(still, box(w, 0.04, len, 0.01), path, [O.x + (x0 + x1) / 2, 0.01, O.z + (z0 + z1) / 2], [0, Math.atan2(x1 - x0, z1 - z0), 0]);
+    };
+    strip(0, 32, 0, 2, 3.6);
+    strip(0, 2, -7.6, -22);
+    strip(0, 2, 7.6, -23);
+    strip(0, 6, -5.4, -3);
+    strip(0, 12, -21, 10);
+    strip(0, 2, 14, -10);
+    for (const [x, z] of [[-3, 27], [3, 19], [-3, 11], [4, 2], [-6, -13], [6, -14], [-13, 12], [13, -5], [-16, -24], [16, -26]]) {
+      put(still, cyl(0.07, 0.1, 3, 8), dark, [O.x + x, 1.5, O.z + z]);
+      put(still, box(0.34, 0.42, 0.34, 0.08), glow('#ffdf9a', 0.8, 2.4), [O.x + x, 3.15, O.z + z]);
+      put(still, cone(0.34, 0.26, 4).rotateY(Math.PI / 4), snow, [O.x + x, 3.5, O.z + z]);
+      solids.push({ x: O.x + x, z: O.z + z, r: 0.16 });
+    }
+    for (const [x, z, k] of [[-8, 27, 1.3], [8, 26, 1.1], [11, 15, 1.6], [-11, 22, 0.9], [14, 24, 1.2], [-4, -36, 1.8], [30, 8, 1.7], [-38, -12, 2], [6, 16, 0.7], [-9, 17, 0.6]]) {
+      put(still, ball(1, 18, 10).scale(k * 1.5, k * 0.5, k), snow, [O.x + x, 0, O.z + z]);
+      solids.push({ x: O.x + x, z: O.z + z, r: k * 0.9, h: k * 0.45 });
+    }
+    // Des bancs rouges, des skis plantés et une pile de cadeaux au pied du grand sapin.
+    for (const [x, z, ry] of [[-4.2, 14, Math.PI / 2], [4.2, 9, -Math.PI / 2], [-12, -18, 0.6]]) {
+      const g = group(still, O.x + x, 0, O.z + z, ry);
+      put(g, box(1.9, 0.14, 0.6, 0.04), paint('#e2475f'), [0, 0.5, 0]);
+      put(g, box(1.9, 0.55, 0.12, 0.04), paint('#e2475f'), [0, 0.9, -0.3]);
+      for (const s of [-0.75, 0.75]) put(g, box(0.12, 0.5, 0.55, 0.02), dark, [s, 0.25, 0]);
+      solids.push({ x: O.x + x, z: O.z + z, r: 0.7, h: 0.7 });
+    }
+    for (let i = 0; i < 6; i++) put(still, box(0.12, 2, 0.04, 0.02), paint(['#e2475f', '#3f9bd8', '#ffb52e'][i % 3]), [O.x + 11.4 + i * 0.34, 0.95, O.z - 22.5], [-0.12, 0, (i % 2 ? 1 : -1) * 0.04]);
+    for (const [x, z, k, color] of [[-1.6, -2.2, 0.8, '#e2475f'], [1.7, -2.4, 0.6, '#3f9bd8'], [0.6, -1.6, 0.45, '#ffc531'], [-0.8, -1.5, 0.4, '#7c5cd6']]) {
+      put(still, box(k, k, k, 0.04), paint(color, { rough: 0.4 }), [O.x + x, k / 2, O.z - 4 + z + 4.4]);
+      put(still, box(k + 0.02, k + 0.02, k * 0.18, 0.02), paint('#fff7ef'), [O.x + x, k / 2, O.z - 4 + z + 4.4]);
+    }
+  }
+
+  // ---------- Le retour ----------
+  {
+    const x = O.x, z = O.z + 33;
+    for (const s of [-1, 1]) {
+      put(still, cyl(0.2, 0.24, 4.4, 10), wood, [x + s * 3, 2.2, z]);
+      solids.push({ x: x + s * 3, z, r: 0.3 });
+    }
+    for (const turn of [0, Math.PI]) {
+      const sign = board('Téléphérique : retour au parc', '#2f6fb8', 5.6, 0.8);
+      sign.position.set(x, 4.3, z + (turn ? -0.1 : 0.1));
+      sign.rotation.y = turn;
+      root.add(sign);
+    }
+    lamps(still, swag([x - 3, 4, z], [x + 3, 4, z], 15, 0.4));
+    spot(x, z - 1.6, 'Reprendre le téléphérique', 'Rentrer', () => leave(), 1.5);
+  }
+
+  bake(still);
+  applyStyle(root);
+  area.grid = new SolidGrid(solids);
+  area.group = root;
+  root.visible = false;
+
+  // ---------- La neige qui tombe ----------
+  const N = 900;
+  const flakes = Array.from({ length: N }, () => ({ x: (rand() - 0.5) * 50, y: rand() * 16, z: (rand() - 0.5) * 50, p: rand() * 7 }));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  const fall = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.14, transparent: true, opacity: 0.9, depthWrite: false }));
+  fall.frustumCulled = false;
+  root.add(fall);
+
+  const glide = new WeakMap();
+  area.update = (dt, time, walkers) => {
+    root.visible = walkers.length > 0;
+    if (!walkers.length) return;
+    const focus = walkers[0].pos, p = geo.attributes.position;
+    flakes.forEach((f, i) => {
+      f.y -= dt * 0.9;
+      if (f.y < 0) f.y += 16;
+      p.setXYZ(i, focus.x + ((((f.x + Math.sin(time * 0.5 + f.p) - focus.x) % 50) + 75) % 50) - 25, f.y, focus.z + ((((f.z - focus.z) % 50) + 75) % 50) - 25);
+    });
+    p.needsUpdate = true;
+    // Sur la glace, on continue sur son élan : le corps suit la volonté avec retard.
+    for (const w of walkers) {
+      let v = glide.get(w);
+      if (!v) glide.set(w, (v = new THREE.Vector2()));
+      if (!onRink(w.pos.x, w.pos.z) || w.pos.y > 0.3) {
+        v.set(w.vel.x, w.vel.z);
+        continue;
+      }
+      const keep = Math.exp(-1.1 * dt);
+      v.set(w.vel.x + (v.x - w.vel.x) * keep, w.vel.z + (v.y - w.vel.z) * keep);
+      w.pos.x += (v.x - w.vel.x) * dt;
+      w.pos.z += (v.y - w.vel.z) * dt;
+      area.grid.resolve(w.pos, w.hero.travel.radius, w.pos.y);
+    }
+    // La luge dévale tant que quelqu'un est dessus.
+    if (park.guests.some((g) => g.base === luge && g.riding)) {
+      if (state.wait > 0) state.wait -= dt;
+      else if (state.u < 1) {
+        state.u = Math.min(1, state.u + (dt * (6 + 9 * smooth(0, 0.3, state.u) * (1 - smooth(0.8, 1, state.u))) * (luge.rate ?? 1)) / run.getLength());
+        if (state.u === 1) luge.done = true;
+      }
+      place();
+    } else if (state.u) {
+      state.u = 0;
+      place();
+    }
+    for (const s of spots) s.mark.scale.setScalar(1 + Math.sin(time * 2 + s.x) * 0.04);
+  };
+  return area;
+}

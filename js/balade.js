@@ -27,6 +27,7 @@ export class Balade {
     this.buildCherries();
     this.buildCave();
     this.buildLanterns();
+    this.solids = [];
     this.buildGarden();
   }
 
@@ -246,6 +247,8 @@ export class Balade {
       if (nearCycle(p.x, p.z, 0.7 * s + 0.6)) this.side(u, -off, 0, p);
       setInstance(stems, i, p.x, 0, p.z, s);
       setInstance(caps[i % capColors.length], Math.floor(i / capColors.length), p.x, 0, p.z, s);
+      // 257. Les grands champignons ne se traversent pas à pied.
+      if (s >= 0.6) this.solids.push({ x: p.x, z: p.z, r: 0.2 * s + 0.05 });
     }
 
     // Cascade sur la rive extérieure.

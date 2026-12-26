@@ -295,6 +295,11 @@ function grand(ctx) {
   const track = TRACES.grand();
   const still = group(ctx.still);
   buildTrack(ctx, still, track, { rail: '#ff4f8b', spine: '#3f2a8e', tie: '#ffd23f', every: 8 });
+  // 257. Là où la voie passe à hauteur d'homme, on ne la traverse pas à pied.
+  for (let s = 0; s < track.length; s += 0.8) {
+    sample(track, s, f);
+    if (f.p.y > 0.45 && f.p.y < 2.4) ctx.late.push({ x: f.p.x, z: f.p.z, r: 0.7, h: f.p.y + 0.3 });
+  }
   const quai = station(ctx, still, track, 1, 15, 1, { name: 'Le Tourbillon Royal', color: '#e2475f' });
   trackRide(ctx, {
     id: 'grand', name: 'Le Tourbillon Royal', track, spot: { x: quai.x, z: quai.z }, cars: 4, gap: 2.2, distance: 10, car: coasterCar('#e2475f', '#ffc531'),
@@ -610,7 +615,10 @@ function cibles(ctx) {
       put(still, new THREE.CapsuleGeometry(0.25, h, 4, 10), cactus, [x, h / 2 + 0.2, z]);
       put(still, new THREE.CapsuleGeometry(0.15, 0.6, 4, 8), cactus, [x + 0.42, h * 0.7, z]);
       beam(still, [x, h * 0.55, z], [x + 0.42, h * 0.55, z], 0.13, cactus, 8);
+      // 257. Ils arrêtent le promeneur, comme ceux de la mine.
+      ctx.late.push({ x: x + 0.1, z, r: 0.45 });
     } else {
+      ctx.late.push({ x, z, r: 0.5, h: 1 });
       put(still, cyl(0.45, 0.45, 1, 12), wood(), [x, 0.5, z]);
       for (const y of [0.2, 0.8]) put(still, ring(0.47, 0.035, 16), dark(), [x, y, z]);
     }
@@ -626,6 +634,7 @@ function cibles(ctx) {
     if (near(track, x, z, 1.7)) continue;
     const y = 1.3 + (i % 3) * 0.55;
     beam(still, [x, 0, z], [x, y - 0.3, z], 0.07, wood(), 6);
+    ctx.late.push({ x, z, r: 0.14 });
     const g = group(mobile, x, y, z, Math.atan2(f.p.x - x, f.p.z - z) - way * 0.35);
     const kind = i % 3;
     if (kind === 0) {

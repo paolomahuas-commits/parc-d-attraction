@@ -5,7 +5,7 @@ import { COURSES, COURSES_GATE } from '../layout.js';
 import { SolidGrid } from './physics.js';
 import { paint, glow, box, cyl, ball, cone, put, group, beam, board, lamps, swag, bake, bakeByArea } from './kit.js';
 
-const C = COURSES;
+const ORIGIN = COURSES;
 const HALF = 3.5; // demi-largeur d'une piste
 const SLOPE = 1.25; // largeur d'un talus par mètre de hauteur
 const THICK = 0.5; // épaisseur du tablier d'un pont
@@ -40,7 +40,7 @@ const cellKey = (i, j) => i * 100003 + j;
 const CELL = 10;
 
 // Une piste échantillonnée tous les mètres environ, avec son profil.
-function layTrack(def, index) {
+function layTrack(def, index, C = ORIGIN) {
   const curve = new THREE.CatmullRomCurve3(def.points.map(([x, z]) => new THREE.Vector3(C.x + x, 0, C.z + z)), true, 'centripetal');
   curve.arcLengthDivisions = 2000;
   const length = curve.getLength();
@@ -114,12 +114,14 @@ const quad = (out, a, b, c, d) => out.push(...a, ...b, ...c, ...a, ...c, ...d);
 const side = (q, v, y) => [q.x - q.tz * v, y, q.z + q.tx * v];
 
 export class Courses {
-  constructor(scene) {
+  // « defs » et « origin » : une autre collection de pistes, ailleurs (la piste dessinée par le joueur).
+  constructor(scene, { defs = DEFS, origin = ORIGIN, gate = true } = {}) {
+    this.C = origin;
     this.group = new THREE.Group();
     this.group.visible = false;
     scene.add(this.group);
     this.solids = [];
-    this.tracks = DEFS.map(layTrack);
+    this.tracks = defs.map((def, i) => layTrack(def, i, origin));
     this.cells = new Map();
     for (const track of this.tracks) {
       for (const q of track.samples) {
@@ -136,18 +138,22 @@ export class Courses {
     this.buildGround();
     for (const track of this.tracks) this.buildTrack(track, still);
     this.buildHub(still);
-    this.buildPres(still);
-    this.buildCanyon(still);
-    this.buildCimes(still);
+    if (defs === DEFS) {
+      this.buildPres(still);
+      this.buildCanyon(still);
+      this.buildCimes(still);
+    }
     this.buildHorizon();
     bakeByArea(still, 80);
     this.grid = new SolidGrid(this.solids);
 
     // Le portique d'entrée, dans la fête foraine.
-    this.entry = group(scene, COURSES_GATE.x, 0, COURSES_GATE.z, Math.atan2(-COURSES_GATE.x, -COURSES_GATE.z));
-    this.entrySolids = this.gate(this.entry, COURSES_GATE, 'Parc des pistes', '#3f9e4d');
-    bake(this.entry, { cast: true });
-    this.exitAt = { x: C.x - 13, z: C.z + 9 };
+    if (gate) {
+      this.entry = group(scene, COURSES_GATE.x, 0, COURSES_GATE.z, Math.atan2(-COURSES_GATE.x, -COURSES_GATE.z));
+      this.entrySolids = this.gate(this.entry, COURSES_GATE, 'Parc des pistes', '#3f9e4d');
+      bake(this.entry, { cast: true });
+    }
+    this.exitAt = { x: this.C.x - 13, z: this.C.z + 9 };
   }
 
   // ---------- Le sol ----------
@@ -212,10 +218,10 @@ export class Courses {
   }
 
   keepInside(p) {
-    const dx = p.x - C.x, dz = p.z - C.z, far = Math.hypot(dx, dz);
+    const dx = p.x - this.C.x, dz = p.z - this.C.z, far = Math.hypot(dx, dz);
     if (far > RADIUS) {
-      p.x = C.x + (dx * RADIUS) / far;
-      p.z = C.z + (dz * RADIUS) / far;
+      p.x = this.C.x + (dx * RADIUS) / far;
+      p.z = this.C.z + (dz * RADIUS) / far;
     }
   }
 
@@ -234,7 +240,7 @@ export class Courses {
 
   // Le nom et la musique du lieu où l'on est.
   place(pos) {
-    if (Math.hypot(pos.x - C.x, pos.z - C.z) < 19) return { name: 'La place des pistes', music: 'kermesse' };
+    if (Math.hypot(pos.x - this.C.x, pos.z - this.C.z) < 19) return { name: 'La place des pistes', music: 'kermesse' };
     let near = null, best = Infinity;
     for (const track of this.tracks) {
       for (let i = 0; i < track.samples.length; i += 4) {
@@ -247,7 +253,7 @@ export class Courses {
 
   // Où l'on arrive, côte à côte quand on est deux.
   arrival(i, count) {
-    return { x: C.x + (count > 1 ? (i ? 1.3 : -1.3) : 0), z: C.z + 4, facing: Math.PI };
+    return { x: this.C.x + (count > 1 ? (i ? 1.3 : -1.3) : 0), z: this.C.z + 4, facing: Math.PI };
   }
   // Et où l'on revient dans la fête, devant le portique, dos à lui.
   back(i, count) {
@@ -302,7 +308,7 @@ export class Courses {
     const hub = new THREE.Color('#f3d7a6');
     const c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i) + C.x, z = p.getZ(i) + C.z;
+      const x = p.getX(i) + this.C.x, z = p.getZ(i) + this.C.z;
       const w = this.tracks.map((track) => {
         let best = Infinity;
         for (let k = 0; k < track.samples.length; k += 5) best = Math.min(best, (track.samples[k].x - x) ** 2 + (track.samples[k].z - z) ** 2);
@@ -311,11 +317,11 @@ export class Courses {
       const total = w.reduce((a, b) => a + b, 0);
       c.setRGB(0, 0, 0);
       w.forEach((k, n) => { c.r += (tones[n].r * k) / total; c.g += (tones[n].g * k) / total; c.b += (tones[n].b * k) / total; });
-      c.lerp(hub, 1 - smooth(Math.hypot(x - C.x, z - C.z), 17, 21));
+      c.lerp(hub, 1 - smooth(Math.hypot(x - this.C.x, z - this.C.z), 17, 21));
       c.multiplyScalar(0.93 + noise3(x * 0.11, 1, z * 0.11) * 0.14).toArray(colors, i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    mesh(g, mat('#ffffff', { vertexColors: true, realColor: '#c6c6c6', rough: 1 }), { parent: this.group, pos: [C.x, -0.02, C.z], cast: false });
+    mesh(g, mat('#ffffff', { vertexColors: true, realColor: '#c6c6c6', rough: 1 }), { parent: this.group, pos: [this.C.x, -0.02, this.C.z], cast: false });
   }
 
   buildTrack(track, still) {
@@ -358,7 +364,7 @@ export class Courses {
 
   // L'arche de départ est celle qui fait face à la place.
   startOf(track) {
-    return track.samples.reduce((best, q) => (Math.hypot(q.x - C.x, q.z - C.z) < Math.hypot(best.x - C.x, best.z - C.z) ? q : best)).s;
+    return track.samples.reduce((best, q) => (Math.hypot(q.x - this.C.x, q.z - this.C.z) < Math.hypot(best.x - this.C.x, best.z - this.C.z) ? q : best)).s;
   }
   at(track, s) {
     const n = track.samples.length;
@@ -417,7 +423,7 @@ export class Courses {
     const { def } = track;
     const ry = Math.atan2(q.tx, q.tz), R = HALF + 0.9;
     const g = group(still, q.x, q.h, q.z, ry);
-    const posts = { pres: paint('#fff8ee'), canyon: paint('#8a5a34', { rough: 0.95 }), cimes: paint('#bfe4ff', { rough: 0.2, metal: 0.2 }) }[def.id];
+    const posts = { pres: paint('#fff8ee'), canyon: paint('#8a5a34', { rough: 0.95 }), cimes: paint('#bfe4ff', { rough: 0.2, metal: 0.2 }) }[def.id] ?? paint('#fff8ee');
     const trim = paint(def.banner);
     for (const k of [-1, 1]) {
       const [px, , pz] = side(q, k * R, 0);
@@ -446,26 +452,26 @@ export class Courses {
   // La place d'arrivée : des chemins vers les trois départs, le portique du retour et des fanions.
   buildHub(still) {
     const paving = paint('#e7bd8c', { rough: 0.9 });
-    put(still, cyl(16, 16, 0.08, 56), paving, [C.x, 0, C.z]);
+    put(still, cyl(16, 16, 0.08, 56), paving, [this.C.x, 0, this.C.z]);
     for (const track of this.tracks) {
       const q = this.at(track, this.startOf(track));
-      const dx = q.x - C.x, dz = q.z - C.z, d = Math.hypot(dx, dz);
+      const dx = q.x - this.C.x, dz = q.z - this.C.z, d = Math.hypot(dx, dz);
       const len = d - 14 - HALF;
-      if (len > 0) put(still, box(4.4, 0.06, len, 0.02), paving, [C.x + (dx / d) * (14 + len / 2), 0.02, C.z + (dz / d) * (14 + len / 2)], [0, Math.atan2(dx, dz), 0]);
+      if (len > 0) put(still, box(4.4, 0.06, len, 0.02), paving, [this.C.x + (dx / d) * (14 + len / 2), 0.02, this.C.z + (dz / d) * (14 + len / 2)], [0, Math.atan2(dx, dz), 0]);
       // Des chevrons aux couleurs de la piste montrent le chemin de son départ.
       for (const r of [6.5, 8.6, 10.7]) {
         for (const k of [-1, 1]) {
-          const chevron = group(still, C.x + (dx / d) * r, 0.07, C.z + (dz / d) * r, Math.atan2(dx, dz));
+          const chevron = group(still, this.C.x + (dx / d) * r, 0.07, this.C.z + (dz / d) * r, Math.atan2(dx, dz));
           put(chevron, box(1.7, 0.04, 0.45, 0.01), paint(track.def.banner), [k * 0.6, 0, 0], [0, k * 0.7, 0]);
         }
       }
     }
-    const home = group(still, C.x - 13, 0, C.z + 9, Math.atan2(13, -9));
-    this.solids.push(...this.gate(home, { x: C.x - 13, z: C.z + 9 }, 'Retour à la fête', '#e0486f'));
+    const home = group(still, this.C.x - 13, 0, this.C.z + 9, Math.atan2(13, -9));
+    this.solids.push(...this.gate(home, { x: this.C.x - 13, z: this.C.z + 9 }, 'Retour à la fête', '#e0486f'));
     const posts = [];
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2 + 0.31;
-      const x = C.x + Math.sin(a) * 16.6, z = C.z + Math.cos(a) * 16.6;
+      const x = this.C.x + Math.sin(a) * 16.6, z = this.C.z + Math.cos(a) * 16.6;
       posts.push([x, 3.8, z]);
       if (this.clear(x, z) < 0.6) continue;
       put(still, cyl(0.1, 0.14, 3.8, 8), paint('#4b3f7a'), [x, 1.9, z]);
@@ -482,7 +488,7 @@ export class Courses {
       const q = track.samples[Math.floor(r() * track.samples.length)];
       const v = (r() < 0.5 ? -1 : 1) * (HALF + q.h * SLOPE + near + r() * r() * far);
       const [x, , z] = side(q, v, 0);
-      if (Math.hypot(x - C.x, z - C.z) < 20 + room || this.clear(x, z) < near * 0.8 + room) continue;
+      if (Math.hypot(x - this.C.x, z - this.C.z) < 20 + room || this.clear(x, z) < near * 0.8 + room) continue;
       if (out.some((o) => Math.hypot(o.x - x, o.z - z) < room * 1.6)) continue;
       out.push({ x, z, s: 0.75 + r() * 0.6, ry: r() * Math.PI * 2, c: r() });
     }
@@ -515,7 +521,7 @@ export class Courses {
       mat('#3d3350', { realColor: '#2b2622', rough: 0.9 }));
     this.plant(this.scatter(track, 12, 14, { near: 1.6, far: 6, room: 1.8 }), cyl(0.8, 0.8, 1.2, 18).rotateZ(Math.PI / 2), mat('#f2c84b', { realColor: '#a8893f', rough: 1 }), { r: 0.85, y: 0.8 });
     // Un moulin au milieu de la boucle.
-    const x = C.x - 52, z = C.z - 8;
+    const x = this.C.x - 52, z = this.C.z - 8;
     put(still, cyl(1.9, 2.8, 8.5, 14), paint('#fff1de'), [x, 4.25, z]);
     put(still, cone(2.5, 2.6, 14), paint('#d8476a'), [x, 9.8, z]);
     put(still, box(1.1, 2, 0.2), paint('#6b4226'), [x + 2.66, 1, z], [0, Math.PI / 2, 0]);
@@ -549,11 +555,11 @@ export class Courses {
       }
       this.solids.push({ x, z, r: r * 1.02, tall: h });
     };
-    mesa(C.x + 62, C.z - 20, 9, 13, 4);
-    mesa(C.x + 74, C.z + 2, 5.5, 8, 5);
-    mesa(C.x + 50, C.z - 36, 4.2, 6, 6);
+    mesa(this.C.x + 62, this.C.z - 20, 9, 13, 4);
+    mesa(this.C.x + 74, this.C.z + 2, 5.5, 8, 5);
+    mesa(this.C.x + 50, this.C.z - 36, 4.2, 6, 6);
     // Un château d'eau de western.
-    const x = C.x + 58, z = C.z + 14;
+    const x = this.C.x + 58, z = this.C.z + 14;
     for (const [a, b] of [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]]) beam(still, [x + a * 1.25, 0, z + b * 1.25], [x + a, 5.4, z + b], 0.18, paint('#6b4226'));
     put(still, cyl(2.5, 2.5, 3, 16), paint('#a8663f'), [x, 6.9, z]);
     for (const y of [5.9, 6.9, 7.9]) put(still, new THREE.TorusGeometry(2.52, 0.08, 6, 24).rotateX(Math.PI / 2), paint('#3d2c22'), [x, y, z]);
@@ -586,7 +592,7 @@ export class Courses {
     const c = new THREE.Color();
     const point = (i, j) => {
       const a = ((i % A) / A) * Math.PI * 2, d = inner + (j / R) * (outer - inner);
-      const x = C.x + Math.sin(a) * d, z = C.z + Math.cos(a) * d;
+      const x = this.C.x + Math.sin(a) * d, z = this.C.z + Math.cos(a) * d;
       const peak = noise3(x * 0.017, 3.1, z * 0.017) * 0.75 + noise3(x * 0.05, 8, z * 0.05) * 0.25;
       return [x, -1 + Math.sin((Math.PI * j) / R) * (8 + peak * peak * 90), z];
     };
@@ -610,7 +616,7 @@ export class Courses {
     const r = rng(44);
     const sky = Array.from({ length: 14 }, (_, i) => {
       const a = (i / 14) * Math.PI * 2 + r() * 0.3, d = 90 + r() * 170;
-      return { x: C.x + Math.sin(a) * d, z: C.z + Math.cos(a) * d, s: 0.7 + r() * 0.8, ry: r() * 6, c: r(), y: 52 + r() * 40 };
+      return { x: this.C.x + Math.sin(a) * d, z: this.C.z + Math.cos(a) * d, s: 0.7 + r() * 0.8, ry: r() * 6, c: r(), y: 52 + r() * 40 };
     });
     const m = instanced(cloud, mat('#ffffff', { realColor: '#e8edf5', rough: 1, emissive: '#3a4260', glow: [0.15, 0.1] }), sky.length, { parent: this.group, cast: false });
     sky.forEach((p, i) => setInstance(m, i, p.x, p.y, p.z, p.s, p.s * 0.6, p.s, 0, p.ry, 0));

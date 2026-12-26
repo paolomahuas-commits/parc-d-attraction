@@ -203,12 +203,12 @@ export class Fireworks {
     this.aim.set(center.x, 0, center.z);
     for (let i = 0; i < count; i++) this.queue.push({ delay: i * 0.07, center, close: true });
   }
-  launch(center, close = false, shape) {
+  launch(center, close = false, shape, color, height) {
     const a = rand(0, Math.PI * 2), d = close ? rand(2, 24) : rand(4, 24);
     const p = new THREE.Vector3(center.x + Math.cos(a) * d, 0.5, center.z + Math.sin(a) * d * (close ? 1 : 0.5) - (close ? 0 : 14));
     // Le prénom s'écrit bien au milieu, assez haut.
     if (shape === 5) p.set(center.x, 0.5, center.z - 14);
-    this.rockets.push({ p, target: shape === 5 ? 34 : close ? rand(16, 38) : rand(18, 32), color: PARTY[Math.floor(rand(0, 6))], shape: shape ?? Math.floor(rand(0, 4)), close });
+    this.rockets.push({ p, target: height ?? (shape === 5 ? 34 : close ? rand(16, 38) : rand(18, 32)), color: color ?? PARTY[Math.floor(rand(0, 6))], shape: shape ?? Math.floor(rand(0, 4)), close });
     // Un sifflement à la fois suffit, même pour vingt fusées.
     if (this.clock - this.lastLaunch > 0.1) {
       this.lastLaunch = this.clock;
@@ -261,7 +261,7 @@ export class Fireworks {
     this.clock += dt;
     this.timeLeft = Math.max(0, this.timeLeft - dt);
     for (const q of this.queue) q.delay -= dt;
-    this.queue.filter((q) => q.delay <= 0).forEach((q) => this.launch(q.center, q.close, q.shape));
+    this.queue.filter((q) => q.delay <= 0).forEach((q) => this.launch(q.center, q.close, q.shape, q.color, q.target));
     this.queue = this.queue.filter((q) => q.delay > 0);
     const zero = new THREE.Vector3();
     this.rockets = this.rockets.filter((r) => {
