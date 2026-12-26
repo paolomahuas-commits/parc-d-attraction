@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parc Tourbillon — présentation</title>
+<meta name="description" content="Un parc d’attractions en trois dimensions à parcourir à pied, en manège ou en bateau, seul ou à deux.">
+<link rel="icon" href="icons/icone-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Rye&display=swap">
+<style>
+  :root { --ink: #1d2150; --sugar: #fff8f0; --candy: #ff4f8b; --sun: #ffc531; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Figtree', system-ui, sans-serif; font-weight: 500; line-height: 1.55; color: var(--sugar); background: var(--ink); }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 18px 64px; display: grid; gap: 36px; }
+  header { text-align: center; display: grid; gap: 14px; justify-items: center; }
+  h1 { font-family: 'Rye', Georgia, serif; font-weight: 400; font-size: clamp(2.2rem, 8vw, 4rem); line-height: 1.1; color: var(--sun); text-shadow: 0 4px 0 var(--candy); }
+  h2 { font-family: 'Rye', Georgia, serif; font-weight: 400; font-size: 1.5rem; color: var(--sun); margin-bottom: 12px; }
+  header p { max-width: 46ch; font-size: 1.1rem; }
+  .jouer { display: inline-block; padding: 14px 34px; border-radius: 999px; background: var(--sun); color: var(--ink); font-weight: 800; font-size: 1.15rem; text-decoration: none; box-shadow: 0 5px 0 var(--candy); }
+  .jouer:focus-visible { outline: 4px solid var(--sugar); outline-offset: 3px; }
+  video { display: block; width: 100%; border-radius: 18px; border: 3px solid var(--sun); background: #000; }
+  .images { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 14px; border: 3px solid var(--sugar); }
+  figcaption { margin-top: 6px; font-weight: 800; text-align: center; }
+  ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  li { padding: 14px 16px; border-radius: 16px; background: var(--sugar); color: var(--ink); }
+  li strong { display: block; font-weight: 800; }
+  footer { text-align: center; font-size: 0.9rem; opacity: 0.8; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Parc Tourbillon</h1>
+    <p>Un parc d’attractions à parcourir à pied, en manège ou en bateau, seul ou à deux, à la manette, au clavier ou au doigt.</p>
+    <a class="jouer" href="index.html">Entrer dans le parc</a>
+  </header>
+
+  <video controls muted playsinline preload="metadata" poster="presentation/01.jpg" src="presentation/bande.webm" aria-label="Vidéo du jeu"></video>
+
+  <section>
+    <h2>Quelques vues</h2>
+    <div class="images">
+      <figure><img src="presentation/01.jpg" width="960" height="540" loading="lazy" alt="La place centrale et ses portiques de voyages"><figcaption>La fête au bord de la place</figcaption></figure>
+      <figure><img src="presentation/02.jpg" width="960" height="540" loading="lazy" alt="Les grandes roues"><figcaption>Les grandes roues</figcaption></figure>
+      <figure><img src="presentation/03.jpg" width="960" height="540" loading="lazy" alt="Le lagon, ses jets d’eau et son île"><figcaption>Le lagon et son île</figcaption></figure>
+      <figure><img src="presentation/04.jpg" width="640" height="360" loading="lazy" alt="Les chars de la parade et leurs arches de ballons"><figcaption>La parade</figcaption></figure>
+      <figure><img src="presentation/05.jpg" width="640" height="360" loading="lazy" alt="La cascade qui cache une grotte"><figcaption>Les lieux secrets</figcaption></figure>
+      <figure><img src="presentation/06.jpg" width="960" height="540" loading="lazy" alt="Drones, fontaines et feux au-dessus du lagon"><figcaption>Le spectacle de clôture</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Au programme</h2>
+    <ul>
+      <li><strong>Onze grands voyages</strong>Nuages, océan, espace, dinosaures et bien d’autres mondes.</li>
+      <li><strong>Onze balades en bateau</strong>De Venise au royaume des contes.</li>
+      <li><strong>La fête foraine</strong>Dix stands d’adresse et leurs peluches à gagner.</li>
+      <li><strong>Les dominos</strong>Vingt-neuf spectacles à faire tomber.</li>
+      <li><strong>Les spectacles</strong>Parade, fanfare, concert, tombola et clôture sur le lagon.</li>
+      <li><strong>Les secrets</strong>Une grotte, une île et sept médaillons à retrouver.</li>
+    </ul>
+  </section>
+
+  <footer>Première version d’essai.</footer>
+</main>
+</body>
+</html>

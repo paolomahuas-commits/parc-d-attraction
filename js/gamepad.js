@@ -4,6 +4,8 @@ const DEAD = 0.24; // zone morte : un stick usé ne fait pas dériver le personn
 
 export const ACTIONS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'menu', 'ls', 'rs', 'up', 'down', 'left', 'right'];
 export const STICKS = ['lx', 'ly', 'rx', 'ry'];
+// Les manettes qui ne passent pas par le navigateur : le téléphone (123).
+export const virtualPads = [];
 
 // Disposition standard : un numéro par position physique.
 function standard() {
@@ -55,13 +57,13 @@ export class Gamepads {
   get labels() { return LABELS[this.kind]; }
 
   list() {
-    if (!navigator.getGamepads) return [];
+    let real = [];
     try {
-      return [...navigator.getGamepads()].filter((g) => g && g.connected);
+      real = navigator.getGamepads ? [...navigator.getGamepads()].filter((g) => g && g.connected) : [];
     } catch {
-      this.blocked = true; // la fenêtre qui héberge le jeu interdit la manette
-      return [];
+      this.blocked = virtualPads.length === 0; // la fenêtre qui héberge le jeu interdit la manette
     }
+    return [...real, ...virtualPads];
   }
 
   restOf(g) {
@@ -75,6 +77,7 @@ export class Gamepads {
     this.kind = kindOf(g.id);
     this.map = standard();
     this.custom = false;
+    if (g.virtual) return;
     try {
       const saved = JSON.parse(localStorage.getItem(`parc.pad.${g.id}`));
       if (saved) {

@@ -87,6 +87,8 @@ export const QUARTIERS = [
   { id: 'glisse', name: 'La Glisse', color: '#ff7a45', x: -14, z: 104, w: 58, d: 52 },
   { id: 'circuit', name: 'Le Circuit', color: '#d99a06', x: -114, z: 122, w: 58, d: 44 },
   { id: 'hauteurs', name: 'Les Hauteurs', color: '#4a8fe0', x: -16, z: 162, w: 108, d: 40 },
+  { id: 'portes', name: 'Les Portes du parc', color: '#2f9a7a', x: -174, z: -14, w: 34, d: 116, label: 84 },
+  { id: 'plage', name: 'La Plage', color: '#1c9fc4', x: 176, z: 10, w: 32, d: 90 },
 ];
 export function quartierAt(x, z) {
   let best = null, near = Infinity;
@@ -96,6 +98,28 @@ export function quartierAt(x, z) {
   }
   return near < 14 ? best : null;
 }
+
+// Les lieux des propositions 101 à 150 : « w, d » un rectangle, « r » un disque.
+export const FETE = {
+  entree: { x: -9.5, z: 74, r: 10 },
+  grotte: { x: -172, z: -62, r: 13 },
+  ferme: { x: -173, z: -4, w: 28, d: 30 },
+  plage: { x: 178, z: 10, w: 30, d: 82 },
+  marche: { x: 78, z: -74, w: 28, d: 18 },
+  boutique: { x: 10, z: 79, w: 10, d: 9 },
+  station: { x: -27, z: 80, w: 8, d: 6 },
+  branches: { x: 60, z: 168, w: 34, d: 20 },
+  labyrinthe: { x: 92, z: 158, w: 25, d: 25 },
+  balles: { x: 118, z: 148, r: 9 },
+  trampolines: { x: -74, z: 116, w: 22, d: 18 },
+  concert: { x: -84, z: 154, w: 24, d: 19 },
+  escalade: { x: 24, z: 124, w: 10, d: 8 },
+  arcade: { x: -80, z: -58, w: 18, d: 14 },
+  travaux: { x: -178, z: 36, w: 20, d: 22 },
+};
+// L'île secrète du lagon, et la passerelle qui y mène depuis la rive ouest.
+export const ILE = { x: 68, z: -14, r: 8 };
+export const PASSERELLE = { x0: 47.6, x1: 60.6, z: -14, w: 2.8 };
 
 // Le terrain de chaque décor à thème, autour de son attraction : un disque, ou un rectangle.
 export const THEMES = {
@@ -151,7 +175,7 @@ export const ATTRACTIONS = {
 export const occupied = (x, z, margin = 0) =>
   (Math.abs(x - MIDWAY.x) < MIDWAY.half + margin && z < MIDWAY.z0 + margin && z > MIDWAY.z1 - margin) ||
   WHEELS.some((w) => Math.hypot(x - w.x, z - w.z) < w.deck + margin) ||
-  [...Object.values(ATTRACTIONS), ...Object.values(THEMES), ...Object.values(PLUS), SKATE].some((a) => (a.r
+  [...Object.values(ATTRACTIONS), ...Object.values(THEMES), ...Object.values(PLUS), ...Object.values(FETE), SKATE].some((a) => (a.r
     ? Math.hypot(x - a.x, z - a.z) < a.r + margin
     : Math.abs(x - a.x) < a.w / 2 + margin && Math.abs(z - a.z) < a.d / 2 + margin)) ||
   nearCycle(x, z, margin);

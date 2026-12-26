@@ -61,6 +61,17 @@ export function createLiaison(game) {
     { id: 'glaces', name: 'Le Palais des Glaces', x: PLUS.glaces.x, z: PLUS.glaces.z + PLUS.glaces.d / 2 + 2.5, icon: 'miroir', quartier: 'frissons' },
     { id: 'skate', name: 'Le skatepark', x: SKATE.x, z: SKATE.z, icon: 'skate', quartier: 'glisse' },
   ];
+  // Les lieux des propositions 101 à 150. La grotte et l'île restent secrètes : elles n'y figurent pas.
+  const NEW = [
+    ['ticket', 'Le guichet de l’entrée', 'etoile', 'glisse'], ['boutique', 'La boutique de souvenirs', 'ballon', 'glisse'], ['station', 'Le petit train des excursions', 'huit', 'glisse'],
+    ['ferme', 'La ferme', 'maison', 'portes'], ['travaux', 'Le chantier', 'vent', 'portes'], ['plage', 'La plage', 'eau', 'plage'], ['marche', 'Le Marché Gourmand', 'tasse', 'lagon'],
+    ['branches', 'L’accrobranche', 'saut', 'farwest'], ['labyrinthe', 'Le labyrinthe végétal', 'cible', 'farwest'], ['balles', 'La piscine à balles', 'ballon', 'farwest'],
+    ['escalade', 'Le mur d’escalade', 'tour', 'glisse'], ['trampolines', 'Les trampolines', 'saut', 'circuit'], ['concert', 'La Scène des Lucioles', 'etoile', 'circuit'], ['arcade', 'La salle d’arcade', 'cible', 'frissons'],
+  ];
+  for (const [id, name, icon, quartier] of NEW) {
+    const at = park.fete?.points[id];
+    if (at) others.push({ id, name, x: at.x, z: at.z, icon, quartier });
+  }
   carte.setPlaces([...others, ...rides, ...stands]);
 
   const screenOpened = () => {
@@ -202,6 +213,7 @@ export function createLiaison(game) {
 
   const api = {
     carte, hud, souvenirs, voyage, stopTour, startTour, travel, toggleFilm,
+    openAlbum: () => { hud.openAlbum(souvenirs, toast); screenOpened(); },
     music: null, // une musique imposée par le moment vécu (le sommet de la roue)
     get tour() { return tour; },
 

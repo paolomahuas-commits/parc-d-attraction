@@ -265,14 +265,21 @@ export class Stands {
     this.restyle(this.shelf);
   }
 
-  // Une peluche de plus : elle tournoie devant le joueur avant de rejoindre l'étagère.
-  award(kind = PLUSH_KINDS[Math.floor(Math.random() * PLUSH_KINDS.length)], color, big = true) {
-    this.flushTrophy();
+  // Ranger une peluche sans être devant un stand (boutique, tombola).
+  keep(kind = PLUSH_KINDS[Math.floor(Math.random() * PLUSH_KINDS.length)], color, big = true) {
     const toy = plush(kind, color, big ? 0.55 : 0.4);
-    const prize = { kind, color: color ?? toy.children[0].userData.pair.toon.color.getStyle(), big };
-    this.prizes.push(prize);
+    this.prizes.push({ kind, color: color ?? toy.children[0].userData.pair.toon.color.getStyle(), big });
     if (this.prizes.length > 60) this.prizes.shift();
     this.store('peluches', JSON.stringify(this.prizes));
+    return { toy, kind };
+  }
+
+  // Une peluche de plus : elle tournoie devant le joueur avant de rejoindre l'étagère.
+  award(kind, color, big = true) {
+    this.flushTrophy();
+    const won = this.keep(kind, color, big);
+    const toy = won.toy;
+    kind = won.kind;
     const from = this.game.camera.target.clone().lerp(this.eye, 0.45);
     toy.position.copy(from);
     this.scene.add(toy);

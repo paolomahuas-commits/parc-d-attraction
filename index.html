@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <title>Parc Tourbillon</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d2150">
+<link rel="icon" href="icons/icone-192.png">
+<link rel="apple-touch-icon" href="icons/icone-apple-180.png">
 <meta name="claude:search" content="Parc Tourbillon is a playable 3D theme park prototype in French, with gamepad, keyboard or touch controls. Ride eight long themed coaster journeys (above the clouds, under the sea, space, dinosaurs, snow, canyon, night city, enchanted forest), take a boat past cherry blossoms and lanterns, explore a park on foot, by bike, scooter, skateboard or on horseback among balloons and fireworks, or topple 29 domino shows of up to ten thousand pieces (hypnotic figures, pictures, your own word) in six settings with colour palettes, light trails and five cameras. Fairground music and a full screen mode are included.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Shrikhand&family=Alfa+Slab+One&family=Anton&family=Baloo+2:wght@800&family=Bangers&family=Bungee&family=Chewy&family=Creepster&family=Dancing+Script:wght@700&family=Fredoka:wght@600&family=Limelight&family=Lobster&family=Luckiest+Guy&family=Modak&family=Monoton&family=Pacifico&family=Permanent+Marker&family=Pirata+One&family=Righteous&family=Rye&family=Sniglet:wght@800&display=swap">
@@ -388,6 +392,13 @@ body.pad #stick { display: none !important; }
 #loading { background: repeating-conic-gradient(from 0deg at 50% 44%, #232a66 0 9deg, #1d2150 9deg 18deg); }
 #loading strong { font-family: 'Rye', var(--display); color: var(--sun); text-shadow: 0 3px 0 var(--candy); }
 #loading p { justify-self: center; padding: 5px 16px; border-radius: 999px; background: var(--sugar); color: var(--ink); font-weight: 800; }
+#loading .decor { justify-self: center; width: min(260px, 70vw); height: auto; overflow: visible; }
+#loading .roue { animation: turn 9s linear infinite; }
+#loading .wagon { offset-path: path('M118 122C132 40 156 38 170 82S196 128 214 66'); animation: ride 2.6s ease-in-out infinite alternate; }
+#loading small { justify-self: center; max-width: 34ch; min-height: 2.8em; font-size: 0.86rem; font-weight: 600; line-height: 1.4; }
+@keyframes ride { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@media (max-height: 420px) { #loading .decor { width: 160px; } }
+@media (prefers-reduced-motion: reduce) { #loading .roue, #loading .wagon { animation: none; } }
 
 /* Les nouveaux réglages. */
 #settings .line.stack { flex-direction: column; align-items: stretch; gap: 6px; }
@@ -550,6 +561,7 @@ body:not([data-mode='coaster']) #voyage-fx { display: none; }
 #ride-extra:empty { display: none; }
 body.clean[data-mode='coaster'] #ride-extra { display: none; }
 </style>
+<link rel="stylesheet" href="css/fete.css">
 </head>
 <body data-mode="menu">
 <canvas id="scene" aria-label="Vue en 3D du parc"></canvas>
@@ -820,12 +832,40 @@ body.clean[data-mode='coaster'] #ride-extra { display: none; }
 
 <div id="fade" aria-hidden="true"></div>
 <div id="loading">
+  <svg class="decor" viewBox="0 0 220 130" aria-hidden="true">
+    <path d="M62 122L86 62L110 122" fill="none" stroke="#fff8f0" stroke-width="5" stroke-linecap="round"/>
+    <g transform="translate(86 62)"><g class="roue"><g stroke="#ffc531" stroke-width="3" fill="none"><circle r="46"/><path d="M0 0L46.0 0.0"/><path d="M0 0L32.5 32.5"/><path d="M0 0L-0.0 46.0"/><path d="M0 0L-32.5 32.5"/><path d="M0 0L-46.0 -0.0"/><path d="M0 0L-32.5 -32.5"/><path d="M0 0L0.0 -46.0"/><path d="M0 0L32.5 -32.5"/></g><circle cx="46.0" cy="0.0" r="7" fill="#ff4f8b"/><circle cx="32.5" cy="32.5" r="7" fill="#8fd4ff"/><circle cx="-0.0" cy="46.0" r="7" fill="#5fe0cf"/><circle cx="-32.5" cy="32.5" r="7" fill="#b69bff"/><circle cx="-46.0" cy="-0.0" r="7" fill="#ff4f8b"/><circle cx="-32.5" cy="-32.5" r="7" fill="#8fd4ff"/><circle cx="0.0" cy="-46.0" r="7" fill="#5fe0cf"/><circle cx="32.5" cy="-32.5" r="7" fill="#b69bff"/></g></g>
+    <path id="rail" d="M118 122C132 40 156 38 170 82S196 128 214 66" fill="none" stroke="#ff4f8b" stroke-width="5" stroke-linecap="round"/>
+    <rect class="wagon" x="-9" y="-12" width="18" height="10" rx="4" fill="#ffc531"/>
+    <path d="M4 124H216" stroke="#5fe0cf" stroke-width="4" stroke-linecap="round"/>
+  </svg>
   <strong id="loading-title">Parc Tourbillon</strong>
   <p id="loading-text">Construction du parc en cours…</p>
+  <small id="loading-tip">Astuce : poinçonnez votre billet à l’entrée, vingt jetons vous attendent chaque jour.</small>
 </div>
 
 <script>
   if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+  // Les astuces de l'écran d'attente : une nouvelle toutes les quatre secondes.
+  (function () {
+    var tips = [
+      'Maintenez le bouton des confettis ou du feu d’artifice : il y en a de plus en plus.',
+      'Le bouton « Au programme » réunit les spectacles, le mode photo, vos records et la boutique.',
+      'Une grotte se cache derrière une cascade, au nord-ouest du parc.',
+      'Sept médaillons dorés racontent la légende du parc.',
+      'La grande parade quitte la fête foraine toutes les vingt minutes.',
+      'Tourbi, la mascotte, vous attend sous le portique : elle connaît tous les chemins.',
+      'À la manette, la croix commande les effets et le stick droit tourne la vue.',
+      'Poinçonnez votre billet à l’entrée : vingt jetons vous attendent chaque jour.'
+    ];
+    var n = Math.floor(Math.random() * tips.length);
+    var show = function () {
+      var el = document.getElementById('loading-tip');
+      if (el && !el.parentNode.hidden) el.textContent = 'Astuce : ' + tips[n++ % tips.length];
+    };
+    setTimeout(show, 0);
+    setInterval(show, 4000);
+  })();
   window.addEventListener('error', function () {
     var box = document.getElementById('loading');
     if (box && !box.hidden) document.getElementById('loading-text').textContent = 'Le parc n\u2019a pas pu s\u2019ouvrir sur cet appareil. Rechargez la page, ou essayez un autre navigateur.';
@@ -841,5 +881,6 @@ body.clean[data-mode='coaster'] #ride-extra { display: none; }
 } }
 </script>
 <script type="module" src="./js/main.js"></script>
+<script src="js/installer.js" defer></script>
 </body>
 </html>

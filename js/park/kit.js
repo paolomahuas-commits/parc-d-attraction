@@ -31,7 +31,14 @@ export const cloth = (a, b, count = 12) => shared(`toile${a}${b}${count}`, () =>
 // Une toile découpée assez finement pour plier.
 export const sheet = (w, h) => new THREE.PlaneGeometry(w, h, Math.ceil(w * 4), Math.ceil(h * 4));
 
-export const box = (w, h, d, r = 0.06) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.2, h / 2.2, d / 2.2));
+// Les mêmes caisses reviennent des milliers de fois : on les recopie au lieu de les recalculer.
+const boxes = new Map();
+export const box = (w, h, d, r = 0.06) => {
+  const radius = Math.min(r, w / 2.2, h / 2.2, d / 2.2), key = `${w},${h},${d},${radius}`;
+  let model = boxes.get(key);
+  if (!model) boxes.set(key, (model = new RoundedBoxGeometry(w, h, d, 2, radius)));
+  return new THREE.BufferGeometry().copy(model);
+};
 export const cyl = (a, b, h, n = 16) => new THREE.CylinderGeometry(a, b, h, n);
 export const ball = (r, w = r < 0.16 ? 9 : 14, h = r < 0.16 ? 6 : 10) => new THREE.SphereGeometry(r, w, h);
 export const cone = (r, h, n = 16) => new THREE.ConeGeometry(r, h, n);

@@ -89,6 +89,8 @@ function castle(parent) {
   return g;
 }
 
+// Les lieux lointains que l'on peut aller visiter (132) : château, phare et premier village.
+export const FAR = {};
 // Des villages aux façades colorées, avec leur clocher.
 function villages(parent) {
   const r = rng(515);
@@ -103,6 +105,7 @@ function villages(parent) {
   let i = 0;
   for (const [angle, d] of spots) {
     const home = at(angle, d);
+    if (angle === spots[0][0]) FAR.village = { x: home.x, z: home.z, y: home.y, houses: [] };
     for (let k = 0; k < per; k++, i++) {
       const x = home.x + (r() - 0.5) * 66, z = home.z + (r() - 0.5) * 50, y = hill(x, z) - 0.4;
       const w = 4.5 + r() * 3, h = 4 + r() * 3.5, depth = 4.5 + r() * 2.5, turn = r() * 0.7 - 0.35;
@@ -110,6 +113,7 @@ function villages(parent) {
       setInstance(walls, i, x, y, z, w, h, depth, 0, facing, 0);
       setInstance(roofs, i, x, y + h, z, w * 1.08, 4.4, depth * 1.08, 0, facing, 0);
       setInstance(windows, i, x + Math.sin(facing) * (depth / 2 + 0.05), y + h * 0.55, z + Math.cos(facing) * (depth / 2 + 0.05), w * 0.55, 1.1, 0.2, 0, facing, 0);
+      if (angle === spots[0][0]) FAR.village.houses.push({ x, z, r: Math.max(w, depth) * 0.62 });
       walls.setColorAt(i, c.set(face[Math.floor(r() * face.length)]));
       roofs.setColorAt(i, c.set(top[Math.floor(r() * top.length)]));
     }
@@ -175,6 +179,7 @@ function lighthouse(parent) {
   const p = at(1.75, 250);
   const g = group(parent, p.x, p.y - 1, p.z);
   const body = group(g);
+  FAR.phare = { x: p.x, z: p.z, y: p.y - 1 + 5 };
   put(body, cyl(9, 12, 5, 14), paint('#8d8478'), [0, 2.5, 0]);
   for (let i = 0; i < 6; i++) put(body, cyl(4.4 - i * 0.35, 4.75 - i * 0.35, 6, 18), paint(i % 2 ? '#f6efe4' : '#e2475f'), [0, 8 + i * 6, 0]);
   put(body, cyl(3.6, 3.6, 0.8, 18), paint('#2e2a45'), [0, 41.5, 0]);
@@ -311,6 +316,7 @@ export function buildHorizon(parent) {
   put(mound, cyl(50, 84, home.y + 14, 28), paint('#5f9a3c', { rough: 1 }), [0, (home.y + 14) / 2 - 2, 0]);
   bake(mound, { cast: false });
   fort.position.set(home.x, home.y + 11, home.z);
+  FAR.chateau = { x: home.x, z: home.z, y: home.y + 12 };
   root.add(fort);
   villages(root);
   woods(root);

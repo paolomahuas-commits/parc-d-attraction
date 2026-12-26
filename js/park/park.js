@@ -11,6 +11,9 @@ import { buildDecor } from './decor.js';
 import { buildThemes } from './themes.js';
 import { buildSkate } from './skate.js';
 import { Plus } from '../plus/index.js';
+import { buildFete } from '../fete/lieux.js';
+import { buildExcursions } from '../fete/excursions.js';
+import { FOODS, makeFood } from '../fete/gourmandises.js';
 import { FERRIS, CAROUSEL, LAGOON, WHEELS, ICE_CREAM, ACTIVITIES, ATTRACTIONS, TOWER, OCTOPUS, COASTER, SKATE, THEMES, nearCycle } from '../layout.js';
 import { paint, ball, cyl, put, ring } from './kit.js';
 
@@ -61,13 +64,18 @@ export class Park {
     this.rides2 = buildRides2(this.group, effects);
     // Les nouveautés : lieux, circuits, sensations et réglages de tous les manèges.
     this.plus = new Plus(this, world, effects);
+    // Les lieux des propositions 101 à 150.
+    this.fete = buildFete(this, world, effects);
     this.allRides = this.plus.all;
     this.spots = [
       ...this.midway.spots,
       ...[...this.attractions.rides, ...this.rides2.rides].map((ride) => ({ kind: 'ride', ride, x: ride.spot.x, z: ride.spot.z, r: 1.7, label: `Monter : ${ride.name}` })),
       ...this.plus.spots,
+      ...this.fete.spots,
     ];
-    walk.solids.push(...world.solids, ...this.midway.solids, ...this.attractions.solids, ...this.rides2.solids, ...this.plus.solids);
+    walk.solids.push(...world.solids, ...this.midway.solids, ...this.attractions.solids, ...this.rides2.solids, ...this.plus.solids, ...this.fete.solids);
+    this.excursions = buildExcursions(this.fete, this);
+    this.spots.push(...this.fete.spots.filter((s) => s.area));
     this.themes = buildThemes(this.group, world, this.spots, walk.solids);
     this.skate = buildSkate(this.group, walk.solids);
     // Les cabines des forains prennent la place qui reste.
@@ -120,7 +128,7 @@ export class Park {
     this.cameras = null; // fournies par le jeu, pour ne dessiner que ce qu'on voit
     // Un anneau doré au sol montre où se placer.
     const gold = mat('#ffc531', { glow: [0.9, 2] });
-    for (const s of this.spots) s.mark = put(this.group, ring(s.r * 0.78, 0.07, 40), gold, [s.x, 0.1, s.z]);
+    for (const s of this.spots) s.mark = put(this.group, ring(s.r * 0.78, 0.07, 40), gold, [s.x, s.y ?? 0.1, s.z]);
     this.guests = [new Guest(this, walk)];
   }
 
@@ -173,6 +181,7 @@ export class Park {
     this.attractions.update(dt, time, on);
     this.rides2.update(dt, time, on);
     this.plus.update(dt, time, on);
+    this.fete.update(dt, time);
     guests.forEach((g, i) => g.seek(Boolean(ctls[i]?.active)));
     for (const s of this.spots) s.mark.scale.setScalar(guests.some((g) => g.spot === s) ? 1.15 + Math.sin(time * 8) * 0.08 : 1 + Math.sin(time * 2 + s.x) * 0.04);
     for (const g of guests) g.after(dt, time);
@@ -181,6 +190,7 @@ export class Park {
   // Avant de dessiner l'image vue par « viewer » : lui seul, à bord, ne voit pas son propre corps.
   prepareView(viewer) {
     this.plus.prepareView(viewer);
+    this.fete.prepareView(viewer);
     for (const g of this.guests) g.rider.group.visible = Boolean(g.riding) && !(g === viewer && g.view === 'bord');
     for (const g of this.guests) if (g.riding?.front) g.riding.front.visible = g === viewer && g.view === 'bord';
   }
@@ -244,8 +254,9 @@ export class Guest {
   seek(active) {
     const walk = this.walk;
     this.spot = null;
-    if (!active || this.riding || walk.pos.y >= 1) return;
-    const within = (s) => Math.hypot(walk.pos.x - s.x, walk.pos.z - s.z) < s.r;
+    if (!active || this.riding) return;
+    // Un rond en hauteur (excursions) ne se prend qu'à sa hauteur.
+    const within = (s) => Math.hypot(walk.pos.x - s.x, walk.pos.z - s.z) < s.r && (s.y === undefined ? walk.pos.y < 1 : Math.abs(walk.pos.y - s.y) < 1.2);
     // On ne propose le banc qu'à l'arrêt ou au pas : lancé, le bouton sert à sauter par-dessus.
     this.spot = this.park.spots.find(within) ?? (this.who.speed < 3 ? this.park.benches.find(within) : null) ?? null;
   }
@@ -488,8 +499,9 @@ export class Guest {
     g.add(up);
     const food = new THREE.Group();
     up.add(food);
-    const color = { barbe: '#ffb0d8', pommes: '#d81f3c', crepes: '#e8b45a', ballons: ['#e2475f', '#3f7fd8', '#ffb52e', '#8b4fc4'][Math.floor(Math.random() * 4)] }[kind];
-    if (kind === 'barbe') {
+    const color = FOODS[kind] ?? { barbe: '#ffb0d8', pommes: '#d81f3c', crepes: '#e8b45a', ballons: ['#e2475f', '#3f7fd8', '#ffb52e', '#8b4fc4'][Math.floor(Math.random() * 4)] }[kind];
+    if (FOODS[kind]) makeFood(kind, up, food);
+    else if (kind === 'barbe') {
       put(up, cyl(0.01, 0.01, 0.3, 6), paint('#fff7ef'), [0, 0.12, 0]);
       food.position.y = 0.34;
       put(food, ball(0.14, 10, 8), paint(color, { rough: 1 }), [0, 0, 0], null, [1, 1.2, 1]);
@@ -524,7 +536,7 @@ export class Guest {
     const walk = this.walk, h = walk.hero.rider;
     held.age += dt;
     const busy = walk.hero.act || walk.hero.fall;
-    if (held.kind === 'ballons') {
+    if (held.kind === 'ballons' && !held.keep) {
       if (held.age > 1.4 && !held.free) {
         // On le lâche : il monte droit vers le ciel.
         held.free = true;

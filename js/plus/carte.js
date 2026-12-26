@@ -2,6 +2,7 @@
 // liste des manèges rangée par quartier. Elle sait aussi vous guider jusqu'à l'endroit choisi.
 import { THREE } from '../core.js';
 import { QUARTIERS, quartierAt, LAGOON, PLAZA_RADIUS, RIVER_POINTS, WORLD_RADIUS } from '../layout.js';
+import { t as tr } from '../fete/langue.js';
 
 export const MAP_STYLES = [['affiche', 'Affiche'], ['boussole', 'Boussole'], ['schema', 'Schéma'], ['non', 'Aucune']];
 const INK = '#1d2150', PAPER = '#fff8ee';
@@ -244,7 +245,7 @@ export class Carte {
 
   say() {
     const p = this.chosen;
-    this.plan.querySelector('#plan-choix').textContent = p ? `${p.name} (${p.quartier.name})` : 'Choisissez un lieu';
+    this.plan.querySelector('#plan-choix').textContent = p ? `${tr(p.name)} (${tr(p.quartier.name)})` : 'Choisissez un lieu';
     this.plan.querySelector('#plan-guide').disabled = !p;
     this.plan.querySelector('#plan-go').disabled = !p;
   }
@@ -277,8 +278,8 @@ export class Carte {
     g.textBaseline = 'middle';
     g.font = '800 17px Figtree, system-ui, sans-serif';
     for (const q of QUARTIERS) {
-      const name = q.name;
-      const [x, y] = at(q.x, q.z - (q.r ? q.r * 0.6 : q.d / 2 - 3));
+      const name = tr(q.name);
+      const [x, y] = at(q.x, q.z - (q.r ? q.r * 0.6 : q.d / 2 - 3) + (q.label ?? 0));
       const w = g.measureText(name).width + 18, cx = THREE.MathUtils.clamp(x, w / 2 + 4, size - w / 2 - 4);
       g.fillStyle = q.color;
       g.beginPath();
@@ -356,7 +357,7 @@ export class Carte {
     this.el.querySelector('.lieu').style.background = q?.color ?? INK;
     const cap = this.el.querySelector('.cap');
     cap.hidden = !this.target;
-    if (this.target) cap.textContent = `${this.target.name} : ${Math.round(Math.hypot(this.target.x - pos.x, this.target.z - pos.z))} m`;
+    if (this.target) cap.textContent = `${tr(this.target.name)} : ${Math.round(Math.hypot(this.target.x - pos.x, this.target.z - pos.z))} m`;
     const css = this.canvas.clientWidth || 176, ratio = Math.min(2, window.devicePixelRatio || 1), size = Math.round(css * ratio);
     if (this.canvas.width !== size) this.canvas.width = this.canvas.height = size;
     const g = this.canvas.getContext('2d');
@@ -379,7 +380,7 @@ export class Carte {
       else g.roundRect(...at(q.x - q.w / 2, q.z - q.d / 2), q.w * k, q.d * k, 7);
       g.stroke();
     }
-    const icons = { place: 'etoile', fete: 'stand', frissons: 'fantome', roues: 'roue', envol: 'huit', eaux: 'eau', lagon: 'eau', sensations: 'tour', farwest: 'cible', carrousel: 'carrousel', glisse: 'skate', circuit: 'auto', hauteurs: 'saut' };
+    const icons = { place: 'etoile', fete: 'stand', frissons: 'fantome', roues: 'roue', envol: 'huit', eaux: 'eau', lagon: 'eau', sensations: 'tour', farwest: 'cible', carrousel: 'carrousel', glisse: 'skate', circuit: 'auto', hauteurs: 'saut', portes: 'maison', plage: 'eau' };
     for (const place of QUARTIERS) {
       const [x, y] = at(place.x, place.z);
       if (place.id !== 'lagon') pin(g, x, y, place === q ? 10 : 8, place.color, icons[place.id]);
@@ -427,12 +428,12 @@ export class Carte {
 
   // « Schéma » : les quartiers en stations reliées, comme un plan de métro.
   schema(g, walk, q) {
-    const P = { place: [100, 100], fete: [100, 56], frissons: [58, 92], roues: [22, 108], envol: [36, 38], eaux: [164, 36], lagon: [172, 90], sensations: [152, 134], farwest: [160, 176], carrousel: [124, 140], glisse: [88, 146], circuit: [34, 164], hauteurs: [96, 182] };
+    const P = { place: [100, 100], fete: [100, 56], frissons: [58, 92], roues: [22, 108], envol: [36, 38], eaux: [164, 36], lagon: [172, 90], sensations: [152, 134], farwest: [160, 176], carrousel: [124, 140], glisse: [88, 146], circuit: [34, 164], hauteurs: [96, 182], portes: [14, 66], plage: [186, 126] };
     g.fillStyle = PAPER;
     g.beginPath();
     g.roundRect(2, 2, 196, 196, 18);
     g.fill();
-    const links = [['place', 'fete'], ['place', 'frissons'], ['frissons', 'roues'], ['roues', 'envol'], ['fete', 'eaux'], ['place', 'lagon'], ['place', 'carrousel'], ['carrousel', 'sensations'], ['sensations', 'farwest'], ['place', 'glisse'], ['glisse', 'hauteurs'], ['roues', 'circuit'], ['circuit', 'hauteurs'], ['lagon', 'eaux']];
+    const links = [['place', 'fete'], ['place', 'frissons'], ['frissons', 'roues'], ['roues', 'envol'], ['fete', 'eaux'], ['place', 'lagon'], ['place', 'carrousel'], ['carrousel', 'sensations'], ['sensations', 'farwest'], ['place', 'glisse'], ['glisse', 'hauteurs'], ['roues', 'circuit'], ['circuit', 'hauteurs'], ['lagon', 'eaux'], ['roues', 'portes'], ['lagon', 'plage']];
     g.strokeStyle = '#d8cfe8';
     g.lineWidth = 6;
     g.lineCap = 'round';

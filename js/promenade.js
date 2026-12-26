@@ -1,6 +1,7 @@
 // La promenade : un petit explorateur et des activités satisfaisantes à déclencher.
 import { THREE, RoundedBoxGeometry, mat, mesh, instanced, setInstance, rng, signTexture } from './core.js';
-import { SPAWN, ACTIVITIES, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WORLD_RADIUS } from './layout.js';
+import { SPAWN, ACTIVITIES, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WORLD_RADIUS, PASSERELLE } from './layout.js';
+import { surfaceAt, trampolines } from './fete/sols.js';
 import { sound } from './audio.js';
 import { Dominoes } from './dominoes.js';
 import { PLAZA_DOMINOES } from './shows.js';
@@ -17,11 +18,21 @@ const eye = new THREE.Vector3(), tmp = new THREE.Vector3(), drift = new THREE.Ve
 const rand = (a, b) => a + Math.random() * (b - a);
 const BALLOON_COLORS = ['#ff4f8b', '#ffc531', '#12d0bc', '#4aa8ff', '#9b7bff', '#ff7a45'];
 
+function shore() {
+  const R = LAGOON.r - 0.7, step = 1.5 / R, list = [];
+  for (let a = 0; a < Math.PI * 2; a += step) {
+    const x = LAGOON.x + Math.cos(a) * R, z = LAGOON.z + Math.sin(a) * R;
+    if (x < LAGOON.x && Math.abs(z - PASSERELLE.z) < PASSERELLE.w / 2 + 1) continue;
+    list.push({ x, z, r: 1.2 });
+  }
+  return list;
+}
 const SOLIDS = [
   { x: CAROUSEL.x, z: CAROUSEL.z, r: 9.6 },
   { x: FERRIS.x, z: FERRIS.z, r: 9 },
   { x: ICE_CREAM.x, z: ICE_CREAM.z, r: 5 },
-  { x: LAGOON.x, z: LAGOON.z, r: LAGOON.r + 0.5 },
+  // Le lagon : une ceinture, ouverte à l'ouest pour la passerelle de l'île (131).
+  ...shore(),
   // Les chapiteaux : la caméra ne passe pas à travers.
   ...[[-24, 37], [-7, 43], [33, 36], [-33, -34], [31, -34]].map(([x, z]) => ({ x, z, r: 4, tall: 6.5 })),
 ];
@@ -91,7 +102,7 @@ export class Walk {
   // Ce qu'on peut heurter là où l'on se trouve.
   get obstacles() { return this.course?.grid ?? this.grid; }
   // La hauteur du sol sous (x, z), pour qui a les pieds à la hauteur « y ».
-  floorAt(x, z, y = this.pos.y) { return this.course ? this.course.floor(x, z, y) : skateFloor(x, z, y); }
+  floorAt(x, z, y = this.pos.y) { return this.course ? this.course.floor(x, z, y) : Math.max(skateFloor(x, z, y), surfaceAt(x, z, y)); }
 
   // Le second joueur entre ou sort de la partie.
   join(other) {
@@ -605,8 +616,9 @@ export class Walk {
     else if (far > WORLD_RADIUS) { this.pos.x *= WORLD_RADIUS / far; this.pos.z *= WORLD_RADIUS / far; }
 
     // Saut, gravité, trampoline.
-    const tr = ACTIVITIES.trampoline;
-    const onTr = Math.hypot(this.pos.x - tr.x, this.pos.z - tr.z) < 3.1;
+    const near = (t) => Math.hypot(this.pos.x - t.x, this.pos.z - t.z) < (t.r ?? 3.1);
+    const tr = this.course ? ACTIVITIES.trampoline : trampolines.find(near) ?? ACTIVITIES.trampoline;
+    const onTr = !this.course && near(tr);
     const tl = ACTIVITIES.tiles;
     const onTiles = Math.abs(this.pos.x - tl.x) < 4.75 && Math.abs(this.pos.z - tl.z) < 4.75;
     const floor = onTr ? 0.78 : onTiles ? 0.2 : this.floorAt(this.pos.x, this.pos.z);

@@ -392,6 +392,50 @@ Object.assign(TRACKS, {
   },
 });
 
+// Les morceaux des propositions 101 à 150, tous composés pour le parc.
+Object.assign(TRACKS, {
+  // La parade et la fanfare : une marche de cuivres.
+  parade: {
+    bpm: 116, beats: 4, chords: 'C C F C G G C G7',
+    tune: bars(['G5:1 C6:1 C6:.5 D6:.5 E6:1', 'D6:1 C6:1 G5:2', 'A5:1 C6:1 F6:.5 E6:.5 D6:1', 'E6:3 G5:1',
+      'D6:1 B5:1 G5:.5 A5:.5 B5:1', 'D6:1 F6:1 E6:2', 'C6:.5 C6:.5 E6:1 G6:1 E6:1', 'D6:2 G5:1 -:1']),
+    bar(m, i, [root, ...chord], tune, spb, t) {
+      for (let b = 0; b < 4; b++) {
+        if (b % 2 === 0) { m.kick(t + b * spb, 0.3); m.pluck(t + b * spb, freq(b ? root + 7 : root), 0.2, 0.4); }
+        else { m.snare(t + b * spb, 0.11); for (const n of chord) m.organ(t + b * spb, freq(n), spb * 0.3, 0.02); }
+        m.snare(t + (b + 0.75) * spb, 0.035);
+      }
+      beatTune(m, tune, t, spb, (at, f, length) => { m.brass(at, f / 2, length * 0.85, 0.07); m.whistle(at, f * 2, length * 0.6, 0.015); });
+      if (i % 4 === 0) m.cymbal(t, 0.06);
+    },
+  },
+  // Le spectacle de clôture : une grande valse qui monte.
+  finale: {
+    bpm: 138, beats: 3, chords: 'F C Dm Bb F C Bb C',
+    tune: bars(['C6:2 A5:1', 'E6:2 G5:1', 'F6:1 E6:1 D6:1', 'D6:2 A#5:1', 'A6:2 F6:1', 'G6:2 E6:1', 'F6:1 D6:1 A#5:1', 'C6:3']),
+    bar(m, i, [root, ...chord], tune, spb, t) {
+      m.pad(t, freq(root), 3 * spb, 0.05);
+      for (const n of chord) m.pad(t, freq(n), 3 * spb, 0.018);
+      m.kick(t, 0.22);
+      for (const b of [1, 2]) for (const n of chord) m.organ(t + b * spb, freq(n), spb * 0.4, 0.018);
+      beatTune(m, tune, t, spb, (at, f, length) => { m.brass(at, f / 2, length * 0.95, 0.055); m.organ(at, f, length * 0.9, 0.05); m.bell(at, f * 2, 0.03); });
+      if (i % 4 === 0) m.cymbal(t, 0.07);
+    },
+  },
+  // La salle d'arcade : des bips joyeux.
+  arcade: {
+    bpm: 132, beats: 4, chords: 'Am F C G Am F G G',
+    tune: bars(['A5:.5 E6:.5 A5:.5 C6:.5 E6:1 D6:1', 'F6:.5 C6:.5 A5:.5 F5:.5 A5:2', 'E6:.5 G6:.5 E6:.5 C6:.5 G5:1 C6:1', 'D6:.5 B5:.5 G5:.5 B5:.5 D6:2',
+      'A6:.5 G6:.5 E6:.5 C6:.5 A5:2', 'C6:.5 F6:.5 A6:.5 F6:.5 C6:2', 'B5:.5 D6:.5 G6:.5 B6:.5 G6:1 D6:1', 'G5:1 B5:1 D6:2']),
+    bar(m, i, [root, ...chord], tune, spb, t) {
+      for (let k = 0; k < 8; k++) m.pluck(t + k * 0.5 * spb, freq(k % 2 ? root + 12 : root), 0.08, 0.12);
+      for (const b of [1, 3]) m.hat(t + b * spb, 0.03);
+      for (const b of [0, 2]) m.kick(t + b * spb, 0.16);
+      beatTune(m, tune, t, spb, (at, f, length) => m.whistle(at, f, length * 0.5, 0.035));
+    },
+  },
+});
+
 export class Music {
   constructor() {
     this.ctx = null;
