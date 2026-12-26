@@ -200,7 +200,6 @@ function setStyle(style) {
   voyages.cache.forEach((w) => applyStyle(w.scene));
   cruises.cache.forEach((w) => applyStyle(w.scene));
   atmosphere.key = '';
-  press('style-menu', style);
   press('style-hud', style);
   store('style2', style);
 }
@@ -1151,7 +1150,6 @@ function playerPad(p, dt) {
     else if (on('menu')) openSettings();
     return;
   }
-  if (on('ls')) toggleBig();
   if (p.n === 1 && mode === 'walk' && !settingsOpen() && guide?.pad(gamepad, dt)) return;
   // Une scène (photo, points de vue, borne d'arcade) prend la manette pour elle.
   if (!settingsOpen() && fete.pad(p, gamepad, dt, cross, stickDir)) return;
@@ -1706,7 +1704,6 @@ $('stand-level').addEventListener('click', (e) => { sound.unlock(); stands.cycle
 hold($('stand-action'), () => (standPress = standHeld = true), () => (standHeld = false));
 $('dress').addEventListener('click', (e) => { sound.unlock(); wardrobe.open ? wardrobe.toggle(false) : openWardrobe(); if (e.detail) e.currentTarget.blur(); });
 $('look-up').addEventListener('click', (e) => { me.cycleHeight() || walk.lookUp(); if (e.detail) e.currentTarget.blur(); });
-choices('style-menu', setStyle);
 choices('style-hud', setStyle);
 choices('ride-speed', setRideSpeed);
 choices('boat-speed', setBoatSpeed);

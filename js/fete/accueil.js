@@ -1,4 +1,4 @@
-// L'accueil : le logo animé et son jingle (105), les billets qui s'animent (128), le billet surprise (129),
+// L'accueil : le logo animé et son jingle (105), les billets qui s'animent (128), le billet surprise (129, proposé par « Au programme »),
 // la bande-annonce quand personne ne joue (102), la première arrivée (101) et la présentation du parc (150).
 import { reducedMotion } from '../core.js';
 import { sound } from '../audio.js';
@@ -37,12 +37,6 @@ export class Accueil {
       const art = ICONS[ticket.dataset.go];
       if (art) ticket.querySelector('.main').append(el(`<svg class="vignette" data-art="${ticket.dataset.go}" viewBox="0 0 64 36" aria-hidden="true">${art}</svg>`));
     }
-    const row = document.querySelector('#menu .marquee .row');
-    const surprise = el('<button type="button" class="chip surprise">Billet surprise</button>');
-    surprise.addEventListener('click', () => { surprise.blur(); sound.unlock(); this.surprise(); });
-    const more = el('<button type="button" class="chip">Au programme</button>');
-    more.addEventListener('click', () => { more.blur(); sound.unlock(); this.fete.hub(); });
-    row?.append(surprise, more);
 
     const wake = () => {
       this.idle = 0;
