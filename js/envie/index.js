@@ -73,6 +73,9 @@ class Envie {
     this.dirty = false;
   }
   touch() { this.dirty = true; }
+  // Les photos et les fantômes pèsent lourd : chacun sa clé, pour que la sauvegarde (273) garde toujours la progression.
+  read(key) { try { return JSON.parse(this.game.recall(key)); } catch { return null; } }
+  write(key, value) { this.game.store(key, JSON.stringify(value)); }
   count(key) { return this.data.n[key] ?? 0; }
 
   // 158. Les étoiles, les ballons et les points se retrouvent d'une visite à l'autre.

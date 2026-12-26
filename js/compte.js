@@ -40,7 +40,7 @@ function entries() {
 }
 const fullKey = (short) => `parc${short[0]}${scope}${short.slice(1)}`;
 // Les photos pèsent lourd : elles restent sur l'appareil.
-const light = (all) => Object.fromEntries(Object.entries(all).filter(([, v]) => v.length < 60000));
+const light = (all) => Object.fromEntries(Object.entries(all).filter(([k, v]) => !k.endsWith('envie-photos') && v.length < 60000));
 
 export class Compte {
   // « api » : { show, close, toast, renderer, journal, download, padScreen, saisons, store, recall, app, lock }

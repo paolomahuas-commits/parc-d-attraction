@@ -13,6 +13,16 @@ export class Escales {
     this.cache = new WeakMap();
     this.want = null;
     this.tank = null;
+    this.photos = envie.read('envie-photos') ?? {};
+    // Les parties enregistrées avant le rangement à part : les images quittent la progression.
+    let moved = false;
+    for (const [name, entry] of Object.entries(envie.data.creatures ?? {})) {
+      if (!entry.url) continue;
+      this.photos[name] = entry.url;
+      delete entry.url;
+      moved = true;
+    }
+    if (moved) { envie.write('envie-photos', this.photos); envie.save(); }
     this.chip = node('div');
     this.chip.id = 'envie-voyage';
     this.chip.hidden = true;
@@ -95,7 +105,8 @@ export class Escales {
     const fresh = !this.album_[name];
     const entry = (this.album_[name] ??= { count: 0 });
     entry.count++;
-    entry.url = url;
+    this.photos[name] = url;
+    this.envie.write('envie-photos', this.photos);
     entry.ride = ride.name;
     this.envie.touch();
     this.envie.game.toast(`Photo : ${name}${fresh ? ', nouveau dans votre album !' : '.'}`);
@@ -158,9 +169,10 @@ export class Escales {
       const entry = this.album_[name];
       const figure = node('figure');
       const img = node('img');
-      img.src = entry.url;
+      img.src = this.photos[name] ?? '';
       img.alt = name;
-      figure.append(img, node('figcaption', '', `${name} · ${entry.ride}`));
+      // Après une reprise sur un autre appareil, le sujet reste acquis, sans son image.
+      figure.append(this.photos[name] ? img : node('p', 'note', 'Photo restée sur un autre appareil.'), node('figcaption', '', `${name} · ${entry.ride}`));
       list.append(figure);
     }
     const done = Object.values(this.data.trips ?? {}).filter((p) => p.done).length;

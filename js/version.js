@@ -1,8 +1,9 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '4.0';
+export const VERSION = '4.1';
 export const DATE = '26 décembre 2026';
 
 export const NEWS = [
+  ['Corrections', 'La sauvegarde garde toute votre progression ; le zoom respecte votre touche, suit le spectateur et s’efface avec le reste.'],
   ['Aventures', 'Missions, défi du jour, rang, trophées, cent étoiles cachées et une histoire pour rallumer la fête.'],
   ['La boutique aux jetons', 'Tenues, tapis volant, jetpack, peluches, animal de compagnie et votre parcelle dans le parc.'],
   ['De nouveaux défis', 'Courses avec fantôme et anneaux, médailles, tournoi, duel, chevaux mécaniques et ballons d’eau.'],

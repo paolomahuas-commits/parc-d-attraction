@@ -335,6 +335,62 @@ const results = [];
     if (back[0] !== 7 || back[1] !== 340 || !back[2]) return `retrouvé : ${back.join(', ')}`;
   });
 
+  await test('envie', 'la sauvegarde garde les aventures, même avec photos et fantômes', async () => {
+    await walkMode();
+    const bad = await envie(async () => {
+      const p = window.__parc, e = p.envie;
+      const image = `data:image/jpeg;base64,${'A'.repeat(14000)}`;
+      for (let i = 0; i < 8; i++) e.escales.keep(`Essai ${i}`, { id: 'ocean', name: 'Océan' }, image);
+      const path = Array.from({ length: 900 * 4 }, (_, i) => (i % 97) + 0.25);
+      for (const track of e.pistes.tracks) e.pistes.finished(p.players[0], { track, t: 40, path });
+      e.save();
+      let blob = null;
+      const compte = p.ensemble.compte, keep = compte.api.download;
+      compte.api.download = async (name, ext, b) => { blob = b; return ''; };
+      compte.toFile();
+      compte.api.download = keep;
+      const saved = JSON.parse(await blob.text()).cles;
+      const size = JSON.stringify(saved).length;
+      if (!saved['.envie']) return 'la progression manque dans la sauvegarde';
+      if (!JSON.parse(saved['.envie']).creatures['Essai 7']) return 'les sujets photographiés manquent';
+      if (saved['.envie-photos']) return 'les photos devraient rester sur l’appareil';
+      if (e.pistes.tracks.some((t) => !saved[`.envie-fantome-${t.def.id}`])) return 'un fantôme manque';
+      if (size > 200000) return `sauvegarde trop lourde : ${size} caractères`;
+    });
+    return bad ?? undefined;
+  });
+
+  await test('envie', 'le zoom suit la touche choisie, s’efface avec l’interface et sert au spectateur', async () => {
+    await walkMode();
+    await envie(async () => {
+      const { comfort } = await import('./js/confort.js');
+      comfort.keys.KeyK = { code: 'KeyN', label: 'N' };
+      window.__parc.advance(0.2);
+    });
+    const cap = await page.textContent('#envie-zoom .key');
+    const level = () => envie(() => window.__parc.envie.zoom.level.slice());
+    const before = await level();
+    await page.keyboard.press('KeyN');
+    const after = await level();
+    await envie(async () => { const { comfort } = await import('./js/confort.js'); delete comfort.keys.KeyK; });
+    if (cap !== 'N') return `libellé « ${cap} » au lieu de « N »`;
+    if (after[0] === before[0]) return 'la touche choisie ne change pas le cadrage';
+    await envie(() => window.__parc.advance(12, 1 / 10));
+    await page.waitForTimeout(800);
+    const faded = await page.$eval('#envie-zoom', (b) => getComputedStyle(b).opacity);
+    await page.keyboard.press('ShiftLeft');
+    await envie(() => window.__parc.advance(0.2));
+    if (Number(faded) > 0.05) return `le bouton reste visible (opacité ${faded}) quand l’interface s’efface`;
+    await envie(() => { window.__parc.joinSecond(); window.__parc.advance(1); window.__parc.ensemble.spectate(); });
+    const duo = await level();
+    await page.keyboard.press('KeyK');
+    await envie(() => window.__parc.advance(0.2));
+    const seen = await level(), text = await page.textContent('#envie-zoom');
+    await envie(() => { const p = window.__parc; p.ensemble.stopWatching(); p.envie.zoom.level = [0, 0]; p.leaveSecond(); p.advance(1); });
+    if (seen[1] === duo[1]) return 'le spectateur ne règle pas l’image qu’il regarde';
+    if (!/proche|plan/i.test(text) && seen[1] !== 0) return `le bouton dit « ${text} »`;
+  });
+
   const failed = results.filter((r) => r.failure);
   console.log(`\n${results.length - failed.length} essai(s) réussi(s) sur ${results.length}.`);
   await browser.close();

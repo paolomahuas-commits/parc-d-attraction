@@ -15,6 +15,10 @@ export class Pistes {
   constructor(envie) {
     this.envie = envie;
     this.tracks = envie.game.courses.tracks;
+    this.ghosts = {};
+    // Les parties enregistrées avant le rangement à part.
+    for (const [id, path] of Object.entries(envie.data.ghosts ?? {})) envie.write(`envie-fantome-${id}`, path);
+    if (envie.data.ghosts) { delete envie.data.ghosts; envie.save(); }
     this.laps = new Map(); // un état par promeneur
     this.air = new Map();
     this.rings = [];
@@ -58,6 +62,10 @@ export class Pistes {
   }
 
   // ---------- 165. Le fantôme ----------
+  ghostOf(id) {
+    if (!(id in this.ghosts)) this.ghosts[id] = this.envie.read(`envie-fantome-${id}`);
+    return this.ghosts[id];
+  }
   buildGhost() {
     const glass = new THREE.MeshBasicMaterial({ color: '#bfe8ff', transparent: true, opacity: 0.42, depthWrite: false });
     const g = new THREE.Group();
@@ -134,7 +142,7 @@ export class Pistes {
     this.envie.add('tours');
     if (!best || time < best) {
       this.data.laps[id] = time;
-      (this.data.ghosts ??= {})[id] = state.path;
+      this.envie.write(`envie-fantome-${id}`, (this.ghosts[id] = state.path));
       this.envie.touch();
       this.envie.record(`Nouveau record sur ${name} : ${clock(time)} !`);
     } else this.envie.announce(`${name} : ${clock(time)}. Votre record reste ${clock(best)}.`);
@@ -254,7 +262,7 @@ export class Pistes {
     }
     this.collect(dt);
     // Le meilleur tour défile en transparence, à votre allure de record.
-    const path = shown?.running && !this.data.ghostOff ? this.data.ghosts?.[shown.track.def.id] : null;
+    const path = shown?.running && !this.data.ghostOff ? this.ghostOf(shown.track.def.id) : null;
     const at = shown ? shown.t / 0.12 : 0, i = Math.floor(at) * 4;
     this.ghost.visible = Boolean(path && i + 7 < path.length);
     if (this.ghost.visible) {

@@ -11,6 +11,8 @@ body:has(#guide:not([hidden]):not(.away)) #notes { top: calc(230px + env(safe-ar
 #envie-zoom { position: fixed; right: calc(10px + env(safe-area-inset-right)); top: 42%; z-index: 2; padding: 8px 12px; font-size: 0.78rem; border: 2px solid var(--ink); }
 #envie-zoom .key { margin-right: 6px; }
 #envie-zoom .key[hidden] { display: none; }
+#envie-zoom { transition: opacity 0.5s; }
+body.calme #envie-zoom { opacity: 0; }
 body.cine #envie-zoom, body.cine #envie-voyage, body.cine #envie-annonce, body.cine #envie-chrono, body.clean #envie-voyage, body.clean #envie-chrono { display: none !important; }
 body[data-mode='menu'] #envie-chrono { display: none; }
 

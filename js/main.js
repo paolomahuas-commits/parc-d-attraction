@@ -1862,7 +1862,8 @@ envie = createEnvie({
   setMode: (mode) => setMode(mode), travelTo: (on) => travelTo(on), closeSettings: () => closeSettings(), settingsOpen: () => settingsOpen(),
   snap: () => (camState.snap = cam2.snap = true), label: (p, key) => label(p, key), wait: (ms, fn) => setTimeout(fn, ms),
   fete: () => fete, carnet: () => carnet,
-  zoomKey: () => (padActive ? keyName('rs') : isTouch ? '' : 'K'),
+  zoomKey: () => (padActive ? keyName('rs') : isTouch ? '' : comfort.keys.KeyK?.label ?? 'K'),
+  watched: () => ensemble?.watched,
 });
 
 // Aux stands, chacun son tour : on annonce à qui c'est et l'on compare les scores du même jeu.

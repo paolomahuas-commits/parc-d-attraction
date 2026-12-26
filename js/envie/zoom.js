@@ -31,12 +31,15 @@ export class Zoom {
   }
 
   label() {
-    const text = `Zoom : ${LEVELS[this.level[0]].toLowerCase()}`;
+    // Le bouton dit le cadrage que l'on voit : celui du joueur regardé, en mode spectateur.
+    const text = `Zoom : ${LEVELS[this.level[this.shown ?? 0]].toLowerCase()}`;
     if (this.text.textContent !== text) this.text.textContent = text;
     this.button.setAttribute('aria-label', `${text}. Changer de cadrage.`);
   }
 
   cycle(p) {
+    // En mode spectateur, l'image suit l'autre joueur : c'est son cadrage que l'on règle.
+    p = this.envie.game.watched() ?? p;
     const n = (p?.n ?? 1) - 1;
     this.level[n] = (this.level[n] + 1) % LEVELS.length;
     const { app, toast } = this.envie.game;
@@ -52,7 +55,9 @@ export class Zoom {
   }
 
   update(dt) {
-    const { app, settingsOpen, fete, zoomKey } = this.envie.game;
+    const { app, settingsOpen, fete, zoomKey, watched } = this.envie.game;
+    const shown = (watched()?.n ?? 1) - 1;
+    if (shown !== (this.shown ?? 0)) (this.shown = shown), this.label();
     // La touche du moment, à la manette comme au clavier ; rien au doigt.
     const key = zoomKey();
     if (this.cap.textContent !== key) {
