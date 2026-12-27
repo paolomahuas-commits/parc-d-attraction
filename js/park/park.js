@@ -14,7 +14,7 @@ import { buildSkate } from './skate.js';
 import { Plus } from '../plus/index.js';
 import { buildFete } from '../fete/lieux.js';
 import { buildExcursions } from '../fete/excursions.js';
-import { FOODS, makeFood, makePastry } from '../fete/gourmandises.js';
+import { FOODS, makeFood, makeTreat } from '../fete/gourmandises.js';
 import { FERRIS, CAROUSEL, LAGOON, WHEELS, ICE_CREAM, ACTIVITIES, ATTRACTIONS, TOWER, OCTOPUS, COASTER, SKATE, THEMES, nearCycle, FETE } from '../layout.js';
 import { paint, box, ball, cyl, cone, put, ring } from './kit.js';
 
@@ -727,10 +727,11 @@ export class Guest {
     held.bites++;
     const units = held.units;
     if (!units) {
-      held.food.scale.setScalar(Math.max(0, 1 - held.bites * 0.25));
-      return held.bites >= 4;
+      const total = held.food.userData.bites ?? 4;
+      held.food.scale.setScalar(Math.max(0, 1 - held.bites / total));
+      return held.bites >= total;
     }
-    const per = units.length > 2 ? 2 : 4;
+    const per = held.food.userData.per ?? (units.length > 2 ? 2 : 4);
     const unit = units[units.length - 1 - Math.floor((held.bites - 1) / per)];
     unit?.scale.setScalar(unit.userData.k * Math.max(0, 1 - (((held.bites - 1) % per) + 1) / per));
     return held.bites >= units.length * per;
@@ -745,6 +746,7 @@ export class Guest {
 
 // Ce que l'on tient : construit dans « food » (et « up » pour le bâton, le cornet ou la ficelle).
 function serving(kind, o, up, food) {
+  if (o.treat) return makeTreat(kind, o, up, food);
   const topping = o.color ? paint(o.color, { rough: 0.35 }) : null;
   if (kind === 'ballons') {
     const color = o.color ?? ['#e2475f', '#3f7fd8', '#ffb52e', '#8b4fc4'][Math.floor(Math.random() * 4)];
@@ -770,13 +772,6 @@ function serving(kind, o, up, food) {
     } else put(food, ball(0.24, 14, 12), skin, [0, 0, 0], null, [1, 1.2, 1]);
     return color;
   }
-  if (kind === 'glace' && o.scoops) {
-    put(up, cyl(0.075, 0.005, 0.19, 10), paint('#d8a25a', { rough: 0.9 }), [0, 0.06, 0]);
-    food.position.y = 0.13;
-    o.scoops.forEach((color, i) => put(food, ball(0.088 - i * 0.008, 14, 10), paint(color, { rough: 0.6 }), [0, 0.05 + i * 0.115, 0]));
-    return o.scoops[0];
-  }
-  if (o.form) return makePastry(kind, o, food);
   if (FOODS[kind]) {
     makeFood(kind, up, food);
     if (!topping) return FOODS[kind];

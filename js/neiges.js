@@ -5,6 +5,7 @@ import { sound } from './audio.js';
 import { SolidGrid } from './park/physics.js';
 import { grain } from './effects.js';
 import { snowFace } from './saisons.js';
+import { compose } from './fete/comptoir.js';
 import { paint, glow, box, cyl, ball, cone, put, group, board, bake, lamps, swag } from './park/kit.js';
 
 export const NEIGES = { x: 0, z: -2000 };
@@ -134,8 +135,8 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
   chalet(O.x - 8, O.z - 28, 0.15, 'Chocolat chaud', '#c0405a');
   chalet(O.x + 8, O.z - 29, -0.15, 'Crêpes du refuge', '#2f6fb8');
   chalet(O.x - 36, O.z + 18, 1.9, 'Le refuge', '#2f7a4a');
-  spot(O.x - 7.6, O.z - 24.4, 'Boire un chocolat chaud', 'Déguster', (g) => g.take('chocolat'));
-  spot(O.x + 7.6, O.z - 25.4, 'Goûter une crêpe du refuge', 'Déguster', (g) => g.take('crepes'));
+  spot(O.x - 7.6, O.z - 24.4, 'Boire un chocolat chaud', 'Déguster', (g) => compose(g.park, g, 'chocolat'));
+  spot(O.x + 7.6, O.z - 25.4, 'Goûter une crêpe du refuge', 'Déguster', (g) => compose(g.park, g, 'crepes'));
 
   // ---------- Le bonhomme de neige ----------
   const man = group(moving, O.x + 2, 0, O.z + 8);
