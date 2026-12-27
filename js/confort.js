@@ -101,6 +101,15 @@ export class Confort {
 
   get isOpen() { return !this.node.hidden; }
 
+  // Les gâchettes hautes de la manette passent d'un onglet à l'autre.
+  step(side) {
+    const ids = TABS.map(([id]) => id);
+    this.tab = ids[(ids.indexOf(this.tab) + side + ids.length) % ids.length];
+    this.waiting = null;
+    this.render();
+    this.api.focus.set(this.node.querySelector(`[data-tab="${this.tab}"]`));
+  }
+
   build() {
     this.node = el('div');
     this.node.id = 'confort';
@@ -120,13 +129,17 @@ export class Confort {
       b.addEventListener('click', () => { this.tab = id; this.waiting = null; this.render(); });
       tabs.append(b);
     }
+    // À la manette, on voit quels boutons changent d'onglet.
+    this.bumpers = [el('span', 'bumper'), el('span', 'bumper')];
+    const strip = el('div', 'onglets');
+    strip.append(this.bumpers[0], tabs, this.bumpers[1]);
     this.body = el('div', 'contenu');
     const close = el('button', 'chip big', 'Fermer');
     close.type = 'button';
     close.addEventListener('click', () => this.close());
     const row = el('div', 'row center');
     row.append(close);
-    panel.append(tabs, this.body, row);
+    panel.append(strip, this.body, row);
     this.node.append(panel);
     this.node.addEventListener('pointerdown', (e) => { if (e.target === this.node) this.close(); });
     document.body.append(this.node);
@@ -162,6 +175,8 @@ export class Confort {
 
   render() {
     for (const b of this.node.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === this.tab));
+    const names = this.api.bumpers?.() ?? ['LB', 'RB'];
+    this.bumpers.forEach((b, i) => (b.textContent = names[i]));
     // On retrouve le même bouton après la mise à jour de l'écran.
     const keep = this.api.focus.el?.dataset.choice;
     this.body.textContent = '';

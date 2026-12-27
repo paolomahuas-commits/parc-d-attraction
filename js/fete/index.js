@@ -380,6 +380,15 @@ class Fete {
       sound.tone(a, 0.45, { type: 'sawtooth', gain: 0.07, to: b });
       return this.once(`animal-${data}`) ? this.reward(3, 'Une caresse qui fait plaisir.') : null;
     }
+    if (what === 'care') {
+      const { kind } = data;
+      const who = { vache: 'la vache', mouton: 'le mouton', poule: 'la poule' }[kind] ?? 'l’animal';
+      if (data.what === 'pet' || data.what === 'call') this.handle('animal', guest, kind);
+      else if (data.what === 'food') sound.hiss(0.25, { freq: 2200, gain: 0.14 });
+      else sound.hiss(0.6, { freq: 4200, gain: 0.12 });
+      const text = { food: `Vous donnez à manger à ${who}.`, brush: `Vous brossez ${who}.`, pet: `Vous caressez ${who}.`, call: `Vous appelez ${who}.` }[data.what];
+      return this.game.toast(text);
+    }
     if (what === 'polo') {
       sound.cheer();
       this.game.confetti.burst(tmp.set(pos.x, 1.6, pos.z), 40, 4, 0.5);

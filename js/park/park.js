@@ -19,7 +19,7 @@ import { paint, ball, cyl, put, ring } from './kit.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const eye = new THREE.Vector3(), ahead = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3();
-const turned = new THREE.Quaternion();
+const turned = new THREE.Quaternion(), drift = new THREE.Vector3();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SPEEDS = [['douce', 0.5], ['normale', 1], ['rapide', 1.7], ['folle', 2.6], ['extrême', 3.8], ['turbo', 5.5]];
 // Ce que les visiteurs répondent aux gestes du promeneur.
@@ -533,6 +533,10 @@ export class Guest {
     // Ce que le manège a monté ou descendu à cette image : la caméra le suit sans retard.
     out.climb = this.base.lift?.climb ?? 0;
     out.cut = this.cut;
+    // Et ce qu'un véhicule a parcouru : la caméra l'accompagne, sans traîner derrière.
+    ride.seat.getWorldPosition(eye);
+    out.carry = ride.follow && !this.cut && this.anchor ? drift.copy(eye).sub(this.anchor) : null;
+    (this.anchor ??= new THREE.Vector3()).copy(eye);
     this.cut = false;
     // Ce qu'on regarde : pour viser, ou pour chercher aux jumelles.
     this.aim ??= { pos: new THREE.Vector3(), target: new THREE.Vector3() };

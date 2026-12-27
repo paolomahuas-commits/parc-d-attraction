@@ -6,6 +6,7 @@ import { sound } from '../audio.js';
 import { Visitor } from '../park/crowd.js';
 import { glow, cloth, cone, ball, ring } from '../park/kit.js';
 import { paint, box, cyl, put, group, bake, gold, dark, neighbours, announce, jingle, ease, pick } from './outils.js';
+import { sample, frame } from '../track.js';
 
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 const HARNESS = ['grand', 'faucon', 'pirate', 'chute', 'chaises', 'pieuvre', 'mine', 'catapulte', 'etoiles'];
@@ -101,14 +102,25 @@ export class Experience {
   buildBooths(known = []) {
     const ctx = this.ctx;
     const spots = [...known, ...ctx.spots, ...this.rides.map((r) => ({ x: r.spot.x, z: r.spot.z }))];
+    // Les passages des wagonnets à hauteur de cabine.
+    const rails = [], at = frame();
+    for (const ride of this.rides) {
+      const track = ride.track;
+      if (!track?.length) continue;
+      for (let s = 0; s <= track.length; s += 0.7) {
+        sample(track, s, at);
+        if (at.p.y < 4) rails.push({ x: at.p.x, z: at.p.z });
+      }
+    }
     for (const ride of this.rides) {
       const { x, z } = ride.spot;
       const c = ride.centre ?? tmp.set(0, 0, 0);
       const out = Math.atan2(x - c.x, z - c.z);
       let place = null;
-      for (const [turn, far] of [[1.57, 3.4], [-1.57, 3.4], [1.2, 4.4], [-1.2, 4.4], [2.2, 4], [-2.2, 4], [0.6, 5], [-0.6, 5]]) {
+      for (const [turn, far] of [[1.57, 3.4], [-1.57, 3.4], [1.2, 4.4], [-1.2, 4.4], [2.2, 4], [-2.2, 4], [0.6, 5], [-0.6, 5], [1.57, 5.6], [-1.57, 5.6], [2.6, 5], [-2.6, 5], [0, 5.5], [3.14, 5.5]]) {
         const px = x + Math.sin(out + turn) * far, pz = z + Math.cos(out + turn) * far;
-        if (ctx.free(px, pz, 1.1) && !spots.some((s) => Math.hypot(s.x - px, s.z - pz) < 2.6)) {
+        // Jamais sur une voie : on ne traverse pas la cabine en manège.
+        if (ctx.free(px, pz, 1.1) && !spots.some((s) => Math.hypot(s.x - px, s.z - pz) < 2.6) && !rails.some((p) => Math.hypot(p.x - px, p.z - pz) < 2.2)) {
           place = [px, pz];
           break;
         }

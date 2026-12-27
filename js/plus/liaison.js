@@ -84,7 +84,17 @@ export function createLiaison(game) {
     focus.reset();
     if (game.padActive()) focus.show();
   };
-  carte.onOpen = screenOpened;
+  carte.onOpen = () => {
+    screenOpened();
+    const [x, y] = game.padNames();
+    carte.plan.querySelector('.manette').textContent = `Gâchettes : zoomer. Stick droit : viser un lieu. ${x} : le choisir. ${y} : me situer.`;
+  };
+  // À la manette, un lieu choisi amène aussitôt sur « M’y emmener ».
+  carte.onChoose = () => {
+    if (!game.padActive()) return;
+    focus.on = true;
+    focus.set(document.getElementById('plan-go'));
+  };
   carte.onClose = () => focus.reset();
   workshop.onOpen = screenOpened;
   workshop.onClose = () => focus.reset();
@@ -234,12 +244,26 @@ export function createLiaison(game) {
     music: null, // une musique imposée par le moment vécu (le sommet de la roue)
     get tour() { return tour; },
 
-    // Sur le grand plan : gâchettes ou tranches pour zoomer, stick droit pour se déplacer.
+    // Sur le grand plan : gâchettes pour zoomer, stick droit pour viser, X pour choisir, Y pour se situer.
     mapPad(pad, dt, on) {
       if (!carte.isOpen) return;
       const step = (on('rt') || on('rb') ? 1 : 0) - (on('lt') || on('lb') ? 1 : 0);
       if (step) carte.zoomStep(step);
-      if (Math.hypot(pad.rx, pad.ry) > 0.2) carte.pan(pad.rx * dt, pad.ry * dt);
+      if (Math.hypot(pad.rx, pad.ry) > 0.2) carte.viser(pad.rx * dt, pad.ry * dt);
+      const aimed = on('x') && carte.hovered;
+      if (aimed) {
+        carte.choose(aimed);
+        carte.list.querySelector(`[data-id="${aimed.id}"]`)?.scrollIntoView({ block: 'nearest' });
+      }
+      if (on('y')) carte.locate();
+    },
+
+    // B, sur le plan : revenir d'abord à la liste des lieux, fermer ensuite.
+    back() {
+      if (!carte.isOpen || !carte.chosen || !focus.el?.closest('#plan footer')) return false;
+      const item = carte.list.querySelector(`[data-id="${carte.chosen.id}"]`);
+      if (item) focus.set(item);
+      return Boolean(item);
     },
 
     // Un écran de choix est-il ouvert ? Le promeneur attend pendant ce temps.

@@ -380,9 +380,7 @@ body[data-mode='walk'].touch #stick { display: block; }
 .help { font-size: 0.82rem; font-weight: 700; background: rgba(29, 33, 80, 0.82); color: var(--sugar); border-radius: 999px; padding: 6px 14px; text-align: center; }
 body.touch .help.keys { display: none; }
 .help.pad { display: none; max-width: 760px; border-radius: 16px; line-height: 1.45; }
-body:not(.touch) .marquee #pad-menu { display: inline-block; margin-top: 8px; }
 body.pad .help.pad { display: block; }
-body.pad .marquee #pad-menu { display: inline-block; margin-top: 8px; }
 body.pad .help.keys, body.pad .help.pointer { display: none; }
 body.pad #stick { display: none !important; }
 /* Les descriptions restent sur les cartes : rien ne s'affiche en bas. */
@@ -500,7 +498,8 @@ body.model[data-mode='walk'] .mode.walk, body.model[data-mode='walk'] #stick, bo
 #carte canvas { display: block; width: 176px; height: 176px; border-radius: 20px; border: 3px solid var(--ink); background: var(--sugar); box-shadow: 0 5px 0 var(--ink); }
 #carte[data-style='boussole'] canvas { border-radius: 50%; }
 #carte .lieu { margin-top: -15px; position: relative; padding: 2px 11px; border-radius: 999px; border: 2px solid var(--sugar); background: var(--ink); color: var(--sugar); font-weight: 800; font-size: 0.74rem; white-space: nowrap; }
-#carte .cap { padding: 3px 10px; border-radius: 999px; background: var(--sugar); box-shadow: 0 3px 0 var(--candy); font-weight: 800; font-size: 0.72rem; line-height: 1.25; text-align: center; }
+#carte .cap { max-width: 100%; padding: 3px 10px; border-radius: 12px; background: var(--sugar); box-shadow: 0 3px 0 var(--c, var(--candy)); font-weight: 800; font-size: 0.72rem; line-height: 1.25; text-align: center; }
+#carte .cap b { display: block; color: var(--c); font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.04em; }
 #carte.pad-focus canvas { outline: 4px solid var(--sun); outline-offset: 2px; }
 #carte .touche { display: none; position: absolute; left: 0; top: 0; width: 26px; height: 26px; place-items: center; border-radius: 50%; border: 2px solid var(--sugar); background: var(--ink); color: #fff; font-size: 0.7rem; }
 body.pad #carte .touche { display: grid; }
@@ -527,6 +526,18 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 #plan .zooms button { padding: 3px 11px; box-shadow: none; border: 2px solid var(--ink); font-size: 0.82rem; }
 #plan .zooms button:disabled { opacity: 0.4; }
 #plan .zooms b { min-width: 2.6ch; text-align: center; font-size: 0.82rem; }
+.defi { position: fixed; z-index: 1; pointer-events: none; overflow: hidden; }
+.defi[hidden] { display: none; }
+.defi p { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); white-space: nowrap; padding: 6px 16px; border-radius: 999px; background: var(--ink); color: var(--sugar); font-weight: 800; font-size: 0.9rem; box-shadow: 0 4px 0 var(--candy); }
+.defi .viseur { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; transform: translate(-50%, -50%); border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink); }
+.defi .viseur::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--sun); transform: scale(var(--plein, 0)); opacity: 0.85; }
+.defi .viseur.sur { border-color: var(--sun); }
+.defi .vers { position: absolute; left: 50%; top: 50%; width: 0; height: 0; border-left: 26px solid var(--sun); border-top: 16px solid transparent; border-bottom: 16px solid transparent; filter: drop-shadow(0 0 3px var(--ink)); }
+#plan .legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; }
+#plan .legende button { display: flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; border: 2px solid rgba(29, 33, 80, 0.2); background: #fff; font-weight: 800; font-size: 0.72rem; }
+#plan .legende i { width: 11px; height: 11px; border-radius: 50%; background: var(--c); }
+#plan .legende button[aria-pressed='true'] { background: var(--c); border-color: var(--ink); color: #fff; }
+#plan .legende button[aria-pressed='true'] i { background: #fff; }
 #plan .manette { display: none; margin-top: 5px; text-align: center; font-size: 0.76rem; font-weight: 700; }
 body.pad #plan .manette { display: block; }
 #plan .liste { overflow-y: auto; max-height: min(68vh, 560px); display: flex; flex-direction: column; gap: 9px; padding: 2px 6px 8px 2px; scrollbar-width: thin; }
@@ -632,6 +643,9 @@ body.clean[data-mode='coaster'] #ride-extra { display: none; }
 #confort .panel { width: min(560px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 16px 18px; border-radius: 22px; background: var(--ink); color: var(--sugar); box-shadow: 0 10px 0 rgba(0, 0, 0, 0.3); }
 #confort h2 { font-family: var(--display); font-weight: 400; font-size: 1.6rem; text-align: center; }
 #confort .tabs { justify-content: center; align-self: center; border-radius: 20px; }
+#confort .onglets { display: flex; align-items: center; justify-content: center; gap: 8px; }
+#confort .bumper { display: none; font-weight: 800; font-size: 0.78rem; color: var(--ink); background: var(--sugar); border-radius: 8px; padding: 4px 8px; }
+body.pad #confort .bumper { display: inline-block; }
 #confort .contenu { display: flex; flex-direction: column; gap: 9px; }
 #confort .line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 4px 0; border-bottom: 1px solid rgba(255, 248, 240, 0.14); font-weight: 700; font-size: 0.86rem; }
 #confort .seg, #confort .chip { color: var(--ink); box-shadow: none; }
@@ -744,8 +758,8 @@ body.calme #hud, body.calme #carte { opacity: 0; }
   <div class="marquee">
     <header>
       <h1>Parc Tourbillon</h1>
-      <p class="promesse">La fête foraine que l’on vit à deux</p> <p class="version" id="version"></p><br>
-      <p class="help pad" id="pad-menu">Manette : cliquez sur le jeu, puis appuyez sur un bouton</p>
+      <p class="version" id="version"></p><br>
+      <p class="help" id="pad-menu" hidden></p>
       <p class="help" id="sound-hint">Cliquez n'importe où pour lancer la musique</p>
     </header>
     <div class="row">

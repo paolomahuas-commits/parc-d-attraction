@@ -259,13 +259,61 @@ function farm(ctx) {
   ];
   const solidOf = animals.map((a) => ({ x: a.home.x, z: a.home.z, r: a.kind === 'vache' ? 0.85 : a.kind === 'mouton' ? 0.6 : 0.25, h: 1.2 }));
   ctx.solids.push(...solidOf);
+  // La croix, près d'un animal : lui donner à manger, le caresser, le brosser ou l'appeler.
+  const food = new THREE.Group(), sparks = new THREE.Group();
+  for (let i = 0; i < 14; i++) put(food, ball(0.07 + (i % 3) * 0.02, 6, 5), paint(i % 2 ? '#e3c25a' : '#9ab04a', { rough: 1 }), [Math.cos(i * 2.4) * 0.22 * ((i % 4) / 3), 0.06 + (i % 3) * 0.04, Math.sin(i * 2.4) * 0.22 * ((i % 4) / 3)]);
+  for (let i = 0; i < 9; i++) put(sparks, ball(0.05, 6, 5), paint('#fff6b0', { glow: [0.9, 1.6] }), [Math.cos(i * 0.7) * 0.6, (i % 3) * 0.3, Math.sin(i * 0.7) * 0.6]);
+  food.visible = sparks.visible = false;
+  ctx.moving.add(food, sparks);
+  const care = (a, guest, what) => {
+    if (what === 'food') {
+      const reach = a.kind === 'vache' ? 1.25 : a.kind === 'mouton' ? 0.95 : 0.45;
+      food.position.set(a.g.position.x + Math.sin(a.g.rotation.y) * reach, 0.04, a.g.position.z + Math.cos(a.g.rotation.y) * reach);
+      food.scale.setScalar(a.kind === 'poule' ? 0.6 : 1);
+      food.visible = true;
+      a.eating = 3.5;
+    } else if (what === 'brush') {
+      sparks.position.set(a.g.position.x, a.kind === 'vache' ? 0.9 : a.kind === 'mouton' ? 0.6 : 0.25, a.g.position.z);
+      sparks.visible = true;
+      a.brushed = 2.6;
+    } else if (what === 'call') {
+      const p = guest.walk.pos;
+      a.turnTo = Math.atan2(p.x - a.g.position.x, p.z - a.g.position.z);
+      a.happy = 0.8;
+    } else a.happy = 1.6;
+    ctx.open('care', guest, { what, kind: a.kind });
+  };
+  ctx.zones.push((p) => {
+    let best = null, near = 3.1;
+    for (const a of animals) {
+      const d = Math.hypot(a.home.x - p.walk.pos.x, a.home.z - p.walk.pos.z) - (a.kind === 'vache' ? 0.8 : 0);
+      if (d < near) (near = d), (best = a);
+    }
+    if (!best || p.walk.pos.y > 1) return null;
+    const act = (label, what) => ({ label, run: () => care(best, p.guest, what) });
+    return { left: act('Nourrir', 'food'), up: act('Caresser', 'pet'), right: act('Brosser', 'brush'), down: act('Appeler', 'call') };
+  });
   ctx.updaters.push((dt, time) => {
+    let eating = false, brushing = false;
     for (const a of animals) {
       a.happy = Math.max(0, a.happy - dt);
+      a.eating = Math.max(0, (a.eating ?? 0) - dt);
+      a.brushed = Math.max(0, (a.brushed ?? 0) - dt);
+      eating ||= a.eating > 0;
+      brushing ||= a.brushed > 0;
       const t = time + a.phase;
-      a.head.rotation.x = a.happy ? -0.3 : Math.max(0, Math.sin(t * 0.55)) * (a.kind === 'poule' ? Math.abs(Math.sin(t * 6)) * 0.9 : 0.55);
+      a.head.rotation.x = a.eating ? 0.85 + Math.sin(time * 9) * 0.12 : a.happy ? -0.3 : Math.max(0, Math.sin(t * 0.55)) * (a.kind === 'poule' ? Math.abs(Math.sin(t * 6)) * 0.9 : 0.55);
       a.body.position.y = a.happy ? Math.abs(Math.sin(a.happy * 9)) * 0.22 : 0;
+      a.body.rotation.z = a.brushed ? Math.sin(a.brushed * 11) * 0.09 : 0;
+      if (a.turnTo !== undefined) {
+        const gap = Math.atan2(Math.sin(a.turnTo - a.g.rotation.y), Math.cos(a.turnTo - a.g.rotation.y));
+        a.g.rotation.y += gap * Math.min(1, dt * 4);
+        if (Math.abs(gap) < 0.02) delete a.turnTo;
+      }
     }
+    food.visible = eating;
+    sparks.visible = brushing;
+    if (brushing) (sparks.rotation.y += dt * 2.5), sparks.children.forEach((s, i) => (s.position.y = ((time * 0.6 + i * 0.23) % 1) * 0.9));
   });
   for (const a of [animals[0], animals[2], animals[5]]) {
     const name = a.kind === 'vache' ? 'la vache' : a.kind === 'mouton' ? 'le mouton' : 'la poule';
@@ -658,7 +706,7 @@ function maze(ctx) {
   const hedge = (ax, az, bx, bz) => {
     const w = Math.abs(bx - ax) + 0.6, d = Math.abs(bz - az) + 0.6;
     put(ctx.still, box(w, 1.9, d, 0.25), leaf(), [(ax + bx) / 2, 0.95, (az + bz) / 2]);
-    ctx.solids.push({ x: (ax + bx) / 2, z: (az + bz) / 2, hw: w / 2, hd: d / 2, h: 1.9 });
+    ctx.solids.push({ x: (ax + bx) / 2, z: (az + bz) / 2, hw: w / 2, hd: d / 2, h: 1.9, tall: 1.9 });
   };
   const gate = 3; // la case d'entrée, au nord
   for (let j = 0; j <= N; j++) {
@@ -682,7 +730,8 @@ function maze(ctx) {
     prize.rotation.y = time * 1.6;
     for (const { walk, guest } of ctx.walkers()) {
       const p = walk.pos, inside = p.x > x0 && p.x < x0 + N * S && p.z > z0 && p.z < z0 + N * S;
-      if (inside) walk.indoor = { pitch: 1.02, dist: 8, by: 'labyrinthe' };
+      // La caméra reste derrière l'épaule, un peu plus près : elle ne monte plus au-dessus.
+      if (inside) walk.indoor = { dist: 5, by: 'labyrinthe' };
       else if (walk.indoor?.by === 'labyrinthe') walk.indoor = null;
       const t = timers.get(walk);
       if (inside && t === undefined) { timers.set(walk, 0); ctx.open('maze', guest, { start: true }); }
@@ -1054,7 +1103,7 @@ export function buildFete(park, world, effects) {
   const root = group(park.group), still = group(root), moving = group(root);
   const ctx = {
     park, world, effects, root, still, moving,
-    solids: [], spots: [], updaters: [], views: [], keepers: [], bulbs: [], points: {},
+    solids: [], spots: [], updaters: [], views: [], zones: [], keepers: [], bulbs: [], points: {},
     // Le jeu branche ici ce qui se passe quand on agit dans un lieu.
     handler: null,
     open: (what, guest, data) => ctx.handler?.(what, guest, data),

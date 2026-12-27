@@ -42,8 +42,9 @@ function tyrolienne(ctx) {
     put(still, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, 0.045, 5), dark(), [0, 0, 0]);
   }
   // Le balcon de départ, accroché à la tour, et le portique d'arrivée.
-  put(still, box(4.6, 0.3, 3.4), paint('#e2475f', { rough: 0.4, metal: 0.4 }), [tx - 1.6, 26.6, tz + 2.8], [0, Math.atan2(way.x, way.z), 0]);
-  for (const s of [-1.6, 1.6]) beam(still, [top.x + across.x * s, 26.6, top.z + across.z * s], [top.x + across.x * s, 29.8, top.z + across.z * s], 0.09, gold(), 8);
+  // Assez bas pour que les pieds de celui qui part ne traînent pas dedans.
+  put(still, box(4.6, 0.3, 3.4), paint('#e2475f', { rough: 0.4, metal: 0.4 }), [tx - 1.6, 26.1, tz + 2.8], [0, Math.atan2(way.x, way.z), 0]);
+  for (const s of [-1.6, 1.6]) beam(still, [top.x + across.x * s, 26.1, top.z + across.z * s], [top.x + across.x * s, 29.8, top.z + across.z * s], 0.09, gold(), 8);
   beam(still, [top.x - across.x * 1.6, 29.8, top.z - across.z * 1.6], [top.x + across.x * 1.6, 29.8, top.z + across.z * 1.6], 0.1, gold(), 8);
   for (const s of [-2.4, 2.4]) {
     beam(still, [end.x + across.x * s, 0, end.z + across.z * s], [end.x + across.x * s, 6, end.z + across.z * s], 0.2, wood(), 8);

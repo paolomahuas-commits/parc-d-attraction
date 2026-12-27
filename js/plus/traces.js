@@ -27,8 +27,8 @@ export function faucon() {
 export function rafting() {
   const b = new Builder(116, 0.8, -108, 270).mark('quai').straight(8, 0, STATION).mark('tapis').straight(16, 7, LIFT);
   b.mark('riviere').bend(-90, 8, 0, 4.5).glide(12, -0.8, 4.5).bend(-90, 10, -0.6, 5)
-    .mark('tourbillon').bend(-360, 6, -0.6, 4.2).glide(11, -0.3, 6).glide(11, -0.3, 6).bend(-90, 10, 0, 6.5)
-    .mark('chute').straight(14, -4.6).mark('splash').bend(-90, 6, 0, 5).glide(4, 0, 3);
+    .mark('tourbillon').bend(-360, 6, -2.3, 4.2).glide(11, -0.3, 6).glide(11, -0.3, 6).bend(-90, 10, 0, 6.5)
+    .mark('chute').straight(14, -2.9).mark('splash').bend(-90, 6, 0, 5).glide(4, 0, 3);
   return b.open();
 }
 

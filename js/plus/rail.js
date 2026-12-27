@@ -41,6 +41,10 @@ export function buildTrack(ctx, parent, track, { rail = '#e2475f', spine = '#3b2
   }
   if (supports === 'none') return;
   const post = paint(support, { rough: 0.35, metal: 0.6 });
+  const own = trail(track);
+  // Les wagonnets suspendus se balancent vers l'extérieur des virages : on vérifie là où ils passent vraiment.
+  const swung = supports === 'arch' ? own.map((p) => ({ s: p.s, x: p.x - p.up.x * 1.7, y: p.y - p.up.y * 1.7, z: p.z - p.up.z * 1.7 })) : null;
+  const crosses = (x, z, top, s) => (swung ? cuts(swung, [x, 0, z], [x, top, z], 1.2, 1, -100, 1.3) : cuts(own, [x, 0, z], [x, top, z], 1.3, 2, s)) || (ctx.low ?? []).some((way) => cuts(way, [x, 0, z], [x, top, z], 1.9, 2.2));
   for (let s = 2; s < track.length; s += every) {
     sample(track, s, f);
     if (f.p.y < 2.4) continue;
@@ -50,8 +54,8 @@ export function buildTrack(ctx, parent, track, { rail = '#e2475f', spine = '#3b2
       // Un mât à côté de la voie et une potence qui passe par-dessus.
       for (const way of [1, -1]) {
         const x = p.x + lateral.x * way * 2.2, z = p.z + lateral.z * way * 2.2;
-        if (!ctx.free(x, z, 0.4)) continue;
         const top = p.y + 0.9;
+        if (!ctx.free(x, z, 0.4) || crosses(x, z, top, s)) continue;
         beam(parent, [x, 0, z], [x, top, z], 0.17, post, 8);
         beam(parent, [x, top, z], [p.x, p.y + 0.45, p.z], 0.12, post, 8);
         ctx.solids.push({ x, z, r: 0.3, tall: top });
@@ -61,11 +65,33 @@ export function buildTrack(ctx, parent, track, { rail = '#e2475f', spine = '#3b2
       // Sous les passages renversés, pas de pilier : il traverserait le train.
       if (u.y < 0.4 || !ctx.free(p.x, p.z, 0.4)) continue;
       const head = [p.x - u.x * 0.45, p.y - u.y * 0.45, p.z - u.z * 0.45];
+      if (crosses(head[0], head[2], head[1], s)) continue;
       beam(parent, [p.x - u.x * 0.45, 0, p.z - u.z * 0.45], head, 0.16 + p.y * 0.003, post, 8);
       put(parent, cyl(0.45, 0.55, 0.3, 10), stone(), [head[0], 0.15, head[2]]);
       ctx.solids.push({ x: head[0], z: head[2], r: 0.4, tall: head[1] });
     }
   }
+}
+
+// La voie, échantillonnée tous les demi-mètres, pour les contrôles de passage.
+function trail(track) {
+  const pts = [];
+  for (let s = 0; s <= track.length; s += 0.5) {
+    sample(track, s, f);
+    pts.push({ s, x: f.p.x, y: f.p.y, z: f.p.z, lean: Math.hypot(f.u.x, f.u.z), up: f.u.clone() });
+  }
+  return pts;
+}
+
+// Une poutre droite de « a » à « b » coupe-t-elle le passage, ailleurs qu'à l'abscisse « skip » ?
+// « half » : demi-largeur du wagonnet, « high » : sa hauteur au-dessus de la voie.
+function cuts(pts, a, b, half, high, skip = -100, under = 0.05) {
+  const steps = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.3));
+  for (let i = 0; i <= steps; i++) {
+    const x = a[0] + ((b[0] - a[0]) * i) / steps, y = a[1] + ((b[1] - a[1]) * i) / steps, z = a[2] + ((b[2] - a[2]) * i) / steps;
+    if (pts.some((p) => Math.abs(p.s - skip) > 4 && y > p.y - under && y < p.y + high && Math.hypot(x - p.x, z - p.z) < half)) return true;
+  }
+  return false;
 }
 
 // ---------- Le mécanisme commun ----------
@@ -260,12 +286,12 @@ const mineCart = () => (g) => {
 };
 
 // Le quai, sa toiture et son enseigne le long de la voie, du côté « way ».
-function station(ctx, still, track, from, to, way, { name, color, roof = true, sign = true, level = 0 } = {}) {
+function station(ctx, still, track, from, to, way, { name, color, roof = true, sign = true, level = 0, gap = 2 } = {}) {
   sample(track, (from + to) / 2, f);
   side.crossVectors(f.u, f.t).normalize().multiplyScalar(way);
   const mid = f.p.clone(), dir = f.t.clone(), out = side.clone();
   const angle = Math.atan2(dir.x, dir.z), length = to - from;
-  const at = (along, across, y) => [mid.x + dir.x * along + out.x * across, y, mid.z + dir.z * along + out.z * across];
+  const at = (along, across, y) => [mid.x + dir.x * along + out.x * (across + gap - 2), y, mid.z + dir.z * along + out.z * (across + gap - 2)];
   const height = Math.max(0.25, mid.y + 0.45 + level);
   put(still, box(1.7, height, length, 0.08), paint('#c98a50', { rough: 0.85 }), at(0, 2, height / 2), [0, angle, 0]);
   if (roof) {
@@ -332,7 +358,7 @@ function rafting(ctx) {
   for (let i = 0; i <= n; i++) {
     sample(track, (i / n) * track.length, f);
     side.crossVectors(f.u, f.t).normalize();
-    for (const s of [-1.9, 1.9]) pos.push(f.p.x + side.x * s, f.p.y - 0.12, f.p.z + side.z * s);
+    for (const s of [-2.15, 2.15]) pos.push(f.p.x + side.x * s, f.p.y - 0.12 + side.y * s, f.p.z + side.z * s);
     if (i < n) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   }
   const g = new THREE.BufferGeometry();
@@ -341,18 +367,26 @@ function rafting(ctx) {
   g.computeVertexNormals();
   put(still, g, water, [0, 0, 0]);
   const rock = [stone(), paint('#8d8398', { rough: 1 }), paint('#b3aac4', { rough: 1 })];
+  // La bouée fait 1,7 m de rayon : aucun rocher, aucun pilier ne doit s'en approcher davantage,
+  // même dans les virages serrés ou là où le canal passe au-dessus de lui-même.
+  const way = trail(track);
   for (let s = 0, i = 0; s < track.length; s += 1.05, i++) {
     sample(track, s, f);
     side.crossVectors(f.u, f.t).normalize();
-    for (const w of [-2.35, 2.35]) {
-      const y = f.p.y + 0.15 + Math.sin(i * 2.7 + w) * 0.16;
-      put(still, new THREE.DodecahedronGeometry(0.62 + Math.sin(i * 1.9 + w) * 0.14), rock[(i + (w > 0 ? 1 : 0)) % 3], [f.p.x + side.x * w, y, f.p.z + side.z * w], [i, i * 2.1, 0]);
+    for (const w of [-2.75, 2.75]) {
+      const y = f.p.y + 0.15 + side.y * w + Math.sin(i * 2.7 + w) * 0.16;
+      const r = 0.62 + Math.sin(i * 1.9 + w) * 0.14;
+      const x = f.p.x + side.x * w, z = f.p.z + side.z * w;
+      // Du côté du quai, à la gare, il n'y a pas de rochers.
+      if (w > 0 && (s < 9 || s > track.length - 1.5)) continue;
+      if (way.some((p) => y + r > p.y && y - r < p.y + 1.5 && Math.hypot(x - p.x, z - p.z) < 1.82 + r + p.lean * 1.1)) continue;
+      put(still, new THREE.DodecahedronGeometry(r), rock[(i + (w > 0 ? 1 : 0)) % 3], [x, y, z], [i, i * 2.1, 0]);
     }
-    if (f.p.y > 2.2 && i % 4 === 0) {
+    if (f.p.y > 2.2 && i % 4 === 0 && !cuts(way, [f.p.x, 0, f.p.z], [f.p.x, f.p.y - 0.4, f.p.z], 2.1, 1.6, s)) {
       beam(still, [f.p.x, 0, f.p.z], [f.p.x, f.p.y - 0.4, f.p.z], 0.28, wood(), 8);
-      put(still, box(3.8, 0.3, 0.6), wood(), [f.p.x, f.p.y - 0.45, f.p.z], [0, Math.atan2(f.t.x, f.t.z), 0]);
+      placeOn(put(still, box(3.8, 0.3, 0.6), wood(), [0, 0, 0]), track, s, -0.55);
     }
-    ctx.solids.push({ x: f.p.x, z: f.p.z, r: 2.5, tall: f.p.y + 1 });
+    ctx.solids.push({ x: f.p.x, z: f.p.z, r: 2.9, tall: f.p.y + 1 });
   }
   // Des sapins et des rochers autour du canal.
   const c = PLUS.rafting;
@@ -363,7 +397,7 @@ function rafting(ctx) {
     put(still, cyl(0.14, 0.2, 1, 7), wood(), [x, 0.5, z]);
     put(still, cone(h * 0.34, h, 9), paint(i % 3 ? '#2e8b57' : '#3fa86a', { rough: 1 }), [x, 1 + h / 2, z]);
   }
-  const quai = station(ctx, still, track, 0.5, 7.5, 1, { name: 'Les Rapides', color: '#1f9ad6', roof: false });
+  const quai = station(ctx, still, track, 0.5, 7.5, 1, { name: 'Les Rapides', color: '#1f9ad6', roof: false, gap: 3.05 });
   const foam = () => {
     sample(track, track.marks.splash, f);
     tmp.copy(f.p).setY(f.p.y + 0.6);
@@ -413,13 +447,35 @@ function aquagliss(ctx) {
     g.computeVertexNormals();
     put(still, g, inner[(c / CHUNK) % 2], [0, 0, 0]);
   }
+  // Un pilier sous la gouttière, ou, s'il devait traverser une boucle plus basse, un mât à côté
+  // et un bras qui la soutient par-dessous.
+  const way = trail(track), post = paint('#dfe8f5', { rough: 0.5 });
   for (let s = 4; s < track.length; s += 6) {
     sample(track, s, f);
-    if (f.p.y > 1.4) beam(still, [f.p.x, 0, f.p.z], [f.p.x, f.p.y - 0.15, f.p.z], 0.2, chrome(), 8);
+    if (f.p.y <= 1.4) continue;
+    const top = f.p.y - 0.15;
+    if (!cuts(way, [f.p.x, 0, f.p.z], [f.p.x, top, f.p.z], 1.6, 2, s)) {
+      beam(still, [f.p.x, 0, f.p.z], [f.p.x, top, f.p.z], 0.2, post, 8);
+      continue;
+    }
+    side.crossVectors(f.u, f.t).setY(0).normalize();
+    for (const d of [2.4, -2.4, 3.2, -3.2, 4.2, -4.2]) {
+      const x = f.p.x + side.x * d, z = f.p.z + side.z * d;
+      if (cuts(way, [x, 0, z], [x, top, z], 1.6, 2) || cuts(way, [x, top, z], [f.p.x, top, f.p.z], 1.6, 2, s)) continue;
+      beam(still, [x, 0, z], [x, top, z], 0.2, post, 8);
+      beam(still, [x, top, z], [f.p.x, top, f.p.z], 0.13, post, 8);
+      ctx.solids.push({ x, z, r: 0.35, tall: top });
+      break;
+    }
   }
   // La tour de départ, son escalier et le bassin d'arrivée.
   const a = track.P[0], b = track.P[track.N - 1];
-  for (const [x, z] of [[-2, -1.6], [2, -1.6], [-2, 1.6], [2, 1.6]]) beam(still, [a.x - 1.5 + x, 0, a.z + z], [a.x - 1.5 + x, a.y + 2.6, a.z + z], 0.16, wood(), 8);
+  // Les pieds de la tour sont à l'arrière : à l'avant, le tube tourne juste en dessous.
+  for (const z of [-1.6, 1.6]) {
+    beam(still, [a.x - 4, 0, a.z + z], [a.x - 4, a.y + 2.6, a.z + z], 0.2, wood(), 8);
+    beam(still, [a.x + 0.4, a.y - 0.5, a.z + z], [a.x - 4, a.y - 4.5, a.z + z], 0.16, wood(), 8);
+    beam(still, [a.x + 0.4, a.y - 0.4, a.z + z], [a.x + 0.4, a.y + 2.6, a.z + z], 0.14, wood(), 8);
+  }
   put(still, box(4.6, 0.3, 3.8), wood(), [a.x - 1.5, a.y - 0.35, a.z]);
   put(still, cone(3.4, 1.8, 4), cloth('#1f9ad6', '#fff4e4', 12), [a.x - 1.5, a.y + 3.5, a.z], [0, Math.PI / 4, 0]);
   for (let i = 1; i <= 20; i++) put(still, box(1.4, 0.16, 0.5), wood(), [a.x - 4.6, (i / 20) * (a.y - 0.4), a.z + 7 - i * 0.36]);
@@ -458,14 +514,15 @@ function fantome(ctx) {
   holes.sort((p, q) => p - q);
   let from = x0;
   const front = group(roof);
-  for (const hole of [...holes, x1 + 1.3]) {
-    const to = Math.min(x1, hole - 1.3);
+  // La voie franchit la façade de biais : l'ouverture laisse de la marge au wagonnet.
+  for (const hole of [...holes, x1 + 1.65]) {
+    const to = Math.min(x1, hole - 1.65);
     if (to > from + 0.2) put(front, box(to - from, H, 0.3), wall, [(from + to) / 2, H / 2, z1]);
-    from = hole + 1.3;
+    from = hole + 1.65;
   }
   for (const hole of holes) {
-    put(front, box(2.6, 1, 0.3), wall, [hole, H - 0.5, z1]);
-    put(front, new THREE.TorusGeometry(1.3, 0.18, 8, 24, Math.PI), trim, [hole, 1.4, z1 + 0.2]);
+    put(front, box(3.3, 1, 0.3), wall, [hole, H - 0.5, z1]);
+    put(front, new THREE.TorusGeometry(1.65, 0.18, 8, 28, Math.PI), trim, [hole, 1.4, z1 + 0.2]);
   }
   // Toit, tourelles, crâne géant et fenêtres qui luisent.
   put(roof, box(x1 - x0 + 0.6, 0.3, z1 - z0 + 0.6), paint('#241a38', { rough: 0.9 }), [(x0 + x1) / 2, H + 0.15, (z0 + z1) / 2]);
@@ -485,7 +542,7 @@ function fantome(ctx) {
   roof.add(title);
   // Les cloisons entre les couloirs, et des lanternes de couleur.
   put(still, box(12.5, 2.2, 0.16), wall, [-48.6, 1.1, -6.6]);
-  put(still, box(0.16, 2.2, 4.4), wall, [-44, 1.1, -10.6]);
+  put(still, box(0.16, 2.2, 2.4), wall, [-44, 1.1, -9.6]);
   for (const [x, z, c] of [[-38, -6, '#8dff6a'], [-40, -14, '#b06aff'], [-47, -16.6, '#ff6a5a'], [-52, -12, '#6ad8ff'], [-57.4, -8, '#8dff6a'], [-48, -9, '#ffb52e']]) {
     put(still, ball(0.16), glow(c, 1.3, 2.6), [x, 2.4, z]);
     put(still, ring(0.26, 0.03, 12), dark(), [x, 2.4, z]);
@@ -573,6 +630,11 @@ function fantome(ctx) {
       p.shape.rotation.z = Math.sin(t * 18) * 0.12 * k;
     }
   });
+  // La voie passe devant la maison : on ne la traverse pas à pied, et rien ne s'y installe.
+  for (let s = 0; s < track.length; s += 0.9) {
+    sample(track, s, f);
+    if (f.p.z > z1 + 0.6) ctx.late.push({ x: f.p.x, z: f.p.z, r: 0.75, tall: 1.3 });
+  }
   const quai = station(ctx, still, track, 0.5, 7.5, -1, { name: 'Embarquement', color: '#7c4fc0', roof: false, sign: false });
   const spot = { x: quai.x, z: quai.z };
   const { ride } = trackRide(ctx, {
@@ -730,6 +792,8 @@ function near(track, x, z, gap) {
 }
 
 export function buildRailRides(ctx) {
+  // Les voies basses : aucun pilier d'un grand huit ne doit les couper.
+  ctx.low = [TRACES.fantome(0), TRACES.fantome(1), TRACES.rafting(), TRACES.aquagliss(), TRACES.cibles()].map(trail);
   grand(ctx);
   faucon(ctx);
   rafting(ctx);

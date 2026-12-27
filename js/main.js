@@ -37,6 +37,7 @@ import { Park } from './park/park.js';
 import { DuoScreen, DuoHud, makeParty, sharedPose, marker } from './duo.js';
 import { Show } from './fx/index.js';
 import { createLiaison } from './plus/liaison.js';
+import { Croix } from './plus/croix.js';
 import { createFete } from './fete/index.js';
 import { TravelBars } from './barre-voyage.js';
 import { Aboard } from './boats/aboard.js';
@@ -133,6 +134,12 @@ const composer = new EffectComposer(renderer, target);
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.45, 1.05);
+// Un reflet de soleil hors limites (infini) ou un pixel indéfini, une fois flouté par le halo, noircissait
+// de grands pans d'écran pendant les feux d'artifice : on borne l'image avant le flou.
+bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace(
+  /vec4 texel = texture2D\( tDiffuse, vUv \);/,
+  '$&\n\tif ( ! ( texel.r + texel.g + texel.b >= 0.0 ) ) texel = vec4( 0.0, 0.0, 0.0, 1.0 );\n\ttexel = clamp( texel, 0.0, 40.0 );',
+);
 composer.addPass(bloom);
 const output = new OutputPass();
 // L'image finale est toujours opaque : sinon les bords des feuillages laissent voir le bleu de la page.
@@ -388,11 +395,14 @@ function showDeck() {
         : [...walk.hero.actions.map((a) => a.name), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? 'Lâcher la main' : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
   const run = ride ? 'Plus vite' : swimming ? 'Nager vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
   // La croix vers le haut : la hauteur sur un manège, sinon les boutons du haut à la manette, le ciel au clavier.
-  const above = me.heightName ? `Hauteur\u00a0: ${me.heightName.replaceAll(' ', '\u00a0')}` : padActive ? 'Haut de l’écran' : walk.lookingUp ? 'Baisser' : 'Ciel';
-  const key = `${labels.join('|')}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}`;
+  const cross = croix.actions(players[0]);
+  const above = cross?.up?.label ?? (me.heightName ? `Hauteur\u00a0: ${me.heightName.replaceAll(' ', '\u00a0')}` : padActive ? 'Haut de l’écran' : walk.lookingUp ? 'Baisser' : 'Ciel');
+  const ways = [cross?.left?.label ?? 'Confettis', cross?.right?.label ?? 'Personnage', cross?.down?.label ?? 'Feu d\'artifice'];
+  const key = `${labels.join('|')}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}|${ways.join('|')}`;
   if (key === deckShown) return;
   deckShown = key;
   $('look-up').querySelector('span').textContent = above;
+  ['party-confetti', 'dress', 'party-fire'].forEach((id, i) => ($(id).querySelector('span').textContent = ways[i]));
   ['act-0', 'act-1', 'act-2', 'do'].forEach((id, i) => ($(id).querySelector('span').textContent = labels[i]));
   $('run').querySelector('span').textContent = run;
   $('run').hidden = (Boolean(ride) && !ride.boost) || Boolean(walk.mate);
@@ -866,7 +876,6 @@ function writeHelp() {
       return chip;
     }));
   }
-  if (padActive) $('pad-menu').textContent = `Manette : croix pour choisir, ${gamepad.labels.a} pour valider, ${gamepad.labels.menu} pour les réglages. Pour jouer à deux : ${gamepad.labels.a} sur une seconde manette.`;
 }
 
 function setPadActive(on) {
@@ -1023,9 +1032,10 @@ function partyStep(dt) {
   const quiet = wardrobe.open || settingsOpen();
   for (const who of players) {
     const keyboard = who.n === 1, pad = (keyboard ? padActive : true) && !quiet;
+    const busy = walking && croix.actions(who);
     const held = {
-      confetti: (keyboard && keys.has('KeyC')) || (pad && who.pad.held.has('left')),
-      fire: (keyboard && keys.has('KeyX')) || (pad && who.pad.held.has('down')),
+      confetti: !busy && ((keyboard && keys.has('KeyC')) || (pad && who.pad.held.has('left'))),
+      fire: !busy && ((keyboard && keys.has('KeyX')) || (pad && who.pad.held.has('down'))),
     };
     for (const [kind, p] of Object.entries(who.party)) {
       p.left = Math.max(0, p.left - dt);
@@ -1052,7 +1062,7 @@ function padStep(dt) {
   const used = gamepad.poll();
   // La manette s'est débranchée en pleine partie : on met en pause, rien n'est perdu.
   if (had && !gamepad.current && padActive && app.mode !== 'menu') carnet?.handOver(true);
-  if (gamepad.blocked) $('pad-menu').textContent = 'Cette fenêtre n’autorise pas la manette. Essayez sur un ordinateur, dans Chrome ou Edge.';
+  if (gamepad.blocked) Object.assign($('pad-menu'), { hidden: false, textContent: 'Cette fenêtre n’autorise pas la manette. Essayez sur un ordinateur, dans Chrome ou Edge.' });
   if (!padActive && used) {
     // Le premier appui sert seulement à réveiller la manette.
     setPadActive(true);
@@ -1179,6 +1189,7 @@ function playerPad(p, dt) {
   if (settingsOpen() || dressing || tuning || choosing || mode === 'menu') {
     if (featured && !settingsOpen() && envie?.pad(p, gamepad)) return;
     if (!settingsOpen()) plus.mapPad(gamepad, dt, on);
+    if (confort?.isOpen && (on('lb') || on('rb'))) confort.step(on('rb') ? 1 : -1);
     const dir = cross || (dressing ? '' : stickDir);
     if (!focus.active) focus.show();
     else if (dir) focus.move(dir);
@@ -1188,6 +1199,7 @@ function playerPad(p, dt) {
       focus.click();
       if (!focus.el?.getClientRects().length) focus.reset();
     } else if (on('b') || (on('view') && (tuning || choosing))) {
+      if (choosing && on('b') && plus.back()) return;
       if (settingsOpen()) closeSettings();
       else if (featured) fete.closeTop();
       else if (choosing) plus.closeTop();
@@ -1235,6 +1247,7 @@ function playerPad(p, dt) {
       if (on('rt')) guest.cycleSpeed(1, true);
       if (on('lt')) guest.cycleSpeed(-1, true);
       if (on('up') && !guest.cycleHeight()) openTop(p);
+      if (on('right')) croix.press(p, 'right');
       if (on('rs')) envie.zoom.cycle(p);
     } else {
       // B range d'abord la photo souvenir.
@@ -1246,14 +1259,14 @@ function playerPad(p, dt) {
       if (on('x')) p.queuedAct = 1;
       if (on('b')) walk.mate ? hopOut(p) : (p.queuedAct = 2);
       // (Pour lever les yeux : le stick droit.)
-      if (on('up')) openTop(p);
-      if (on('right') && !wardrobe.open) openWardrobe(p);
+      if (on('up') && !croix.press(p, 'up')) openTop(p);
+      if (on('right') && !croix.press(p, 'right') && !wardrobe.open) openWardrobe(p);
       // À pied, la gâchette gauche change le recul de la caméra ; en véhicule, elle freine.
       if (on('lt') && walk.hero.id === 'walk') turner.camDist = turner.camDist > 15 ? 7 : turner.camDist > 10 ? 18 : 12.5;
       if (on('rs')) farApart() ? rejoin(p) : envie.zoom.cycle(p);
     }
-    if (on('left')) celebrate(p, 'confetti');
-    if (on('down')) celebrate(p, 'fire');
+    if (on('left') && !croix.press(p, 'left')) celebrate(p, 'confetti');
+    if (on('down') && !croix.press(p, 'down')) celebrate(p, 'fire');
     // En l'air sur des roues, les deux sticks ensemble composent une figure.
     if (!guest.riding && Math.hypot(lx, ly) > 0.75 && Math.hypot(rx, ry) > 0.75 && gestes.compose(p, { x: lx, y: ly }, { x: rx, y: ry })) return;
     if (rx || ry) turner.turn(-rx * 2.6 * dt, ry * 1.7 * dt);
@@ -1475,10 +1488,10 @@ window.addEventListener('keydown', (raw) => {
     if (e.code === 'KeyJ') rejoin(players[0]);
     if (e.code === 'KeyK') envie.zoom.cycle(players[0]);
     if (me.riding && (e.code === 'BracketLeft' || e.code === 'BracketRight' || e.code === 'PageUp' || e.code === 'PageDown')) me.cycleSize(e.code === 'BracketLeft' || e.code === 'PageDown' ? -1 : 1);
-    if (e.code === 'KeyC') celebrate(players[0], 'confetti');
-    if (e.code === 'KeyX') celebrate(players[0], 'fire');
-    if (e.code === 'KeyL') me.cycleHeight() || walk.lookUp();
-    if (e.code === 'KeyP') wardrobe.open ? wardrobe.toggle(false) : openWardrobe();
+    if (e.code === 'KeyC' && !croix.press(players[0], 'left')) celebrate(players[0], 'confetti');
+    if (e.code === 'KeyX' && !croix.press(players[0], 'down')) celebrate(players[0], 'fire');
+    if (e.code === 'KeyL' && !croix.press(players[0], 'up')) me.cycleHeight() || walk.lookUp();
+    if (e.code === 'KeyP' && !croix.press(players[0], 'right')) wardrobe.open ? wardrobe.toggle(false) : openWardrobe();
     const slot = ['KeyE', 'KeyR', 'KeyT'].indexOf(e.code);
     const digit = ['1', '2', '3'].indexOf(e.key);
     if (slot >= 0 || digit >= 0) deckPress(Math.max(slot, digit));
@@ -1681,9 +1694,10 @@ function choices(groupId, fn) {
 }
 for (const [id, kind] of [['party-confetti', 'confetti'], ['party-fire', 'fire']]) {
   const button = $(id);
-  button.addEventListener('pointerdown', () => { sound.unlock(); celebrate(players[0], kind); party[kind].pointer = true; });
+  const way = kind === 'confetti' ? 'left' : 'down';
+  button.addEventListener('pointerdown', () => { sound.unlock(); if (croix.press(players[0], way)) return; celebrate(players[0], kind); party[kind].pointer = true; });
   for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'blur']) button.addEventListener(type, () => (party[kind].pointer = false));
-  button.addEventListener('click', (e) => { if (e.detail === 0) { sound.unlock(); celebrate(players[0], kind); } else button.blur(); });
+  button.addEventListener('click', (e) => { if (e.detail === 0) { sound.unlock(); croix.press(players[0], way) || celebrate(players[0], kind); } else button.blur(); });
   button.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 // Un bouton tenu : la souris, le doigt, ou Entrée sur le bouton.
@@ -1711,8 +1725,8 @@ $('gestes').addEventListener('click', (e) => { sound.unlock(); e.currentTarget.b
 $('travel-name').addEventListener('click', () => { sound.unlock(); if (!me.riding && !walk.mate) vehicleWheel(players[0]); });
 $('stand-level').addEventListener('click', (e) => { sound.unlock(); stands.cycleLevel(1); e.currentTarget.blur(); });
 hold($('stand-action'), () => (standPress = standHeld = true), () => (standHeld = false));
-$('dress').addEventListener('click', (e) => { sound.unlock(); wardrobe.open ? wardrobe.toggle(false) : openWardrobe(); if (e.detail) e.currentTarget.blur(); });
-$('look-up').addEventListener('click', (e) => { me.cycleHeight() || walk.lookUp(); if (e.detail) e.currentTarget.blur(); });
+$('dress').addEventListener('click', (e) => { sound.unlock(); if (!croix.press(players[0], 'right')) wardrobe.open ? wardrobe.toggle(false) : openWardrobe(); if (e.detail) e.currentTarget.blur(); });
+$('look-up').addEventListener('click', (e) => { if (!croix.press(players[0], 'up')) me.cycleHeight() || walk.lookUp(); if (e.detail) e.currentTarget.blur(); });
 choices('style-hud', setStyle);
 choices('ride-speed', setRideSpeed);
 choices('boat-speed', setBoatSpeed);
@@ -1806,9 +1820,16 @@ plus = createLiaison({
   directs, setMode: (mode) => setMode(mode),
   setModel: (on) => setModel(on), closeSettings: () => closeSettings(), putAt, beside,
   padActive: () => padActive, time: () => time,
+  padNames: () => [gamepad.labels.x, gamepad.labels.y],
   actionName: () => keyName('a'),
   rectOf: (guest) => (views.length > 1 ? views.find((v) => v.p?.guest === guest)?.rect ?? null : null),
   snap: () => (camState.snap = cam2.snap = true),
+});
+// La croix selon l'endroit : défi, chasse et photo sur les manèges, soins aux animaux à la ferme.
+const croix = new Croix({
+  scene, toast, store, recall,
+  rectOf: (p) => (views.length > 1 ? views.find((v) => v.p === p)?.rect : null) ?? { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight },
+  zone: (p) => park.fete.zones.reduce((found, zone) => found ?? zone(p), null),
 });
 fete = createFete({
   app, park, players, scene, camera, renderer, world, hub, courses, show, walk, focus, wardrobe, stands, arena, plus, toast, store, recall,
@@ -1889,6 +1910,7 @@ let resumeAt = null, spotWait = 5;
 confort = new Confort({
   store, recall, focus, toast, padScreen, closeSettings,
   padActive: () => padActive,
+  bumpers: () => [gamepad.labels.lb, gamepad.labels.rb],
   apply: () => applyComfort(),
   rescue: () => rescue(),
   tutorial: () => { if (app.mode !== 'walk') setMode('walk'); guide.forget(); guide.start(); },
@@ -2202,6 +2224,7 @@ function poseFor(v, i, dt, out) {
   const p = v.p, camera = v.camera;
   out.cut = out.staged = false;
   out.climb = 0;
+  out.carry = null;
   if (fete?.cameraPose(out, dt)) return void (out.staged = true);
   if (app.mode === 'menu') {
     const a = reducedMotion ? 0.12 : 0.12 + Math.sin(time * 0.07) * 0.42;
@@ -2267,6 +2290,11 @@ function aimCamera(v, i, dt) {
   v.onboard = onboard;
   camState.pos.y += out.climb;
   camState.target.y += out.climb;
+  // Emportée avec le train ou la cabine : le lissage ne joue que sur le regard, pas sur la route.
+  if (out.carry && !snap) {
+    camState.pos.add(out.carry);
+    camState.target.add(out.carry);
+  }
   camState.pos.lerp(out.pos, onboard ? 1 : k);
   camState.target.lerp(out.target, onboard ? 1 : k);
   camState.up.lerp(out.up, onboard ? 1 : k).normalize();
@@ -2324,6 +2352,7 @@ function walkStep(dt) {
   park.cameras = views.map((v) => v.camera);
   park.update(dt, time, players.map((p) => ({ active: free, x: p.input.mx, y: p.input.my, boost: p.input.run || p.input.held })));
   if (app.mode === 'walk') showDeck();
+  croix.update(dt, camera, players, app.mode === 'walk' && !settingsOpen() && !plus.busy && !fete?.busy);
   for (const p of players) {
     const door = hub.update(time, p.walk, app.mode === 'walk' && !p.guest.riding);
     if (door !== null) enter(p, { mode: 'coaster', door });
@@ -2455,6 +2484,8 @@ function card(p) {
         chip('rt', w.hero.id === 'walk' ? 'Courir' : 'Accélérer'),
         chip('rb', 'Véhicule · tenir : gestes'),
       ];
+  // La croix, quand elle sert à autre chose qu'à la fête.
+  for (const [way, action] of Object.entries(croix.actions(p) ?? {})) actions.push(chip(way, action.label));
   let hint = '';
   const a = label(p, 'a'), b = label(p, 'b'), y = label(p, 'y');
   if (meet) {
@@ -2523,6 +2554,7 @@ function update(dt) {
   partyStep(dt);
 
   const riding = app.mode === 'coaster';
+  ensemble?.move(dt, time);
   if (app.mode === 'domino') {
     arena.update(dt, time, true);
     updateCamera(dt);

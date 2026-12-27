@@ -312,6 +312,12 @@ export class Ensemble {
     music.intensity = now + (target - now) * Math.min(1, dt * (target > now ? 1.6 : 0.4));
   }
 
+  // Ce qui roule avance avant que la caméra ne se place : sinon elle vise l'image d'avant, et tout
+  // le véhicule tremble dès que les images n'arrivent pas à un rythme régulier.
+  move(dt, time) {
+    this.transports.update(dt, time);
+  }
+
   update(dt, time) {
     for (const timer of this.timers) timer.left -= dt;
     const due = this.timers.filter((t) => t.left <= 0);
@@ -320,7 +326,6 @@ export class Ensemble {
 
     const { app, players, show, courses, walk } = this.game;
     const inPark = app.mode === 'walk' || app.mode === 'menu';
-    this.transports.update(dt, time);
     const away = players.some((p) => p.walk.course);
     this.saisons.update(dt, time, walk.pos, { outdoors: inPark && !away, dusk: app.dusk, light: this.light });
 

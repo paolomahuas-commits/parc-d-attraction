@@ -34,6 +34,19 @@ const ICONS = {
   etoile(g) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2, r = i % 2 ? 4 : 9; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); },
 };
 
+// Le genre de chaque lieu : une couleur, la même sur la petite carte, le grand plan et la légende.
+// Le dessin de la pastille, lui, reste propre au manège.
+export const GENRES = [
+  { id: 'manege', name: 'Manèges', one: 'Manège', color: '#d9338a', icon: 'carrousel', ids: [] },
+  { id: 'sensation', name: 'Sensations', one: 'Sensations', color: '#d94a1c', icon: 'huit', ids: ['toboggan', 'pirate', 'chute', 'pieuvre', 'mine', 'grand', 'faucon', 'atelier', 'tyrolienne', 'elastique', 'catapulte', 'soufflerie', 'fantome', 'manoir'] },
+  { id: 'eau', name: 'Jeux d’eau', one: 'Jeu d’eau', color: '#1577c8', icon: 'eau', ids: ['rafting', 'aquagliss', 'plage'] },
+  { id: 'jeu', name: 'Jeux et défis', one: 'Jeu et défi', color: '#a86f00', icon: 'cible', ids: ['pistes', 'skate', 'branches', 'labyrinthe', 'balles', 'escalade', 'trampolines', 'arcade', 'cibles'] },
+  { id: 'visite', name: 'Visites et boutiques', one: 'Visite', color: '#1f8454', icon: 'maison', ids: ['voyages', 'merveilles', 'glaces', 'ticket', 'boutique', 'station', 'ferme', 'travaux', 'marche', 'concert'] },
+];
+const genreOf = (p) => GENRES.find((g) => g.id === p.genre) ?? (p.icon === 'stand' ? GENRES[3] : GENRES.find((g) => g.ids.includes(p.id)) ?? GENRES[0]);
+// La petite carte montre ce qu'il y a à moins de « AUTOUR » mètres.
+const AUTOUR = 78;
+
 // Une pastille ronde avec son dessin.
 export function pin(g, x, y, r, color, icon, back = PAPER) {
   g.save();
@@ -137,8 +150,8 @@ export class Carte {
     this.plan.setAttribute('aria-label', 'Plan du parc');
     this.plan.innerHTML = `<div class="feuille">
       <header><h2>Le plan du parc</h2><div class="onglets"><button type="button" class="chip" data-tab="lieux" aria-pressed="true">Les lieux</button><button type="button" class="chip" data-tab="notes" aria-pressed="false">Classement</button></div><button type="button" class="chip" id="plan-close">Fermer</button></header>
-      <div class="corps"><div class="vue"><div class="cadre"><canvas></canvas><div class="zooms"><button type="button" class="chip" data-zoom="-1" aria-label="Dézoomer">−</button><b id="plan-echelle">×1</b><button type="button" class="chip" data-zoom="1" aria-label="Zoomer">+</button><button type="button" class="chip" data-zoom="moi">Me situer</button></div></div><p class="manette">Gâchettes : zoomer. Stick droit : déplacer le plan.</p></div><div class="liste"></div></div>
-      <footer><strong id="plan-choix">Choisissez un lieu</strong><button type="button" class="chip" id="plan-guide">M’y guider</button><button type="button" class="chip big" id="plan-go">M’y emmener</button><button type="button" class="chip" id="plan-tour">Visite guidée de 5 manèges</button></footer>
+      <div class="corps"><div class="vue"><div class="cadre"><canvas></canvas><div class="zooms"><button type="button" class="chip" data-zoom="-1" aria-label="Dézoomer">−</button><b id="plan-echelle">×1</b><button type="button" class="chip" data-zoom="1" aria-label="Zoomer">+</button><button type="button" class="chip" data-zoom="moi">Me situer</button></div></div><div class="legende" role="group" aria-label="Montrer un seul genre">${GENRES.map((g) => `<button type="button" data-genre="${g.id}" aria-pressed="false" style="--c:${g.color}"><i></i><span>${g.name}</span></button>`).join('')}</div><p class="manette">Gâchettes : zoomer. Stick droit : déplacer le plan.</p></div><div class="liste"></div></div>
+      <footer><strong id="plan-choix">Choisissez un lieu</strong><button type="button" class="chip" id="plan-guide">Montrer le chemin</button><button type="button" class="chip big" id="plan-go">M’y emmener</button><button type="button" class="chip" id="plan-tour">Visite guidée de 5 manèges</button></footer>
     </div>`;
     document.body.append(this.plan);
     this.sheet = this.plan.querySelector('canvas');
@@ -151,13 +164,22 @@ export class Carte {
     on('#plan-tour', () => { this.close(); this.onTour(); });
     for (const b of this.plan.querySelectorAll('[data-tab]')) b.addEventListener('click', () => { this.tab = b.dataset.tab; this.fill(); });
     for (const b of this.plan.querySelectorAll('[data-zoom]')) b.addEventListener('click', () => (b.dataset.zoom === 'moi' ? this.locate() : this.zoomStep(Number(b.dataset.zoom))));
+    for (const b of this.plan.querySelectorAll('[data-genre]')) b.addEventListener('click', () => {
+      this.only = this.only === b.dataset.genre ? null : b.dataset.genre;
+      this.tab = 'lieux';
+      this.fill();
+    });
     this.bindSheet();
     this.buildGuide(scene);
   }
 
   // « places » : { id, name, x, z, icon, quartier? }.
   setPlaces(places) {
-    this.places = places.map((p, n) => ({ ...p, n, quartier: QUARTIERS.find((q) => q.id === p.quartier) ?? quartierAt(p.x, p.z) ?? QUARTIERS[0] }));
+    this.places = places.map((p, n) => ({ ...p, n, quartier: QUARTIERS.find((q) => q.id === p.quartier) ?? quartierAt(p.x, p.z) ?? QUARTIERS[0], genre: genreOf(p) }));
+    // Les stands, serrés côte à côte, ne font qu'une pastille tant qu'on les regarde de loin.
+    const stands = this.places.filter((p) => p.icon === 'stand');
+    const mean = (k) => stands.reduce((sum, p) => sum + p[k], 0) / stands.length;
+    this.group = stands.length ? { name: 'Stands de jeux', x: mean('x'), z: mean('z'), icon: 'stand', genre: GENRES[3] } : null;
   }
 
   setStyle(style) {
@@ -204,6 +226,8 @@ export class Carte {
 
   open() {
     this.plan.hidden = false;
+    this.cursor = null;
+    this.only = null;
     this.tab = 'lieux';
     this.chosen ??= this.target;
     this.zoom = 1;
@@ -219,6 +243,7 @@ export class Carte {
 
   fill() {
     for (const b of this.plan.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === this.tab));
+    for (const b of this.plan.querySelectorAll('[data-genre]')) b.setAttribute('aria-pressed', String(b.dataset.genre === this.only));
     this.list.textContent = '';
     const add = (tag, parent, text, cls) => {
       const el = document.createElement(tag);
@@ -237,16 +262,17 @@ export class Carte {
         add('b', li, String(row.note));
       }
     } else {
-      for (const q of QUARTIERS) {
-        const inside = this.places.filter((p) => p.quartier === q);
-        if (!inside.length) continue;
+      // La liste est rangée par genre ; « only » n'en garde qu'un.
+      for (const genre of GENRES) {
+        const inside = this.places.filter((p) => p.genre === genre);
+        if (!inside.length || (this.only && this.only !== genre.id)) continue;
         const section = add('section', this.list);
-        section.style.setProperty('--c', q.color);
-        add('h3', section, q.name);
+        section.style.setProperty('--c', genre.color);
+        add('h3', section, genre.name);
         const row = add('div', section);
         for (const p of inside) this.button(add, row, p);
       }
-      for (const group of this.directs) {
+      for (const group of this.only ? [] : this.directs) {
         const section = add('section', this.list);
         section.style.setProperty('--c', group.color);
         add('h3', section, group.name);
@@ -302,6 +328,25 @@ export class Carte {
     this.centre(this.players[0].walk.pos);
   }
 
+  // ---------- À la manette : un viseur sur le plan ----------
+  // « dx, dz » : le stick droit, intégré sur la durée.
+  viser(dx, dz) {
+    const span = SPAN / this.zoom, half = SPAN / 2 - 3, from = this.zoom > 1 ? this.view : this.players[0].walk.pos;
+    const c = (this.cursor ??= { x: from.x, z: from.z });
+    c.x = THREE.MathUtils.clamp(c.x + dx * span * 0.7, -half, half);
+    c.z = THREE.MathUtils.clamp(c.z + dz * span * 0.7, -half, half);
+    // La vue suit le viseur quand il approche du bord.
+    const edge = span * 0.36;
+    this.centre({ x: THREE.MathUtils.clamp(this.view.x, c.x - edge, c.x + edge), z: THREE.MathUtils.clamp(this.view.z, c.z - edge, c.z + edge) });
+  }
+
+  // Le lieu sous le viseur.
+  get hovered() {
+    if (!this.cursor) return null;
+    const near = this.places.map((p) => [Math.hypot(p.x - this.cursor.x, p.z - this.cursor.z), p]).sort((a, b) => a[0] - b[0])[0];
+    return near && near[0] < Math.max(6, 18 / this.zoom) ? near[1] : null;
+  }
+
   // Le point du parc sous le pointeur.
   under(e) {
     const r = this.sheet.getBoundingClientRect(), span = SPAN / this.zoom;
@@ -342,6 +387,7 @@ export class Carte {
     for (const b of this.list.querySelectorAll('.lieu')) b.setAttribute('aria-pressed', String(b.dataset.id === place.id));
     this.say();
     this.paint();
+    this.onChoose?.(place);
   }
 
   say() {
@@ -374,10 +420,11 @@ export class Carte {
     g.restore();
     const at = (x, z) => [size / 2 + (x - view.x) * k, size / 2 + (z - view.z) * k];
     const inside = (x, y, margin = 20) => x > -margin && y > -margin && x < size + margin && y < size + margin;
-    for (const p of this.places) {
+    const shown = (p) => !this.only || p.genre.id === this.only || p === this.chosen;
+    for (const p of [...this.places, ...(zoom === 1 && this.group ? [this.group] : [])]) {
       const [x, y] = at(p.x, p.z), chosen = p === this.chosen;
-      if ((p.icon === 'stand' && !chosen && zoom === 1) || !inside(x, y)) continue;
-      pin(g, x, y, chosen ? 17 : zoom > 1 ? 14 : 11, chosen ? '#ff4f8b' : p.quartier.color, p.icon);
+      if ((p.icon === 'stand' && p !== this.group && !chosen && zoom === 1) || !inside(x, y) || !shown(p)) continue;
+      pin(g, x, y, chosen ? 17 : zoom > 1 ? 14 : p === this.group ? 14 : 11, chosen ? '#ff4f8b' : p.genre.color, p.icon);
     }
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -404,7 +451,7 @@ export class Carte {
     // De près, chaque lieu porte son nom.
     if (zoom > 1) {
       g.font = `700 ${zoom > 2 ? 19 : 15}px Figtree, system-ui, sans-serif`;
-      const order = [...this.places].sort((a, b) => (b === this.chosen) - (a === this.chosen) || (a.icon === 'stand') - (b.icon === 'stand'));
+      const order = this.places.filter(shown).sort((a, b) => (b === this.chosen) - (a === this.chosen) || (a.icon === 'stand') - (b.icon === 'stand'));
       for (const p of order) {
         const [x, y] = at(p.x, p.z), chosen = p === this.chosen;
         if (inside(x, y, -6)) tag(tr(p.name), x, y + (zoom > 2 ? 29 : 24), chosen ? INK : 'rgba(255, 248, 238, 0.92)', chosen ? PAPER : INK, zoom > 2 ? 27 : 22);
@@ -418,6 +465,26 @@ export class Carte {
       g.beginPath();
       g.arc(x, y, 24, 0, Math.PI * 2);
       g.stroke();
+    }
+    if (this.cursor) {
+      const [x, y] = at(this.cursor.x, this.cursor.z);
+      for (const [color, width] of [[INK, 7], [PAPER, 3]]) {
+        g.strokeStyle = color;
+        g.lineWidth = width;
+        g.beginPath();
+        g.arc(x, y, 15, 0, Math.PI * 2);
+        for (const [a, b] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+          g.moveTo(x + a * 10, y + b * 10);
+          g.lineTo(x + a * 25, y + b * 25);
+        }
+        g.stroke();
+      }
+      const p = this.hovered;
+      if (p) {
+        used.length = 0;
+        g.font = '800 20px Figtree, system-ui, sans-serif';
+        tag(tr(p.name), x, y - 42, INK, PAPER, 32);
+      }
     }
     this.plan.querySelector('#plan-echelle').textContent = `×${String(Math.round(zoom * 10) / 10).replace('.', ',')}`;
     this.plan.querySelector('[data-zoom="-1"]').disabled = zoom <= 1;
@@ -482,9 +549,21 @@ export class Carte {
     const pos = walk.pos, q = quartierAt(pos.x, pos.z);
     this.el.querySelector('.lieu').textContent = q?.name ?? 'Le parc';
     this.el.querySelector('.lieu').style.background = q?.color ?? INK;
+    // Sous la carte : le lieu visé ; sinon, ce qu'il y a de plus près, avec son genre.
     const cap = this.el.querySelector('.cap');
-    cap.hidden = !this.target;
-    if (this.target) cap.textContent = `${tr(this.target.name)} : ${Math.round(Math.hypot(this.target.x - pos.x, this.target.z - pos.z))} m`;
+    const close = this.target ?? this.nearest(pos);
+    cap.hidden = !close;
+    if (close) {
+      const far = Math.round(Math.hypot(close.x - pos.x, close.z - pos.z));
+      const text = `${tr(close.name).replace(/\s*\(.*\)$/, '')} : ${far} m`, kind = this.target || !close.genre ? '' : tr(close.genre.one);
+      if (cap.dataset.text !== text + kind) {
+        cap.dataset.text = text + kind;
+        cap.textContent = '';
+        if (kind) cap.append(Object.assign(document.createElement('b'), { textContent: kind }));
+        cap.append(text);
+        cap.style.setProperty('--c', close.genre?.color ?? '#ff4f8b');
+      }
+    }
     const css = this.canvas.clientWidth || 176, ratio = Math.min(2, window.devicePixelRatio || 1), size = Math.round(css * ratio);
     if (this.canvas.width !== size) this.canvas.width = this.canvas.height = size;
     const g = this.canvas.getContext('2d');
@@ -506,27 +585,48 @@ export class Carte {
     if (span.textContent !== text) span.textContent = text;
   }
 
-  // « Affiche » : tout le parc, le nord en haut, comme sur le dépliant de l'entrée.
+  // Ce qu'il y a de plus près de « pos », à portée de vue.
+  nearest(pos) {
+    let best = null, near = 60;
+    for (const p of [...this.places.filter((x) => x.icon !== 'stand'), ...(this.group ? [this.group] : [])]) {
+      const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+      if (d < near) (near = d), (best = p);
+    }
+    return best;
+  }
+
+  // « Affiche » : les alentours, le nord en haut. Chaque lieu y porte la couleur de son genre.
   affiche(g, walk, q, time) {
-    const k = 196 / ((WORLD_RADIUS + 8) * 2);
-    const at = (x, z) => [100 + x * k, 100 + z * k];
-    g.drawImage(this.base.canvas, 2, 2, 196, 196);
-    if (q) {
-      // Le quartier où l'on se trouve est cerné.
-      g.strokeStyle = q.color;
-      g.lineWidth = 3.5;
-      g.beginPath();
-      if (q.r) g.arc(...at(q.x, q.z), q.r * k, 0, Math.PI * 2);
-      else g.roundRect(...at(q.x - q.w / 2, q.z - q.d / 2), q.w * k, q.d * k, 7);
-      g.stroke();
+    const k = 196 / (AUTOUR * 2), pos = walk.pos;
+    const at = (x, z) => [100 + (x - pos.x) * k, 100 + (z - pos.z) * k];
+    g.save();
+    g.beginPath();
+    g.roundRect(2, 2, 196, 196, 16);
+    g.clip();
+    g.fillStyle = '#c3daa0';
+    g.fillRect(0, 0, 200, 200);
+    const span = (WORLD_RADIUS + 8) * 2 * k;
+    g.drawImage(this.base.canvas, 100 - pos.x * k - span / 2, 100 - pos.z * k - span / 2, span, span);
+    g.restore();
+    // Les pastilles qui se toucheraient s'écartent un peu.
+    const near = this.nearest(pos), pins = [];
+    for (const p of [...this.places.filter((x) => x.icon !== 'stand'), ...(this.group ? [this.group] : [])]) {
+      let [x, y] = at(p.x, p.z);
+      if (x < -6 || y < -6 || x > 206 || y > 206) continue;
+      x = THREE.MathUtils.clamp(x, 13, 187);
+      y = THREE.MathUtils.clamp(y, 13, 187);
+      for (const o of pins) {
+        const d = Math.hypot(x - o.x, y - o.y);
+        if (d >= 23) continue;
+        const a = d > 0.5 ? Math.atan2(y - o.y, x - o.x) : pins.length;
+        x = o.x + Math.cos(a) * 23;
+        y = o.y + Math.sin(a) * 23;
+      }
+      pins.push({ x, y, p });
     }
-    const icons = { place: 'etoile', fete: 'stand', frissons: 'fantome', roues: 'roue', envol: 'huit', eaux: 'eau', lagon: 'eau', sensations: 'tour', farwest: 'cible', carrousel: 'carrousel', glisse: 'skate', circuit: 'auto', hauteurs: 'saut', portes: 'maison', plage: 'eau' };
-    for (const place of QUARTIERS) {
-      const [x, y] = at(place.x, place.z);
-      if (place.id !== 'lagon') pin(g, x, y, place === q ? 10 : 8, place.color, icons[place.id]);
-    }
-    this.spot(g, at, time);
-    this.marks(g, at, 0.95);
+    for (const { x, y, p } of pins) pin(g, x, y, p === near ? 13.5 : 11, p.genre.color, p.icon, p === near ? '#fff' : PAPER);
+    this.spot(g, at, time, 86);
+    this.marks(g, at, 1.15);
   }
 
   // « Boussole » : ce qui vous entoure, tourné comme la caméra, avec les manèges proches.
@@ -550,7 +650,7 @@ export class Carte {
     };
     for (const p of this.places) {
       const [x, y] = at(p.x, p.z);
-      if (Math.hypot(x - 100, y - 100) < 82 && p.icon !== 'stand') pin(g, x, y, 10, p.quartier.color, p.icon);
+      if (Math.hypot(x - 100, y - 100) < 82 && p.icon !== 'stand') pin(g, x, y, 10, p.genre.color, p.icon);
     }
     this.spot(g, at, time, 86);
     this.marks(g, at, 1.1, yaw);

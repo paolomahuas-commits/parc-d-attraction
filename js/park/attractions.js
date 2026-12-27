@@ -724,6 +724,8 @@ export function buildAttractions(parent, world, effects) {
     const from = mark();
     const { x, z, w, d } = ATTRACTIONS.autos;
     const HW = w / 2 - 1.2, HD = d / 2 - 1.2;
+    // La face intérieure de la bordure, à partir du centre de la piste.
+    const RIM_X = w / 2 - 0.98, RIM_Z = d / 2 - 0.98;
     put(still, box(w - 1.4, 0.12, d - 1.4), paint('#5a6078', { rough: 0.2, metal: 0.7 }), [x, 0.06, z]);
     for (const s of [-1, 1]) {
       put(still, box(w - 1.2, 0.45, 0.45), rubber(), [x, 0.3, z + s * (d / 2 - 0.75)]);
@@ -760,13 +762,16 @@ export function buildAttractions(parent, world, effects) {
       put(g, new THREE.TorusGeometry(0.19, 0.035, 8, 24), dark(), [0, 0.98, 0.34], [-0.55, 0, 0]);
       beam(g, [0, 0.55, 0.5], [0, 0.98, 0.34], 0.03, chrome(), 6);
       for (const s of [-0.4, 0.4]) put(g, ball(0.09, 8, 6), glow('#fff6c0', 0.8, 2), [s, 0.55, 0.95]);
-      beam(g, [0, 0.9, -0.92], [0, 4.3, -0.92], 0.035, chrome(), 6);
-      put(g, ball(0.11, 8, 6), glow('#8fe8ff', 1.2, 2.6), [0, 4.38, -0.92]);
       bake(g);
+      // La perche garde sa hauteur quelle que soit la taille de l'auto.
+      const pole = group(g);
+      beam(pole, [0, 0.9, -0.92], [0, 4.3, -0.92], 0.035, chrome(), 6);
+      put(pole, ball(0.11, 8, 6), glow('#8fe8ff', 1.2, 2.6), [0, 4.38, -0.92]);
+      bake(pole);
       const rider = group(g);
       seated(rider, 0, 0.62, -0.42, 0, -1.25);
       bake(rider);
-      return { g, rider, v: new THREE.Vector2(), yaw: rand(0, 6.28), goal: new THREE.Vector2(), wait: 0, bumped: 0, size: 1 };
+      return { g, rider, pole, v: new THREE.Vector2(), yaw: rand(0, 6.28), goal: new THREE.Vector2(), wait: 0, bumped: 0, size: 1 };
     });
     seat.position.set(0, 0.12, -0.42);
     let hits = 0, mateHits = 0, quiet = 0, own = 0, honk = 0, mate = -1, mateSize = 1;
@@ -820,6 +825,12 @@ export function buildAttractions(parent, world, effects) {
     const spark = (px, pz) => {
       for (let i = 0; i < 14; i++) effects.spray.emit(tmp.set(px, 0.8 + ride.lift.y, pz), look.set(rand(-3, 3), rand(2, 6), rand(-3, 3)), i % 2 ? '#fff1a8' : '#8fe8ff', rand(0.2, 0.45), 2);
     };
+    // Jusqu'où le centre d'une auto peut aller : plus elle est grosse, plus tôt son pare-chocs
+    // (un ovale) touche la bordure.
+    const room = (c) => {
+      const sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
+      return [RIM_X - c.size * Math.hypot(1.08 * cos, 1.32 * sin), RIM_Z - c.size * Math.hypot(1.08 * sin, 1.32 * cos)];
+    };
     updaters.push((dt, time, on) => {
       quiet -= dt;
       honk -= dt;
@@ -829,6 +840,7 @@ export function buildAttractions(parent, world, effects) {
         const ctl = i === own ? who?.main : i === mate ? who?.duo : null;
         c.size = ease(c.size, ctl ? SIZES[i === own ? ride.size.at : mateSize] : 1, dt, 5);
         c.g.scale.setScalar(c.size);
+        c.pole.scale.y = 1 / c.size;
         const px = c.g.position.x - x, pz = c.g.position.z - z;
         let steer, gas, top;
         if (ctl) {
@@ -857,7 +869,8 @@ export function buildAttractions(parent, world, effects) {
         c.v.y = ease(c.v.y, Math.cos(c.yaw) * gas * top, dt, 1.9);
         c.g.position.x += c.v.x * dt;
         c.g.position.z += c.v.y * dt;
-        for (const [axis, limit, centre, key] of [['x', HW, x, 'x'], ['z', HD, z, 'y']]) {
+        const [edgeX, edgeZ] = room(c);
+        for (const [axis, limit, centre, key] of [['x', edgeX, x, 'x'], ['z', edgeZ, z, 'y']]) {
           const off = c.g.position[axis] - centre;
           if (Math.abs(off) > limit) {
             c.g.position[axis] = centre + Math.sign(off) * limit;
@@ -908,6 +921,12 @@ export function buildAttractions(parent, world, effects) {
             }
           }
         }
+      }
+      // Un choc ne doit pas pousser une auto par-dessus la bordure.
+      for (const c of cars) {
+        const [edgeX, edgeZ] = room(c);
+        c.g.position.x = THREE.MathUtils.clamp(c.g.position.x, x - edgeX, x + edgeX);
+        c.g.position.z = THREE.MathUtils.clamp(c.g.position.z, z - edgeZ, z + edgeZ);
       }
     });
     raise(ride, from, { x, z, w: w + 2, d: d + 2, color: '#8b4fc4' });

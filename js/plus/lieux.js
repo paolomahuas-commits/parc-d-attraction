@@ -237,7 +237,8 @@ function glaces(ctx) {
     }
     for (const y of [0.12, H - 0.08]) put(still, box(along ? len : 0.14, 0.12, along ? 0.14 : len, 0.02), gold(), [mx, y, mz]);
     for (const [px, pz] of [[ax, az], [bx, bz]]) put(still, cyl(0.09, 0.09, H, 8), chrome(), [px, H / 2, pz]);
-    ctx.solids.push({ x: mx, z: mz, hw: along ? len / 2 : 0.08, hd: along ? 0.08 : len / 2 });
+    // La caméra passe devant les miroirs ; les vitres, elles, se laissent traverser du regard.
+    ctx.solids.push({ x: mx, z: mz, hw: along ? len / 2 : 0.08, hd: along ? 0.08 : len / 2, ...(mirror ? { tall: H } : {}) });
   };
   const DOOR_IN = 2, DOOR_OUT = 3;
   for (let i = 0; i < COLS; i++) {
@@ -284,7 +285,7 @@ function glaces(ctx) {
   ctx.updaters.push((dt, time) => {
     const walkers = ctx.walkers();
     const inBox = (p) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1;
-    for (const w of walkers) if (inBox(w.walk.pos)) w.walk.indoor = { pitch: 0.92, dist: 7.5, by: 'glaces' };
+    for (const w of walkers) if (inBox(w.walk.pos)) w.walk.indoor = { dist: 5.5, by: 'glaces' };
     else if (w.walk.indoor?.by === 'glaces') w.walk.indoor = null;
     const who = walkers.find((w) => inBox(w.walk.pos));
     star.rotation.y = time * 1.6;

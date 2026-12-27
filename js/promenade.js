@@ -1179,9 +1179,11 @@ export class Walk {
     // Sur les pistes et en vol, la vue suit entièrement la hauteur.
     const course = this.course, whole = course || this.hero.travel.fly;
     const y = whole ? this.pos.y : Math.min(this.pos.y, 9);
-    // Dans une maison ou un labyrinthe, on regarde d'en haut, sans les murs devant l'objectif.
+    // Dans une maison, on regarde d'en haut, sans les murs devant l'objectif.
     const indoor = this.indoor;
-    const sky = Math.max(0, -this.camPitch), pitch = Math.max(0, this.camPitch, indoor?.pitch ?? 0);
+    // Vue d'en haut imposée : le stick l'ajuste un peu, sans jamais envoyer le regard en plein ciel.
+    const sky = indoor?.pitch ? 0 : Math.max(0, -this.camPitch);
+    const pitch = indoor?.pitch ? THREE.MathUtils.clamp(indoor.pitch + (this.camPitch - 0.36) * 0.6, 0.3, 1.2) : Math.max(0, this.camPitch);
     // Pour lever les yeux, la caméra descend derrière les épaules du promeneur au lieu de passer sous terre.
     const low = THREE.MathUtils.smoothstep(sky, 0, 0.6);
     const near = this.hero.id === 'walk' ? 3.4 : 4.8;
@@ -1193,7 +1195,8 @@ export class Walk {
     const side = 0.55 * low; // un peu de côté, pour que la tête ne masque pas le ciel
     // La caméra s'avance devant les échoppes au lieu de les traverser, et prend un peu de hauteur.
     let flat = Math.cos(pitch) * dist, high = height + Math.sin(pitch) * dist;
-    const free = indoor ? flat : this.clearance(sin, cos, flat, high);
+    // Sous un toit, on regarde d'en haut ; dans un dédale, les murs rapprochent seulement l'objectif.
+    const free = indoor?.pitch ? flat : this.clearance(sin, cos, flat, high);
     if (free < flat) {
       // On glisse le long de la visée, pour passer sous les auvents.
       const near = Math.max(1.8, free - 0.3), eyes = this.pos.y + 1.7;

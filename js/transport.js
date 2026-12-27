@@ -188,7 +188,8 @@ function buildTrain(park, walk, events) {
 const HIGH = 19;
 
 function buildCable(park, walk, events) {
-  const a = freeSpot(park, walk, -19, 42, 3), b = freeSpot(park, walk, 22, -106, 3);
+  // Départ à l'ouest du chapiteau et de la grande enseigne : la ligne passe entre les obstacles.
+  const a = freeSpot(park, walk, -37, 48, 3), b = freeSpot(park, walk, 22, -106, 3);
   const dir = new THREE.Vector2(b.x - a.x, b.z - a.z), span = dir.length();
   dir.normalize();
   const side = new THREE.Vector2(-dir.y, dir.x);
@@ -198,7 +199,8 @@ function buildCable(park, walk, events) {
     const edge = 0.14;
     if (u < edge) return 3.4 + (HIGH - 3.4) * THREE.MathUtils.smoothstep(u, 0, edge);
     if (u > 1 - edge) return 3.4 + (HIGH - 3.4) * THREE.MathUtils.smoothstep(1 - u, 0, edge);
-    return HIGH - Math.sin(((u - edge) / (1 - 2 * edge)) * Math.PI * 2) ** 2 * 1.2;
+    // À mi-parcours, le câble plonge sous le grand huit pour ne pas lui couper la route.
+    return HIGH - Math.sin(((u - edge) / (1 - 2 * edge)) * Math.PI * 2) ** 2 * 1.2 - 2.3 * Math.exp(-(((u - 0.545) / 0.075) ** 2));
   };
 
   const still = group(park.group);
@@ -209,30 +211,38 @@ function buildCable(park, walk, events) {
       beam(still, [p.x, height(u0), p.z], [q.x, height(u1), q.z], 0.045, cable, 5);
     }
   }
-  // Les pylônes, posés là où la place est libre.
-  for (const u of [0.14, 0.5, 0.86]) {
-    const p = point(u);
-    for (const off of [-3.4, 3.4]) {
-      const want = point(u, off), at = freeSpot(park, walk, want.x, want.z, 0.6);
-      beam(still, [at.x, 0, at.z], [p.x + side.x * off * 0.5, height(u) + 0.5, p.z + side.y * off * 0.5], 0.2, steel, 8);
-      walk.solids.push({ x: at.x, z: at.z, r: 0.45 });
+  // Les pylônes : deux jambes à l'écart du passage des cabines (qui s'étendent jusqu'à 2,7 m de l'axe),
+  // une traverse au-dessus des câbles. On glisse le long de la ligne pour trouver où poser les pieds.
+  const LEG = 3.7;
+  const bare = (q) => !walk.solids.some((s) => !s.ghost && (s.hw ? Math.abs(q.x - s.x) < s.hw + 0.5 && Math.abs(q.z - s.z) < s.hd + 0.5 : Math.hypot(q.x - s.x, q.z - s.z) < s.r + 0.5));
+  for (const want of [0.14, 0.5, 0.86]) {
+    const u = [0, 2, -2, 4, -4, 6, -6, 9, -9, 12, -12].map((d) => want + d / span).find((v) => [-LEG, LEG].every((off) => bare(point(v, off)))) ?? want;
+    const p = point(u), top = height(u) + 0.55;
+    const over = (off) => [p.x + side.x * off, top, p.z + side.y * off];
+    for (const off of [-LEG, LEG]) {
+      const foot = point(u, off);
+      beam(still, [foot.x, 0, foot.z], over(off * 0.92), 0.22, steel, 8);
+      walk.solids.push({ x: foot.x, z: foot.z, r: 0.45 });
     }
-    beam(still, [p.x - side.x * 2.2, height(u) + 0.5, p.z - side.y * 2.2], [p.x + side.x * 2.2, height(u) + 0.5, p.z + side.y * 2.2], 0.18, steel, 8);
+    beam(still, over(-LEG * 0.95), over(LEG * 0.95), 0.18, steel, 8);
+    // Les galets qui portent les câbles : au-dessus d'eux, jamais sur le chemin des cabines.
+    for (const off of [-1.7, 1.7]) beam(still, over(off), [p.x + side.x * off, height(u) + 0.05, p.z + side.y * off], 0.07, steel, 6);
   }
   // Les deux gares : un toit sur quatre poteaux.
   const facing = Math.atan2(dir.x, dir.y);
   [[a, 'Téléphérique', 0], [b, 'Gare des neiges', 1]].forEach(([at, name, end]) => {
     const g = group(park.group, at.x, 0, at.z, facing);
     for (const x of [-2.9, 2.9]) for (const z of [-2.4, 2.4]) {
-      put(g, cyl(0.14, 0.16, 4.2, 10), paint('#fff3df'), [x, 2.1, z]);
+      put(g, cyl(0.14, 0.16, 5.5, 10), paint('#fff3df'), [x, 2.75, z]);
       walk.solids.push({ x: at.x + Math.cos(facing) * x + Math.sin(facing) * z, z: at.z - Math.sin(facing) * x + Math.cos(facing) * z, r: 0.22 });
     }
-    put(g, cone(4.6, 1.6, 4).rotateY(Math.PI / 4), paint(end ? '#2f6fb8' : '#e2475f', { rough: 0.6 }), [0, 5, 0]);
+    // Le toit est assez haut pour que le câble, qui monte, passe dessous.
+    put(g, cone(4.6, 1.6, 4).rotateY(Math.PI / 4), paint(end ? '#2f6fb8' : '#e2475f', { rough: 0.6 }), [0, 6.3, 0]);
     lamps(g, [[-2.9, 4.2, -2.4], [2.9, 4.2, -2.4], [-2.9, 4.2, 2.4], [2.9, 4.2, 2.4]]);
-    for (const turn of [0, Math.PI]) {
+    for (const at_ of [-1, 1]) {
       const sign = board(name, end ? '#2f6fb8' : '#e2475f', 3.6, 0.7);
-      sign.position.set(0, 4.05, turn ? -2.5 : 2.5);
-      sign.rotation.y = turn;
+      sign.position.set(at_ * 3.12, 3.75, 0);
+      sign.rotation.y = at_ * Math.PI / 2;
       g.add(sign);
     }
     applyStyle(g);
@@ -258,10 +268,15 @@ function buildCable(park, walk, events) {
     g.position.set(p.x, height(u), p.z);
     g.rotation.y = facing;
   };
+  // « v » : la place sur la boucle, de 0 à 2 ; l'aller jusqu'à 1, puis le retour sur l'autre câble.
+  const onLoop = (g, v) => {
+    const w = ((v % 2) + 2) % 2;
+    hang(g, w < 1 ? w : 2 - w, w < 1 ? 1.7 : -1.7);
+  };
   const seatAt = (x) => { const s = new THREE.Group(); s.position.set(x, -2.72, -0.45); own.add(s); return s; };
   const seat = seatAt(-0.4), other = seatAt(0.4);
 
-  const state = { u: 0, back: false, wait: 0 };
+  const state = { u: 0, back: false, wait: 0, loop: 0 };
   const exits = [freeSpot(park, walk, a.x + side.x * 4.6, a.z + side.y * 4.6, 0.8), freeSpot(park, walk, b.x + side.x * 4.6, b.z + side.y * 4.6, 0.8)];
   const ride = {
     id: 'telepherique', name: 'Le téléphérique', pose: 'sit', seat, distance: 9, eyeHeight: 1.3, places: 2, follow: true, yaw: facing + 1.05, pitch0: 0.12, done: false,
@@ -279,6 +294,7 @@ function buildCable(park, walk, events) {
     state.back = back;
     state.u = 0;
     state.wait = 2.5;
+    state.loop = back ? 1 : 0;
     ride.done = false;
     ride.spot = back ? { x: b.x, z: b.z } : { x: a.x, z: a.z };
     ride.exit = exits[back ? 0 : 1];
@@ -292,15 +308,17 @@ function buildCable(park, walk, events) {
     ride, a, b, exits, cabins: [own, ...others],
     update(dt, time) {
       const aboard = park.guests.filter((g) => g.riding && g.base === ride);
-      others.forEach((g, i) => {
-        const u = (time * 0.018 + i / 4) % 1;
-        hang(g, i % 2 ? 1 - u : u, i % 2 ? -1.7 : 1.7);
-      });
       if (!aboard.length) {
         own.visible = true;
         hang(own, 0, 1.7);
-        return;
-      }
+        state.loop = (state.loop + (dt * 6) / span) % 2;
+      } else state.loop = (state.back ? 1 : 0) + state.u;
+      // Cinq places sur la boucle, à 0,4 l'une de l'autre : aucune n'en traverse une autre.
+      others.forEach((g, i) => {
+        onLoop(g, state.loop + (i + 1) * 0.4);
+        g.visible = Boolean(aboard.length) || g.position.distanceTo(own.position) > 4;
+      });
+      if (!aboard.length) return;
       if (state.wait > 0) state.wait -= dt;
       else if (state.u < 1) {
         state.u = Math.min(1, state.u + (dt * 6 * (ride.rate ?? 1)) / span);
