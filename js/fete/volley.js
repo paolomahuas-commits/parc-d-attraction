@@ -249,5 +249,5 @@ export function volleyball(ctx) {
   const place = () => ({ id: 'volley', name: 'Le volley de plage', settings: settings(), defis: [defi] });
   ctx.zones.unshift((p) => (!p.guest.riding && Math.abs(p.walk.pos.x - cx) < half + 2.2 && Math.abs(p.walk.pos.z - cz) < deep + 2 ? { place: place() } : null));
   // Un rond doré au bord du terrain : A, et la partie commence.
-  spot(ctx, cx, cz - deep - 0.9, 'Jouer au volley', 'Jouer', (guest) => ctx.playVolley?.(guest), 1.5);
+  spot(ctx, cx, cz - deep - 0.9, 'Jouer au volley', 'Jouer', (guest) => ctx.playPlace?.(guest), 1.5);
 }

@@ -24,6 +24,7 @@ import { CARTES, compose } from './comptoir.js';
 import { bigWaves, waveDesk, seaPower } from './vagues.js';
 import { beachLife, gear } from './baigneurs.js';
 import { volleyball, COURT } from './volley.js';
+import { sandContests } from './concours.js';
 
 const tmp = new THREE.Vector3();
 const flat = (texture, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
@@ -454,6 +455,7 @@ function beach(ctx) {
   palm(ctx, 160, 112, -0.25);
   beachLife(ctx, c);
   volleyball(ctx);
+  sandContests(ctx);
   banner2(ctx, COURT.x - COURT.half - 1.8, COURT.z, 'Volley', '#e2475f', Math.PI / 2, 3.4);
   palm(ctx, x0 + 1.5, z0 + 4, 0.25);
   palm(ctx, x0 + 1.5, z1 - 4, -0.2);
