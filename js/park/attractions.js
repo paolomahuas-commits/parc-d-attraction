@@ -1,7 +1,7 @@
 // Les attractions où l'on monte : grande roue, carrousel, chaises volantes, tasses, bateau pirate,
 // toboggan géant et autos tamponneuses.
 import { chasing } from '../fx/common.js';
-import { THREE, settings, mat, canvasTexture } from '../core.js';
+import { THREE, settings, mat, canvasTexture, applyStyle } from '../core.js';
 import { ATTRACTIONS, CAROUSEL, WHEELS } from '../layout.js';
 import { Horse } from '../horse.js';
 import { addHull } from '../boats/hull.js';
@@ -292,10 +292,16 @@ export function buildAttractions(parent, world, effects) {
       return swing;
     });
     fence(still, x, z, 8.4, 0, '#7c5cd6');
-    let speed = 0.3, mine = 0, height = 7, big = 1;
+    let speed = 0.3, mine = 0, mate = -1, height = 7, big = 1, calm = 7;
+    // Ce que le stick fait à la chaise d'un joueur : s'écarter, se balancer, vriller.
+    const hands = [0, 1].map(() => ({ lean: 0, push: 0, twist: 0, sway: 0, swing: 0 }));
+    const wind = { left: 0, dir: 1, force: 0 };
     const ride = {
       id: 'chaises', name: 'Chaises volantes', pose: 'sit', seat, distance: 9, boost: true, spot: { x: x + 9.9, z }, centre: new THREE.Vector3(x, 0, z), roll: 0.3, turn: -0.4,
       places: 12, placeName: 'Chaise',
+      wind, chairs,
+      out: 0.3, // l'écartement des chaises laissées à elles-mêmes
+      get top() { return top; },
       board() { this.place(0); return 0; },
       place(i) {
         riders[mine].visible = true;
@@ -311,8 +317,8 @@ export function buildAttractions(parent, world, effects) {
         let at = 1;
         return {
           seat: seat2,
-          board() { at = (mine + 1) % chairs.length; riders[at].visible = false; chairs[at].add(seat2); },
-          leave() { seat2.removeFromParent(); riders[at].visible = true; },
+          board() { at = (mine + 1) % chairs.length; mate = at; riders[at].visible = false; chairs[at].add(seat2); },
+          leave() { seat2.removeFromParent(); riders[at].visible = true; mate = -1; },
           rehide() { riders[at].visible = false; },
         };
       },
@@ -348,7 +354,29 @@ export function buildAttractions(parent, world, effects) {
       });
       top.rotation.y -= speed * dt;
       const out = Math.min(1.15, speed * speed * 0.42 + 0.08);
-      chairs.forEach((c, i) => (c.rotation.z = out + Math.sin(t * 1.7 + i) * 0.03));
+      ride.out = out;
+      // De temps en temps, un coup de vent bouscule toutes les chaises.
+      if (own) {
+        if (wind.left > 0) wind.left -= dt;
+        else if ((calm -= dt) <= 0) (calm = 9 + Math.random() * 6), (wind.left = 3), (wind.dir = Math.random() < 0.5 ? -1 : 1);
+      } else wind.left = 0;
+      wind.force = wind.left > 0 ? Math.sin((wind.left / 3) * Math.PI) : 0;
+      chairs.forEach((c, i) => {
+        const who = own && (i === mine ? 0 : i === mate ? 1 : -1);
+        const gust = wind.force * wind.dir;
+        c.rotation.order = 'ZXY';
+        if (who === 0 || who === 1) {
+          const ctl = who ? on.get(ride).duo : on.get(ride).main, h = hands[who];
+          h.lean = ease(h.lean, (ctl?.y ?? 0) * 0.45, dt, 3);
+          // La chaise se balance comme une vraie : le stick la lance, elle revient d'elle-même.
+          h.swing += ((ctl?.x ?? 0) * 3.2 + gust * 2.2 - h.sway * 6 - h.swing * 0.9) * dt;
+          h.sway += h.swing * dt;
+          h.twist = ease(h.twist, -(ctl?.x ?? 0) * 0.9, dt, 3);
+          c.rotation.set(h.sway * 0.55, h.twist, out + h.lean + gust * 0.22 + Math.sin(t * 1.7 + i) * 0.02);
+        } else {
+          c.rotation.set(Math.sin(t * 6 + i * 2) * 0.16 * wind.force, 0, out + gust * 0.2 + Math.sin(t * 1.7 + i) * 0.03);
+        }
+      });
     });
     signpost(root, still, x + 9.2, z + 3, 'Chaises volantes', '#7c5cd6', Math.PI / 2);
   }
@@ -738,10 +766,10 @@ export function buildAttractions(parent, world, effects) {
     const RIM_X = w / 2 - 0.98, RIM_Z = d / 2 - 0.98;
     put(still, box(w - 1.4, 0.12, d - 1.4), paint('#5a6078', { rough: 0.2, metal: 0.7 }), [x, 0.06, z]);
     for (const s of [-1, 1]) {
-      put(still, box(w - 1.2, 0.45, 0.45), rubber(), [x, 0.3, z + s * (d / 2 - 0.75)]);
-      put(still, box(0.45, 0.45, d - 1.2), rubber(), [x + s * (w / 2 - 0.75), 0.3, z]);
-      put(still, box(w - 1.2, 0.12, 0.3), red(), [x, 0.6, z + s * (d / 2 - 0.75)]);
-      put(still, box(0.3, 0.12, d - 1.2), red(), [x + s * (w / 2 - 0.75), 0.6, z]);
+      put(still, box(w - 1.2, 0.75, 0.45), rubber(), [x, 0.42, z + s * (d / 2 - 0.75)]);
+      put(still, box(0.45, 0.75, d - 1.2), rubber(), [x + s * (w / 2 - 0.75), 0.42, z]);
+      put(still, box(w - 1.2, 0.16, 0.36), red(), [x, 0.86, z + s * (d / 2 - 0.75)]);
+      put(still, box(0.36, 0.16, d - 1.2), red(), [x + s * (w / 2 - 0.75), 0.86, z]);
       put(still, box(w, 0.7, 0.3), paint('#8b4fc4'), [x, 4.6, z + s * (d / 2 - 0.3)]);
       put(still, box(0.3, 0.7, d), paint('#8b4fc4'), [x + s * (w / 2 - 0.3), 4.6, z]);
       for (const k of [-1, 1]) {
@@ -760,8 +788,15 @@ export function buildAttractions(parent, world, effects) {
     }
 
     const seat = new THREE.Group();
-    const cars = ['#ffc531', '#e2475f', '#3f7fd8', '#2fbf6a', '#ff7ab8', '#8b4fc4', '#ff7a45', '#12b5a5', '#e2475f', '#3f7fd8'].map((color, i) => {
-      const g = group(moving, x + (i % 5 - 2) * 4.6, 0.12, z + (i < 5 ? -4 : 4));
+    // Tout ce qui roule sur la piste vit dans « stage » : il monte et grandit avec elle.
+    const stage = group(moving);
+    const PAINTS = ['#ffc531', '#e2475f', '#3f7fd8', '#2fbf6a', '#ff7ab8', '#8b4fc4', '#ff7a45', '#12b5a5', '#c8324a', '#2f66c8'];
+    // Le nombre d'autos, et la taille de piste qui va avec.
+    const FIELDS = [[10, 1], [20, 1.3], [35, 1.6], [50, 1.85], [3, 0.8], [6, 0.9]];
+    const cars = [];
+    const makeCar = (i) => {
+      const color = PAINTS[i % PAINTS.length];
+      const g = group(stage, x + ((i % 8) - 3.5) * 3.4, 0.12, z + [-4, 4, 0, -8, 8, -2, 6][Math.floor(i / 8) % 7]);
       const body = paint(color, { rough: 0.18, metal: 0.4 });
       put(g, ring(0.88, 0.2, 32), rubber(), [0, 0.3, 0], null, [1, 1, 1.22]);
       put(g, box(1.45, 0.34, 1.95, 0.16), body, [0, 0.3, 0]);
@@ -781,18 +816,47 @@ export function buildAttractions(parent, world, effects) {
       const rider = group(g);
       seated(rider, 0, 0.62, -0.42, 0, -1.25);
       bake(rider);
-      return { g, rider, pole, v: new THREE.Vector2(), yaw: rand(0, 6.28), goal: new THREE.Vector2(), wait: 0, bumped: 0, size: 1 };
-    });
+      applyStyle(g);
+      const car = { g, rider, pole, v: new THREE.Vector2(), yaw: rand(0, 6.28), goal: new THREE.Vector2(), wait: 0, bumped: 0, size: 1 };
+      cars.push(car);
+      return car;
+    };
+    for (let i = 0; i < 10; i++) makeCar(i);
     seat.position.set(0, 0.12, -0.42);
     let hits = 0, mateHits = 0, quiet = 0, own = 0, honk = 0, mate = -1, mateSize = 1;
+    let count = 10, wide = 1;
     const SIZES = [0.75, 1, 1.4, 1.95];
+    const world = new THREE.Vector3();
     const ride = {
       id: 'autos', name: 'Autos tamponneuses', pose: 'car', seat, distance: 9, boost: true, drives: true, spot: { x: x + w / 2 + 1.6, z },
       places: 10, placeName: 'Auto',
-      cars, // pour les étincelles au bout des perches
+      cars, stage, // pour les étincelles au bout des perches et les jeux sur la piste
+      // Le relief de la piste, posé par les jeux : hauteur du sol sous un point.
+      floor: () => 0,
+      clash: null,
+      get count() { return count; },
+      get wide() { return wide; },
+      // La position d'un point de la piste, dans le parc.
+      toWorld(px, py, pz) { return stage.localToWorld(world.set(px, py, pz)); },
       actName: 'Klaxonner',
       act() { honk = 2.5; sound.horn('poire'); },
       size: { title: 'Mon auto', names: ['petite', 'normale', 'grande', 'géante'], at: 1 },
+      options: [{
+        id: 'pilotes', title: 'Autos en piste', names: FIELDS.map((f) => `${f[0]} autos`), at: 0, usual: 0,
+        set(i) {
+          const [many, k] = FIELDS[i];
+          while (cars.length < many) makeCar(cars.length);
+          count = many;
+          wide = k;
+          cars.forEach((c, n) => (c.g.visible = n < count));
+          ride.lift.resize(k);
+          // Une piste plus grande a besoin de place : elle s'envole au-dessus du parc.
+          if (k > 1 && !ride.lift.level) ride.lift.level = 1;
+          if (k <= 1 && ride.lift.level === 1) ride.lift.level = 0;
+          if (own >= count) ride.place(0);
+          if (mate >= count) mate = -1;
+        },
+      }],
       board() {
         hits = 0;
         this.place(0);
@@ -810,6 +874,8 @@ export function buildAttractions(parent, world, effects) {
       },
       leave() { cars[own].rider.visible = true; },
       get yaw() { return cars[own].yaw; },
+      get mine() { return cars[own]; },
+      get theirs() { return mate >= 0 ? cars[mate] : null; },
       rehide() { cars[own].rider.visible = false; },
       second() {
         const seat2 = new THREE.Group();
@@ -832,8 +898,9 @@ export function buildAttractions(parent, world, effects) {
     };
     rides.push(ride);
     solids.push({ x, z, hw: w / 2, hd: d / 2 });
-    const spark = (px, pz) => {
-      for (let i = 0; i < 14; i++) effects.spray.emit(tmp.set(px, 0.8 + ride.lift.y, pz), look.set(rand(-3, 3), rand(2, 6), rand(-3, 3)), i % 2 ? '#fff1a8' : '#8fe8ff', rand(0.2, 0.45), 2);
+    const spark = (px, py, pz) => {
+      const at = ride.toWorld(px, py + 0.7, pz);
+      for (let i = 0; i < 14; i++) effects.spray.emit(tmp.copy(at), look.set(rand(-3, 3), rand(2, 6), rand(-3, 3)), i % 2 ? '#fff1a8' : '#8fe8ff', rand(0.2, 0.45), 2);
     };
     // Jusqu'où le centre d'une auto peut aller : plus elle est grosse, plus tôt son pare-chocs
     // (un ovale) touche la bordure.
@@ -845,18 +912,21 @@ export function buildAttractions(parent, world, effects) {
       quiet -= dt;
       honk -= dt;
       const who = on.get(ride), mine = Boolean(who);
-      cars.forEach((c, i) => {
+      const live = cars.slice(0, count).filter((c) => !c.out);
+      for (const c of live) {
+        const i = cars.indexOf(c);
         // Les commandes du joueur qui conduit cette auto, s'il y en a un.
         const ctl = i === own ? who?.main : i === mate ? who?.duo : null;
-        c.size = ease(c.size, ctl ? SIZES[i === own ? ride.size.at : mateSize] : 1, dt, 5);
+        // Sur une grande piste, les autos gardent leur taille.
+        c.size = ease(c.size, (ctl ? SIZES[i === own ? ride.size.at : mateSize] : 1) / wide, dt, 5);
         c.g.scale.setScalar(c.size);
-        c.pole.scale.y = 1 / c.size;
+        c.pole.scale.y = 1 / c.size / wide;
         const px = c.g.position.x - x, pz = c.g.position.z - z;
         let steer, gas, top;
         if (ctl) {
           steer = -ctl.x;
           gas = ctl.y > 0.15 || ctl.boost ? 1 : ctl.y < -0.15 ? -0.5 : 0;
-          top = (ctl.boost ? 9.5 : 6.5) * (0.5 + 0.5 * Math.min(2.6, ride.rate));
+          top = ((ctl.boost ? 9.5 : 6.5) * (0.5 + 0.5 * Math.min(2.6, ride.rate))) / wide;
         } else {
           c.wait -= dt;
           if (c.wait <= 0 || Math.hypot(c.goal.x - px, c.goal.y - pz) < 1.5) {
@@ -870,7 +940,7 @@ export function buildAttractions(parent, world, effects) {
           const turn = Math.atan2(c.goal.x - px, c.goal.y - pz) - c.yaw;
           steer = THREE.MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -1, 1);
           gas = 1;
-          top = mine ? 4.2 : 2.6;
+          top = (mine ? 4.2 : 2.6) / wide;
         }
         c.drive = Math.hypot(c.v.x, c.v.y);
         c.yaw += (steer * 2.7 + (c.spin > 0 ? 9 : 0)) * dt;
@@ -884,22 +954,33 @@ export function buildAttractions(parent, world, effects) {
           const off = c.g.position[axis] - centre;
           if (Math.abs(off) > limit) {
             c.g.position[axis] = centre + Math.sign(off) * limit;
-            if (ctl && Math.abs(c.v[key]) > 3 && quiet <= 0) (quiet = 0.25), sound.boing(), spark(c.g.position.x, c.g.position.z);
+            if (ctl && Math.abs(c.v[key]) > 3 && quiet <= 0) (quiet = 0.25), sound.boing(), spark(c.g.position.x, c.g.position.y, c.g.position.z);
             c.v[key] *= -0.65;
           }
         }
+        // Le relief : l'auto suit la pente, qui la freine à la montée et la lance à la descente.
+        const gx = c.g.position.x - x, gz = c.g.position.z - z;
+        const here = ride.floor(gx, gz);
+        const slopeX = (ride.floor(gx + 0.5, gz) - ride.floor(gx - 0.5, gz)), slopeZ = (ride.floor(gx, gz + 0.5) - ride.floor(gx, gz - 0.5));
+        c.v.x -= slopeX * 9 * dt;
+        c.v.y -= slopeZ * 9 * dt;
+        c.g.position.y = 0.12 + here;
+        const sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
+        c.g.rotation.order = 'YXZ';
+        c.g.rotation.x = -Math.atan(slopeX * sin + slopeZ * cos);
         c.g.rotation.y = c.yaw;
+        // La secousse du choc.
         c.bumped = Math.max(0, c.bumped - dt * 3);
-        c.g.rotation.z = Math.sin(time * 40) * 0.05 * c.bumped;
-      });
+        c.g.rotation.z = Math.atan(slopeX * cos - slopeZ * sin) + Math.sin(time * 40) * 0.05 * c.bumped;
+      }
       // Les chocs entre autos : elles échangent leur élan.
-      for (let i = 0; i < cars.length; i++) {
-        for (let j = i + 1; j < cars.length; j++) {
-          const a = cars[i], b = cars[j];
+      for (let n = 0; n < live.length; n++) {
+        for (let m = n + 1; m < live.length; m++) {
+          const a = live[n], b = live[m];
           let nx = b.g.position.x - a.g.position.x, nz = b.g.position.z - a.g.position.z;
           const dist = Math.hypot(nx, nz);
           const reach = a.size + b.size;
-          if (dist >= reach || dist < 0.001) continue;
+          if (dist >= reach || dist < 0.001 || Math.abs(a.g.position.y - b.g.position.y) > 0.8) continue;
           nx /= dist;
           nz /= dist;
           // La plus grosse des deux bouge moins que l'autre.
@@ -916,31 +997,34 @@ export function buildAttractions(parent, world, effects) {
           a.v.y -= nz * give * share * 2;
           b.v.x += nx * give * (1 - share) * 2;
           b.v.y += nz * give * (1 - share) * 2;
-          if (closing < 1.6) continue;
+          if (closing < 1.6 / wide) continue;
           a.bumped = b.bumped = 1;
           if (mine) {
-            spark(a.g.position.x + nx, a.g.position.z + nz);
+            spark((a.g.position.x + b.g.position.x) / 2, a.g.position.y, (a.g.position.z + b.g.position.z) / 2);
+            // La plus rapide des deux est celle qui tamponne.
+            ride.clash?.(a.drive >= b.drive ? a : b, a.drive >= b.drive ? b : a, closing * wide);
             // Chaque conducteur marque ses propres tamponnages.
-            for (const [car, driven, duo] of [[own, who.main, false], [mate, who.duo, true]]) {
-              const me = i === car ? a : j === car ? b : null;
-              if (!driven || !me || quiet > 0 || me.drive <= 2.5) continue;
+            for (const [car, driven, duo] of [[cars[own], who.main, false], [cars[mate], who.duo, true]]) {
+              const me = a === car ? a : b === car ? b : null;
+              if (!driven || !me || quiet > 0 || me.drive <= 2.5 / wide) continue;
               quiet = 0.45;
-              const n = duo ? ++mateHits : ++hits;
+              const hit = duo ? ++mateHits : ++hits;
               sound.boing();
-              ride.onBump?.(n, Math.round(closing) * 5, duo);
+              ride.onBump?.(hit, Math.round(closing * wide) * 5, duo);
             }
           }
         }
       }
       // Un choc ne doit pas pousser une auto par-dessus la bordure.
-      for (const c of cars) {
+      for (const c of live) {
         const [edgeX, edgeZ] = room(c);
         c.g.position.x = THREE.MathUtils.clamp(c.g.position.x, x - edgeX, x + edgeX);
         c.g.position.z = THREE.MathUtils.clamp(c.g.position.z, z - edgeZ, z + edgeZ);
       }
     });
     raise(ride, from, { x, z, w: w + 2, d: d + 2, color: '#8b4fc4' });
-    ride.resize = null; // la piste se règle par le nombre d'autos
+    // La piste ne se règle pas par la taille générale, mais par le nombre d'autos.
+    ride.resize = null;
   }
 
   WHEELS.forEach((spec, n) => {

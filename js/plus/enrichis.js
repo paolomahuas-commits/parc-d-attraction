@@ -249,6 +249,7 @@ function swings(ctx, byId) {
   const armBar = put(ctx.moving, cyl(0.07, 0.07, 1, 8).rotateZ(Math.PI / 2), gold(), [0, 0, 0]);
   const spot = Math.atan2(-z, -x) + 0.9;
   let near = false, cool = 0, caught = 0, r = 9, h = 3;
+  const toyWind = new THREE.Vector3();
   const cheer = ride.act;
   Object.defineProperty(ride, 'actName', { configurable: true, get: () => (near ? 'Attraper le pompom !' : 'Lever les bras') });
   ride.act = function (rider, guest) {
@@ -264,13 +265,74 @@ function swings(ctx, byId) {
     }
     cheer.call(this, rider, guest);
   };
-  ride.tip = 'Attrapez le pompom au passage : la hauteur se règle avec la croix.';
-  ride.hud = () => `Pompons attrapés : ${caught}`;
+  // Cinq peluches pendues à des ballons autour du manège : au stick de s'écarter jusqu'à elles.
+  const toys = [-0.42, 0.45, -0.3, 0.28, -0.36].map((lean, i) => {
+    const g = group(ctx.moving);
+    const fur = paint(['#b8804a', '#f4f0ea', '#ffd23f', '#ff9ac4', '#8fd0ff'][i], { rough: 1 });
+    put(g, ball(0.3, 16, 12), fur, [0, 0, 0], null, [1, 1.1, 0.9]);
+    put(g, ball(0.23, 16, 12), fur, [0, 0.42, 0]);
+    for (const sx of [-1, 1]) {
+      put(g, ball(0.1, 10, 8), fur, [sx * 0.17, i === 1 ? 0.72 : 0.6, 0], null, [1, i === 1 ? 2.4 : 1, 1]);
+      put(g, ball(0.11, 10, 8), fur, [sx * 0.29, 0.02, 0.06]);
+      put(g, ball(0.13, 10, 8), fur, [sx * 0.19, -0.3, 0.14]);
+      put(g, ball(0.033, 8, 6), dark(), [sx * 0.085, 0.47, 0.2]);
+    }
+    put(g, ball(0.085, 10, 8), white(), [0, 0.37, 0.2]);
+    put(g, ball(0.035, 8, 6), dark(), [0, 0.4, 0.28]);
+    put(g, ring(0.17, 0.035, 20), paint('#e2475f', { rough: 0.4 }), [0, 0.23, 0]);
+    beam(g, [0, 0.62, 0], [0, 1.7, 0], 0.012, white(), 4);
+    put(g, ball(0.48, 18, 14), paint(['#e2475f', '#3f7fd8', '#2fbf6a', '#8b4fc4', '#ffc531'][i], { rough: 0.15 }), [0, 2.15, 0], null, [1, 1.2, 1]);
+    bake(g);
+    g.visible = false;
+    return { g, lean, wait: 0, angle: (i / 5) * Math.PI * 2 };
+  });
+  let toysCaught = 0, gusting = false;
+  ride.tip = 'Stick : écarter et balancer votre chaise pour attraper les peluches. Croix : changer de hauteur.';
+  ride.hud = () => `Peluches attrapées : ${toysCaught}. Pompons : ${caught}.`;
   ctx.updaters.push((dt, time, on) => {
     const mine = on.has(ride);
     cool -= dt;
     pom.visible = pole.visible = armBar.visible = mine && cool <= 0;
     near = false;
+    // Le vent : on le voit filer, on l'entend, on l'annonce.
+    const gust = mine && ride.wind.left > 0;
+    if (gust && !gusting) {
+      ctx.events.say(ride, 'Coup de vent ! Redressez votre chaise au stick.');
+      sound.hiss(2.4, { freq: 300, q: 0.4, gain: 0.14 });
+    }
+    gusting = gust;
+    const seats = mine ? aboard(ctx, ride) : [];
+    if (gust && seats[0] && Math.random() < dt * 40) {
+      seats[0].riding.seat.getWorldPosition(at);
+      const a = Math.atan2(at.z - z, at.x - x), w = ride.wind.dir;
+      tmp.set(at.x - Math.cos(a) * w * 3 + (Math.random() - 0.5) * 4, at.y + (Math.random() - 0.3) * 3, at.z - Math.sin(a) * w * 3 + (Math.random() - 0.5) * 4);
+      ctx.effects.spray.emit(tmp, toyWind.set(Math.cos(a) * w * 9, 0.2, Math.sin(a) * w * 9), '#ffffff', 0.16, 0.7);
+    }
+    // Chaque peluche flotte là où la chaise passe quand on l'écarte juste ce qu'il faut.
+    const spin = ride.out, top = ride.top, wide = top.scale.x;
+    for (const toy of toys) {
+      toy.wait -= dt;
+      toy.g.visible = mine && toy.wait <= 0;
+      if (!toy.g.visible) continue;
+      const tilt = spin + toy.lean;
+      const radius = 4.4 * wide + 4.3 * wide * Math.sin(tilt), high = top.position.y + (6.6 - 4.3 * Math.cos(tilt)) * wide;
+      toy.g.position.set(x + Math.cos(toy.angle) * radius, high + 0.5 + Math.sin(time * 1.6 + toy.angle) * 0.12, z + Math.sin(toy.angle) * radius);
+      toy.g.rotation.y = -toy.angle + Math.PI / 2;
+      for (const guest of seats) {
+        guest.riding.seat.getWorldPosition(at);
+        if (at.setY(at.y + 0.5).distanceTo(toy.g.position) > 0.95 * wide) continue;
+        toy.wait = 10;
+        // Elle revient plus près ou plus loin du mât, jamais juste sur la route.
+        toy.lean = (Math.random() < 0.5 ? -1 : 1) * (0.24 + Math.random() * 0.2);
+        toysCaught++;
+        guest.walk.score += 150;
+        guest.rider.wave?.();
+        sound.star();
+        ctx.effects.confetti.burst(toy.g.position, 45, 3, 0.18, '#ffd23f', 1.5);
+        ctx.events.say(ride, toysCaught % 5 ? `Peluche attrapée : ${toysCaught} !` : `Bravo : ${toysCaught} peluches attrapées !`);
+        break;
+      }
+    }
     if (!mine) return;
     const guest = aboard(ctx, ride)[0];
     if (!guest) return;
@@ -298,14 +360,18 @@ function bumpers(ctx, byId) {
   if (!ride) return;
   const { x, z, w, d } = ATTRACTIONS.autos;
   const HW = w / 2 - 1.2, HD = d / 2 - 1.2;
-  const cars = ride.cars;
+  const cars = ride.cars, stage = ride.stage;
   const teams = [glow('#3f9bff', 0.9, 2.2), glow('#ff4a4a', 0.9, 2.2)];
-  const flags = cars.map((c, i) => {
-    const m = put(c.g, ball(0.34), teams[i % 2], [0, 4.75, -0.92]);
-    m.visible = false;
-    return m;
-  });
-  const field = group(ctx.moving);
+  const flags = [];
+  const flag = (i) => {
+    if (!flags[i]) {
+      flags[i] = put(cars[i].g, ball(0.34), teams[i % 2], [0, 4.75, -0.92]);
+      applyStyle(flags[i]);
+    }
+    return flags[i];
+  };
+  // Le ballon, les buts, les bonus, l'étage et les pièges roulent avec la piste.
+  const field = group(stage);
   const puck = group(field, x, 0.9, z);
   put(puck, ball(0.85, 24, 18), white(), [0, 0, 0]);
   for (let i = 0; i < 6; i++) put(puck, ring(0.86, 0.05, 32), paint(COLORS[i], { rough: 0.3 }), [0, 0, 0], [i * 0.52, i, 0]);
@@ -317,19 +383,126 @@ function bumpers(ctx, byId) {
   });
   const vel = new THREE.Vector2();
   let score = [0, 0], pause = 0;
+  // Les défis : concours de chocs contre la montre, ou élimination au dernier en piste.
+  const match = { time: 0, points: new Map(), hearts: new Map(), wait: 0, over: '' };
+  const restart = () => {
+    match.points.clear();
+    match.hearts.clear();
+    match.over = '';
+    match.wait = 0;
+    match.time = 60;
+    for (const c of cars) (c.out = false, c.g.visible = cars.indexOf(c) < ride.count);
+    for (const m of hearts.values()) m.removeFromParent();
+    hearts.clear();
+  };
+  const hearts = new Map();
+  const heart = glow('#ff3a6a', 1.2, 2.6);
+  const showHearts = (c, n) => {
+    let m = hearts.get(c);
+    if (!m) {
+      m = group(c.g, 0, 1.9, -0.3);
+      for (let k = 0; k < 3; k++) put(m, ball(0.17), heart, [(k - 1) * 0.42, 0, 0]);
+      applyStyle(m);
+      hearts.set(c, m);
+    }
+    m.children.forEach((b, k) => (b.visible = k < n));
+  };
   addOption(ride, {
-    id: 'jeu', title: 'Jeu', names: ['tamponnage libre', 'ballon en équipes'],
+    id: 'jeu', title: 'Jeu', names: ['tamponnage libre', 'ballon en équipes', 'concours de chocs', 'élimination'], usual: 0,
     set(i) {
       score = [0, 0];
       puck.position.set(x, 0.9, z);
       vel.set(0, 0);
-      if (i) ctx.events.say(ride, 'Vous jouez dans l’équipe bleue : poussez le ballon dans le but rouge, à droite.');
+      restart();
+      if (i === 1) ctx.events.say(ride, 'Vous jouez dans l’équipe bleue : poussez le ballon dans le but rouge, à droite.');
+      if (i === 2) ctx.events.say(ride, 'Concours de chocs : une minute pour tamponner plus que tous les autres !');
+      if (i === 3) ctx.events.say(ride, 'Élimination : chaque gros choc coûte un cœur. Restez le dernier en piste !');
     },
   });
+  const mode = () => ride.options.find((o) => o.id === 'jeu').at;
+  ride.clash = (hitter, hit, force) => {
+    if (match.over) return;
+    if (mode() === 2 && !(hitter.counted > 0)) {
+      hitter.counted = 0.8;
+      match.points.set(hitter, (match.points.get(hitter) ?? 0) + 1);
+    }
+    if (mode() === 3 && force > 2.6 && !(hit.safe > 0)) {
+      hit.safe = 1.6;
+      const left = (match.hearts.get(hit) ?? 3) - 1;
+      match.hearts.set(hit, left);
+      if (left > 0) return;
+      // Plus de cœur : l'auto quitte la piste.
+      ctx.effects.confetti.burst(tmp.copy(ride.toWorld(hit.g.position.x, 1.2, hit.g.position.z)), 70, 5, 0.5, '#ff8ab8', 2);
+      if (hit === ride.mine) {
+        match.over = 'Éliminé ! La manche reprend dans un instant.';
+        match.wait = 6;
+        ctx.events.say(ride, match.over);
+      } else {
+        hit.out = true;
+        hit.g.visible = false;
+      }
+    }
+  };
+
+  // ---------- L'étage : une butte à quatre rampes au milieu de la piste ----------
+  const TOP = 1.5, A = Math.min(5, HW * 0.34), B = Math.min(3.4, HD * 0.32), RUN = 3.6;
+  const deck = group(stage, x, 0.1, z);
+  const hill = (() => {
+    const c = [[-A - RUN, 0, -B - RUN], [A + RUN, 0, -B - RUN], [A + RUN, 0, B + RUN], [-A - RUN, 0, B + RUN]];
+    const t = [[-A, TOP, -B], [A, TOP, -B], [A, TOP, B], [-A, TOP, B]];
+    const tones = ['#ffc531', '#e2475f', '#3f7fd8', '#2fbf6a'];
+    const face = (pts, color) => {
+      const g = new THREE.BufferGeometry();
+      const [p, q, r, s] = pts;
+      g.setAttribute('position', new THREE.Float32BufferAttribute([...p, ...r, ...q, ...p, ...s, ...r], 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12), 2));
+      g.computeVertexNormals();
+      put(deck, g, paint(color, { rough: 0.35, metal: 0.3, side: THREE.DoubleSide }), [0, 0, 0]);
+    };
+    for (let k = 0; k < 4; k++) face([c[k], c[(k + 1) % 4], t[(k + 1) % 4], t[k]], tones[k]);
+    face(t, '#8b4fc4');
+    for (let k = 0; k < 4; k++) beam(deck, t[k], t[(k + 1) % 4], 0.07, gold(), 8);
+    applyStyle(deck);
+    return deck;
+  })();
+  hill.visible = false;
+  addOption(ride, {
+    id: 'relief', title: 'Relief', names: ['piste plate', 'avec un étage'], usual: 0,
+    set(i) {
+      hill.visible = i === 1;
+      ride.floor = i === 1 ? (px, pz) => TOP * clamp(Math.min((A + RUN - Math.abs(px)) / RUN, (B + RUN - Math.abs(pz)) / RUN), 0, 1) : () => 0;
+      if (i) ctx.events.say(ride, 'Un étage au milieu : prenez une rampe et tamponnez d’en haut !');
+    },
+  });
+
+  // ---------- Les pièges : flaques d'huile, flèches d'élan et plots à ressort ----------
+  const traps = group(stage);
+  const TRAPS = [
+    ['huile', -HW * 0.55, -HD * 0.55], ['huile', HW * 0.5, HD * 0.6], ['huile', HW * 0.1, -HD * 0.75],
+    ['elan', -HW * 0.72, 0], ['elan', HW * 0.72, 0],
+    ['ressort', 0, HD * 0.74], ['ressort', -HW * 0.45, HD * 0.55], ['ressort', HW * 0.5, -HD * 0.5],
+  ].map(([kind, px, pz]) => {
+    const g = group(traps, x + px, 0.13, z + pz);
+    if (kind === 'huile') {
+      put(g, cyl(1.15, 1.15, 0.03, 28), paint('#161022', { rough: 0.02, metal: 0.8 }), [0, 0, 0]);
+      put(g, cyl(0.6, 0.6, 0.035, 20), paint('#3a2a6e', { rough: 0.02, metal: 0.8 }), [0.35, 0.002, 0.2]);
+    } else if (kind === 'elan') {
+      put(g, box(3, 0.04, 1.9, 0.02), paint('#1d2150', { rough: 0.3 }), [0, 0, 0]);
+      for (let k = -1; k <= 1; k++) put(g, cone(0.55, 0.8, 3), glow('#ffd23f', 0.9, 2.4), [k * 0.85 * -Math.sign(px), 0.04, 0], [0, 0, (Math.PI / 2) * Math.sign(px)], [1, 1, 0.12]);
+    } else {
+      put(g, cyl(0.55, 0.65, 0.5, 20), paint('#e2475f', { rough: 0.3, metal: 0.4 }), [0, 0.25, 0]);
+      put(g, ring(0.5, 0.14, 28), glow('#8fe8ff', 0.8, 2.4), [0, 0.55, 0]);
+      put(g, ball(0.34), gold(), [0, 0.6, 0]);
+    }
+    applyStyle(g);
+    return { g, kind, px, pz, pulse: 0 };
+  });
+  traps.visible = false;
+  addOption(ride, { id: 'pieges', title: 'Pièges', names: ['non', 'oui'], usual: 0, set: (i) => (traps.visible = i === 1) });
   // Les bonus flottent au-dessus de la piste.
   const KINDS = [['turbo', '#ffd23f', 'Turbo !'], ['bouclier', '#5fd0ff', 'Bouclier !'], ['toupie', '#ff6fd0', 'Toupie !']];
   const bonuses = KINDS.map(([kind, color, label], i) => {
-    const g = group(ctx.moving, x + (i - 1) * 6, 1.1, z);
+    const g = group(stage, x + (i - 1) * 6, 1.1, z);
     if (i === 0) {
       const bolt = new THREE.Shape([[0.1, 0.6], [-0.35, -0.05], [-0.02, -0.05], [-0.15, -0.6], [0.35, 0.12], [0.02, 0.12]].map(([px, py]) => new THREE.Vector2(px, py)));
       put(g, new THREE.ExtrudeGeometry(bolt, { depth: 0.16, bevelEnabled: false }).translate(0, 0, -0.08), glow(color, 1.2, 2.6), [0, 0, 0]);
@@ -341,19 +514,80 @@ function bumpers(ctx, byId) {
   const bubble = mat('#8fe0ff', { rough: 0.05, metal: 0.3 });
   for (const m of [bubble.toon, bubble.real]) Object.assign(m, { transparent: true, opacity: 0.25, depthWrite: false });
   const domes = [0, 1].map(() => {
-    const m = put(ctx.moving, new THREE.SphereGeometry(1.45, 24, 16), bubble, [x, 1, z]);
+    const m = put(stage, new THREE.SphereGeometry(1.45, 24, 16), bubble, [x, 1, z]);
     m.visible = false;
     m.castShadow = false;
     return m;
   });
-  ride.hud = () => (ride.options[0].at ? `Bleus ${score[0]}  –  ${score[1]} Rouges` : 'Attrapez les bonus : turbo, bouclier, toupie.');
-  ride.tip = 'Ballon en équipes : à choisir dans les options du manège.';
+  const points = (c) => match.points.get(c) ?? 0;
+  ride.hud = () => {
+    if (mode() === 1) return `Bleus ${score[0]}  –  ${score[1]} Rouges`;
+    if (match.over) return match.over;
+    if (mode() === 2) return `Encore ${Math.ceil(match.time)} secondes. Vos chocs : ${points(ride.mine)}. Le meilleur des autres : ${Math.max(0, ...cars.filter((c) => c !== ride.mine).map(points))}.`;
+    if (mode() === 3) return `Vos cœurs : ${match.hearts.get(ride.mine) ?? 3}. Autos en piste : ${cars.slice(0, ride.count).filter((c) => !c.out).length}.`;
+    return 'Attrapez les bonus : turbo, bouclier, toupie.';
+  };
+  ride.tip = 'Options : jusqu’à 50 autos, concours, élimination, étage et pièges.';
   ctx.updaters.push((dt, time, on) => {
-    const mine = on.has(ride), game = mine && ride.options[0].at === 1;
+    const mine = on.has(ride), game = mine && mode() === 1;
+    const live = cars.slice(0, ride.count).filter((c) => !c.out);
     field.visible = game;
-    flags.forEach((m) => (m.visible = game));
-    const lift = ride.lift?.y ?? 0;
-    field.position.y = lift;
+    cars.forEach((c, i) => {
+      if (game && i < ride.count) flag(i).visible = true;
+      else if (flags[i]) flags[i].visible = false;
+      c.counted = (c.counted ?? 0) - dt;
+      c.safe = (c.safe ?? 0) - dt;
+    });
+    // Les pièges agissent sur toutes les autos.
+    if (traps.visible) {
+      for (const trap of TRAPS) {
+        trap.pulse = Math.max(0, trap.pulse - dt * 3);
+        if (trap.kind === 'ressort') trap.g.scale.setScalar(1 + trap.pulse * 0.35);
+        for (const c of live) {
+          const dx = c.g.position.x - x - trap.px, dz = c.g.position.z - z - trap.pz, d = Math.hypot(dx, dz);
+          if (trap.kind === 'huile' && d < 1.2 && !(c.spin > 0) && !c.shield) c.spin = 0.8;
+          else if (trap.kind === 'elan' && d < 1.7) c.v.x = -Math.sign(trap.px) * 13 / ride.wide;
+          else if (trap.kind === 'ressort' && d < 0.65 + c.size) {
+            const k = 12 / ride.wide / (d || 1);
+            c.v.set(dx * k, dz * k);
+            trap.pulse = 1;
+            if (mine && c === ride.mine) sound.boing();
+          }
+        }
+      }
+    }
+    // Les défis : le chronomètre, les cœurs et le vainqueur.
+    if (mine && (mode() === 2 || mode() === 3)) {
+      if (match.over) {
+        if ((match.wait -= dt) <= 0) restart();
+      } else if (mode() === 2) {
+        if ((match.time -= dt) <= 0) {
+          const me = points(ride.mine), rank = 1 + live.filter((c) => c !== ride.mine && points(c) > me).length;
+          match.over = rank === 1 ? `Vous remportez le concours avec ${me} chocs !` : `Concours terminé : vous êtes ${rank}e avec ${me} chocs.`;
+          match.wait = 7;
+          if (rank === 1) sound.star();
+          ctx.events.say(ride, match.over);
+        }
+      } else {
+        for (const c of live) showHearts(c, match.hearts.get(c) ?? 3);
+        if (live.length === 1) {
+          match.over = 'Dernier en piste : vous gagnez la manche !';
+          match.wait = 7;
+          sound.star();
+          ctx.events.say(ride, match.over);
+        }
+      }
+      // Les autres cherchent le choc : chacun vise une auto proche.
+      for (const c of live) {
+        if (c === ride.mine || c === ride.theirs || (c.hunt = (c.hunt ?? 0) - dt) > 0) continue;
+        c.hunt = 1 + Math.random() * 2;
+        const others = live.filter((o) => o !== c);
+        if (!others.length) continue;
+        const prey = others[Math.floor(Math.random() * others.length)];
+        c.goal.set(prey.g.position.x - x, prey.g.position.z - z);
+        c.wait = 2;
+      }
+    }
     // Les autos tenues par un joueur portent le siège.
     const held = cars.map((c) => mine && c.g.children.some((o) => o.children?.some((k) => k.userData.guest)));
     for (const b of bonuses) {
@@ -361,9 +595,9 @@ function bumpers(ctx, byId) {
       b.g.visible = mine && b.wait <= 0;
       if (!b.g.visible) continue;
       b.g.rotation.y = time * 2.4;
-      b.g.position.y = 1.1 + lift + Math.sin(time * 3 + b.wait) * 0.12;
-      for (let i = 0; i < cars.length; i++) {
-        const c = cars[i];
+      b.g.position.y = 1.1 + Math.sin(time * 3 + b.wait) * 0.12;
+      for (const c of live) {
+        const i = cars.indexOf(c);
         if (Math.hypot(c.g.position.x - b.g.position.x, c.g.position.z - b.g.position.z) > c.size + 0.6) continue;
         b.wait = 9 + Math.random() * 6;
         if (b.kind === 'turbo') c.turbo = 5;
@@ -385,12 +619,12 @@ function bumpers(ctx, byId) {
         // Le turbo allonge chaque mètre.
         c.g.position.x = clamp(c.g.position.x + c.v.x * dt * 0.8, x - HW, x + HW);
         c.g.position.z = clamp(c.g.position.z + c.v.y * dt * 0.8, z - HD, z + HD);
-        if (mine && Math.random() < dt * 20) ctx.effects.spray.emit(tmp.set(c.g.position.x, 0.5 + lift, c.g.position.z), at.set(-c.v.x * 0.2, 1, -c.v.y * 0.2), '#ffd23f', 0.35, 1);
+        if (mine && Math.random() < dt * 20) ctx.effects.spray.emit(tmp.copy(ride.toWorld(c.g.position.x, 0.5, c.g.position.z)), at.set(-c.v.x * 0.2, 1, -c.v.y * 0.2), '#ffd23f', 0.35, 1);
       }
       if (c.shield && dome < domes.length) {
         const m = domes[dome++];
         m.visible = true;
-        m.position.set(c.g.position.x, 0.9 + lift, c.g.position.z);
+        m.position.set(c.g.position.x, 0.9 + c.g.position.y, c.g.position.z);
         m.scale.setScalar(c.size);
       }
     });
@@ -417,7 +651,7 @@ function bumpers(ctx, byId) {
     vel.multiplyScalar(Math.exp(-0.7 * dt));
     puck.rotation.x += vel.y * dt;
     puck.rotation.z -= vel.x * dt;
-    for (const c of cars) {
+    for (const c of live) {
       const dx = puck.position.x - c.g.position.x, dz = puck.position.z - c.g.position.z, dist = Math.hypot(dx, dz) || 0.01;
       const reach = 0.85 + c.size * 0.95;
       if (dist >= reach) continue;
@@ -437,7 +671,7 @@ function bumpers(ctx, byId) {
         score[team]++;
         pause = 2.2;
         sound.star();
-        ctx.effects.confetti.burst(tmp.copy(puck.position).setY(2.4 + lift), 130, 6, 0.8, team ? '#ff5a5a' : '#5fa8ff', 3);
+        ctx.effects.confetti.burst(tmp.copy(ride.toWorld(puck.position.x, 2.4, puck.position.z)), 130, 6, 0.8, team ? '#ff5a5a' : '#5fa8ff', 3);
         ctx.events.say(ride, team ? `But des rouges. ${score[0]} – ${score[1]}.` : `But ! ${score[0]} – ${score[1]}.`);
         break;
       }
