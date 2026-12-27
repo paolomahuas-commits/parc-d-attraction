@@ -1,6 +1,6 @@
 // La promenade : un petit explorateur et des activités satisfaisantes à déclencher.
 import { THREE, RoundedBoxGeometry, mat, mesh, instanced, setInstance, rng, signTexture } from './core.js';
-import { SPAWN, ACTIVITIES, LAGOON, CAROUSEL, WORLD_RADIUS, PASSERELLE, inBeach, ROCHER, waterAt, MER } from './layout.js';
+import { SPAWN, ACTIVITIES, LAGOON, CAROUSEL, WORLD_RADIUS, PASSERELLE, inBeach, ROCHER, waterAt, MER, onGreve } from './layout.js';
 import { surfaceAt, trampolines } from './fete/sols.js';
 import { fence, inPlaine } from './park/plaine.js';
 import { sound } from './audio.js';
@@ -53,6 +53,16 @@ const WALKER = { walker: true };
 export const SWIMS = [{ id: 'crawl', name: 'Crawl', walk: 2.4, run: 3.8 }, { id: 'dos', name: 'Dos crawlé', walk: 2, run: 3.1 }, { id: 'brasse', name: 'Brasse', walk: 1.7, run: 2.6 }];
 export const LEAP = 'Sauter';
 const DIVE_TIME = 1.5;
+// La mer s'approfondit à mesure que l'on avance : un mètre de fond tous les six mètres environ.
+const SLOPE = 0.17;
+// Jusqu'où l'on garde pied avant de nager (mètres d'eau).
+export const WADE_DEPTHS = [0, 0.45, 0.85, 1.2, 1.55];
+export const WADE_NAMES = ['Nager tout de suite', 'Jusqu’aux genoux', 'Jusqu’à la taille', 'Jusqu’à la poitrine', 'Jusqu’au cou'];
+// Ce que le personnage fait tout seul au contact de l'eau : la durée de chaque réaction s'en ressent.
+export const REACTIONS = ['Naturelles', 'Discrètes', 'Très vives', 'Comme un enfant', 'Aucune'];
+const LIVELY = [1, 0.55, 1.6, 1.3, 0];
+// Avec les pieds dans l'eau : ce que font Y, X et B.
+export const WADE_ACTS = ['Éclabousser', 'S’asperger', 'S’accroupir'];
 
 // Un promeneur. Le premier porte aussi les activités de la place (dalles, ballons, étoiles…) ;
 // le second joueur partage ce monde avec lui : on le crée en lui passant « host ».
@@ -97,6 +107,8 @@ export class Walk {
     this.mate = null; // le conducteur, quand on est son passager
     this.tether = null; // la personne dont on tient la main
     this.stance = null; // assis, nage, escalade, au sommet
+    // L'eau : profondeur où l'on a pied, réaction en cours, réglages du baigneur.
+    Object.assign(this, { sunk: 0, wading: false, swimNow: false, react: null, wetFor: 0, dryFor: 99, drip: 0, push: 0, farFor: 0, wadeMax: 3, reactions: 0 });
     this.beat = null; // la mesure de la musique, pour danser
     this.turnRate = 0;
     this.balance = null; // l'aiguille d'une figure tenue en équilibre
@@ -673,7 +685,7 @@ export class Walk {
     const ring = swimming && this.gear?.buoy ? 0.72 : 1;
     // Après avoir bu la tasse, on nage moins vite le temps de reprendre son souffle.
     const kick = swimming ? (1 + (this.stance.sprint ?? 0) * 0.35) * (this.stance.tired > 0 ? 0.55 : 1) : 1;
-    const top = (swimming ? (run ? stroke.run : stroke.walk) * fins * ring * kick : onFoot ? (run ? travel.sprint : travel.top) : travel.top * (run ? TURBO : 1)) * gentle;
+    const top = (swimming ? (run ? stroke.run : stroke.walk) * fins * ring * kick : onFoot ? (run ? travel.sprint : travel.top) * (1 - Math.min(0.55, this.sunk * 0.42)) : travel.top * (run ? TURBO : 1)) * gentle;
     if (run && !onFoot && my > -0.15) my = 1; // le bouton d'accélération suffit à rouler
     if (onFoot) {
       // À pied, on va dans la direction indiquée à l'écran.
@@ -759,7 +771,7 @@ export class Walk {
       if (this.pos.x > MER.x0 + 4 && Math.abs(this.pos.z - MER.z) < MER.half + 1) {
         this.pos.x = Math.min(this.pos.x, MER.x1 - 0.8);
         this.pos.z = clamp(this.pos.z, MER.z - MER.half + 0.5, MER.z + MER.half - 0.5);
-      } else { this.pos.x *= WORLD_RADIUS / far; this.pos.z *= WORLD_RADIUS / far; }
+      } else if (!onGreve(this.pos.x, this.pos.z)) { this.pos.x *= WORLD_RADIUS / far; this.pos.z *= WORLD_RADIUS / far; }
     }
 
     // Saut, gravité, trampoline.
@@ -800,7 +812,9 @@ export class Walk {
     if (grounded && !this.vy) this.airDone = false;
     // Au-dessus d'un trampoline, les boutons des gestes lancent des figures.
     if (act !== null && this.trampolining) this.trick(act);
+    else if (act !== null && this.wading && this.sunk > 0.3) this.wadeTrick(act);
     else if (act !== null) this.perform(act);
+    if (jump && grounded && this.wading) this.splash(0.7);
     this.vy -= 25 * dt;
     if (travel.fly) {
       // Tant que le bouton est tenu, on monte ; lâché, on redescend en douceur.
@@ -879,6 +893,7 @@ export class Walk {
     this.tilt = (this.tilt || 0) + (tilt - (this.tilt || 0)) * Math.min(1, dt * 10);
     this.turnFx = (this.turnFx || 0) * Math.exp(-6 * dt);
     this.hero.group.position.copy(this.pos);
+    this.hero.group.position.y -= this.sunk; // les jambes sous la surface
     this.hero.group.rotation.set(this.tilt, this.facing + this.turnFx, 0, 'YXZ');
     // Figure non rattrapée à temps : on tombe.
     const trick = this.hero.act;
@@ -889,7 +904,7 @@ export class Walk {
     // Une figure composée non terminée au moment de toucher terre : chute.
     if (this.falls && this.hero.act?.spin && !air && this.hero.act.t / this.hero.act.time < 0.82 && this.hero.act.t > 0.12) this.crash(true, 'Figure trop longue : lancez-la plus tôt dans le saut.');
     if (this.hero.act && DANCES.has(this.hero.act.id) && speed > 1.5) this.hero.act = null;
-    const done = this.hero.update({ dt, time, speed: this.speed, k, phase: this.phase, air, airTime: this.airTime, steer: this.balance ? this.balance.x * 0.3 : steer, throttle, head: this.head, stance: this.stance, ground: this.stepAt, turn: this.turnRate, beat: this.beat });
+    const done = this.hero.update({ dt, time, speed: this.speed, k, phase: this.phase, air, airTime: this.airTime, steer: this.balance ? this.balance.x * 0.3 : steer, throttle, head: this.head, stance: this.stance, ground: this.stepAt, turn: this.turnRate, beat: this.beat, wade: this.stance?.kind !== 'swim' && (this.sunk > 0.05 || this.react) ? { depth: this.sunk, react: this.react, moving: speed > 0.6 } : null });
     this.stars3d(dt, time);
     // Les figures enchaînées rapportent de plus en plus.
     this.comboLeft = Math.max(0, this.comboLeft - dt);
@@ -977,15 +992,35 @@ export class Walk {
     return y < 0.25 && waterAt(x, z, this.stance?.kind === 'swim' ? 0.25 : 0);
   }
 
+  // Combien d'eau sous le promeneur : la mer descend en pente, le lagon est profond dès le bord.
+  depthHere() {
+    const { x, z } = this.pos;
+    return x > MER.x0 - 0.5 && Math.abs(z - MER.z) < MER.half ? Math.max(0.02, (x - MER.x0 + 0.2) * SLOPE) : 99;
+  }
+
   // 211. Dans le lagon ou à la mer, on nage : la monture reste sur la berge et revient à la sortie.
+  // À la mer, tant qu'on a pied, on marche dans l'eau : on ne nage qu'ensuite.
   swim(dt) {
-    const wet = this.inWater();
-    if (wet && this.stance?.kind !== 'swim') this.dipIn();
-    else if (!wet && this.stance?.kind === 'swim') {
+    const s0 = this.stance;
+    const over = !this.course && waterAt(this.pos.x, this.pos.z, s0?.kind === 'swim' ? 0.25 : 0);
+    const wet = over && this.pos.y < 0.25;
+    const depth = over ? this.depthHere() : 0, most = WADE_DEPTHS[this.wadeMax];
+    if (!over || depth < 0.25) this.swimNow = false;
+    const busy = s0?.kind === 'swim' && (s0.dive !== undefined || s0.leap !== undefined || s0.under > 0 || s0.hit || s0.locked || s0.float || s0.roll !== undefined || s0.splashing > 0);
+    const footing = over && !this.swimNow && !busy && depth <= most - (s0?.kind === 'swim' ? 0.12 : 0);
+    if (wet && this.hero.id !== 'walk') { this.ashore = this.hero.id; this.wear('walk'); }
+    if (wet && !footing && s0?.kind !== 'swim') {
+      if (this.wading && this.live) this.events.toast('Vous n’avez plus pied : vous nagez.');
+      this.dipIn();
+    } else if (s0?.kind === 'swim' && (!wet || footing)) {
       this.stance = null;
       this.climbOut = 0.8;
     }
-    if (!wet && this.ashore) this.remount();
+    this.wading = !this.stance && this.hero.id === 'walk' && depth > 0.1 && depth <= most;
+    this.sunk = this.stance?.kind === 'swim' ? 0 : this.sunk + ((this.wading ? depth : 0) - this.sunk) * Math.min(1, dt * 10);
+    if (this.sunk < 0.01) this.sunk = 0;
+    this.waterLife(dt, over, wet);
+    if (!wet && !this.wading && this.ashore) this.remount();
     if (this.stance?.kind !== 'swim') return;
     const s = this.stance;
     if (s.dive !== undefined) {
@@ -994,13 +1029,99 @@ export class Walk {
       if (before < 0.75 && s.dive >= 0.75) this.splash(0.5); // on refait surface
       if (s.dive >= 1) delete s.dive;
     }
+    const down = s.dive !== undefined || s.under > 0;
     this.waterTime(s, dt);
+    if (down && s.dive === undefined && !(s.under > 0)) s.wipe = 1.1 * LIVELY[this.reactions];
+    else if (s.wipe > 0) s.wipe -= dt;
     this.stroke = (this.stroke ?? 0) - dt;
     if (this.stroke > 0 || s.dive !== undefined || s.leap !== undefined || s.under > 0 || s.float) return;
     const speed = Math.hypot(this.vel.x, this.vel.z);
     this.stroke = speed > 0.6 ? (s.style === 'brasse' ? 0.72 : 0.34) : 0.9;
     for (let i = 0; i < 3; i++) this.effects.spray.emit(tmp.set(this.pos.x + rand(-0.4, 0.4), 0.12, this.pos.z + rand(-0.4, 0.4)), drift.set(rand(-0.6, 0.6), rand(0.4, 1.4), rand(-0.6, 0.6)), '#dff6ff', 0.2);
     if (speed > 0.6) sound.hiss(0.18, { freq: 900, q: 1, gain: 0.12, to: 400 });
+  }
+
+  // Ce que l'eau fait au baigneur, sans qu'il ait rien à demander.
+  waterLife(dt, over, wet) {
+    const inside = wet || this.wading;
+    if (inside) {
+      if (this.dryFor > 15) {
+        this.reactTo('froid', 1.5);
+        if (this.reactions === 3) this.splash(0.9);
+        if (this.live && this.reactions !== 4 && this.reactions !== 1) this.events.toast(this.reactions === 3 ? 'Youpi, à l’eau !' : 'Brr, elle est fraîche !');
+      }
+      this.wetFor += dt;
+      this.dryFor = 0;
+    } else {
+      this.dryFor += dt;
+      if (!over && this.wetFor > 3) {
+        this.reactTo('essorer', 1.6);
+        if (this.reactions !== 4) this.drip = 4;
+        this.wetFor = 0;
+      }
+    }
+    const r = this.react;
+    if (r && ((r.t += dt) >= r.time || (r.id === 'accroupi' && (!this.wading || this.vel.lengthSq() > 1)) || (this.stance && this.stance.kind !== 'swim'))) this.react = null;
+    // La poussée d'une grosse vague, vers le sable.
+    if (this.push > 0.05) {
+      this.pos.x -= this.push * dt;
+      this.push *= Math.exp(-2.5 * dt);
+    } else this.push = 0;
+    const speed = this.vel.length();
+    if (this.wading && this.sunk > 0.15) {
+      // Des éclaboussures et des ronds autour des jambes.
+      if (speed > 0.6 && Math.random() < dt * (6 + speed * 3)) this.effects.water.emit(tmp.set(this.pos.x + rand(-0.35, 0.35), 0.12, this.pos.z + rand(-0.35, 0.35)), drift.set(rand(-0.6, 0.6), rand(0.7, 1.9), rand(-0.6, 0.6)), '#dff6ff', 0.2);
+      if (Math.random() < dt * (speed > 0.6 ? 4 : 1.2)) this.effects.water.ring(this.pos.x, 0.08, this.pos.z, 0.2, 1.1, 0.8);
+      if (this.react?.id === 'eclabousse') {
+        const sin = Math.sin(this.facing), cos = Math.cos(this.facing);
+        for (let i = 0; i < 4; i++) this.effects.water.emit(tmp.set(this.pos.x + sin * 0.6 + rand(-0.3, 0.3), 0.2, this.pos.z + cos * 0.6 + rand(-0.3, 0.3)), drift.set(sin * rand(2, 4.2) + rand(-0.8, 0.8), rand(1.5, 3.4), cos * rand(2, 4.2) + rand(-0.8, 0.8)), '#cdf4ff', 0.4);
+        if (Math.random() < dt * 8) sound.hiss(0.15, { freq: 1600, q: 0.8, gain: 0.16, to: 600 });
+      } else if (this.react?.id === 'asperge' && this.react.t % 1 > 0.5 && Math.random() < dt * 30) {
+        this.effects.water.emit(tmp.set(this.pos.x + rand(-0.25, 0.25), 2 - this.sunk, this.pos.z + rand(-0.25, 0.25)), drift.set(rand(-0.4, 0.4), rand(-0.2, 0.6), rand(-0.4, 0.4)), '#dff6ff', 0.18);
+      }
+    }
+    // On sort trempé : des gouttes tombent encore un moment.
+    if (this.drip > 0) {
+      this.drip -= dt;
+      if (Math.random() < dt * this.drip * 5) this.effects.spray.emit(tmp.set(this.pos.x + rand(-0.35, 0.35), this.pos.y + rand(0.5, 1.8), this.pos.z + rand(-0.35, 0.35)), drift.set(rand(-0.5, 0.5), rand(-0.6, 0.8), rand(-0.5, 0.5)), '#bfeaff', 0.14);
+    }
+    // Longtemps au large sans se reposer, on fatigue : faire la planche remet d'aplomb.
+    const s = this.stance;
+    const far = s?.kind === 'swim' && this.pos.x > MER.x0 + 45 && Math.abs(this.pos.z - MER.z) < MER.half && this.reactions !== 4;
+    this.farFor = far && !s.float ? this.farFor + dt : Math.max(0, this.farFor - dt * (s?.float ? 4 : 2));
+    if (this.farFor > 25) {
+      s.tired = Math.max(s.tired ?? 0, 1.5);
+      if (!this.warnedTired && this.live) this.events.toast('Vous fatiguez : faites la planche (X) ou revenez vers la plage.');
+      this.warnedTired = true;
+    } else if (this.farFor < 5) this.warnedTired = false;
+  }
+
+  reactTo(id, time) {
+    const k = LIVELY[this.reactions];
+    if (k) this.react = { id, t: 0, time: time * k };
+  }
+
+  // Y, X et B, les pieds dans l'eau : éclabousser, s'asperger, s'accroupir jusqu'au cou.
+  wadeTrick(slot) {
+    if (slot === 2) {
+      this.react = this.react?.id === 'accroupi' ? null : { id: 'accroupi', t: 0, time: 30 };
+      this.splash(0.4);
+    } else {
+      this.react = { id: slot ? 'asperge' : 'eclabousse', t: 0, time: slot ? 2 : 1.4 };
+      this.splash(slot ? 0.3 : 0.7);
+    }
+  }
+
+  // Une vague qui arrive sur quelqu'un qui a pied : il lève les bras, les grosses le repoussent.
+  waveHit(power) {
+    if (!this.wading || this.sunk < 0.3) return;
+    this.splash(Math.min(1.6, 0.35 + power * 0.4));
+    if (this.reactions === 4) return;
+    this.reactTo('vague', 0.8 + power * 0.3);
+    if (power >= 1.5 && this.reactions !== 1) {
+      this.push = power * 1.7;
+      if (this.live) this.events.toast('La vague vous bouscule !');
+    }
   }
 
   dipIn() {
@@ -1069,8 +1190,25 @@ export class Walk {
     }
   }
 
+  // Pour une épreuve : on reste à la nage jusqu'à la sortie de l'eau.
+  keepAfloat() {
+    this.plunge();
+    if (this.stance?.kind === 'swim') this.stance.locked = true;
+  }
+
+  // Demander à plonger alors que l'on a pied : on se jette à la nage.
+  plunge() {
+    if (!this.wading) return;
+    this.swimNow = true;
+    this.wading = false;
+    this.react = null;
+    this.sunk = 0;
+    this.dipIn();
+  }
+
   // Le grand plongeon : on jaillit de l'eau et l'on pique la tête la première.
   leap() {
+    this.plunge();
     const s = this.stance;
     if (s?.kind !== 'swim' || s.hit || s.leap !== undefined || s.dive !== undefined) return;
     Object.assign(s, { leap: 0, float: false, under: 0, splashing: 0 });
@@ -1079,11 +1217,14 @@ export class Walk {
 
   // Nager sous la surface, le temps d'une longue apnée.
   goUnder() {
+    this.plunge();
     const s = this.stance;
     if (s?.kind !== 'swim' || s.hit || s.leap !== undefined) return;
     s.float = false;
     s.under = s.under > 0 ? 0 : 8;
     this.splash(0.5);
+    const deep = this.depthHere();
+    if (s.under > 0 && deep < 99) this.events.toast(`Sous l’eau : ${Math.max(1, Math.round(deep))} m de fond.`);
   }
 
   waterTime(s, dt) {
@@ -1111,6 +1252,7 @@ export class Walk {
 
   // A dans l'eau : on pique sous la surface, puis on remonte.
   dive() {
+    this.plunge();
     if (this.stance?.kind !== 'swim' || this.stance.dive !== undefined) return;
     this.stance.dive = 0;
     this.stroke = 0.9;

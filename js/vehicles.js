@@ -158,6 +158,40 @@ function emote(h, s, a) {
 }
 
 // Les nages : le crawl, le dos crawlé, la brasse et le plongeon.
+// Les pieds dans l'eau : les bras flottent à la surface, et le corps répond à ce qui lui arrive.
+function wadePose(h, s, move) {
+  const { depth, react, moving } = s.wade, t = s.time, water = depth + 0.08;
+  const id = react?.id, k = react?.t ?? 0;
+  const both = (x, y, z) => [0, 1].forEach((i) => h.hand(i, (i ? 1 : -1) * x(i), y(i), z(i)));
+  if (id === 'froid') {
+    // Les bras croisés sur la poitrine, et l'on grelotte.
+    h.hand(0, 0.13, 1.24, 0.22);
+    h.hand(1, -0.13, 1.32, 0.24);
+    move.ry = Math.sin(t * 38) * 0.035;
+    move.dy += 0.04;
+  } else if (id === 'vague') {
+    // Les bras en l'air, sur la pointe des pieds.
+    both(() => 0.56, (i) => 1.85 + Math.sin(t * 9 + i) * 0.08, () => 0.14);
+    move.dy += Math.sin(Math.min(1, k * 1.4) * Math.PI) * 0.22;
+  } else if (id === 'eclabousse') {
+    both(() => 0.2, (i) => water + Math.max(0, Math.sin(t * 9 + i * Math.PI)) * 0.4, (i) => 0.42 + Math.sin(t * 9 + i * Math.PI) * 0.22);
+    h.neck.rotation.x += 0.15;
+  } else if (id === 'asperge') {
+    // Les mains puisent l'eau puis la versent sur la tête.
+    const up = Math.min(1, Math.max(0, Math.sin(k * Math.PI * 2 - Math.PI / 2) * 1.4 + 0.3));
+    both(() => 0.14, () => water + (1.95 - water) * up, () => 0.4 - up * 0.26);
+  } else if (id === 'accroupi') {
+    move.dy -= Math.max(0, 1.5 - depth) * Math.min(1, k * 3);
+    const under = Math.min(1.45, water + Math.max(0, 1.5 - depth) * Math.min(1, k * 3));
+    both(() => 0.62, (i) => under + Math.sin(t * 2 + i * 3) * 0.05, (i) => 0.18 + Math.sin(t * 1.6 + i * 2) * 0.14);
+  } else if (id === 'essorer') {
+    both(() => 0.46, () => 1.05, (i) => 0.08 + Math.sin(t * 24 + i * Math.PI) * 0.14);
+    move.ry = Math.sin(t * 20) * 0.28 * (1 - k / react.time);
+  } else if (depth > 0.7 && depth < 1.5) {
+    both((i) => 0.55 + Math.sin(t * 1.3 + i) * 0.05, (i) => water + Math.sin(t * 2 + i) * 0.03, (i) => (moving ? Math.sin(t * 5 + i * Math.PI) * 0.3 : 0.14));
+  }
+}
+
 function swimPose(h, s) {
   const p = s.stance, t = s.time, moving = Math.min(1, s.k * 6);
   const style = p.style ?? 'crawl', back = style === 'dos' || Boolean(p.float), dive = p.dive;
@@ -254,6 +288,8 @@ function swimPose(h, s) {
     s.move.dy += Math.sin(p.bob * Math.PI) * 0.34;
     p.bob = Math.max(0, p.bob - s.dt * 1.3);
   }
+  // On s'essuie le visage en remontant.
+  if (p.wipe > 0 && lie < 0.5) for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * 0.07, 1.86 + Math.sin(t * 7) * 0.04, 0.2);
 }
 
 // Assis, nager, grimper, porter, tenir la main : ce qui dure tant qu'on ne bouge pas autrement.
@@ -1083,6 +1119,7 @@ export class Traveller {
     this.rider.anchored = ANCHORED.has(this.id);
     this.seat();
     this.current.pose(this.rider, { ...state, act, move, distance: this.distance, place: this.place, crank: this.crank });
+    if (this.id === 'walk' && state.wade && !act && !state.stance) wadePose(this.rider, state, move);
     if (this.id !== 'jetpack' && this.rider.bag) this.rider.bag.visible = !['swim', 'buried', 'transat'].includes(state.stance?.kind); // ni à l'eau, ni sous le sable, ni allongé
     this.tilt.rotation.set(move.rx, move.ry, move.rz);
     pivot.set(move.px, move.py, move.pz);

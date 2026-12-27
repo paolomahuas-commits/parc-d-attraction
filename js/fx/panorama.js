@@ -5,7 +5,7 @@ import { paint, glow, box, cyl, cone, put, group, bake } from '../park/kit.js';
 
 const CZ = -40;
 // Angles comptés depuis la place : x = sin(a) × d, z = CZ + cos(a) × d.
-export const SEA = [1.55, 2.22];
+export const SEA = [1.62, 2.22];
 export const CITY = [-2.02, -1.4];
 const at = (a, d, y = 0) => [Math.sin(a) * d, y, CZ + Math.cos(a) * d];
 const gap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -41,6 +41,18 @@ function sea(root) {
     }
   }, [1, 1]);
   shore(251, 640, 0.07, mat('#ffffff', { map: waves, realColor: '#8fa9b5', rough: 0.14, metal: 0.45 }));
+  // La pleine mer, droit devant la plage : elle prolonge l'eau où l'on nage jusqu'à l'horizon.
+  const open = (x0, x1, z0, z1, y, pair) => {
+    const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2 - CZ);
+    const p = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 24, p.getZ(i) / 24);
+    mesh(geo, pair, { parent: root, pos: [0, y, CZ], cast: false, receive: false });
+  };
+  const deep = mat('#ffffff', { map: waves, realColor: '#8fa9b5', rough: 0.14, metal: 0.45 });
+  open(284.5, 640, -60, 150, 0.07, deep);
+  const strand = mat('#f4dfae', { realColor: '#bfa77c', rough: 1 });
+  open(284.5, 640, 150, 162, 0.06, strand);
+  open(246, 640, -72, -60, 0.06, strand);
   // L'écume du rivage.
   shore(249.4, 251.6, 0.09, mat('#ffffff', { realColor: '#dfe8ea', rough: 1 }));
   // Des voiliers au large.

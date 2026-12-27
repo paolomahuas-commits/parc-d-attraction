@@ -204,7 +204,7 @@ export function beachLife(ctx, c) {
 
   // --- Dans l'eau ---
   // Au bord : de l'eau à la taille, on s'éclabousse.
-  [[1.4, -24], [2.6, -22.6], [1.8, -8], [3.6, 9], [2.4, 10.4], [1.6, 24], [3, -38]].forEach(([dx, dz], i) => {
+  [[1.4, -24], [2.6, -22.6], [1.8, -8], [3.6, 9], [2.4, 10.4], [1.6, 24], [3, -38], [2, 46], [3.4, 62], [1.6, 83], [2.8, 91], [2.2, 101]].forEach(([dx, dz], i) => {
     const s = i % 3 === 1 ? 0.8 : 1.05, x = sea + dx, z = c.z + dz;
     ctx.solids.push({ x, z, r: 0.3 });
     add(x, z, -Math.PI / 2 + (i % 2 ? 1.4 : -1.2), (v, t) => {
@@ -236,7 +236,7 @@ export function beachLife(ctx, c) {
     } });
   }
   // Allongés sur leur bouée, à la dérive.
-  [[8, -29, 1], [12, -6, 4], [10, 14, 2], [13, -35, 0]].forEach(([dx, dz, color], i) => {
+  [[8, -29, 1], [12, -6, 4], [10, 14, 2], [13, -35, 0], [9, 64, 3], [12, 90, 1]].forEach(([dx, dz, color], i) => {
     const x = sea + dx, z = c.z + dz;
     const float = group(root, x, 0.12, z);
     put(float, new THREE.TorusGeometry(0.62, 0.22, 10, 24).rotateX(Math.PI / 2), paint(COLORS[color], { rough: 0.3 }), [0, 0, 0]);
@@ -251,7 +251,7 @@ export function beachLife(ctx, c) {
     v.group.rotation.y = i * 1.7;
   });
   // Des nageurs qui font leurs longueurs.
-  [[13.5, -20, 34, 1.3], [5, -36, 14, 0.8], [14, -4, 30, 1.1], [11, -40, 26, 0.9]].forEach(([dx, z0, len, speed], i) => {
+  [[13.5, -20, 34, 1.3], [5, -36, 14, 0.8], [14, -4, 30, 1.1], [11, -40, 26, 0.9], [12, 46, 40, 1.1], [7, 68, 28, 0.9]].forEach(([dx, z0, len, speed], i) => {
     const x = sea + dx;
     let at = i * 7;
     const v = add(x, c.z + z0, 0, (w, t, dt) => {
@@ -400,7 +400,7 @@ export function beachLife(ctx, c) {
   // On ne bouge que ce que l'on peut voir.
   ctx.updaters.push((dt, time) => {
     const walkers = [...ctx.walkers()];
-    const seen = walkers.some((w) => Math.hypot(w.walk.pos.x - c.x - 14, w.walk.pos.z - c.z) < 100);
+    const seen = walkers.some((w) => Math.hypot(w.walk.pos.x - c.x - 14, w.walk.pos.z - c.z - 30) < 135);
     root.visible = seen;
     if (!seen) return;
     for (const p of people) {

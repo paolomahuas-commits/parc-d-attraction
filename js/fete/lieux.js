@@ -2,7 +2,7 @@
 // marché gourmand (134), boutique (135), concert (136), accrobranche (137), labyrinthe (138),
 // piscine à balles (139), mur d'escalade (140, dans aventures.js), trampolines (141), arcade (142), chantier (148).
 import { THREE, applyStyle, rng, canvasTexture, instanced, setInstance, mat, rocky } from '../core.js';
-import { FETE, ILE, PASSERELLE, MER } from '../layout.js';
+import { FETE, ILE, PASSERELLE, MER, GREVE } from '../layout.js';
 import { water } from '../world.js';
 import { lamps, swag, bakeByArea } from '../park/kit.js';
 import { addSurface, trampolines } from './sols.js';
@@ -21,7 +21,7 @@ import { sandPlay } from './sable.js';
 import { farm } from './ferme.js';
 import { miniGolf } from './golf.js';
 import { CARTES, compose } from './comptoir.js';
-import { bigWaves, waveDesk } from './vagues.js';
+import { bigWaves, waveDesk, seaPower } from './vagues.js';
 import { beachLife, gear } from './baigneurs.js';
 
 const tmp = new THREE.Vector3();
@@ -288,7 +288,7 @@ function seaLife(ctx, c) {
   const foam = foamTexture(r);
   const waves = [0, 1, 2, 3].map((i) => {
     const material = new THREE.MeshBasicMaterial({ map: foam, transparent: true, opacity: 0, depthWrite: false });
-    const g = group(ctx.moving, x0, 0.1, c.z);
+    const g = group(ctx.moving, x0, 0.1, MER.z);
     const crest = new THREE.Mesh(new THREE.PlaneGeometry(2.4, MER.half * 2 - 1).rotateX(-Math.PI / 2), material);
     if (i % 2) crest.scale.z = -1;
     crest.material.side = THREE.DoubleSide;
@@ -298,7 +298,7 @@ function seaLife(ctx, c) {
   // La ligne de bouées, au large.
   const buoys = [];
   for (let z = -MER.half + 4; z <= MER.half - 4; z += 5.5) {
-    const b = group(ctx.moving, x0 + 15, 0.16, c.z + z);
+    const b = group(ctx.moving, x0 + 15, 0.16, MER.z + z);
     put(b, new THREE.SphereGeometry(0.42, 14, 10), paint((z / 5.5) & 1 ? '#fff7ef' : '#e2475f', { rough: 0.35 }), [0, 0, 0]);
     put(b, cyl(0.04, 0.04, 0.5, 6), dark(), [0, 0.6, 0]);
     put(b, box(0.34, 0.2, 0.03), paint('#ffc531'), [0.19, 0.75, 0]);
@@ -313,6 +313,11 @@ function seaLife(ctx, c) {
       put(ring, cone(0.1, 0.22, 8), paint('#ff7a45'), [1.06, 0.4, 0], [0, 0, -Math.PI / 2]);
     }
     push(ring, 0.95, [x0 + 1, x0 + 14, c.z - 40, c.z + 8], 0.14);
+  });
+  ['#3f7fd8', '#ff5d97', '#ffc531'].forEach((color, i) => {
+    const ring = group(ctx.moving, x0 + 8 + (i % 2) * 4, 0.14, c.z + 60 + i * 14);
+    put(ring, new THREE.TorusGeometry(0.72, 0.24, 10, 24).rotateX(Math.PI / 2), paint(color, { rough: 0.3 }), [0, 0, 0]);
+    push(ring, 0.95, [x0 + 6, x0 + 14, c.z + 46, c.z + 100], 0.14);
   });
   for (let i = 0; i < 4; i++) {
     const ball = group(ctx.moving, x0 + 4 + i * 2.6, 0.4, c.z - 2 + (i % 2) * 4);
@@ -335,10 +340,15 @@ function seaLife(ctx, c) {
     for (const w of waves) {
       w.at = (w.at + dt * 0.075) % 1;
       const x = x0 + 17 - 17 * w.at;
-      w.g.position.set(x, 0.09 + Math.sin(w.at * Math.PI) * 0.05, c.z + Math.sin(time * 0.4 + w.at * 9) * 0.6);
+      w.g.position.set(x, 0.09 + Math.sin(w.at * Math.PI) * 0.05, MER.z + Math.sin(time * 0.4 + w.at * 9) * 0.6);
       w.material.opacity = Math.sin(w.at * Math.PI) * 0.95;
       if (w.at < 0.02) w.hit = new WeakSet();
       for (const { walk } of walkers) {
+        // Elle bouscule aussi celui qui a pied.
+        if (walk.wading && Math.abs(walk.pos.x - x) < 0.8 && Math.abs(walk.pos.z - MER.z) < MER.half && !w.hit.has(walk)) {
+          w.hit.add(walk);
+          walk.waveHit(seaPower());
+        }
         // La vague soulève le nageur qu'elle traverse.
         if (walk.stance?.kind === 'swim' && walk.pos.x > x0 - 0.5 && Math.abs(walk.pos.x - x) < 0.8 && !w.hit.has(walk)) {
           w.hit.add(walk);
@@ -388,21 +398,44 @@ function seaLife(ctx, c) {
   });
 }
 
+// Plus on avance, plus c'est profond : clair sur le sable, bleu nuit au large.
+function depthVeil(ctx) {
+  const wide = MER.x1 - MER.x0, geo = new THREE.PlaneGeometry(wide, MER.half * 2, 40, 1).rotateX(-Math.PI / 2);
+  const at = geo.attributes.position, colors = new Float32Array(at.count * 4);
+  const stops = [[0, '#a6f0dc', 0.55], [7, '#5fd6cc', 0.3], [18, '#1a86b8', 0.2], [38, '#0a3f7d', 0.55], [62, '#082c66', 0.62], [wide, '#1f7fb4', 0.1]];
+  const c = new THREE.Color(), next = new THREE.Color();
+  for (let i = 0; i < at.count; i++) {
+    const d = at.getX(i) + wide / 2;
+    let k = 0;
+    while (k < stops.length - 2 && d > stops[k + 1][0]) k++;
+    const [a, from, alpha] = stops[k], [b, to, beta] = stops[k + 1], t = Math.min(1, Math.max(0, (d - a) / (b - a)));
+    c.set(from).lerp(next.set(to), t);
+    colors.set([c.r, c.g, c.b, alpha + (beta - alpha) * t], i * 4);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 4));
+  const veil = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+  veil.position.set(MER.x0 + wide / 2, 0.055, MER.z);
+  ctx.moving.add(veil);
+}
+
 // ---------- 133. La plage ----------
 function beach(ctx) {
   const c = FETE.plage, x0 = c.x - 15, z0 = c.z - 41, z1 = c.z + 41;
   patch(ctx, c.x - 4, c.z, 22, 82, sand(), 0.03);
   const wide = MER.x1 - MER.x0 + 1;
-  const sea = put(ctx.moving, new THREE.PlaneGeometry(wide, MER.half * 2), water(), [MER.x0 - 1 + wide / 2, 0.05, c.z], [-Math.PI / 2, 0, 0]);
+  const sea = put(ctx.moving, new THREE.PlaneGeometry(wide, MER.half * 2), water(), [MER.x0 - 1 + wide / 2, 0.05, MER.z], [-Math.PI / 2, 0, 0]);
   sea.receiveShadow = false;
-  // Le sable fait le tour de la baie : pas d'herbe qui trempe.
-  for (const s of [-1, 1]) patch(ctx, MER.x0 + 17, c.z + s * (MER.half + 1.7), 34, 3.6, sand(), 0.06);
+  depthVeil(ctx);
+  // La grève, à droite : le sable continue derrière le mini-golf.
+  for (const g of GREVE) patch(ctx, g.x, g.z, g.w, g.d, sand(), 0.032);
+  // Le sable borde la baie de chaque côté : pas d'herbe qui trempe.
+  for (const s of [-1, 1]) patch(ctx, (MER.x0 + MER.x1) / 2, MER.z + s * (MER.half + 1.7), MER.x1 - MER.x0, 3.6, sand(), 0.06);
   // Les passants restent sur le sable ; les promeneurs entrent dans la mer.
-  for (let z = z0; z <= z1; z += 1.4) ctx.solids.push({ x: c.x + 7.4, z, r: 0.75, shore: true });
+  for (let z = MER.z - MER.half + 1; z <= MER.z + MER.half; z += 1.4) ctx.solids.push({ x: c.x + 7.4, z, r: 0.75, shore: true });
   seaLife(ctx, c);
   bigWaves(ctx);
   waveDesk(ctx, c.x - 0.4, c.z - 6);
-  const foam = put(ctx.moving, box(0.5, 0.04, 82), white(), [c.x + 7, 0.07, c.z]);
+  const foam = put(ctx.moving, box(0.5, 0.04, MER.half * 2), white(), [c.x + 7, 0.07, MER.z]);
   ctx.updaters.push((dt, time) => (foam.position.x = c.x + 6.6 + Math.sin(time * 1.3) * 0.5));
   // Neuf parasols, chacun avec son transat tourné vers la mer : on peut s'y allonger.
   for (let i = 0; i < 9; i++) {
@@ -410,6 +443,14 @@ function beach(ctx) {
     ctx.solids.push(...gear(ctx, ctx.still, 1, x + 0.3, z - 0.75, 0, i % 6, 0).solids);
     ctx.solids.push(...gear(ctx, ctx.still, 2, x + 1.3, z + 0.3, Math.PI / 2, i % 6, 0).solids);
   }
+  // Au bout de la grève : trois parasols de plus, et deux palmiers.
+  for (let i = 0; i < 3; i++) {
+    const x = 162 + i * 6.5, z = 115.4;
+    ctx.solids.push(...gear(ctx, ctx.still, 1, x + 0.3, z - 0.75, 0, (i + 3) % 6, 0).solids);
+    ctx.solids.push(...gear(ctx, ctx.still, 2, x + 1.3, z + 0.3, Math.PI / 2, (i + 3) % 6, 0).solids);
+  }
+  palm(ctx, 160, 85, 0.2);
+  palm(ctx, 160, 112, -0.25);
   beachLife(ctx, c);
   palm(ctx, x0 + 1.5, z0 + 4, 0.25);
   palm(ctx, x0 + 1.5, z1 - 4, -0.2);

@@ -88,7 +88,7 @@ export const QUARTIERS = [
   { id: 'circuit', name: 'Le Circuit', color: '#d99a06', x: -114, z: 122, w: 58, d: 44 },
   { id: 'hauteurs', name: 'Les Hauteurs', color: '#4a8fe0', x: -16, z: 162, w: 108, d: 40 },
   { id: 'portes', name: 'Les Portes du parc', color: '#2f9a7a', x: -174, z: -14, w: 34, d: 116, label: 84 },
-  { id: 'plage', name: 'La Plage', color: '#1c9fc4', x: 176, z: 10, w: 32, d: 90 },
+  { id: 'plage', name: 'La Plage', color: '#1c9fc4', x: 175, z: 42, w: 32, d: 152 },
 ];
 export function quartierAt(x, z) {
   let best = null, near = Infinity;
@@ -186,13 +186,16 @@ export const ATTRACTIONS = {
 export const occupied = (x, z, margin = 0) =>
   (Math.abs(x - MIDWAY.x) < MIDWAY.half + margin && z < MIDWAY.z0 + margin && z > MIDWAY.z1 - margin) ||
   WHEELS.some((w) => Math.hypot(x - w.x, z - w.z) < w.deck + margin) ||
-  [...Object.values(ATTRACTIONS), ...Object.values(THEMES), ...Object.values(PLUS), ...Object.values(FETE), SKATE, PLAGE_LAGON, { x: ROCHER.x, z: ROCHER.z, r: 4.5 }, { x: 128, z: 148, w: 14, d: 5 }].some((a) => (a.r
+  [...Object.values(ATTRACTIONS), ...Object.values(THEMES), ...Object.values(PLUS), ...Object.values(FETE), ...GREVE, SKATE, PLAGE_LAGON, { x: ROCHER.x, z: ROCHER.z, r: 4.5 }, { x: 128, z: 148, w: 14, d: 5 }].some((a) => (a.r
     ? Math.hypot(x - a.x, z - a.z) < a.r + margin
     : Math.abs(x - a.x) < a.w / 2 + margin && Math.abs(z - a.z) < a.d / 2 + margin)) ||
   nearCycle(x, z, margin);
 
 // Là où l'on nage : le lagon (hors de l'île et de la passerelle) et la mer, devant la plage.
-export const MER = { x0: FETE.plage.x + 7.6, x1: FETE.plage.x + 53, z: FETE.plage.z, half: 46 };
+export const MER = { x0: FETE.plage.x + 7.6, x1: FETE.plage.x + 107, z: FETE.plage.z + 30, half: 76 };
+// La plage prolongée vers la droite : un passage le long du mini-golf, puis une grande grève.
+export const GREVE = [{ x: 181.3, z: 67.5, w: 8.6, d: 33 }, { x: 171.8, z: 100, w: 27.6, d: 36 }];
+export const onGreve = (x, z) => x > 150 && x <= MER.x0 + 4 && z > 40 && z < 118;
 export const onBridge = (x, z) => x > PASSERELLE.x0 - 0.5 && x < PASSERELLE.x1 + 0.2 && Math.abs(z - PASSERELLE.z) < PASSERELLE.w / 2 + 0.2;
 // « slack » : on est déjà dans l'eau, le bord retient un peu avant que l'on reprenne pied.
 export function waterAt(x, z, slack = 0) {

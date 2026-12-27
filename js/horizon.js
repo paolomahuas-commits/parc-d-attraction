@@ -7,6 +7,8 @@ import { buildPanorama, inSector, SEA, CITY } from './fx/panorama.js';
 const CZ = -40; // centre de la couronne
 const INNER = 232, OUTER = 640;
 const smooth = THREE.MathUtils.smoothstep;
+// À l'est, la côte reste plate : la mer s'étend au loin sans qu'une colline la coupe.
+const coast = (x, z) => smooth(Math.hypot(Math.max(0, 150 - x), Math.max(0, -60 - z, z - 165)), 0, 45);
 // La hauteur des collines : plates près du parc, douces au loin.
 export const hill = (x, z) => {
   const d = Math.hypot(x, z - CZ);
@@ -15,7 +17,7 @@ export const hill = (x, z) => {
   const roll = noise3(x * 0.0105, 2.3, z * 0.0105) * 0.75 + noise3(x * 0.031, 7.7, z * 0.031) * 0.25;
   // À l'est, la mer ; à l'ouest, un terrain bas pour laisser voir la ville.
   const a = Math.atan2(x, z - CZ);
-  return -1.5 + rise * (4 + roll * roll * 62) * (1 - inSector(a, SEA)) * (1 - inSector(a, CITY, 0.2) * 0.82);
+  return -1.5 + rise * (4 + roll * roll * 62) * (1 - inSector(a, SEA)) * (1 - inSector(a, CITY, 0.2) * 0.82) * coast(x, z);
 };
 const at = (angle, d) => {
   const x = Math.sin(angle) * d, z = CZ + Math.cos(angle) * d;
@@ -94,7 +96,7 @@ export const FAR = {};
 // Des villages aux façades colorées, avec leur clocher.
 function villages(parent) {
   const r = rng(515);
-  const spots = [[1.35, 285], [-1.3, 278], [2.35, 300], [-2.45, 292], [3.05, 330], [0.62, 320], [-0.66, 325]];
+  const spots = [[0.55, 315], [-1.3, 278], [2.35, 300], [-2.45, 292], [3.05, 330], [0.22, 325], [-0.66, 325]];
   const per = 24, n = spots.length * per;
   const walls = instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mat('#ffffff', { realColor: '#e8e2da' }), n, { parent, cast: false });
   const roofs = instanced(new THREE.ConeGeometry(0.78, 0.62, 4).rotateY(Math.PI / 4).translate(0, 0.31, 0), mat('#ffffff', { realColor: '#e2dcd4' }), n, { parent, cast: false });
@@ -151,7 +153,7 @@ function woods(parent) {
     for (let k = 0; k < many && i < n; k++, i++) {
       const x = start.x + Math.cos(lean) * k * 4.2 + (r() - 0.5) * 2, z = start.z + Math.sin(lean) * k * 4.2 + (r() - 0.5) * 2;
       // Pas d'arbres en pleine mer.
-      const s = inSector(Math.atan2(x, z - CZ), SEA) > 0.05 ? 0 : 1.5 + r() * 1.5;
+      const s = inSector(Math.atan2(x, z - CZ), SEA) > 0.05 || coast(x, z) < 0.6 ? 0 : 1.5 + r() * 1.5;
       setInstance(trees, i, x, hill(x, z) - 0.5, z, s);
       trees.setColorAt(i, c.set(tone).multiplyScalar(0.85 + r() * 0.3));
     }
@@ -160,7 +162,7 @@ function woods(parent) {
 
 function windmills(parent) {
   const sails = [];
-  for (const [angle, d, speed] of [[0.95, 262, 0.5], [1.08, 290, 0.36], [-0.95, 268, 0.44], [-2.1, 272, 0.56], [2.75, 265, 0.4]]) {
+  for (const [angle, d, speed] of [[0.42, 262, 0.5], [0.66, 345, 0.36], [-0.95, 268, 0.44], [-2.1, 272, 0.56], [2.75, 265, 0.4]]) {
     const p = at(angle, d);
     const g = group(parent, p.x, p.y - 0.5, p.z, Math.atan2(-p.x, CZ - p.z));
     const body = group(g);

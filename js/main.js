@@ -24,7 +24,7 @@ import { scope } from './profil.js';
 import { Confort, comfort } from './confort.js';
 import { Guide } from './guide.js';
 import { Carnet } from './carnet.js';
-import { Walk, TOTAL_STARS, SWIMS, LEAP } from './promenade.js';
+import { Walk, TOTAL_STARS, SWIMS, LEAP, WADE_ACTS } from './promenade.js';
 import { Confetti, Particles, Fireworks, Petals } from './effects.js';
 import { Wardrobe } from './wardrobe.js';
 import { sound } from './audio.js';
@@ -405,6 +405,7 @@ function showDeck() {
   const car = !ride && !walk.mate && seatFor(players[0]);
   const gesture = !ride && !car && gestes?.label(players[0]);
   const swimming = !ride && walk.stance?.kind === 'swim';
+  const wading = !ride && walk.wading && walk.sunk > 0.3;
   // Ce que l'endroit propose : la croix, RB, RT, les figures.
   const cross = croix.actions(players[0]);
   const labels = !ride && walk.stance?.kind === 'vendor' ? [...walk.stance.labels, walk.stance.a]
@@ -412,7 +413,7 @@ function showDeck() {
     ? [me.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', `Vitesse : ${me.speedName}`, ride.rest ? 'Se lever' : croix.verb(players[0]) ? 'Arrêter' : 'Descendre', me.actName]
     : walk.mate ? [...walk.hero.actions.map((a) => a.name), 'Descendre', 'Prendre le volant']
       : swimming ? [...WATER_ACTS, spot ? spot.verb ?? VERBS[spot.kind] : LEAP]
-        : [...(walk.trampolining ? cross?.tricks ?? walk.hero.actions.map((a) => a.name) : walk.hero.actions.map((a) => a.name)), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? (walk.tether.shoulders ? 'Descendre' : 'Lâcher la main') : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.stance?.kind === 'pony' ? 'Descendre' : walk.stance?.kind === 'golf' ? (walk.stance.ready ? 'Frapper' : 'Jauge') : walk.stance?.kind === 'transat' ? 'Se lever' : walk.stance?.kind === 'buried' || walk.stance?.kind === 'balls' ? 'Sortir' : walk.stance?.kind === 'vendor' ? walk.stance.a : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
+        : [...(wading ? WADE_ACTS : walk.trampolining ? cross?.tricks ?? walk.hero.actions.map((a) => a.name) : walk.hero.actions.map((a) => a.name)), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? (walk.tether.shoulders ? 'Descendre' : 'Lâcher la main') : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.stance?.kind === 'pony' ? 'Descendre' : walk.stance?.kind === 'golf' ? (walk.stance.ready ? 'Frapper' : 'Jauge') : walk.stance?.kind === 'transat' ? 'Se lever' : walk.stance?.kind === 'buried' || walk.stance?.kind === 'balls' ? 'Sortir' : walk.stance?.kind === 'vendor' ? walk.stance.a : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
   const run = ride ? 'Plus vite' : cross?.rt ? cross.rt.label : swimming ? 'Nager vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
   if (!ride && !walk.mate && cross?.y) labels[0] = cross.y.label;
   // La croix vers le haut : la hauteur sur un manège, sinon les boutons du haut à la manette, le ciel au clavier.
@@ -2733,7 +2734,7 @@ function card(p) {
           chip('rb', strokeName(w)),
         ]
       : [
-        ...(comfort.level === 'enfant' ? [] : (w.trampolining && place?.tricks ? place.tricks.map((name) => ({ name })) : w.hero.actions).map((a, i) => chip('yxb'[i], a.name, 'yxb'[i]))),
+        ...(comfort.level === 'enfant' ? [] : (w.wading && w.sunk > 0.3 ? WADE_ACTS.map((name) => ({ name })) : w.trampolining && place?.tricks ? place.tricks.map((name) => ({ name })) : w.hero.actions).map((a, i) => chip('yxb'[i], a.name, 'yxb'[i]))),
         chip('a', w.landing ? 'Réception !' : seatFor(p) ? 'Monter à deux' : gestes?.label(p) ?? (spot ? spot.verb ?? VERBS[spot.kind] : w.tether ? (w.tether.shoulders ? 'Descendre' : 'Lâcher la main') : w.hero.id === 'auto' ? 'Frein à main' : 'Sauter'), 'a'),
         chip('rt', place?.rt?.label ?? (w.hero.id === 'walk' ? 'Courir' : 'Accélérer')),
         chip('rb', place?.rb?.label ?? 'Véhicule · tenir : gestes'),

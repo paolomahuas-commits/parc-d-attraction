@@ -1,6 +1,7 @@
 // La baignade : palmes, masque et bouée, un grand plongeon, la nage sous l'eau et trois défis.
 import { THREE } from '../core.js';
 import { waterAt, MER } from '../layout.js';
+import { WADE_NAMES, REACTIONS } from '../promenade.js';
 import { waveSettings } from './vagues.js';
 import { Visitor } from '../park/crowd.js';
 import { paint, glow, box, cyl, ball, ring, put, group } from './outils.js';
@@ -127,6 +128,8 @@ export function swimming(ctx) {
     ...(walk.pos.x > MER.x0 - 0.5 ? waveSettings(ctx, walk) : []),
     { id: 'palmes', title: 'Palmes', names: FINS, at: look(walk).fins, set: (i, p) => { look(p.walk).fins = i; ctx.open('toast', p.guest, ['Sans palmes.', 'Palmes courtes : un peu plus vite.', 'Palmes longues : vous filez.', 'Monopalme : comme une sirène.', 'Palmes à réaction : à toute allure !'][i]); } },
     { id: 'masque', title: 'Masque', names: MASK, at: look(walk).mask, set: (i, p) => { look(p.walk).mask = i; ctx.open('toast', p.guest, ['Masque retiré.', 'Masque et tuba enfilés.', 'Lunettes de nage enfilées.', 'Scaphandre vissé : glou glou.', 'Masque de sirène enfilé.'][i]); } },
+    ...(walk.pos.x > MER.x0 - 0.5 ? [{ id: 'pied', title: 'On marche', names: WADE_NAMES, at: walk.wadeMax, set: (i, p) => { p.walk.wadeMax = i; p.walk.swimNow = false; ctx.open('toast', p.guest, ['Dès le bord, vous nagez.', 'Vous marchez tant que l’eau reste aux genoux.', 'Vous marchez tant que l’eau reste à la taille.', 'Vous marchez tant que l’eau reste à la poitrine.', 'Vous marchez jusqu’à avoir de l’eau au cou.'][i]); } }] : []),
+    { id: 'reactions', title: 'Réactions', names: REACTIONS, at: walk.reactions, set: (i, p) => { p.walk.reactions = i; p.walk.react = null; ctx.open('toast', p.guest, ['Le personnage réagit à l’eau tout seul.', 'Réactions discrètes, sans remarques.', 'Réactions très vives !', 'Il saute et éclabousse comme un enfant.', 'Aucune réaction : à vous de choisir vos gestes.'][i]); } },
     { id: 'bouee', title: 'Bouée', names: BUOYS, at: look(walk).buoy, set: (i, p) => { look(p.walk).buoy = i; ctx.open('toast', p.guest, i ? 'Bouée enfilée : vous flottez tranquillement.' : 'Sans bouée.'); } },
   ];
 
@@ -335,10 +338,13 @@ export function swimming(ctx) {
     },
   ];
 
+  // Une épreuve se dispute à la nage, même lancée les pieds au fond.
+  const swum = defis.map((d) => ({ ...d, start: (run) => { run.p.walk.keepAfloat(); d.start(run); } }));
+
   // En tête de liste : dans l'eau, c'est la baignade qui répond avant les autres lieux.
   ctx.zones.unshift((p) => {
-    if (p.walk.stance?.kind !== 'swim' || p.guest.riding) return null;
-    return { place: { id: 'baignade', name: 'La baignade', settings: settings(p.walk), defis, gestes } };
+    if ((p.walk.stance?.kind !== 'swim' && !(p.walk.wading && p.walk.sunk > 0.3)) || p.guest.riding) return null;
+    return { place: { id: 'baignade', name: 'La baignade', settings: settings(p.walk), defis: swum, gestes } };
   });
 
   // Sous la surface, des ronds dans l'eau disent où l'on est.

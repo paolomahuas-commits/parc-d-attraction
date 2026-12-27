@@ -4,7 +4,7 @@
 // Une grosse crête renverse le nageur qui ne l'esquive pas (il ne se noie jamais), et plus la mer est
 // forte, plus l'eau monte sur le sable.
 import { THREE } from '../core.js';
-import { MER } from '../layout.js';
+import { MER, FETE } from '../layout.js';
 import { spot, banner } from './outils.js';
 import { sound } from '../audio.js';
 
@@ -32,7 +32,7 @@ const TINTS = [
 
 const sea = { height: 2, pace: 2, tint: 0, now: HEIGHTS[2].h, clock: 0 };
 
-const FROM = MER.x0 + 16.5, TO = MER.x1 - 0.4, SIDE = MER.half - 0.6;
+const FROM = MER.x0 + 16.5, TO = FROM + 56, SIDE = MER.half - 0.6; // au-delà : le grand large, calme et profond
 const smooth = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 // Plate au ras des bouées et sur les bords, pleine au large.
 const envelope = (x, z) => smooth(FROM, FROM + 8, x) * (1 - smooth(TO - 5, TO, x)) * (1 - smooth(SIDE - 8, SIDE, Math.abs(z - MER.z)));
@@ -40,6 +40,7 @@ const envelope = (x, z) => smooth(FROM, FROM + 8, x) * (1 - smooth(TO - 5, TO, x
 const swell = (x, z, t) => (Math.sin(x * 0.58 + t * 1.25 + Math.sin(z * 0.11) * 1.3 + Math.sin(z * 0.043 + 1.7) * 1.1) + 1) / 2;
 export const waveHeight = (x, z, ahead = 0) => sea.now * envelope(x, z) * swell(x, z, sea.clock + ahead) ** 2.2;
 
+export const seaPower = () => sea.now; // la force de la mer, en mètres de crête
 const BIG = 1.1; // au-delà, une crête renverse qui la prend de face
 const RUNUP = [0, 0.8, 2.2, 4.2, 6.5]; // de combien l'eau avance sur le sable, en mètres
 let reach = RUNUP[2];
@@ -49,7 +50,7 @@ const shore = (z) => MER.x0 - reach * (0.3 + 0.7 * swell(MER.x0, z, sea.clock - 
 // L'eau qui monte sur le sable, et son liseré d'écume.
 function runup(ctx) {
   const strip = (color, opacity, y, order) => {
-    const geo = new THREE.PlaneGeometry(1, MER.half * 2, 1, 130).rotateX(-Math.PI / 2);
+    const geo = new THREE.PlaneGeometry(1, MER.half * 2, 1, 180).rotateX(-Math.PI / 2);
     const material = new THREE.MeshStandardMaterial({ color, roughness: 0.25, transparent: true, opacity, depthWrite: false });
     const mesh = new THREE.Mesh(geo, material);
     mesh.position.set(0, y, MER.z);
@@ -90,7 +91,7 @@ export const waveSettings = (ctx, walk) => [
 }));
 
 export function bigWaves(ctx) {
-  const wide = TO - FROM, deep = SIDE * 2, nx = 56, nz = 130;
+  const wide = TO - FROM, deep = SIDE * 2, nx = 76, nz = 150;
   const geo = new THREE.PlaneGeometry(wide, deep, nx, nz).rotateX(-Math.PI / 2);
   const count = geo.attributes.position.count;
   const colors = new THREE.BufferAttribute(new Float32Array(count * 4), 4);
@@ -114,7 +115,8 @@ export function bigWaves(ctx) {
       const x = at.getX(i) + mesh.position.x, z = at.getZ(i) + MER.z;
       const env = envelope(x, z), s = swell(x, z, sea.clock);
       at.setY(i, sea.now * env * s ** 2.2);
-      c.copy(low).lerp(high, s * s);
+      // Plus on est loin, plus l'eau est profonde, et sombre.
+      c.copy(low).lerp(high, s * s).multiplyScalar(1 - 0.5 * smooth(FROM + 6, TO - 6, x));
       // L'écume coiffe les crêtes, d'autant plus que la mer est forte.
       const lip = Math.max(0, s - 0.86) / 0.14;
       c.lerp(white, lip * lip * foam * env);
@@ -211,7 +213,7 @@ export function bigWaves(ctx) {
     }
   });
 
-  banner(ctx, FROM - 0.5, MER.z - 12, 'Les Grandes Vagues', '#1795ad', Math.PI / 2, 4.6);
+  banner(ctx, FROM - 0.5, FETE.plage.z - 12, 'Les Grandes Vagues', '#1795ad', Math.PI / 2, 4.6);
 }
 
 // Au poste de secours, on règle la mer sans se mouiller.

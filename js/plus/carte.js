@@ -1,7 +1,7 @@
 // La carte du parc : la petite, dans le coin, en trois styles au choix, et le grand plan avec la
 // liste des manèges rangée par quartier. Elle sait aussi vous guider jusqu'à l'endroit choisi.
 import { THREE } from '../core.js';
-import { QUARTIERS, quartierAt, LAGOON, PLAZA_RADIUS, RIVER_POINTS, WORLD_RADIUS } from '../layout.js';
+import { QUARTIERS, quartierAt, LAGOON, PLAZA_RADIUS, RIVER_POINTS, WORLD_RADIUS, MER, GREVE, FETE } from '../layout.js';
 import { t as tr } from '../fete/langue.js';
 
 export const MAP_STYLES = [['affiche', 'Affiche'], ['boussole', 'Boussole'], ['schema', 'Schéma'], ['non', 'Aucune']];
@@ -103,6 +103,14 @@ function drawGround(g, routes, cycle) {
   g.beginPath();
   g.arc(LAGOON.x, LAGOON.z, LAGOON.r, 0, Math.PI * 2);
   g.fill();
+  // La mer, plus sombre au large, et le sable qui la borde.
+  const deep = g.createLinearGradient(MER.x0, 0, MER.x0 + 45, 0);
+  deep.addColorStop(0, '#8fd0ee');
+  deep.addColorStop(1, '#3f8fc4');
+  g.fillStyle = deep;
+  g.fillRect(MER.x0, MER.z - MER.half, MER.x1 - MER.x0, MER.half * 2);
+  g.fillStyle = '#f3dca6';
+  for (const s of [{ x: FETE.plage.x - 4, z: FETE.plage.z, w: 22, d: 82 }, ...GREVE]) g.fillRect(s.x - s.w / 2, s.z - s.d / 2, s.w, s.d);
   for (const route of routes) stroke(route, 4.6, '#fbf2dc');
   stroke(cycle, 2.6, '#d59a86', true);
   g.fillStyle = '#f3e6c8';
