@@ -2725,7 +2725,7 @@ function card(p) {
       : w.stance?.kind === 'swim'
         ? [
           ...WATER_ACTS.map((name, i) => chip('yxb'[i], name, 'yxb'[i])),
-          chip('a', spot ? spot.verb ?? VERBS[spot.kind] : DIVE, 'a'),
+          chip('a', w.stance.hit ? 'Remonter !' : spot ? spot.verb ?? VERBS[spot.kind] : DIVE, 'a'),
           chip('rt', 'Nager vite'),
           chip('rb', strokeName(w)),
         ]

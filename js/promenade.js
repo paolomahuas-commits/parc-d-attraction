@@ -627,7 +627,13 @@ export class Walk {
       jump = held = run = false;
     }
     const swimming = this.stance?.kind === 'swim';
-    if (swimming) {
+    if (swimming && this.stance.hit) {
+      // Renversé par une vague : on ne fait plus que se débattre.
+      if (jump) this.stance.hit.taps++;
+      act = null;
+      jump = held = run = false;
+      mx = my = 0;
+    } else if (swimming) {
       if (act !== null) this.waterTrick(act);
       if (jump) this.dive();
       // Faire la planche : on se laisse porter ; on repart dès que l'on pousse le manche.
@@ -664,7 +670,8 @@ export class Walk {
     // Les palmes font filer, la bouée freine ; « sprint » : le coup de reins d'une course.
     const fins = swimming && this.gear?.fins ? 1.4 : 1;
     const ring = swimming && this.gear?.buoy ? 0.72 : 1;
-    const kick = swimming ? 1 + (this.stance.sprint ?? 0) * 0.35 : 1;
+    // Après avoir bu la tasse, on nage moins vite le temps de reprendre son souffle.
+    const kick = swimming ? (1 + (this.stance.sprint ?? 0) * 0.35) * (this.stance.tired > 0 ? 0.55 : 1) : 1;
     const top = (swimming ? (run ? stroke.run : stroke.walk) * fins * ring * kick : onFoot ? (run ? travel.sprint : travel.top) : travel.top * (run ? TURBO : 1)) * gentle;
     if (run && !onFoot && my > -0.15) my = 1; // le bouton d'accélération suffit à rouler
     if (onFoot) {
@@ -1060,7 +1067,7 @@ export class Walk {
   // Le grand plongeon : on jaillit de l'eau et l'on pique la tête la première.
   leap() {
     const s = this.stance;
-    if (s?.kind !== 'swim' || s.leap !== undefined || s.dive !== undefined) return;
+    if (s?.kind !== 'swim' || s.hit || s.leap !== undefined || s.dive !== undefined) return;
     Object.assign(s, { leap: 0, float: false, under: 0, splashing: 0 });
     this.splash(1.2);
   }
@@ -1068,7 +1075,7 @@ export class Walk {
   // Nager sous la surface, le temps d'une longue apnée.
   goUnder() {
     const s = this.stance;
-    if (s?.kind !== 'swim' || s.leap !== undefined) return;
+    if (s?.kind !== 'swim' || s.hit || s.leap !== undefined) return;
     s.float = false;
     s.under = s.under > 0 ? 0 : 8;
     this.splash(0.5);

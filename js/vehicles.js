@@ -236,6 +236,17 @@ function swimPose(h, s) {
   if (p.roll !== undefined) s.move.ry += p.roll * Math.PI * 2;
   p.sunk = (p.sunk ?? 0) + ((p.under > 0 ? 1 : 0) - (p.sunk ?? 0)) * Math.min(1, s.dt * 5);
   s.move.dy -= p.sunk * 0.6;
+  if (p.hit) {
+    // Renversé par la vague : on tourbillonne, les bras battent l'air, la tête disparaît puis ressort.
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, k = t * 11 + i * Math.PI;
+      h.hand(i, side * (0.42 + Math.sin(k) * 0.16), 1.5 + Math.cos(k) * 0.45, Math.sin(k * 0.7) * 0.4);
+      h.foot(i, side * 0.16, 0.14 + Math.sin(k) * 0.14, Math.cos(k) * 0.3);
+    }
+    s.move.ry = p.hit.t * 4.5;
+    s.move.rx = Math.sin(t * 5) * 0.55;
+    s.move.dy = -1.55 + Math.sin(t * 6.5) * 0.45;
+  }
   // La houle du large porte le nageur.
   s.move.dy += p.wave ?? 0;
   // Une vague passe : elle soulève un instant.
