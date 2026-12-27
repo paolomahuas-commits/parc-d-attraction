@@ -46,8 +46,8 @@ export function cue(run, text) {
 }
 
 // Prend la main sur le personnage : son double s'installe sur la monture, et la caméra la suit.
-export function mount(ctx, run, thing, { pose = 'stand', seat = [0, 0.1, 0], turn = 0, cam = [7, 0.34], swing = 0 } = {}) {
-  const p = run.p, walk = p.walk;
+export function mount(ctx, run, thing, { pose = 'stand', seat = [0, 0.1, 0], turn = 0, cam = [7, 0.34], swing = 0, fixed, player } = {}) {
+  const p = player ?? run.p, walk = p.walk;
   ctx.moving.add(thing);
   const rider = new Passenger();
   rider.sitOn(thing, walk.hero.rider.look, pose);
@@ -63,6 +63,10 @@ export function mount(ctx, run, thing, { pose = 'stand', seat = [0, 0.1, 0], tur
   return {
     thing, rider,
     steer: () => p.steer ?? { x: 0, y: 0 },
+    player: p,
+    view(dist, pitch) {
+      walk.indoor = { dist, pitch, by: 'hiver' };
+    },
     // « heading » : la direction regardée ; la caméra reste derrière.
     place(x, y, z, heading, time) {
       thing.position.set(x, y, z);
@@ -71,8 +75,8 @@ export function mount(ctx, run, thing, { pose = 'stand', seat = [0, 0.1, 0], tur
       walk.vel.set(0, 0, 0);
       walk.vy = 0;
       walk.facing = heading;
-      // « swing » : on regarde de trois quarts ou de profil.
-      walk.camYaw = heading + Math.PI + swing;
+      // « swing » : on regarde de trois quarts ou de profil ; « fixed » : la vue ne tourne pas.
+      walk.camYaw = fixed ?? heading + Math.PI + swing;
       rider.update(time);
     },
     release(at) {

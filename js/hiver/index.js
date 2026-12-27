@@ -2,8 +2,11 @@
 import { glisse } from './glisse.js';
 import { saut } from './saut.js';
 import { bataille } from './bataille.js';
+import { biathlon } from './biathlon.js';
+import { patin } from './patin.js';
+import { hockey } from './hockey.js';
 
-const ACTIVITIES = [glisse, saut, bataille];
+const ACTIVITIES = [glisse, saut, bataille, biathlon, patin, hockey];
 
 export function activities(deps) {
   const { park, say } = deps;
