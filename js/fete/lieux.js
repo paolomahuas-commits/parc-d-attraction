@@ -17,6 +17,7 @@ import { ballPool, trampolinePark } from './jouer.js';
 import { sandPlay } from './sable.js';
 import { farm } from './ferme.js';
 import { miniGolf } from './golf.js';
+import { CARTES, compose } from './comptoir.js';
 
 const tmp = new THREE.Vector3();
 const flat = (texture, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
@@ -415,7 +416,8 @@ function market(ctx) {
   SPECIALITES.forEach(([kind, name, color], i) => {
     const row = i < 5 ? 0 : 1, x = c.x - 10.4 + (i % 5) * 5.2, z = c.z + (row ? 6.2 : -6.2);
     const s = stall(ctx, x, z, row ? Math.PI : 0, { name, color, width: 3.8, keeper: i !== 3 });
-    spot(ctx, s.x, s.z, `Goûter : ${name}`, 'Goûter', (guest) => { guest.take(kind); ctx.open('taste', guest, kind); }, 1.3);
+    const taste = (guest) => ctx.open('taste', guest, kind);
+    spot(ctx, s.x, s.z, `Goûter : ${name}`, 'Goûter', (guest) => (CARTES[kind] ? compose(ctx.park, guest, kind, () => taste(guest)) : (guest.take(kind), taste(guest))), 1.3);
     const top = group(ctx.still, x, 1.24, z + (row ? -0.75 : 0.75));
     for (let k = -1; k <= 1; k++) put(top, ball(0.17, 8, 6), paint(k ? color : '#fff0c0'), [k * 0.55, 0, 0]);
   });
@@ -748,6 +750,13 @@ export function buildFete(park, world, effects) {
   posters(ctx);
   figures(ctx);
   medals(ctx);
+  // Ce que l'on promène à la main : la croix croque, lâche le ballon ou range.
+  ctx.zones.push((p) => {
+    const guest = p.guest, held = guest.held;
+    if (!held?.keep) return null;
+    if (held.kind === 'ballons') return { down: { label: 'Lâcher le ballon', run: () => guest.release() } };
+    return { down: { label: 'Croquer', run: () => guest.bite() }, up: { label: 'Jeter', run: () => guest.release() } };
+  });
   lamps(ctx.still, ctx.bulbs);
   bakeByArea(ctx.still);
   ctx.update = (dt, time) => {

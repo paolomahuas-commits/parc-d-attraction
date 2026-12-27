@@ -3,6 +3,7 @@
 import { THREE, mat, applyStyle, reducedMotion, steady } from '../core.js';
 import { sound } from '../audio.js';
 import { Passenger } from '../boats/passenger.js';
+import { CARTES, compose } from '../fete/comptoir.js';
 import { buildMidway } from './midway.js';
 import { buildAttractions } from './attractions.js';
 import { buildRides2 } from './rides2.js';
@@ -15,7 +16,7 @@ import { buildFete } from '../fete/lieux.js';
 import { buildExcursions } from '../fete/excursions.js';
 import { FOODS, makeFood } from '../fete/gourmandises.js';
 import { FERRIS, CAROUSEL, LAGOON, WHEELS, ICE_CREAM, ACTIVITIES, ATTRACTIONS, TOWER, OCTOPUS, COASTER, SKATE, THEMES, nearCycle, FETE } from '../layout.js';
-import { paint, ball, cyl, put, ring } from './kit.js';
+import { paint, box, ball, cyl, cone, put, ring } from './kit.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const eye = new THREE.Vector3(), ahead = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3();
@@ -117,6 +118,8 @@ export class Park {
     const themed = (x, z, r) => [...Object.values(THEMES), FETE.ferme, FETE.golf].some((t) => (t.w ? Math.abs(x - t.x) < t.w / 2 + r && Math.abs(z - t.z) < t.d / 2 + r : Math.hypot(x - t.x, z - t.z) < t.r + r - 1));
     const roomDecor = (x, z, r) => free(x, z, r) && off(legs, x, z, r + 0.6) && !themed(x, z, r);
     this.decor = buildDecor(this.group, world, roomDecor, walk.solids);
+    // Les comptoirs gourmands de la grande roue : on y compose sa commande.
+    this.spots.push(...this.decor.snacks);
     this.folk = new Folk(this.group, zones, room, walk.solids, walk.grid);
     // Ce que ressentent les gens quand on les bouscule : « who.by » est le joueur fautif.
     this.crowd = { grid: walk.grid, shout: (who, text, time) => this.folk.shout(who, text, time), onBump: (event, who) => who.by.bumped(event) };
@@ -305,6 +308,8 @@ export class Guest {
     const walk = this.walk;
     this.spot = null;
     if (!active || this.riding || walk.mate) return;
+    // Au golf, à poney ou derrière un comptoir, le bouton A appartient à l'activité en cours.
+    if (walk.stance?.drive) return;
     // Un rond en hauteur (excursions) ne se prend qu'à sa hauteur.
     const within = (s) => Math.hypot(walk.pos.x - s.x, walk.pos.z - s.z) < s.r && (s.y === undefined ? walk.pos.y < 1 : Math.abs(walk.pos.y - s.y) < 1.2);
     // On ne propose le banc qu'à l'arrêt ou au pas : lancé, le bouton sert à sauter par-dessus.
@@ -548,40 +553,46 @@ export class Guest {
   }
 
   // Une friandise se mange sur-le-champ, en quelques bouchées ; un ballon s'envole aussitôt.
-  take(kind) {
+  // « o » compose la commande : garniture, boules, couleur, forme ; « keep » pour se promener avec,
+  // « count » à deux pour en avoir une dans chaque main.
+  take(kind, o = {}) {
     this.drop();
-    const hand = this.walk.hero.rider.arms[1].lower;
-    const g = new THREE.Group();
-    g.position.set(0, -0.34, 0.02);
-    hand.add(g);
-    // La friandise reste droite quel que soit le bras.
-    const up = new THREE.Group();
-    g.add(up);
-    const food = new THREE.Group();
-    up.add(food);
-    const color = FOODS[kind] ?? { barbe: '#ffb0d8', pommes: '#d81f3c', crepes: '#e8b45a', ballons: ['#e2475f', '#3f7fd8', '#ffb52e', '#8b4fc4'][Math.floor(Math.random() * 4)] }[kind];
-    if (FOODS[kind]) makeFood(kind, up, food);
-    else if (kind === 'barbe') {
-      put(up, cyl(0.01, 0.01, 0.3, 6), paint('#fff7ef'), [0, 0.12, 0]);
-      food.position.y = 0.34;
-      put(food, ball(0.14, 10, 8), paint(color, { rough: 1 }), [0, 0, 0], null, [1, 1.2, 1]);
-    } else if (kind === 'pommes') {
-      put(up, cyl(0.01, 0.01, 0.2, 6), paint('#c98a50'), [0, 0.08, 0]);
-      food.position.y = 0.22;
-      put(food, ball(0.085, 12, 10), paint(color, { rough: 0.05, metal: 0.25 }), [0, 0, 0]);
-    } else if (kind === 'crepes') {
-      food.position.y = 0.12;
-      put(food, cyl(0.12, 0.02, 0.22, 3), paint(color, { rough: 0.85 }), [0, 0, 0]);
-    } else {
-      put(up, cyl(0.004, 0.004, 1.3, 4), paint('#fff7ef'), [0, 0.65, 0]);
-      food.position.y = 1.52;
-      put(food, ball(0.24, 14, 12), paint(color, { rough: 0.12 }), [0, 0, 0], null, [1, 1.2, 1]);
-    }
-    applyStyle(g);
-    this.held = { g, up, food, kind, color, age: 0, bites: 0 };
+    const rider = this.walk.hero.rider;
+    const carry = (arm) => {
+      const g = new THREE.Group();
+      g.position.set(0, -0.34, 0.02);
+      rider.arms[arm].lower.add(g);
+      // La friandise reste droite quel que soit le bras.
+      const up = new THREE.Group();
+      g.add(up);
+      const food = new THREE.Group();
+      up.add(food);
+      const color = serving(kind, o, up, food);
+      applyStyle(g);
+      return { g, up, food, color };
+    };
+    const main = carry(1);
+    this.held = { ...main, kind, age: 0, bites: 0, keep: Boolean(o.keep), extra: o.count === 2 ? carry(0) : null, biteAt: null };
     this.tell(kind === 'ballons' ? 'Qu’il est beau !' : 'Miam !');
     sound.note(7, 0.14);
     sound.note(11, 0.12);
+  }
+
+  // Une bouchée de ce que l'on promène.
+  bite() {
+    const held = this.held;
+    if (!held?.keep || held.kind === 'ballons' || held.biteAt !== null) return;
+    held.biteAt = held.age;
+    held.chewed = false;
+  }
+
+  // Lâcher le ballon, ou ranger ce que l'on tenait.
+  release() {
+    const held = this.held;
+    if (!held) return;
+    if (held.kind !== 'ballons') return this.drop();
+    held.keep = false;
+    held.age = 1.5;
   }
 
   // Une bulle au-dessus du promeneur.
@@ -613,6 +624,31 @@ export class Guest {
         return;
       }
       if (!busy) h.hand(1, 0.27, 1.04, 0.24);
+    } else if (held.kind === 'ballons') {
+      if (!busy) h.hand(1, 0.27, 1.04, 0.24);
+    } else if (held.keep) {
+      // On se promène avec : une dans chaque main s'il y en a deux, et l'on croque quand on veut.
+      if (!busy) {
+        h.hand(1, 0.27, 1.08, 0.26);
+        if (held.extra) h.hand(0, -0.27, 1.08, 0.26);
+      }
+      if (held.biteAt !== null) {
+        const beat = (held.age - held.biteAt) / 0.8;
+        if (!busy && beat < 1) {
+          const lift = Math.sin(Math.min(1, beat / 0.8) * Math.PI);
+          h.hand(1, 0.27 - 0.21 * lift, 1.08 + 0.3 * lift, 0.26);
+          h.neck.rotation.x += 0.3 * Math.max(0, lift - 0.6);
+        }
+        if (beat >= 0.45 && !held.chewed) {
+          held.chewed = true;
+          if (this.chew(held, h)) return;
+        }
+        if (beat >= 1) held.biteAt = null;
+      }
+      if (held.extra) {
+        held.extra.g.getWorldQuaternion(turned);
+        held.extra.up.quaternion.copy(turned.invert());
+      }
     } else {
       // Quatre bouchées : la main monte à la bouche, la friandise diminue.
       const PERIOD = 0.8, beat = (held.age % PERIOD) / PERIOD;
@@ -621,9 +657,7 @@ export class Guest {
       if (Math.floor((held.age + PERIOD * 0.6) / PERIOD) > held.bites) {
         held.bites++;
         held.food.scale.setScalar(Math.max(0, 1 - held.bites * 0.25));
-        sound.hiss(0.09, { freq: 1500 + Math.random() * 700, q: 2.5, gain: 0.28 });
-        h.neck.getWorldPosition(eye);
-        this.park.effects.confetti.burst(eye, 7, 1.2, 0.2, held.color);
+        this.crunch(held, h);
         if (held.bites === 4) {
           this.tell('Délicieux !');
           sound.note(12, 0.14);
@@ -636,8 +670,102 @@ export class Guest {
     held.up.quaternion.copy(turned.invert());
   }
 
+  crunch(held, h) {
+    sound.hiss(0.09, { freq: 1500 + Math.random() * 700, q: 2.5, gain: 0.28 });
+    h.neck.getWorldPosition(eye);
+    this.park.effects.confetti.burst(eye, 7, 1.2, 0.2, held.color);
+  }
+
+  // Une bouchée à la demande ; finie, la seconde passe dans la main droite. Vrai quand tout est mangé.
+  chew(held, h) {
+    held.bites++;
+    held.food.scale.setScalar(Math.max(0, 1 - held.bites * 0.25));
+    this.crunch(held, h);
+    if (held.bites < 4) return false;
+    this.tell('Délicieux !');
+    sound.note(12, 0.14);
+    if (!held.extra) {
+      this.drop();
+      return true;
+    }
+    held.g.removeFromParent();
+    this.walk.hero.rider.arms[1].lower.add(held.extra.g);
+    Object.assign(held, held.extra, { extra: null, bites: 0, biteAt: null });
+    return false;
+  }
+
   drop() {
     this.held?.g.removeFromParent();
+    this.held?.extra?.g.removeFromParent();
     this.held = null;
   }
+}
+
+// Ce que l'on tient : construit dans « food » (et « up » pour le bâton, le cornet ou la ficelle).
+function serving(kind, o, up, food) {
+  const topping = o.color ? paint(o.color, { rough: 0.35 }) : null;
+  if (kind === 'ballons') {
+    const color = o.color ?? ['#e2475f', '#3f7fd8', '#ffb52e', '#8b4fc4'][Math.floor(Math.random() * 4)];
+    const skin = paint(color, { rough: 0.12 });
+    put(up, cyl(0.004, 0.004, 1.3, 4), paint('#fff7ef'), [0, 0.65, 0]);
+    food.position.y = 1.52;
+    if (o.shape === 'coeur') {
+      for (const side of [-1, 1]) put(food, ball(0.17, 16, 12), skin, [side * 0.11, 0.08, 0], null, [1, 1, 0.8]);
+      put(food, cone(0.235, 0.34, 18), skin, [0, -0.13, 0], [Math.PI, 0, 0], [1.05, 1, 0.55]);
+    } else if (o.shape === 'etoile') {
+      put(food, ball(0.17, 16, 12), skin, [0, 0, 0], null, [1, 1, 0.55]);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        put(food, cone(0.1, 0.26, 10), skin, [Math.sin(a) * 0.23, Math.cos(a) * 0.23, 0], [0, 0, -a], [1, 1, 0.55]);
+      }
+    } else if (o.shape === 'chat') {
+      put(food, ball(0.24, 16, 12), skin, [0, 0, 0], null, [1.1, 1, 0.9]);
+      for (const side of [-1, 1]) {
+        put(food, cone(0.09, 0.17, 4), skin, [side * 0.16, 0.24, 0], [0, 0, -side * 0.3]);
+        put(food, ball(0.035, 8, 6), paint('#1d2150'), [side * 0.09, 0.03, 0.2]);
+      }
+      put(food, ball(0.025, 8, 6), paint('#ff9ac0'), [0, -0.05, 0.22]);
+    } else put(food, ball(0.24, 14, 12), skin, [0, 0, 0], null, [1, 1.2, 1]);
+    return color;
+  }
+  if (kind === 'glace' && o.scoops) {
+    put(up, cyl(0.075, 0.005, 0.19, 10), paint('#d8a25a', { rough: 0.9 }), [0, 0.06, 0]);
+    food.position.y = 0.13;
+    o.scoops.forEach((color, i) => put(food, ball(0.088 - i * 0.008, 14, 10), paint(color, { rough: 0.6 }), [0, 0.05 + i * 0.115, 0]));
+    return o.scoops[0];
+  }
+  if (FOODS[kind]) {
+    makeFood(kind, up, food);
+    if (!topping) return FOODS[kind];
+    if (kind === 'gaufre') {
+      put(food, box(0.15, 0.1, 0.02, 0.008), topping, [0, 0.04, 0.042]);
+      if (o.color === '#ffffff') for (const x of [-0.05, 0, 0.05]) put(food, ball(0.04, 8, 6), topping, [x, 0.14, 0]);
+      if (o.color === '#d81f3c') for (const x of [-0.05, 0.05]) put(food, ball(0.035, 8, 6), topping, [x, 0.1, 0.06]);
+    } else if (kind === 'churros') {
+      for (let i = -1; i <= 1; i++) put(food, cyl(0.027, 0.027, 0.09, 6), topping, [i * -0.012, 0.16, 0], [0, 0, i * 0.22]);
+    } else if (kind === 'limonade') {
+      put(food, cyl(0.074, 0.062, 0.14, 12), topping, [0, 0.01, 0]);
+    }
+    return o.color;
+  }
+  if (kind === 'barbe') {
+    put(up, cyl(0.01, 0.01, 0.3, 6), paint('#fff7ef'), [0, 0.12, 0]);
+    food.position.y = 0.34;
+    put(food, ball(0.14, 10, 8), paint('#ffb0d8', { rough: 1 }), [0, 0, 0], null, [1, 1.2, 1]);
+    return '#ffb0d8';
+  }
+  if (kind === 'pommes') {
+    put(up, cyl(0.01, 0.01, 0.2, 6), paint('#c98a50'), [0, 0.08, 0]);
+    food.position.y = 0.22;
+    put(food, ball(0.085, 12, 10), paint('#d81f3c', { rough: 0.05, metal: 0.25 }), [0, 0, 0]);
+    return '#d81f3c';
+  }
+  // La crêpe, pliée en cornet, et ce qu'on a demandé dessus.
+  food.position.y = 0.12;
+  put(food, cyl(0.12, 0.02, 0.22, 3), paint('#e8b45a', { rough: 0.85 }), [0, 0, 0]);
+  if (topping) {
+    put(food, cyl(0.105, 0.105, 0.03, 3), topping, [0, 0.115, 0]);
+    for (const [x, y, z] of [[0, 0.09, 0.11], [-0.075, 0.1, -0.035], [0.075, 0.08, -0.035]]) put(food, ball(0.028, 8, 6), topping, [x, y, z], null, [1, 1.5, 0.7]);
+  }
+  return o.color ?? '#e8b45a';
 }

@@ -616,7 +616,7 @@ export class Walk {
     if (this.tether) return this.follow(dt, time, { mx, my, jump, act }, active);
     // À terre, plus rien ne répond le temps de se relever.
     if (this.hero.fall) mx = my = 0, jump = held = run = false, act = null;
-    if (this.stance?.drive) return this.driven(dt, time, { mx, my, jump }, active);
+    if (this.stance?.drive) return this.driven(dt, time, { mx, my, jump, held, act }, active);
     if (this.stance?.kind === 'climb') return this.climb(dt, time, my, jump, active);
     if (this.stance?.kind === 'sit') {
       // Assis : on se relève dès que l'on pousse franchement, ou d'un saut.

@@ -59,7 +59,7 @@ function hopscotch(still, x, z, ry) {
 export function buildDecor(parent, world, free, solids) {
   const root = group(parent);
   const still = group(root), moving = group(root);
-  const updaters = [], bulbs = [], flowers = [], bushes = [], visitors = [];
+  const updaters = [], bulbs = [], flowers = [], bushes = [], visitors = [], snacks = [];
   const rand = rng(1907);
   const block = (x, z, r, h) => solids.push({ x, z, r, ...(h ? { h } : {}) });
   // Comme dans la vie : on saute par-dessus, ou l'on atterrit dessus.
@@ -122,8 +122,102 @@ export function buildDecor(parent, world, free, solids) {
   };
   const vendor = (x, z, ry) => visitors.push(new Visitor(moving, { scale: 1.12 }).stand(x, z, ry, 'vendor'));
   // Un chalet à comptoir, avec son auvent rayé et son enseigne.
+  const sells = { Gaufres: ['gaufre', 'Commander une gaufre'], Glaces: ['glace', 'Composer une glace'], Limonade: ['limonade', 'Prendre une limonade'], Churros: ['churros', 'Prendre des churros'] };
   const chalet = (x, z, ry, name, color, goods) => {
     const g = group(still, x, 0, z, ry);
+    if (sells[name]) snacks.push({ kind: 'snack', snack: sells[name][0], label: sells[name][1], x: x + Math.sin(ry) * 2.5, z: z + Math.cos(ry) * 2.5, r: 1.2 });
+    if (name === 'Gaufres') waffleHouse(g);
+    else if (name === 'Glaces') parlour(g);
+    else booth(g, color, goods);
+    const sign = board(name, color, 2.9, 0.7);
+    const high = name === 'Gaufres' || name === 'Glaces' ? 3.55 : 3.95;
+    sign.position.set(x + Math.sin(ry) * (high < 3.9 ? 1.72 : 0), high, z + Math.cos(ry) * (high < 3.9 ? 1.72 : 0));
+    sign.rotation.y = ry;
+    root.add(sign);
+    for (const p of swag([-1.7, 2.75, 1.45], [1.7, 2.75, 1.45], 9, 0.12)) {
+      const w = new THREE.Vector3(...p).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+      bulbs.push([w.x + x, w.y, w.z + z]);
+    }
+    vendor(x - Math.sin(ry) * 0.2, z - Math.cos(ry) * 0.2, ry);
+    solids.push({ x, z, r: 1.95, tall: 4 });
+  };
+
+  // La gaufrerie : une maison de brique, des fers qui chauffent et une gaufre géante sur le toit.
+  const waffleHouse = (g) => {
+    const brick = paint('#b4573a', { rough: 0.95 }), mortar = paint('#d9b99a', { rough: 1 }), crust = paint('#d8933a', { rough: 0.7 }), deep = paint('#a8651f', { rough: 0.8 });
+    put(g, box(3.5, 0.16, 2.7), WOOD(), [0, 0.08, 0]);
+    put(g, box(3.2, 2.7, 0.14), paint('#fff0d8'), [0, 1.5, -1.15]);
+    for (const s of [-1.55, 1.55]) {
+      put(g, box(0.16, 2.7, 2.3), paint('#fff0d8'), [s, 1.5, 0]);
+      put(g, box(0.24, 2.85, 0.24), WOOD(), [s, 1.55, 1.15]);
+    }
+    // Le comptoir de briques, en quinconce.
+    put(g, box(3.3, 1.0, 0.42), mortar, [0, 0.6, 1.03]);
+    for (let row = 0; row < 5; row++) for (let i = 0; i < 7; i++) {
+      const bx = -1.42 + i * 0.47 + (row % 2) * 0.2;
+      if (bx < 1.55) put(g, box(0.41, 0.16, 0.08, 0.02), brick, [bx, 0.21 + row * 0.195, 1.27]);
+    }
+    put(g, box(3.6, 0.1, 0.72), WOOD(), [0, 1.14, 1.1]);
+    // Deux fers à gaufre et des piles toutes chaudes.
+    for (const sx of [-1.05, 0.05]) {
+      put(g, cyl(0.34, 0.36, 0.12, 20), DARK(), [sx, 1.26, 1.08]);
+      put(g, box(0.4, 0.04, 0.4, 0.02), crust, [sx, 1.34, 1.08]);
+      for (let k = -1; k <= 1; k++) { put(g, box(0.4, 0.012, 0.03), deep, [sx, 1.365, 1.08 + k * 0.1]); put(g, box(0.03, 0.012, 0.4), deep, [sx + k * 0.1, 1.365, 1.08]); }
+      put(g, cyl(0.27, 0.27, 0.06, 20), DARK(), [sx, 1.52, 0.8], [-1.25, 0, 0]);
+      put(g, box(0.07, 0.07, 0.2, 0.02), WOOD(), [sx, 1.8, 0.72], [-0.3, 0, 0]);
+    }
+    for (let i = 0; i < 4; i++) put(g, box(0.34, 0.07, 0.34, 0.015), i % 2 ? deep : crust, [0.72, 1.23 + i * 0.075, 1.1], [0, i * 0.2, 0]);
+    for (const [jx, color] of [[1.16, '#5a2f16'], [1.42, '#c22e4a']]) {
+      put(g, cyl(0.11, 0.11, 0.26, 12), paint(color, { rough: 0.15 }), [jx, 1.32, 1.1]);
+      put(g, cyl(0.12, 0.12, 0.05, 12), WHITE(), [jx, 1.47, 1.1]);
+    }
+    // L'auvent festonné.
+    for (let i = 0; i < 9; i++) {
+      const c = i % 2 ? WHITE() : paint('#c97a2c'), ax = -1.6 + i * 0.4;
+      put(g, box(0.4, 0.06, 0.8), c, [ax, 2.74, 1.5], [0.42, 0, 0]);
+      put(g, ball(0.2, 10, 6), c, [ax, 2.56, 1.87], null, [1, 0.62, 0.3]);
+    }
+    // Le toit, et sa gaufre géante.
+    for (const s of [-1, 1]) put(g, box(3.9, 0.14, 1.7), paint('#8a4a2a', { rough: 0.9 }), [0, 3.14, s * 0.7], [s * 0.5, 0, 0]);
+    put(g, box(1.7, 1.7, 0.24, 0.14), crust, [0, 4.5, 0]);
+    for (let k = -2; k <= 2; k++) { put(g, box(1.56, 0.09, 0.3), deep, [0, 4.5 + k * 0.32, 0]); put(g, box(0.09, 1.56, 0.3), deep, [k * 0.32, 4.5, 0]); }
+    put(g, ball(0.34, 14, 10), WHITE(), [0.05, 5.45, 0], null, [1.3, 0.8, 0.8]);
+    put(g, ball(0.16, 12, 10), paint('#d81f3c', { rough: 0.3 }), [0.1, 5.78, 0]);
+  };
+
+  // Le glacier : une vitrine pleine de bacs, un dôme à côtes et un cornet en enseigne.
+  const parlour = (g) => {
+    const mint = paint('#a8e6d8', { rough: 0.6 }), rose = paint('#ff9ec4', { rough: 0.6 }), steel = paint('#cfd6e4', { rough: 0.25, metal: 0.7 });
+    put(g, box(3.5, 0.16, 2.7), paint('#f2e9ff'), [0, 0.08, 0]);
+    put(g, box(3.2, 2.7, 0.14), mint, [0, 1.5, -1.15]);
+    for (const s of [-1.55, 1.55]) {
+      put(g, box(0.14, 2.7, 2.3), mint, [s, 1.5, 0]);
+      put(g, cyl(0.1, 0.1, 2.8, 12), WHITE(), [s, 1.55, 1.18]);
+      for (let k = 0; k < 7; k++) put(g, ring(0.105, 0.028, 14), rose, [s, 0.45 + k * 0.38, 1.18]);
+    }
+    put(g, box(3.3, 0.86, 0.5), rose, [0, 0.55, 1.02]);
+    for (let i = 0; i < 6; i++) put(g, ball(0.19, 12, 8), i % 2 ? WHITE() : mint, [-1.35 + i * 0.54, 0.62, 1.27], null, [1, 1, 0.3]);
+    // Les bacs, avec leurs boules.
+    put(g, box(3.3, 0.14, 0.66), steel, [0, 1.07, 1.1]);
+    ['#ffe9a8', '#ff8fb0', '#a8d878', '#7a4a2a', '#7a6ad0', '#ffb36a'].forEach((color, i) => {
+      const bx = -1.35 + i * 0.54;
+      put(g, box(0.46, 0.1, 0.48, 0.02), steel, [bx, 1.17, 1.1]);
+      for (const [dx, dz, r] of [[-0.09, 0.06, 0.13], [0.09, 0.03, 0.12], [0, -0.1, 0.13]]) put(g, ball(r, 12, 9), paint(color, { rough: 0.75 }), [bx + dx, 1.22, 1.1 + dz], null, [1, 0.75, 1]);
+    });
+    put(g, box(3.34, 0.05, 0.05), steel, [0, 1.5, 1.45]);
+    // Le dôme à côtes et le grand cornet.
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      put(g, new THREE.SphereGeometry(2.0, 5, 8, a, Math.PI / 6 + 0.02, 0, Math.PI / 2), i % 2 ? rose : WHITE(), [0, 2.86, 0], null, [1, 0.52, 0.86]);
+    }
+    put(g, cone(0.42, 1.25, 16), paint('#d9a15a', { rough: 0.85 }), [0, 4.45, 0], [Math.PI, 0, 0]);
+    put(g, ball(0.48, 16, 12), rose, [0, 5.15, 0]);
+    put(g, ball(0.36, 16, 12), paint('#fff1b8'), [0, 5.68, 0]);
+    put(g, ball(0.13, 10, 8), paint('#d81f3c', { rough: 0.3 }), [0, 6.08, 0]);
+  };
+
+  // Les autres chalets à comptoir, avec leur auvent rayé.
+  const booth = (g, color, goods) => {
     put(g, box(3.4, 0.16, 2.6), WOOD(), [0, 0.08, 0]);
     put(g, box(3.2, 2.7, 0.14), paint('#fbf1e2'), [0, 1.5, -1.15]);
     for (const s of [-1.55, 1.55]) {
@@ -135,16 +229,6 @@ export function buildDecor(parent, world, free, solids) {
     for (const s of [-1, 1]) put(g, box(3.8, 0.12, 1.75), paint(color), [0, 3.15, s * 0.72], [s * 0.45, 0, 0]);
     for (let i = 0; i < 8; i++) put(g, box(0.42, 0.06, 1.0), i % 2 ? WHITE() : paint(color), [-1.47 + i * 0.42, 2.62, 1.68], [0.4, 0, 0]);
     for (let i = 0; i < 5; i++) goods(g, -1.1 + i * 0.55, i);
-    const sign = board(name, color, 2.9, 0.7);
-    sign.position.set(x, 3.95, z);
-    sign.rotation.y = ry;
-    root.add(sign);
-    for (const p of swag([-1.7, 2.75, 1.45], [1.7, 2.75, 1.45], 9, 0.12)) {
-      const w = new THREE.Vector3(...p).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
-      bulbs.push([w.x + x, w.y, w.z + z]);
-    }
-    vendor(x - Math.sin(ry) * 0.2, z - Math.cos(ry) * 0.2, ry);
-    solids.push({ x, z, r: 1.95, tall: 4 });
   };
 
   // ---------- La place centrale et les carrefours ----------
@@ -452,6 +536,7 @@ export function buildDecor(parent, world, free, solids) {
   lamps(root, bulbs);
   return {
     benches,
+    snacks,
     update(dt, time, who, crowd) {
       for (const run of updaters) run(dt, time);
       for (const v of visitors) v.update(dt, time, who, crowd);

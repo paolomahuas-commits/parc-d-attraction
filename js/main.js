@@ -44,6 +44,7 @@ import { Aboard } from './boats/aboard.js';
 import { GROUND_TRACKS } from './plus/traces.js';
 import { Ensemble } from './ensemble.js';
 import * as mesure from './mesures.js';
+import { CARTES, compose } from './fete/comptoir.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
@@ -307,7 +308,9 @@ function useSpot(p = players[0]) {
   else if (s.kind === 'bench') g.sit(s.bench);
   else {
     carnet?.note('goûters', s.label.replace(/^Goûter (une |un |des )?/, ''));
-    g.take(s.snack);
+    // Chez la plupart des marchands, on compose d'abord sa commande.
+    if (CARTES[s.snack]) compose(park, g, s.snack);
+    else g.take(s.snack);
   }
   return true;
 }
@@ -390,11 +393,12 @@ function showDeck() {
   const swimming = !ride && walk.stance?.kind === 'swim';
   // Ce que l'endroit propose : la croix, RB, RT, les figures.
   const cross = croix.actions(players[0]);
-  const labels = ride
+  const labels = !ride && walk.stance?.kind === 'vendor' ? [...walk.stance.labels, walk.stance.a]
+    : ride
     ? [me.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', `Vitesse : ${me.speedName}`, ride.rest ? 'Se lever' : 'Descendre', me.actName]
     : walk.mate ? [...walk.hero.actions.map((a) => a.name), 'Descendre', 'Prendre le volant']
       : swimming ? [...SWIMS.map((s) => s.name), spot ? spot.verb ?? VERBS[spot.kind] : DIVE]
-        : [...(walk.trampolining ? cross?.tricks ?? walk.hero.actions.map((a) => a.name) : walk.hero.actions.map((a) => a.name)), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? 'Lâcher la main' : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.stance?.kind === 'pony' ? 'Descendre' : walk.stance?.kind === 'golf' ? (walk.stance.ready ? 'Frapper' : 'Jauge') : walk.stance?.kind === 'buried' ? 'Sortir' : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
+        : [...(walk.trampolining ? cross?.tricks ?? walk.hero.actions.map((a) => a.name) : walk.hero.actions.map((a) => a.name)), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? 'Lâcher la main' : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.stance?.kind === 'pony' ? 'Descendre' : walk.stance?.kind === 'golf' ? (walk.stance.ready ? 'Frapper' : 'Jauge') : walk.stance?.kind === 'buried' ? 'Sortir' : walk.stance?.kind === 'vendor' ? walk.stance.a : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
   const run = ride ? 'Plus vite' : cross?.rt ? cross.rt.label : swimming ? 'Nager vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
   // La croix vers le haut : la hauteur sur un manège, sinon les boutons du haut à la manette, le ciel au clavier.
   const above = cross?.up?.label ?? (me.heightName ? `Hauteur\u00a0: ${me.heightName.replaceAll(' ', '\u00a0')}` : padActive ? 'Haut de l’écran' : walk.lookingUp ? 'Baisser' : 'Ciel');

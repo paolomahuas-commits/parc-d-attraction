@@ -40,3 +40,25 @@ body[data-mode='menu'] #envie-chrono { display: none; }
 @media (max-width: 600px) {
   body > #envie-annonce { top: calc(116px + env(safe-area-inset-top)); }
 }
+
+/* 179. Votre stand : la commande du client, sa patience et le geste en cours. */
+.echoppe-panel { position: fixed; left: 50%; top: calc(58px + env(safe-area-inset-top)); z-index: 2; transform: translateX(-50%); width: min(530px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 3px; padding: 6px 12px; border: 2px solid var(--ink); border-radius: 16px; background: var(--sugar); color: var(--ink); box-shadow: 0 4px 0 var(--candy); font-weight: 700; text-align: center; pointer-events: none; }
+.echoppe-panel[hidden] { display: none; }
+.echoppe-panel .commande { font-size: 0.98rem; font-weight: 800; }
+.echoppe-panel .geste { font-size: 0.82rem; line-height: 1.35; }
+.echoppe-panel .patience, .echoppe-panel .jauge { position: relative; display: block; height: 9px; border-radius: 99px; background: rgba(29, 33, 80, 0.14); overflow: hidden; }
+.echoppe-panel .patience i { display: block; height: 100%; background: #4fbf67; }
+.echoppe-panel .patience.presse i { background: var(--candy); }
+.echoppe-panel .jauge { height: 18px; }
+.echoppe-panel .jauge[hidden] { display: none; }
+.echoppe-panel .jauge i { position: absolute; top: 0; bottom: 0; }
+.echoppe-panel .jauge .zone { background: #f2b42c; }
+.echoppe-panel .jauge .niveau { left: 0; border-right: 5px solid var(--ink); background: rgba(29, 33, 80, 0.2); }
+.echoppe-panel .note { font-size: 0.74rem; opacity: 0.75; }
+html body.vendeur[data-mode='walk'][data-mode='walk'] #toast { top: calc(100% - 132px); }
+body.cine .echoppe-panel, body[data-mode='menu'] .echoppe-panel { display: none; }
+@media (max-height: 520px) {
+  .echoppe-panel { top: calc(50px + env(safe-area-inset-top)); padding: 5px 10px; gap: 3px; }
+  .echoppe-panel .note { display: none; }
+}
+

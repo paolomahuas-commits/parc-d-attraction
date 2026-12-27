@@ -266,6 +266,14 @@ function stance(h, s) {
       h.hand(i, sw * 0.4 + side * 0.03, 0.86 + Math.abs(sw) * 0.42, 0.3);
     }
     h.neck.rotation.x += 0.3 - Math.abs(sw) * 0.15;
+  } else if (p.kind === 'vendor') {
+    // Derrière le comptoir : les mains s'affairent sur le plan de travail.
+    const busy = p.busy ?? 0;
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.hand(i, side * 0.2 + Math.cos(t * 9 + i * 3) * 0.07 * busy, 1.06 + Math.sin(t * 9 + i * 2) * 0.05 * busy, 0.36);
+    }
+    h.neck.rotation.x += 0.12;
   } else if (p.kind === 'pony') {
     // À califourchon sur le poney de la ferme, les mains sur les rênes.
     h.posture(1.11 + p.bounce, -0.05, 0.07);

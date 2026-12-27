@@ -2,10 +2,11 @@
 // rendre (177), les amitiés (178) et le stand que l'on tient soi-même (179).
 import { THREE, mat, applyStyle } from '../core.js';
 import { paint, box, cyl, ball, cone, ring, put, group, board } from '../park/kit.js';
-import { actor, poses, stall, today } from '../fete/outils.js';
+import { actor, poses, today } from '../fete/outils.js';
 import { plush } from '../stands/kit.js';
 import { sound } from '../audio.js';
-import { TREASURE, WITNESSES, HIDEOUT, FRIENDS, FRIEND_GIFTS, SERVICES, DISHES, CUSTOMERS } from './catalogue.js';
+import { TREASURE, WITNESSES, HIDEOUT, FRIENDS, FRIEND_GIFTS, SERVICES } from './catalogue.js';
+import { Echoppe } from './echoppe.js';
 import { freeSpot, addSpot, showSpot, context, solid, node, gauge } from './outils.js';
 
 export class Aventures {
@@ -16,12 +17,12 @@ export class Aventures {
     this.root = new THREE.Group();
     envie.game.scene.add(this.root);
     this.people = [];
-    this.shop = null;
     this.buildTreasure();
     this.buildInquiry();
     this.buildFriends();
     this.buildServices();
-    this.buildShop();
+    // 179. Votre stand : on le tient soi-même.
+    this.shop = new Echoppe(envie, this.root);
     this.sync();
     applyStyle(this.root);
   }
@@ -282,112 +283,9 @@ export class Aventures {
     }
   }
 
-  // ---------- 179. Votre stand ----------
-  buildShop() {
-    const [x, z] = freeSpot(this.park, -12, -20, 3, 60);
-    const ry = Math.atan2(-x, -z), ctx = context(this.root);
-    const front = stall(ctx, x, z, ry, { name: 'Votre stand', color: '#e2475f', width: 3.4, keeper: false });
-    this.walk.solids.push(...ctx.solids);
-    const g = ctx.still;
-    for (let i = 0; i < 5; i++) {
-      const gx = x + Math.cos(ry) * (i - 2) * 0.55 + Math.sin(ry) * 0.75, gz = z - Math.sin(ry) * (i - 2) * 0.55 + Math.cos(ry) * 0.75;
-      put(g, ball(0.16, 12, 9), paint(['#ff9ac0', '#e2475f', '#f2b42c', '#8fd8ff', '#8fd14f'][i]), [gx, 1.36, gz]);
-      put(g, cyl(0.03, 0.02, 0.22, 6), paint('#f7ecd0'), [gx, 1.2, gz]);
-    }
-    addSpot(this.park, front.x, front.z, 'Tenir votre stand', 'Servir', () => this.openShop(), 1.5);
-    this.customer = actor(this.root, front.x, front.z, ry + Math.PI, 0.98);
-    this.customer.group.visible = false;
-    this.front = front;
-    this.ry = ry;
-  }
-
-  order() {
-    const shop = this.shop;
-    shop.want = DISHES[Math.floor(Math.random() * DISHES.length)];
-    shop.who = CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)];
-    // 188. Plus on sert bien, plus les clients sont pressés.
-    shop.patience = shop.limit = Math.max(5, 11 - (this.data.shopBest ?? 0) * 0.3 - shop.served * 0.4);
-  }
-
-  openShop() {
-    this.shop = { served: 0, missed: 0, tips: 0, total: 8, left: 8 };
-    this.order();
-    this.drawShop();
-  }
-
-  drawShop() {
-    const shop = this.shop, fete = this.envie.game.fete();
-    // Le même écran d'un client à l'autre : la manette garde le bouton qu'elle tenait.
-    const open = fete.screen.isOpen && this.shopBox?.isConnected;
-    const box = open ? this.shopBox : (this.shopBox = node('div', 'envie-liste'));
-    const bar = node('span', 'envie-barre');
-    this.fill = node('i');
-    this.fill.style.width = '100%';
-    bar.append(this.fill);
-    box.replaceChildren(node('p', 'recit', `${shop.who} demande : ${shop.want}.`), bar, node('p', 'note', `Clients servis : ${shop.served}. Partis : ${shop.missed}. Pourboires : ${shop.tips} jetons.`));
-    if (open) return;
-    fete.show({
-      title: 'Votre stand', text: 'Donnez à chaque client ce qu’il demande avant qu’il ne s’impatiente.', keep: true, extra: box, kind: 'echoppe',
-      items: DISHES.map((dish) => ({ label: dish, run: () => this.give(dish) })),
-      closed: () => this.closeShop(),
-    });
-  }
-
-  give(dish) {
-    const shop = this.shop;
-    if (!shop) return;
-    if (dish !== shop.want) {
-      shop.patience -= 2.5;
-      sound.tone(220, 0.18, { type: 'square', gain: 0.08 });
-      return this.envie.game.toast('Ce n’est pas cela.');
-    }
-    const tip = Math.max(1, Math.round((shop.patience / shop.limit) * 4));
-    shop.tips += tip;
-    shop.served++;
-    this.envie.give(tip);
-    this.envie.add('clients');
-    sound.note(12 + shop.served, 0.16);
-    this.nextCustomer();
-  }
-
-  nextCustomer() {
-    const shop = this.shop;
-    if (--shop.left > 0) {
-      this.order();
-      return this.drawShop();
-    }
-    if (shop.served > (this.data.shopBest ?? 0)) {
-      this.data.shopBest = shop.served;
-      this.envie.touch();
-    }
-    const summary = `${shop.served} clients servis sur ${shop.total}, ${shop.tips} jetons de pourboires.`;
-    this.shop = null;
-    sound.cheer();
-    this.envie.show('Fin du service', summary, [
-      { label: 'Ouvrir à nouveau', sub: 'Huit autres clients', run: () => this.openShop() },
-      { label: 'Fermer le stand', sub: 'Retourner à la fête', run: () => this.envie.close() },
-    ]);
-  }
-
-  closeShop() {
-    this.shop = null;
-    this.customer.group.visible = false;
-  }
-
   // ---------- Chaque image ----------
   update(dt, time) {
-    if (this.shop) {
-      if (!this.envie.game.fete().screen.isOpen) return this.closeShop();
-      this.shop.patience -= dt;
-      this.fill.style.width = `${Math.max(0, (this.shop.patience / this.shop.limit) * 100)}%`;
-      this.customer.group.visible = true;
-      poses.wave(this.customer, time);
-      if (this.shop.patience <= 0) {
-        this.shop.missed++;
-        sound.tone(200, 0.3, { type: 'sawtooth', gain: 0.06, to: 120 });
-        this.nextCustomer();
-      }
-    } else this.customer.group.visible = false;
+    this.shop.update(dt, time);
     if (this.envie.game.app.mode !== 'walk') return;
     const at = this.walk.pos;
     for (const p of this.people) {
