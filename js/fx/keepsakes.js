@@ -1,6 +1,7 @@
 // Les confettis qui restent au sol et sur les épaules (38), et les transitions illustrées (50).
 import { THREE, rng } from './common.js';
 import { PARTY } from '../effects.js';
+import { LIEUX, vue, dessin, precharge } from '../passage.js';
 
 // ---------- Confettis ----------
 export function litter(scene, confetti) {
@@ -89,42 +90,34 @@ export class Shoulders {
 }
 
 // ---------- Transitions illustrées ----------
-const ART = {
-  walk: ['La promenade', '#ff4f8b'], coaster: ['Les grands voyages', '#7c5cd6'], balade: ['La balade enchantée', '#0c8f84'],
-  stands: ['Les stands', '#e2475f'], domino: ['Les dominos', '#3f7fd8'], menu: ['L’entrée du parc', '#ffb52e'],
-  tracks: ['Le parc des pistes', '#12b5a5'], park: ['Retour à la fête', '#ff4f8b'],
-};
-const wheel = () => {
-  const spokes = Array.from({ length: 10 }, (_, i) => {
-    const a = (i / 10) * Math.PI * 2, x = 100 + Math.cos(a) * 70, y = 92 + Math.sin(a) * 70;
-    return `<line x1="100" y1="92" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#fff8f0" stroke-width="4"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="${PARTY[i % 6]}" stroke="#1d2150" stroke-width="3"/>`;
-  }).join('');
-  return `<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M100 92 L56 190 M100 92 L144 190" stroke="#fff8f0" stroke-width="9" fill="none"/><g class="turning"><circle cx="100" cy="92" r="70" fill="none" stroke="#ffc531" stroke-width="7"/>${spokes}<circle cx="100" cy="92" r="13" fill="#ffc531" stroke="#1d2150" stroke-width="4"/></g><path d="M20 190 H180" stroke="#fff8f0" stroke-width="7" stroke-linecap="round"/></svg>`;
-};
-
 export class Curtain {
   constructor({ reducedMotion }) {
     this.calm = reducedMotion;
     const el = document.createElement('div');
     el.id = 'wipe';
     el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = `<div class="flap left"></div><div class="flap right"></div><div class="badge">${wheel()}<strong></strong></div>`;
+    el.innerHTML = '<div class="vue"></div><div class="cartel"><div class="trajet"></div><strong></strong></div>';
     document.body.append(el);
     this.el = el;
+    // Le jeu y précise le voyage ou la balade choisis.
+    this.detail = null;
   }
 
-  // Les deux pans de toile se ferment sur l'ancien lieu et s'ouvrent sur le nouveau.
+  // La vue du lieu d'arrivée couvre l'ancien, puis s'efface sur le nouveau.
   show(place) {
-    const art = ART[place];
+    const art = this.detail?.(place) ?? LIEUX[place];
     // Les essais automatiques mesurent l'écran lui-même : pas de rideau, sauf s'ils le demandent.
     if (!art || (navigator.webdriver && !window.__parcCurtain)) return;
+    const [key, name, kind] = art;
     const el = this.el;
-    el.querySelector('strong').textContent = art[0];
-    el.style.setProperty('--flap', art[1]);
+    precharge(key);
+    el.querySelector('strong').textContent = name;
+    el.querySelector('.trajet').innerHTML = dessin(kind);
+    el.querySelector('.vue').style.backgroundImage = `url("${vue(key)}")`;
     el.classList.remove('run', 'calm');
     void el.offsetWidth; // relance l'animation
     el.classList.add(this.calm ? 'calm' : 'run');
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => el.classList.remove('run', 'calm'), 1500);
+    this.timer = setTimeout(() => el.classList.remove('run', 'calm'), 1800);
   }
 }

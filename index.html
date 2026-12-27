@@ -442,16 +442,43 @@ body.pad #stick { display: none !important; }
 #padscreen .panel { border: 3px solid var(--ink); box-shadow: 0 0 0 4px var(--sun); }
 #wardrobe, #domino-settings { border: 2px solid var(--sun); }
 #padscreen h2 { font-family: 'Rye', var(--display); }
-#loading { background: repeating-conic-gradient(from 0deg at 50% 44%, #232a66 0 9deg, #1d2150 9deg 18deg); }
-#loading strong { font-family: 'Rye', var(--display); color: var(--sun); text-shadow: 0 3px 0 var(--candy); }
-#loading p { justify-self: center; padding: 5px 16px; border-radius: 999px; background: var(--sugar); color: var(--ink); font-weight: 800; }
-#loading .decor { justify-self: center; width: min(260px, 70vw); height: auto; overflow: visible; }
-#loading .roue { animation: turn 9s linear infinite; }
-#loading .wagon { offset-path: path('M118 122C132 40 156 38 170 82S196 128 214 66'); animation: ride 2.6s ease-in-out infinite alternate; }
-#loading small { justify-self: center; max-width: 34ch; min-height: 2.8em; font-size: 0.86rem; font-weight: 600; line-height: 1.4; }
-@keyframes ride { from { offset-distance: 0%; } to { offset-distance: 100%; } }
-@media (max-height: 420px) { #loading .decor { width: 160px; } }
-@media (prefers-reduced-motion: reduce) { #loading .roue, #loading .wagon { animation: none; } }
+/* Les passages : une vraie vue du jeu en plein écran, le nom du lieu et un petit dessin, bien aérés. */
+#loading { place-content: end center; justify-items: center; gap: 16px; padding: 24px 24px clamp(26px, 7vh, 80px); background: linear-gradient(to bottom, rgba(13, 12, 40, 0) 38%, rgba(13, 12, 40, 0.55) 62%, rgba(13, 12, 40, 0.93)), var(--vue, url('img/lieux/walk.jpg')) center / cover no-repeat var(--ink); }
+#loading strong, #wipe strong { font-family: 'Rye', var(--display); font-weight: 400; font-size: clamp(1.7rem, 6vw, 3.2rem); line-height: 1.15; color: var(--sugar); text-shadow: 0 3px 0 var(--candy), 0 4px 22px rgba(13, 12, 40, 0.85); }
+#loading p { justify-self: center; padding: 6px 18px; border-radius: 999px; background: var(--sugar); color: var(--ink); font-weight: 800; }
+#loading small { justify-self: center; max-width: 46ch; min-height: 2.8em; font-size: 0.9rem; font-weight: 600; line-height: 1.45; text-shadow: 0 2px 10px rgba(13, 12, 40, 0.9); }
+.trajet { justify-self: center; }
+.dessin { position: relative; display: block; width: 250px; height: 80px; filter: drop-shadow(0 4px 8px rgba(13, 12, 40, 0.65)); }
+.dessin svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.dessin > span, .dessin > i { position: absolute; display: block; }
+.dessin.roue .pied, .dessin.roue .tourne { left: 85px; top: 0; width: 80px; height: 80px; }
+.dessin.roue .tourne { animation: turn 7s linear infinite; }
+.dessin.train { overflow: hidden; }
+.dessin.train .voie { left: 0; right: 0; bottom: 14px; height: 8px; border-top: 3px solid var(--sugar); background: repeating-linear-gradient(90deg, var(--sun) 0 4px, transparent 4px 20px); }
+.dessin.train .rame { left: 0; bottom: 19px; width: 104px; height: 30px; animation: file 2.6s linear infinite; }
+.dessin.bateau { overflow: hidden; }
+.dessin.bateau .barque { left: 95px; top: 16px; width: 60px; height: 46px; animation: houle 2.2s ease-in-out infinite alternate; }
+.dessin.bateau .vagues { left: 0; bottom: 8px; width: 480px; height: 16px; animation: vagues 3s linear infinite; }
+.dessin.dominos { display: flex; justify-content: center; align-items: flex-end; gap: 17px; }
+.dessin.dominos > i { position: static; width: 13px; height: 44px; margin-bottom: 14px; border-radius: 4px; background: var(--c); transform-origin: 100% 100%; animation: tombe 2.4s ease-in infinite; animation-delay: calc(var(--i) * 0.14s); }
+.dessin.ballons > i { left: calc(56px + var(--i) * 56px); top: 12px; width: 28px; height: 35px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 8%, var(--c) 30%); animation: flotte 1.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -0.55s); }
+.dessin.ballons > i::after { content: ''; position: absolute; left: 13px; top: 100%; width: 2px; height: 22px; background: var(--sugar); }
+.dessin.velo { overflow: hidden; }
+.dessin.velo .engin { left: 87px; bottom: 9px; width: 76px; height: 56px; animation: houle 0.45s ease-in-out infinite alternate; }
+.dessin.velo .cadre, .dessin.velo .pneu { position: absolute; }
+.dessin.velo .cadre { left: 0; bottom: 10px; width: 76px; height: 46px; }
+.dessin.velo .pneu { bottom: 0; width: 28px; height: 28px; animation: turn 0.8s linear infinite; }
+.dessin.velo .arriere { left: 2px; }
+.dessin.velo .avant { left: 46px; }
+.dessin.velo .sol { left: 0; bottom: 3px; width: 500px; height: 3px; background: repeating-linear-gradient(90deg, var(--sugar) 0 18px, transparent 18px 40px); animation: defile 0.55s linear infinite; }
+@keyframes file { from { transform: translateX(-110px); } to { transform: translateX(256px); } }
+@keyframes houle { from { transform: translateY(-2px) rotate(-3deg); } to { transform: translateY(2px) rotate(3deg); } }
+@keyframes vagues { to { transform: translateX(-80px); } }
+@keyframes tombe { 0%, 8% { transform: none; } 26%, 74% { transform: rotate(56deg); } 92%, 100% { transform: none; } }
+@keyframes flotte { from { transform: translateY(6px); } to { transform: translateY(-8px); } }
+@keyframes defile { to { transform: translateX(-80px); } }
+@media (max-height: 460px) { #loading { gap: 8px; padding-bottom: 14px; } .dessin { zoom: 0.75; } #loading strong, #wipe strong { font-size: 1.6rem; } }
+@media (prefers-reduced-motion: reduce) { .dessin * { animation: none !important; } }
 
 /* Les nouveaux réglages. */
 #settings .line.stack { flex-direction: column; align-items: stretch; gap: 6px; }
@@ -469,29 +496,23 @@ body.pad #stick { display: none !important; }
 #model-exit { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3; }
 body.model[data-mode='walk'] .mode.walk, body.model[data-mode='walk'] #stick, body.model #duo { display: none !important; }
 
-/* Les transitions : deux pans de toile rayée et un médaillon. */
-#wipe { position: fixed; inset: 0; z-index: 4; pointer-events: none; visibility: hidden; overflow: hidden; }
+/* Les transitions : la vue du lieu d'arrivée couvre l'ancien, puis s'efface sur le nouveau. */
+#wipe { position: fixed; inset: 0; z-index: 4; pointer-events: none; visibility: hidden; overflow: hidden; background: var(--ink); color: var(--sugar); }
 #wipe.run, #wipe.calm { visibility: visible; }
-#wipe .flap { position: absolute; top: 0; bottom: 0; width: 51%; background: radial-gradient(circle at 50% 100%, var(--flap) 17px, transparent 18px) 0 100% / 36px 36px repeat-x, repeating-linear-gradient(90deg, var(--flap) 0 46px, #fff3df 46px 92px); background-color: transparent; box-shadow: 0 0 30px rgba(0, 0, 0, 0.35); }
-#wipe .flap.left { left: 0; }
-#wipe .flap.right { right: 0; }
-#wipe .badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 10px; padding: 20px 30px 16px; border-radius: 26px; background: var(--ink); border: 4px solid var(--sun); color: var(--sugar); text-align: center; }
-#wipe svg { width: min(170px, 34vmin); height: auto; }
-#wipe .turning { transform-origin: 100px 92px; animation: turn 2.4s linear infinite; }
-#wipe strong { font-family: 'Rye', var(--display); font-weight: 400; font-size: clamp(1.2rem, 4.5vw, 2rem); }
-#wipe.run .flap.left { animation: flap-left 1.35s cubic-bezier(0.6, 0, 0.3, 1) both; }
-#wipe.run .flap.right { animation: flap-right 1.35s cubic-bezier(0.6, 0, 0.3, 1) both; }
-#wipe.run .badge { animation: badge 1.35s ease both; }
-#wipe.calm { animation: fade-out 0.9s ease both; }
+#wipe .vue { position: absolute; inset: 0; background: center / cover no-repeat; }
+#wipe .vue::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(13, 12, 40, 0) 45%, rgba(13, 12, 40, 0.88)); }
+#wipe .cartel { position: absolute; left: 0; right: 0; bottom: clamp(26px, 9vh, 100px); display: grid; justify-items: center; gap: 18px; padding: 0 24px; text-align: center; }
+#wipe.run { animation: passage 1.7s ease both; }
+#wipe.run .vue { animation: approche 1.7s ease-out both; }
+#wipe.calm { animation: fade-out 1.2s ease both; }
 @keyframes turn { to { transform: rotate(360deg); } }
-@keyframes flap-left { 0%, 42% { transform: none; } 100% { transform: translateX(-103%); } }
-@keyframes flap-right { 0%, 42% { transform: none; } 100% { transform: translateX(103%); } }
-@keyframes badge { 0%, 40% { opacity: 1; scale: 1; } 75%, 100% { opacity: 0; scale: 1.18; } }
+@keyframes passage { 0%, 66% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes approche { from { transform: scale(1); } to { transform: scale(1.07); } }
 @keyframes fade-out { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
 
 @media (max-width: 720px) { .ticket span.main { padding-top: 17px; } .ticket span.main::after { display: none; } .ticket strong { font-size: 0.98rem; } }
 @media (max-height: 520px) { .marquee header h1::after, .ticket span.main::after { display: none; } .ticket span.main { padding-top: 15px; } .ticket strong { font-size: 0.8rem; } }
-@media (prefers-reduced-motion: reduce) { .marquee header h1::after, #wipe .turning { animation: none; } #bars { display: none; } }
+@media (prefers-reduced-motion: reduce) { .marquee header h1::after { animation: none; } #bars { display: none; } }
 
 /* ---------- La petite carte, en haut à droite ---------- */
 #carte { position: fixed; right: calc(14px + env(safe-area-inset-right)); top: calc(66px + env(safe-area-inset-top)); z-index: 2; width: 186px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -1131,13 +1152,7 @@ body.calme #hud, body.calme #carte { opacity: 0; }
 
 <div id="fade" aria-hidden="true"></div>
 <div id="loading">
-  <svg class="decor" viewBox="0 0 220 130" aria-hidden="true">
-    <path d="M62 122L86 62L110 122" fill="none" stroke="#fff8f0" stroke-width="5" stroke-linecap="round"/>
-    <g transform="translate(86 62)"><g class="roue"><g stroke="#ffc531" stroke-width="3" fill="none"><circle r="46"/><path d="M0 0L46.0 0.0"/><path d="M0 0L32.5 32.5"/><path d="M0 0L-0.0 46.0"/><path d="M0 0L-32.5 32.5"/><path d="M0 0L-46.0 -0.0"/><path d="M0 0L-32.5 -32.5"/><path d="M0 0L0.0 -46.0"/><path d="M0 0L32.5 -32.5"/></g><circle cx="46.0" cy="0.0" r="7" fill="#ff4f8b"/><circle cx="32.5" cy="32.5" r="7" fill="#8fd4ff"/><circle cx="-0.0" cy="46.0" r="7" fill="#5fe0cf"/><circle cx="-32.5" cy="32.5" r="7" fill="#b69bff"/><circle cx="-46.0" cy="-0.0" r="7" fill="#ff4f8b"/><circle cx="-32.5" cy="-32.5" r="7" fill="#8fd4ff"/><circle cx="0.0" cy="-46.0" r="7" fill="#5fe0cf"/><circle cx="32.5" cy="-32.5" r="7" fill="#b69bff"/></g></g>
-    <path id="rail" d="M118 122C132 40 156 38 170 82S196 128 214 66" fill="none" stroke="#ff4f8b" stroke-width="5" stroke-linecap="round"/>
-    <rect class="wagon" x="-9" y="-12" width="18" height="10" rx="4" fill="#ffc531"/>
-    <path d="M4 124H216" stroke="#5fe0cf" stroke-width="4" stroke-linecap="round"/>
-  </svg>
+  <div class="trajet" id="loading-art"><span class="dessin roue" aria-hidden="true"><span class="pied"><svg viewBox="0 0 80 80"><path d="M40 40L24 76M40 40L56 76M16 76H64" fill="none" stroke="#fff8f0" stroke-width="4" stroke-linecap="round"/></svg></span><span class="tourne"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="31" fill="none" stroke="#ffc531" stroke-width="3.5"/><path d="M40 40L71 40" stroke="#ffc531" stroke-width="2.5"/><circle cx="71" cy="40" r="5.5" fill="#ff4f8b"/><path d="M40 40L61.9 61.9" stroke="#ffc531" stroke-width="2.5"/><circle cx="61.9" cy="61.9" r="5.5" fill="#8fd4ff"/><path d="M40 40L40 71" stroke="#ffc531" stroke-width="2.5"/><circle cx="40" cy="71" r="5.5" fill="#5fe0cf"/><path d="M40 40L18.1 61.9" stroke="#ffc531" stroke-width="2.5"/><circle cx="18.1" cy="61.9" r="5.5" fill="#b69bff"/><path d="M40 40L9 40" stroke="#ffc531" stroke-width="2.5"/><circle cx="9" cy="40" r="5.5" fill="#ff4f8b"/><path d="M40 40L18.1 18.1" stroke="#ffc531" stroke-width="2.5"/><circle cx="18.1" cy="18.1" r="5.5" fill="#8fd4ff"/><path d="M40 40L40 9" stroke="#ffc531" stroke-width="2.5"/><circle cx="40" cy="9" r="5.5" fill="#5fe0cf"/><path d="M40 40L61.9 18.1" stroke="#ffc531" stroke-width="2.5"/><circle cx="61.9" cy="18.1" r="5.5" fill="#b69bff"/><circle cx="40" cy="40" r="5" fill="#fff8f0"/></svg></span></span></div>
   <strong id="loading-title">Parc Tourbillon</strong>
   <p id="loading-text">Construction du parc en cours…</p>
   <small id="loading-tip">Astuce : poinçonnez votre billet à l’entrée, vingt jetons vous attendent chaque jour.</small>

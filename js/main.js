@@ -17,6 +17,7 @@ import { Atmosphere } from './sky.js';
 import { World, waterUniforms } from './world.js';
 import { Balade, riverCurve } from './balade.js';
 import { Cruises, RIVERS, riverCanvas } from './boats/index.js';
+import { LIEUX, vue, dessin, precharge } from './passage.js';
 import { Passenger } from './boats/passenger.js';
 import { Gestes } from './gestes.js';
 import { scope } from './profil.js';
@@ -152,6 +153,9 @@ composer.addPass(output);
 composer.renderTarget1.depthTexture = new THREE.DepthTexture();
 composer.renderTarget2.depthTexture = new THREE.DepthTexture();
 const show = new Show({ renderer, scene, world, park, walk, spray, confetti, fireworks, balade, store, recall, reducedMotion });
+show.curtain.detail = passageDe;
+// Les vues des lieux d'un seul tenant arrivent d'avance, une fois le parc ouvert.
+setTimeout(() => Object.values(LIEUX).forEach(([key]) => precharge(key)), 6000);
 composer.insertPass(show.retouch.depthReader, 1);
 composer.addPass(show.retouch);
 let bloomAllowed = true;
@@ -539,6 +543,26 @@ function showRiver() {
   $('river-about').textContent = RIVERS[app.river].about;
 }
 
+// L'image et le nom du lieu d'arrivée : le voyage ou la balade choisis ont leur propre vue.
+function passageDe(place) {
+  if (place === 'coaster') return [RIDES[app.ride].id, RIDES[app.ride].name, 'train'];
+  if (place === 'balade') return [`r-${RIVERS[app.river].id}`, RIVERS[app.river].name, 'bateau'];
+  return LIEUX[place];
+}
+
+// Un décor à construire : on affiche sa vue, et l'on attend qu'elle soit là pour commencer.
+function patienter(place, text, go) {
+  const [key, name, kind] = passageDe(place);
+  app.loading = true;
+  $('loading-title').textContent = name;
+  $('loading-text').textContent = text;
+  $('loading-art').innerHTML = dessin(kind);
+  $('loading').style.setProperty('--vue', `url("${vue(key)}")`);
+  $('loading').hidden = false;
+  Promise.race([precharge(key), new Promise((done) => setTimeout(done, 900))])
+    .then(() => requestAnimationFrame(() => setTimeout(go, 40)));
+}
+
 function openRiver(index) {
   if (app.loading) return;
   const n = RIVERS.length;
@@ -561,15 +585,10 @@ function openRiver(index) {
     app.zone = '';
     hintTimer = 9;
     atmosphere.key = '';
+    show.curtain.show('balade');
   };
   if (!app.river || cruises.cache.has(app.river) || manual) go();
-  else {
-    app.loading = true;
-    $('loading-title').textContent = RIVERS[app.river].name;
-    $('loading-text').textContent = 'Préparation de la balade…';
-    $('loading').hidden = false;
-    requestAnimationFrame(() => setTimeout(go, 40));
-  }
+  else patienter('balade', 'Préparation de la balade…', go);
 }
 
 // Un monde se construit au premier départ : on affiche alors un court écran d'attente.
@@ -604,15 +623,10 @@ function openRide(index) {
     look.yaw = look.pitch = 0;
     app.zone = '';
     hintTimer = 9;
+    show.curtain.show('coaster');
   };
   if (voyages.cache.has(app.ride) || manual) go();
-  else {
-    app.loading = true;
-    $('loading-title').textContent = RIDES[app.ride].name;
-    $('loading-text').textContent = 'Préparation du voyage…';
-    $('loading').hidden = false;
-    requestAnimationFrame(() => setTimeout(go, 40));
-  }
+  else patienter('coaster', 'Préparation du voyage…', go);
 }
 
 function setRide(i) {
