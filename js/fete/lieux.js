@@ -22,6 +22,7 @@ import { farm } from './ferme.js';
 import { miniGolf } from './golf.js';
 import { CARTES, compose } from './comptoir.js';
 import { bigWaves, waveDesk } from './vagues.js';
+import { beachLife, gear } from './baigneurs.js';
 
 const tmp = new THREE.Vector3();
 const flat = (texture, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
@@ -403,14 +404,13 @@ function beach(ctx) {
   waveDesk(ctx, c.x - 0.4, c.z - 6);
   const foam = put(ctx.moving, box(0.5, 0.04, 82), white(), [c.x + 7, 0.07, c.z]);
   ctx.updaters.push((dt, time) => (foam.position.x = c.x + 6.6 + Math.sin(time * 1.3) * 0.5));
+  // Neuf parasols, chacun avec son transat tourné vers la mer : on peut s'y allonger.
   for (let i = 0; i < 9; i++) {
-    const x = c.x - 6 + (i % 3) * 3.6, z = z0 + 8 + i * 8.2, color = COLORS[i % 6];
-    put(ctx.still, cyl(0.05, 0.05, 2.5, 7), white(), [x, 1.25, z]);
-    put(ctx.still, cone(1.7, 0.75, 12), cloth(color, '#fff7ef', 12), [x, 2.55, z]);
-    put(ctx.still, box(0.85, 0.12, 2), paint(color), [x + 1.3, 0.42, z + 0.2]);
-    put(ctx.still, box(0.85, 0.7, 0.12), paint(color), [x + 1.3, 0.72, z - 0.75], [-0.35, 0, 0]);
-    ctx.solids.push({ x, z, r: 0.2 }, { x: x + 1.3, z: z + 0.1, hw: 0.45, hd: 1.05, h: 0.8 });
+    const x = c.x - 6 + (i % 3) * 3.6, z = z0 + 8 + i * 8.2;
+    ctx.solids.push(...gear(ctx, ctx.still, 1, x + 0.3, z - 0.75, 0, i % 6, 0).solids);
+    ctx.solids.push(...gear(ctx, ctx.still, 2, x + 1.3, z + 0.3, Math.PI / 2, i % 6, 0).solids);
   }
+  beachLife(ctx, c);
   palm(ctx, x0 + 1.5, z0 + 4, 0.25);
   palm(ctx, x0 + 1.5, z1 - 4, -0.2);
   palm(ctx, x0 + 2.5, c.z + 9, 0.2);

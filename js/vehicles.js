@@ -292,6 +292,29 @@ export function stance(h, s) {
     s.move.rx = -1.5;
     s.move.py = 0;
     s.move.dy = 0.1;
+  } else if (p.kind === 'transat') {
+    if (p.flat) {
+      // Sur la serviette : tout du long sur le dos, les bras le long du corps.
+      h.posture(HIP, 0, 0);
+      for (let i = 0; i < 2; i++) {
+        const side = i ? 1 : -1;
+        h.foot(i, side * 0.13, 0.02, 0.04);
+        h.hand(i, side * 0.34, 0.86, 0.02);
+      }
+      h.neck.rotation.x += 0.3;
+      s.move.rx = -1.52;
+      s.move.py = 0;
+      s.move.dy = 0.16;
+    } else {
+      // Sur le transat : le dos contre le dossier, les jambes allongées.
+      h.posture(p.seat + 0.14, -0.12, -0.72);
+      for (let i = 0; i < 2; i++) {
+        const side = i ? 1 : -1;
+        h.foot(i, side * 0.15, p.seat + 0.02, 0.7, 0.1);
+        h.hand(i, side * 0.31, p.seat + 0.2, 0.08);
+      }
+    }
+    h.neck.rotation.y += Math.sin(t * 0.4) * 0.3;
   } else if (p.kind === 'golf') {
     // Au mini-golf : penché sur la balle, le club tenu à deux mains.
     const sw = p.swing;
@@ -1041,7 +1064,7 @@ export class Traveller {
     this.rider.anchored = ANCHORED.has(this.id);
     this.seat();
     this.current.pose(this.rider, { ...state, act, move, distance: this.distance, place: this.place, crank: this.crank });
-    if (this.id !== 'jetpack' && this.rider.bag) this.rider.bag.visible = !['swim', 'buried'].includes(state.stance?.kind); // ni à l'eau ni sous le sable
+    if (this.id !== 'jetpack' && this.rider.bag) this.rider.bag.visible = !['swim', 'buried', 'transat'].includes(state.stance?.kind); // ni à l'eau, ni sous le sable, ni allongé
     this.tilt.rotation.set(move.rx, move.ry, move.rz);
     pivot.set(move.px, move.py, move.pz);
     this.tilt.position.copy(pivot).sub(pivot.applyEuler(this.tilt.rotation));

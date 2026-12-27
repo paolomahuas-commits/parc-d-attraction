@@ -7,6 +7,7 @@ import { paint, box, cyl, ball, cone, ring, put, group, gold, dark, COLORS } fro
 import { swapSolids } from './dedales.js';
 import { bit } from './epreuves.js';
 import { sound } from '../audio.js';
+import { OBJETS, TEINTES, MOTIFS, gear, reach } from './baigneurs.js';
 import { SANDS, MODELS, SIZES, DECOS, AROUNDS, useSand, wet, pale, deep, flag, tower, wall, decorate, surround } from './sable-modeles.js';
 
 const tmp = new THREE.Vector3(), fling = new THREE.Vector3();
@@ -93,6 +94,24 @@ export function sandPlay(ctx) {
   let shape = 0, seed = 5, solids = [];
   // Les choix en cours : château entier (0 : pièce par pièce), taille, décorations, décor, sable.
   let model = 0, size = 1, deco = 0, around = 0, sand = 0;
+
+  // Les objets de plage posés par les promeneurs : lequel, sa couleur et son motif.
+  let thing = 0, tint = 0, motif = 0, thingSolids = [];
+  const things = [];
+  const settle = (walk) => {
+    const next = things.flatMap((t) => t.solids);
+    swapSolids(walk, thingSolids, next);
+    thingSolids = next;
+  };
+  const lift = (t) => {
+    root.remove(t.g);
+    const i = t.spot ? ctx.park.spots.indexOf(t.spot) : -1;
+    if (i < 0) return;
+    ctx.park.spots.splice(i, 1);
+    t.spot.mark.removeFromParent();
+  };
+  const mine = (walk) => [...things].reverse().find((t) => t.owner === walk);
+  const nearby = (walk) => things.find((t) => Math.hypot(t.x - walk.pos.x, t.z - walk.pos.z) < t.r + 0.9);
 
   const collide = (walk) => {
     const next = pieces.flatMap((p) => p.solids);
@@ -200,6 +219,34 @@ export function sandPlay(ctx) {
     piece.born = 0;
     collide(walk);
     sandBurst(piece.x, piece.z, 16);
+  };
+
+  const setDown = (p) => {
+    const walk = p.walk, r = reach(thing), at = free(walk, r);
+    if (!fits(at, r)) return ctx.open('toast', p.guest, onSand(at) ? 'Pas assez de place ici : éloignez-vous du bord.' : 'Trop près de l’eau : reculez un peu.');
+    const t = { what: thing, x: at.x, z: at.z, ry: walk.facing, owner: walk };
+    Object.assign(t, gear(ctx, root, t.what, t.x, t.z, t.ry, tint, motif, { live: true }));
+    things.push(t);
+    if (things.length > 40) lift(things.shift());
+    settle(walk);
+    sandBurst(t.x, t.z, 16);
+    walk.hero.perform?.(1);
+  };
+  const tidy = (p) => {
+    const t = nearby(p.walk);
+    if (!t) return;
+    lift(t);
+    things.splice(things.indexOf(t), 1);
+    settle(p.walk);
+    sandBurst(t.x, t.z, 12);
+  };
+  // La couleur et le motif changent aussitôt le dernier objet posé par le joueur.
+  const repaint = (p) => {
+    const walk = p?.walk, t = walk && mine(walk);
+    if (!t || Math.hypot(t.x - walk.pos.x, t.z - walk.pos.z) > 16) return;
+    lift(t);
+    Object.assign(t, gear(ctx, root, t.what, t.x, t.z, t.ry, tint, motif, { live: true }));
+    settle(walk);
   };
 
   const dig = (p, quiet) => {
@@ -419,23 +466,30 @@ export function sandPlay(ctx) {
       },
     },
   ];
+  const capital = (word) => word[0].toUpperCase() + word.slice(1);
   const settings = () => [
-    { id: 'modele', title: 'Château entier', names: ['non', 'médiéval', 'oriental', 'conte de fées', 'pirate'], at: model, set: (i) => { model = i; } },
-    { id: 'forme', title: 'Forme', names: SHAPES.map((s) => s.name), at: shape, set: (i) => { shape = i; model = 0; } },
-    { id: 'taille', title: 'Taille', names: SIZES.map((s) => s.name), at: size, set: (i, p) => { size = i; redress(p, { size: i }); } },
-    { id: 'parure', title: 'Décorations', names: DECOS, at: deco, set: (i, p) => { deco = i; redress(p, { deco: i }); } },
-    { id: 'autour', title: 'Décor autour', names: AROUNDS, at: around, set: (i, p) => { around = i; redress(p, { around: i }); } },
-    { id: 'sable', title: 'Sable', names: SANDS.map((s) => s.name), at: sand, set: (i, p) => { sand = i; redress(p, { sand: i }); } },
+    { id: 'objet', title: 'Que poser ?', names: OBJETS.map(capital), at: thing, set: (i) => { thing = i; } },
+    ...(thing ? [
+      { id: 'teinte', title: 'Couleur', names: TEINTES.map((t) => capital(t[0])), at: tint, set: (i, p) => { tint = i; repaint(p); } },
+      { id: 'motif', title: 'Motif', names: MOTIFS.map(capital), at: motif, set: (i, p) => { motif = i; repaint(p); } },
+    ] : [
+      { id: 'modele', title: 'Château entier', names: ['non', 'médiéval', 'oriental', 'conte de fées', 'pirate'], at: model, set: (i) => { model = i; } },
+      { id: 'forme', title: 'Forme', names: SHAPES.map((s) => s.name), at: shape, set: (i) => { shape = i; model = 0; } },
+      { id: 'taille', title: 'Taille', names: SIZES.map((s) => s.name), at: size, set: (i, p) => { size = i; redress(p, { size: i }); } },
+      { id: 'parure', title: 'Décorations', names: DECOS, at: deco, set: (i, p) => { deco = i; redress(p, { deco: i }); } },
+      { id: 'autour', title: 'Décor autour', names: AROUNDS, at: around, set: (i, p) => { around = i; redress(p, { around: i }); } },
+      { id: 'sable', title: 'Sable', names: SANDS.map((s) => s.name), at: sand, set: (i, p) => { sand = i; redress(p, { sand: i }); } },
+    ]),
   ];
-  const gestes = {
-    up: { label: 'Bâtir', run: (p) => build(p) },
-    down: { label: 'Creuser', run: (p) => dig(p) },
-  };
+  const gestes = (walk) => ({
+    up: thing ? { label: 'Poser', run: (p) => setDown(p) } : { label: 'Bâtir', run: (p) => build(p) },
+    down: nearby(walk) ? { label: 'Ranger', run: (p) => tidy(p) } : { label: 'Creuser', run: (p) => dig(p) },
+  });
 
   ctx.zones.push((p) => {
     const walk = p.walk;
     if (walk.hero.id !== 'walk' || p.guest.riding || walk.pos.y > 1.6 || !onSand(walk.pos)) return null;
-    const place = { id: 'sable', name: 'Le sable de la plage', settings: settings(), defis, gestes };
+    const place = { id: 'sable', name: 'Le sable de la plage', settings: settings(), defis, gestes: gestes(walk) };
     if (walk.stance?.kind === 'buried') return { y: { label: 'Sortir du sable', run: () => bury(p) } };
     if (walk.stance) return null;
     return { place, y: { label: 'S’ensevelir', run: () => bury(p) } };
