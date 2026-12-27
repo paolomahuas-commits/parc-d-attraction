@@ -402,12 +402,31 @@ export function ranges(w, within, from = 0, to = w.track.length) {
 export function people(w, spots, colors = ['#e8303c', '#ffb52e', '#2a8ad8', '#f4f0e8', '#3aa860', '#c05ad0'], scale = 1) {
   if (!spots.length) return;
   const skins = ['#e8b088', '#c08860', '#8a5a3c', '#f4c8a0'];
-  const body = new THREE.CylinderGeometry(0.18, 0.34, 1.25, 8).translate(0, 0.62, 0);
-  const head = new THREE.SphereGeometry(0.2, 10, 8).translate(0, 1.47, 0);
+  const hairs = ['#2a1a12', '#5a3418', '#1a1418', '#c8903c', '#8a8a90'];
+  const trousers = ['#2c3a5a', '#3a3a44', '#6a4a34', '#24424a', '#5a2a34'];
+  const tube = (top, bottom, len, x, y, z = 0, lean = 0, turn = 0) => new THREE.CylinderGeometry(top, bottom, len, 7).translate(0, -len / 2, 0).rotateZ(lean).rotateX(turn).translate(x, y, z);
+  const ball = (radius, x, y, z = 0) => new THREE.SphereGeometry(radius, 9, 7).translate(x, y, z);
+  // Des jambes, un buste, des bras, des mains, un visage et des cheveux : non plus des quilles.
+  const legs = weld([tube(0.095, 0.07, 0.86, -0.11, 0.86), tube(0.095, 0.07, 0.86, 0.11, 0.86), new THREE.BoxGeometry(0.15, 0.08, 0.26).translate(-0.11, 0.04, 0.05), new THREE.BoxGeometry(0.15, 0.08, 0.26).translate(0.11, 0.04, 0.05)]);
+  const trunk = new THREE.CylinderGeometry(0.22, 0.17, 0.62, 9).scale(1, 1, 0.66).translate(0, 1.13, 0);
+  // Trois allures : les bras le long du corps, un salut de la main, les mains devant.
+  const poses = [
+    { arms: [[-0.25, -0.16, 0], [0.25, 0.16, 0]], hands: [[-0.34, 0.83, 0], [0.34, 0.83, 0]] },
+    { arms: [[-0.25, -0.16, 0], [0.25, 2.55, 0]], hands: [[-0.34, 0.83, 0], [0.57, 1.86, 0]] },
+    { arms: [[-0.25, -0.12, -0.75], [0.25, 0.12, -0.75]], hands: [[-0.3, 0.99, 0.37], [0.3, 0.99, 0.37]] },
+  ];
   const r = rng(spots.length + 7);
-  const items = spots.map((p) => ({ x: p.x, y: p.y, z: p.z, ry: r() * 6.3, s: scale * (0.85 + r() * 0.3) }));
-  w.scatter(body, plain('#ffffff', { rough: 0.85 }), items.map((p) => ({ ...p, c: colors[Math.floor(r() * colors.length)] })), { cast: false });
-  w.scatter(head, plain('#ffffff', { rough: 0.8 }), items.map((p) => ({ ...p, c: skins[Math.floor(r() * skins.length)] })), { cast: false });
+  const items = spots.map((p) => ({ x: p.x, y: p.y, z: p.z, ry: r() * 6.3, s: scale * (0.82 + r() * 0.28), pose: Math.floor(r() * poses.length) }));
+  const tint = (list, from) => list.map((p) => ({ ...p, c: from[Math.floor(r() * from.length)] }));
+  const cloth = plain('#ffffff', { rough: 0.85 }), flesh = plain('#ffffff', { rough: 0.8 });
+  w.scatter(legs, cloth, tint(items, trousers), { cast: false });
+  w.scatter(new THREE.SphereGeometry(0.175, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.56).rotateX(-0.35).translate(0, 1.655, -0.01), cloth, tint(items, hairs), { cast: false });
+  poses.forEach((pose, i) => {
+    const some = items.filter((p) => p.pose === i);
+    if (!some.length) return;
+    w.scatter(weld([trunk, ...pose.arms.map(([x, lean, turn]) => tube(0.065, 0.05, 0.56, x, 1.38, 0, lean, turn))]), cloth, tint(some, colors), { cast: false });
+    w.scatter(weld([ball(0.155, 0, 1.64), tube(0.055, 0.06, 0.12, 0, 1.52), ...pose.hands.map(([x, y, z]) => ball(0.058, x, y, z))]), flesh, tint(some, skins), { cast: false });
+  });
 }
 
 // Un repère que l'appareil photo reconnaît.
@@ -424,6 +443,7 @@ export function water(w, geo, color = '#2f6f8a', opacity = 0.78) {
   const pair = plain(color, { rough: 0.08, metal: 0.35 });
   for (const m of [pair.toon, pair.real]) Object.assign(m, { transparent: true, opacity, depthWrite: false });
   const m = mesh(geo, pair, { parent: w.scene, cast: false });
+  m.userData.water = true; // rien ne pousse dedans
   return m;
 }
 
@@ -461,7 +481,11 @@ export function village(w, spots, walls = ['#f2e8d8', '#e8c89a', '#d8a878', '#f4
   w.scatter(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), plain('#ffffff', { rough: 0.95 }), items.map((p) => ({ ...p, c: walls[Math.floor(r() * walls.length)] })), { cast: false });
   const top = pitched ? new THREE.ConeGeometry(0.8, 0.5, 4).rotateY(Math.PI / 4).translate(0, 0.25, 0) : new THREE.BoxGeometry(1.08, 0.08, 1.08).translate(0, 0.04, 0);
   w.scatter(top, plain(roof, { rough: 0.9 }), items.map((p) => ({ ...p, y: p.y + p.sy, sy: pitched ? p.sy * 0.9 : p.sy })), { cast: false });
-  const pane = new THREE.BoxGeometry(0.16, 0.2, 1.02).translate(-0.2, 0.52, 0);
-  const pane2 = pane.clone().translate(0.4, 0, 0);
-  w.scatter(mergeGeometries([pane, pane2]), plain('#4a3428', { rough: 0.8 }), items, { cast: false, receive: false });
+  // Des fenêtres sur les quatre murs, leurs encadrements, une porte et, sous les toits à pentes, une cheminée.
+  const box = (wx, wy, wz, x, y, z) => new THREE.BoxGeometry(wx, wy, wz).translate(x, y, z);
+  const panes = [-0.22, 0.22].flatMap((k) => [box(0.15, 0.2, 1.02, k, 0.62, 0), box(1.02, 0.2, 0.15, 0, 0.62, k)]);
+  const frames = [-0.22, 0.22].flatMap((k) => [box(0.19, 0.04, 1.04, k, 0.5, 0), box(1.04, 0.04, 0.19, 0, 0.5, k)]);
+  w.scatter(weld([...panes, box(0.18, 0.36, 1.02, 0, 0.18, 0)]), plain('#4a3428', { rough: 0.8 }), items, { cast: false, receive: false });
+  w.scatter(weld(frames), plain('#f8f0e0', { rough: 0.8 }), items, { cast: false, receive: false });
+  if (pitched) w.scatter(box(0.12, 0.42, 0.12, 0.24, 1.3, 0.1), plain('#8a4a3a', { rough: 0.95 }), items, { cast: false, receive: false });
 }

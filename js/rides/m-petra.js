@@ -2,6 +2,7 @@
 import { Builder, FLAG, sample, frame } from '../track.js';
 import { boulder } from './props.js';
 import * as K from './m-commun.js';
+import { dress } from './dress.js';
 
 const { THREE, V, UP } = K;
 
@@ -489,5 +490,13 @@ export default {
     w.admire(marks.hall - 8, marks.hall + 18, [-47, 9, -30], 0.3);
     w.admire(marks.theatre - 20, marks.climb, [-94, 6, 4], 0.55);
     w.admire(marks.climb + 20, marks.descent + 14, [-142, 56, -99], 0.7);
+    // Le désert n’est pas nu : éboulis, touffes sèches, buissons, jarres et tentes de bédouins.
+    dress(w, [
+      ['stone', ['#c87c5c', '#b0684e', '#d8946c', '#e8b090'], 520, { near: 4, far: 50, size: [0.4, 1.7] }],
+      ['tuft', ['#b8a050', '#8a8a3a', '#a8903c'], 700, { near: 4, far: 44, size: [0.7, 1.6] }],
+      ['bush', ['#7a7a34', '#8a7a3a', '#5a6a2a'], 190, { near: 6, far: 48, size: [0.7, 1.5] }],
+      ['drum', ['#b8683a', '#8a4a2a', '#d8946c'], 60, { near: 7, far: 36, size: [0.6, 1] }],
+      [['door', 'tent'], ['#8a2a20', '#c8a060', '#3a3a48', '#a84a2a'], 36, { near: 11, far: 42, size: [0.9, 1.5], base: '#241610', gap: 6 }],
+    ], { seed: 61 });
   },
 };

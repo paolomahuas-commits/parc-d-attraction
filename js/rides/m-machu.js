@@ -2,6 +2,7 @@
 import { Builder, FLAG, sample, frame } from '../track.js';
 import { leafy, plantTrees, boulder } from './props.js';
 import * as K from './m-commun.js';
+import { dress } from './dress.js';
 
 const { THREE, V } = K;
 
@@ -541,5 +542,12 @@ export default {
     w.admire(marks.summit, marks.dive + 12, [-6, 0, -20], 0.8);
     w.admire(marks.river + 16, marks.back - 30, [150, -86, 0], 0.35);
     w.admire(marks.back + 70, w.track.length - 60, [0, 20, -100], 0.45);
+    // Le plateau et les pentes : herbes, fleurs des Andes, pierres tombées et arbustes.
+    dress(w, [
+      ['tuft', ['#5a8a34', '#6a9a3a', '#7aa848'], 1000, { near: 4, far: 42 }],
+      [['stems', 'petals'], ['#ffd23f', '#ff7a8a', '#f4f0ff', '#c87aff'], 460, { near: 4, far: 34, base: '#4a7a2a', size: [0.8, 1.5] }],
+      ['stone', ['#c8c4b8', '#a8a498', '#8a8a7c'], 260, { near: 4, far: 40, size: [0.4, 1.2] }],
+      ['bush', ['#3f6a2a', '#5a8a34'], 200, { near: 7, far: 45 }],
+    ], { seed: 62, height: (x, z) => (Math.abs(x) < 62 && z > -104 && z < 80 ? 0 : w.ground(x, z)) });
   },
 };

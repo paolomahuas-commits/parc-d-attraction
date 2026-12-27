@@ -133,7 +133,7 @@ export default {
       return h;
     };
     const green = new THREE.Color('#5a7a38'), ochre = new THREE.Color('#a8783a'), rust = new THREE.Color('#9a4a26'), rock = new THREE.Color('#8a807a'), sand = new THREE.Color('#d8c49a'), blue = new THREE.Color('#7a8aa8');
-    w.terrain({
+    const surface = w.terrain({
       height,
       clearance: 3.4,
       flat: 5,
@@ -156,7 +156,8 @@ export default {
 
     // ---------- La muraille : un rempart qui suit une courbe ----------
     const merlons = [];
-    const rampart = (points, { half = 4.2, cut = () => false } = {}) => {
+    const DROP = 6;
+    const rampart = (points, { half = 4.2, cut = () => false, caps = false } = {}) => {
       let run = 0;
       const ring = [];
       const flush = () => {
@@ -166,11 +167,11 @@ export default {
           const faces = [];
           ring.forEach((r, i) => {
             const at = (x, y) => r.p.clone().addScaledVector(r.side, x).setY(y);
-            const top = r.p.y, base = Math.min(top - 2, height(r.p.x, r.p.z) - 3);
+            const top = r.p.y, base = Math.max(top - DROP, Math.min(top - 2, surface(r.p.x, r.p.z) - 3));
             const shape = [at(-half - 0.9, base), at(-half, top + 1.1), at(-half + 0.55, top + 1.1), at(-half + 0.55, top), at(half - 0.55, top), at(half - 0.55, top + 1.1), at(half, top + 1.1), at(half + 0.9, base)];
             faces[i] = shape;
           });
-          for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]]) {
+          for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 0]]) {
             const start = pos.length / 3;
             ring.forEach((r, i) => {
               for (const k of [a, b]) {
@@ -208,6 +209,43 @@ export default {
         }
       });
       flush();
+      arches(points, half, cut);
+      // Aux deux bouts, des bornes coiffées de tuiles : le mur finit, il n'est pas tranché.
+      if (!caps) return;
+      for (const [a, b] of [[points[0], points[1]], [points[points.length - 1], points[points.length - 2]]]) {
+        const side = V(b.z - a.z, 0, a.x - b.x).normalize();
+        for (const k of [-1, 1]) {
+          const q = a.clone().addScaledVector(side, k * (half - 0.1));
+          if (!w.clear(q.x, q.y + 1.5, q.z, 1.8)) continue;
+          K.put(w, K.block(1.6, 3.6, 1.6, 3), bricks).position.set(q.x, q.y + 1.2, q.z);
+          K.put(w, new THREE.ConeGeometry(1.5, 1.1, 4).rotateY(Math.PI / 4), tiles).position.set(q.x, q.y + 3.55, q.z);
+        }
+      }
+    };
+    // Là où le relief se dérobe, le rempart passe sur un viaduc dont les piles évitent l'autre voie.
+    const arches = (points, half, cut) => {
+      let from = 0, length = 0;
+      for (let i = 1; i < points.length; i++) {
+        length += points[i].distanceTo(points[i - 1]);
+        if (length < 11 && i < points.length - 1) continue;
+        const a = points[from], b = points[i];
+        from = i;
+        length = 0;
+        if (cut(a) || cut(b)) continue;
+        const span = Math.hypot(b.x - a.x, b.z - a.z), top = Math.min(a.y, b.y) - DROP + 0.4;
+        const ground = Math.min(...[0, 0.5, 1].map((k) => surface(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)));
+        const tall = top - ground + 2;
+        if (span < 4 || tall < 5) continue;
+        const free = [0.06, 0.94].every((k) => {
+          for (let y = ground + 1; y < top; y += 2.5) if (!w.clear(a.x + (b.x - a.x) * k, y, a.z + (b.z - a.z) * k, half + 0.6)) return false;
+          return true;
+        });
+        if (!free) continue;
+        const open = Math.max(2, span - 3);
+        const bay = K.put(w, K.wall(span + 0.4, tall, half * 2 + 0.6, [{ x: 0, w: open, h: Math.max(open / 2 + 0.5, tall - 1.6), kind: 'round' }]), bricks);
+        bay.position.set((a.x + b.x) / 2, ground - 2, (a.z + b.z) / 2);
+        bay.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x);
+      }
     };
     // Le chemin de ronde passe sous les rails.
     const deck = (p) => p.clone().addScaledVector(UP, -0.95);
@@ -215,8 +253,8 @@ export default {
     const keeps = ['tower1', 'tower2', 'tower3'].map((name) => K.station(w, marks[name] + 2).p);
     rampart(walk, { cut: (p) => keeps.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 6.8) });
     const down = along(marks.seawall - 8, marks.return - 12, 1.7).map((q) => deck(q.p));
-    rampart(down);
-    for (const list of far) rampart(new THREE.CatmullRomCurve3(list).getSpacedPoints(Math.round(new THREE.CatmullRomCurve3(list).getLength() / 4)).map((p) => V(p.x, p.y - 5.5, p.z)), { half: 3 });
+    rampart(down, { caps: true });
+    for (const list of far) rampart(new THREE.CatmullRomCurve3(list).getSpacedPoints(Math.round(new THREE.CatmullRomCurve3(list).getLength() / 4)).map((p) => V(p.x, p.y - 5.5, p.z)), { half: 3, caps: true });
     w.scatter(K.block(0.56, 0.85, 1, 2).translate(0, 0.42, 0), bricks, merlons, { sector: 260, cast: false });
 
     // ---------- Les tours de guet ----------
@@ -236,7 +274,7 @@ export default {
         return m;
       };
       // Le socle descend jusqu'au rocher.
-      const depth = Math.max(6, floor - height(f.p.x, f.p.z) + 5);
+      const depth = Math.max(6, floor - surface(f.p.x, f.p.z) + 5);
       place(K.block(W + 1.6, depth, L + 1.2, 5), bricks, 0, floor - depth / 2 - 0.02, 0);
       for (const z of [-L / 2, L / 2]) {
         place(K.wall(W, 9, 1.2, [{ x: 0, w: 6.6, h: 6.8, kind: 'round' }, { x: -4.9, y: 3.4, w: 1.3, h: 2.2, kind: 'round' }, { x: 4.9, y: 3.4, w: 1.3, h: 2.2, kind: 'round' }]), bricks, 0, floor, z);
@@ -387,7 +425,7 @@ export default {
       const ry = Math.atan2(s1.p.x - s0.p.x, s1.p.z - s0.p.z);
       const width = 18.6, y = mid.p.y - 0.97;
       const cx = (s0.p.x + s1.p.x) / 2, cz = (s0.p.z + s1.p.z) / 2;
-      const ground = height(cx, cz);
+      const ground = surface(cx, cz);
       const body = K.put(w, K.block(width + 2, Math.max(4, y - ground + 4), len - 1.5, 5), bricks);
       body.position.set(cx, y - Math.max(4, y - ground + 4) / 2 - 0.02, cz);
       body.rotation.y = ry;
@@ -459,27 +497,39 @@ export default {
     for (let i = 0; i < 130; i++) {
       const x = rr(-95, 60), z = rr(112, 190);
       if (!w.clear(x, 4, z, 9) || (z > 100 && z < 130 && x > -55 && x < 10)) continue;
-      homes.push({ x, y: height(x, z) - 0.1, z });
+      homes.push({ x, y: surface(x, z) - 0.1, z });
     }
     K.village(w, homes, ['#e8dcc8', '#d8c0a0', '#c89878', '#f0e8dc'], '#3a5a4a', true);
     // Un portique rouge à toit, à la sortie du village.
     for (const z of [112, 124]) K.put(w, new THREE.CylinderGeometry(0.6, 0.7, 11, 12), redWood).position.set(14, 6.5, z);
     K.put(w, K.block(1.2, 1.2, 15, 3), redWood).position.set(14, 12.2, 118);
     roof(w, 14, 12.8, 118, Math.PI / 2, 17, 5, 2.4, tiles, gold);
-    const paddy = [];
-    for (let i = 0; i < 60; i++) {
-      const x = rr(-190, 90), z = rr(160, 320);
-      if (Math.abs(height(x, z) - 2) > 1.5) continue;
-      paddy.push({ x, y: height(x, z) + 0.08, z, sx: rr(9, 18), sz: rr(9, 18), c: w.pick(['#8ab84a', '#a8c860', '#c8b850', '#6a9a48']) });
+    // Les rizières en eau : leurs diguettes de terre et les rangs de jeunes pousses.
+    const paddy = [], sprouts = [];
+    for (let i = 0; i < 700 && paddy.length < 30; i++) {
+      const x = rr(-190, 90), z = rr(160, 320), sx = rr(9, 18), sz = rr(9, 18);
+      const level = surface(x, z);
+      if (Math.abs(level - 2) > 1.5 || homes.some((h) => Math.abs(h.x - x) < sx / 2 + 4 && Math.abs(h.z - z) < sz / 2 + 4)) continue;
+      // Une rizière est un plan d’eau : seulement là où le sol est vraiment plat, et sans en chevaucher une autre.
+      if ([-0.5, 0, 0.5].some((a) => [-0.5, 0, 0.5].some((b) => Math.abs(surface(x + a * sx, z + b * sz) - level) > 0.35))) continue;
+      if (paddy.some((q) => Math.abs(q.x - x) < (q.sx + sx) / 2 + 1 && Math.abs(q.z - z) < (q.sz + sz) / 2 + 1)) continue;
+      const y = level + 0.34;
+      paddy.push({ x, y, z, sx, sz, c: w.pick(['#5a8a78', '#6a9a80', '#4a7a70']) });
+      const green = w.pick(['#9ac83a', '#b8d050', '#d0b848']);
+      for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) sprouts.push({ x: x + (a * sx) / 10 + rr(-0.2, 0.2), y, z: z + (b * sz) / 10 + rr(-0.2, 0.2), s: rr(0.7, 1.3), ry: rr(0, 6), c: green });
     }
-    w.scatter(new THREE.BoxGeometry(1, 0.08, 1), K.plain('#ffffff', { rough: 0.6 }), paddy, { cast: false });
+    w.scatter(new THREE.BoxGeometry(1, 0.08, 1), K.plain('#ffffff', { rough: 0.15, metal: 0.25 }), paddy, { cast: false });
+    const dyke = K.weld([-0.5, 0.5].flatMap((k) => [new THREE.BoxGeometry(1.06, 0.9, 0.06).translate(0, -0.18, k), new THREE.BoxGeometry(0.06, 0.9, 1.06).translate(k, -0.18, 0)]));
+    w.scatter(dyke, K.plain('#8a6a44', { rough: 1 }), paddy.map(({ c, ...p }) => p), { cast: false });
+    w.scatter(K.weld([-1, 0, 1].map((k) => new THREE.ConeGeometry(0.07, 0.6, 4).translate(0, 0.3, 0).rotateZ(k * 0.4))), K.plain('#ffffff', { rough: 0.8 }), sprouts, { cast: false });
 
     // ---------- La vallée d'automne : érables, pins, rochers, pandas ----------
     const maples = [], pines = [], rocks = [];
     for (let i = 0; i < 6200; i++) {
       const x = rr(-330, 190), z = rr(-330, 330);
-      const y = height(x, z);
+      const y = surface(x, z);
       if (y < 1.8 || y > 82 || !w.clear(x, y + 3, z, 7.5) || (x > -100 && x < 70 && z > 108 && z < 195)) continue;
+      if (paddy.some((q) => Math.abs(q.x - x) < q.sx / 2 + 2 && Math.abs(q.z - z) < q.sz / 2 + 2)) continue; // ni dans les rizières
       if ([walk, down].some((list) => list.some((p, k) => !(k % 3) && Math.hypot(p.x - x, p.z - z) < 8))) continue;
       const spot = { x, y: y - 0.4, z, s: rr(0.7, 1.5), ry: rr(0, 6) };
       if (K.noise3(x * 0.03, 2, z * 0.03) > 0.12) maples.push({ ...spot, c: w.pick(['#e8502a', '#f08a20', '#f4b830', '#c83018', '#d8a020']) });
@@ -494,7 +544,7 @@ export default {
     const bamboo = [], leaves = [];
     for (let i = 0; i < 420; i++) {
       const x = rr(-92, -26), z = rr(30, 92);
-      const h = rr(5, 10), y = height(x, z) - 0.3;
+      const h = rr(5, 10), y = surface(x, z) - 0.3;
       if (Math.hypot(x + 62, z - 68) < 12 || [0, 0.35, 0.7, 1].some((k) => !w.clear(x, y + h * k, z, 4))) continue;
       bamboo.push({ x, y, z, sy: h, rz: rr(-0.06, 0.06), c: w.pick(['#7aa838', '#96bc48', '#648a2c']) });
       for (let k = 0; k < 3; k++) leaves.push({ x: x + rr(-0.7, 0.7), y: y + h * rr(0.7, 1.02), z: z + rr(-0.7, 0.7), ry: rr(0, 6), rz: rr(-0.6, 0.6), c: w.pick(['#8ac040', '#a8d050']) });
@@ -525,7 +575,7 @@ export default {
       part(new THREE.SphereGeometry(0.07, 8, 6), black, [0, -0.11, 0.64], head);
       part(new THREE.CylinderGeometry(0.06, 0.06, 1.5, 6), K.plain('#7aa838'), [0.15, 1.45, 0.85], g, [0.3, 0, 0.9]);
       // Une dalle claire leur sert de salon.
-      const rest = height(x, z) + 0.6;
+      const rest = surface(x, z) + 0.6;
       K.put(w, new THREE.CylinderGeometry(2.6, 3.4, 4, 9), K.plain('#a89c88', { rough: 1 })).position.set(x, rest - 2, z);
       g.position.set(x, rest, z);
       g.rotation.y = turn;
@@ -549,9 +599,9 @@ export default {
     {
       // Au pied du rempart ouest, face à la vallée.
       const top = V(-118, 0, 30), foot = V(-104, 0, 44);
-      top.y = height(top.x, top.z) + 1;
-      foot.y = height(foot.x, foot.z) + 0.3;
-      const path = new THREE.CatmullRomCurve3([top, V(-112, Math.max(top.y - 7, height(-112, 36) + 1), 36), foot]);
+      top.y = surface(top.x, top.z) + 1;
+      foot.y = surface(foot.x, foot.z) + 0.3;
+      const path = new THREE.CatmullRomCurve3([top, V(-112, Math.max(top.y - 7, surface(-112, 36) + 1), 36), foot]);
       const pos = [], uv = [], idx = [];
       for (let i = 0; i <= 24; i++) {
         const p = path.getPoint(i / 24), side = V(0.7, 0, -0.7).multiplyScalar(2 + i * 0.06);
@@ -568,6 +618,11 @@ export default {
       w.animate((dt) => (fall.offset.y -= dt * 0.9));
       w.billboards([{ x: foot.x, y: foot.y + 1, z: foot.z, w: 9, h: 4 }], { color: '#ffffff', shade: '#dff0f8', opacity: 0.55 });
       K.water(w, new THREE.CircleGeometry(9, 28).rotateX(-Math.PI / 2).translate(foot.x + 2, foot.y + 0.2, foot.z + 3), '#3a8aa0', 0.8);
+      // Une margelle de rochers et des nénuphars : le bassin de la cascade, et non un disque bleu.
+      const on = (r, a, more) => ({ x: foot.x + 2 + Math.cos(a) * r, y: foot.y + 0.24, z: foot.z + 3 + Math.sin(a) * r, ry: rr(0, 6), ...more });
+      w.scatter(boulder(7), K.plain('#ffffff', { rough: 1 }), Array.from({ length: 30 }, (_, i) => on(rr(8.6, 9.6), (i / 30) * Math.PI * 2, { s: rr(0.5, 1.2), c: w.pick(['#8a8478', '#a09888', '#6a665c']) })).filter((p) => w.clear(p.x, p.y, p.z, 2.5)), { cast: false });
+      w.scatter(new THREE.CircleGeometry(0.7, 10, 0.35, Math.PI * 2 - 0.7).rotateX(-Math.PI / 2), K.plain('#ffffff', { rough: 0.8 }), Array.from({ length: 40 }, () => on(rr(1, 7.5), rr(0, 6.3), { s: rr(0.5, 1.2), c: w.pick(['#3f7a34', '#5a9a3c', '#2f6a30']) })), { cast: false });
+      w.scatter(new THREE.IcosahedronGeometry(0.28, 0), K.plain('#ffffff', { rough: 0.7 }), Array.from({ length: 12 }, () => on(rr(1, 7), rr(0, 6.3), { c: w.pick(['#ff8ac0', '#fff4f8']) })), { cast: false });
     }
 
     // ---------- Visiteurs, grues et feuilles ----------
@@ -610,7 +665,7 @@ export default {
     w.blocked = (p, s) => (s > marks.wall - 46 && s < marks.leave + 6) || (s > marks.gate - 12 && s < marks.return);
 
     w.admire(marks.climb, marks.wall, [20, 60, -80], 0.25);
-    w.admire(marks.valley - 6, marks.valley + 56, [-62, height(-62, 71) + 4, 71], 0.65);
+    w.admire(marks.valley - 6, marks.valley + 56, [-62, surface(-62, 71) + 4, 71], 0.65);
     w.admire(marks.climb2 - 10, marks.gate - 2, [0, 32, -10], 0.4);
     w.admire(marks.return, marks.return + 90, [210, 14, 36], 0.4);
   },

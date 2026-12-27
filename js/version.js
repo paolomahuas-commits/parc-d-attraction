@@ -3,6 +3,7 @@ export const VERSION = '4.5';
 export const DATE = '27 décembre 2026';
 
 export const NEWS = [
+  ['Les voyages revus', 'Plus d’arbres qui flottent ni de muraille géante : sols habillés, visiteurs et maisons redessinés, rizières, et la rivière du Taj Mahal s’anime.'],
   ['La maison hantée fait peur', 'Il y fait noir, l’orage éclate, les portraits changent et ce qui dort se réveille quand on approche.'],
   ['Le train fantôme reconstruit', 'Voie plus longue en zigzag, lanterne, squelettes, araignées, crâne géant et une montée avant la chute.'],
   ['Des manèges à votre taille', 'Autos tamponneuses jusqu’à cinquante, chenille, étoiles filantes, chaises volantes avec peluches, et un atelier de grands huit plus clair.'],

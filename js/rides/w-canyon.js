@@ -3,6 +3,7 @@ import { THREE, mat, mesh, mergeGeometries, rocky, noise3, canvasTexture, Rounde
 import { Horse } from '../horse.js';
 import { boulder, cactus, strata, paint } from './props.js';
 import { canyon } from './tracks.js';
+import { dress } from './dress.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -432,6 +433,13 @@ export default {
       }
     }
 
+    // Au sol : pierraille, herbes sèches, buissons et bois mort.
+    dress(w, [
+      ['stone', ['#b0603a', '#c87a48', '#8a4a2e'], 600, { near: 4, far: 46, size: [0.4, 1.8] }],
+      ['tuft', ['#c8a84a', '#a8843a', '#8a7a34'], 800, { near: 4, far: 42, size: [0.7, 1.6] }],
+      ['bush', ['#8a7a34', '#6a6a2a', '#9a6a34'], 220, { near: 6, far: 46, size: [0.7, 1.4] }],
+      ['snag', ['#6a4a30', '#8a6440'], 80, { near: 7, far: 40, size: [0.7, 1.4] }],
+    ], { seed: 66 });
     w.hoops([M('drop', 190), M('drop', 215)], ['#ffc531'], { radius: 3.6 });
     w.particles({ count: 280, box: 44, color: '#f0c090', size: 0.09, fall: 0.1, sway: 0.6, opacity: 0.6, drift: [2.4, 0.6] });
   },

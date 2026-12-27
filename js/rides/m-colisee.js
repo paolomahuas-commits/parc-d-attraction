@@ -1,6 +1,7 @@
 // Le Colisée : arc de Constantin, tour de l'amphithéâtre, attique, arène et souterrains.
 import { Builder, FLAG } from '../track.js';
 import * as K from './m-commun.js';
+import { dress } from './dress.js';
 
 const { THREE, V } = K;
 
@@ -428,6 +429,18 @@ export default {
     w.admire(w.mark('attic'), w.mark('dive'), [0, 0, 0], 0.45);
     w.admire(w.mark('lions', -30), w.mark('lions', 24), [21.5, -3.2, 0], 0.75);
     w.admire(w.mark('arena', -60), w.mark('below', -10), [18, 2, 0], 0.3);
+    // La campagne romaine au pied de l’amphithéâtre : herbes, coquelicots, lauriers et colonnes brisées.
+    const roads = [[-126, -110, 10, 210], [-186, -126, 4, 16], [-216, -204, -130, 50], [-70, 150, 144, 156]];
+    dress(w, [
+      ['tuft', ['#7a9a44', '#a8a860', '#6f9440'], 1100, { near: 4, far: 50, size: [0.7, 1.6] }],
+      [['stems', 'petals'], ['#e8303c', '#e8303c', '#ffd23f', '#f4f0ff'], 460, { near: 4, far: 38, base: '#5a7a2a', size: [0.8, 1.5] }],
+      ['bush', ['#4a6a2a', '#6a7a34', '#3f5a2a'], 340, { near: 6, far: 50, size: [0.8, 1.8] }],
+      ['stone', ['#d8cbb0', '#b8a88c', '#c8b898'], 260, { near: 4, far: 40, size: [0.4, 1.4] }],
+      ['drum', ['#e8e0d0', '#d8cbb0'], 90, { near: 7, far: 45, size: [1, 2] }],
+    ], {
+      seed: 64,
+      avoid: (p) => (p.x / 108) ** 2 + (p.z / 92) ** 2 < 1 || roads.some(([x0, x1, z0, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1),
+    });
   },
 };
 

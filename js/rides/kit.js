@@ -783,9 +783,27 @@ export class RideWorld {
         this.mesh(geo, pair, { cast: false });
       }
     }
-    this.ground = ground;
+    // La hauteur du sol tel qu'on le voit : celle du maillage, et non de la formule. C'est là qu'il faut
+    // poser arbres, maisons et rochers, faute de quoi ils flottent là où la voie a entaillé le relief.
+    const cellAt = (list, v) => {
+      let lo = 0, hi = list.length - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (list[mid] <= v) lo = mid;
+        else hi = mid;
+      }
+      return lo;
+    };
+    const surface = (x, z) => {
+      const i = cellAt(X, x), j = cellAt(Z, z);
+      const u = clamp((x - X[i]) / (X[i + 1] - X[i]), 0, 1), v = clamp((z - Z[j]) / (Z[j + 1] - Z[j]), 0, 1);
+      const a = heights[j * W + i], b = heights[j * W + i + 1], c = heights[(j + 1) * W + i], d = heights[(j + 1) * W + i + 1];
+      // Chaque maille est coupée en deux triangles, comme ci-dessus.
+      return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+    };
+    this.ground = surface;
     this.terrainPair = pair;
-    return ground;
+    return surface;
   }
 
   // Point voisin de la voie, repoussé jusqu'à rester à « gap » mètres de tout le tracé.

@@ -2,6 +2,7 @@
 import { Builder, FLAG, sample, frame } from '../track.js';
 import { leafy, plantTrees, palm, plantPalms, fern, boulder } from './props.js';
 import * as K from './m-commun.js';
+import { dress } from './dress.js';
 
 const { THREE, V } = K;
 
@@ -522,5 +523,16 @@ export default {
     w.admire(marks.cenote, marks.out, [CEN.x, -9, CEN.z], 0.35);
     w.admire(marks.out + 4, marks.court - 20, [0, 26, 0], 0.5);
     w.admire(marks.court + 8, marks.court + 42, [-104, 6.4, -44], 0.3);
+    // La forêt du Yucatán : herbes hautes, fleurs et buissons, hors de l’esplanade et du cénote.
+    dress(w, [
+      ['tuft', ['#7a9a44', '#8aa850', '#a8a860'], 1100, { near: 4, far: 50, size: [0.7, 1.7] }],
+      [['stems', 'petals'], ['#ff5a3a', '#ffd23f', '#ff7ab8', '#f4f0ff'], 420, { near: 4, far: 36, base: '#4a7a2a', size: [0.8, 1.6] }],
+      ['bush', ['#3f6a2a', '#5a8a34', '#2f5a2a'], 420, { near: 6, far: 52, size: [0.8, 2] }],
+      ['stone', ['#d8cba8', '#a89a78', '#8a9a70'], 160, { near: 4, far: 40, size: [0.4, 1.3] }],
+    ], {
+      seed: 63,
+      avoid: (p) => (p.x > -74 && p.x < 78 && p.z > -68 && p.z < 76) || Math.hypot(p.x - CEN.x, p.z - CEN.z) < R + 3
+        || (p.x > 22 && p.x < 38 && p.z > -92 && p.z < -64),
+    });
   },
 };

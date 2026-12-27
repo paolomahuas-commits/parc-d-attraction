@@ -3,6 +3,7 @@ import { THREE, mat, mesh, mergeGeometries, noise3, canvasTexture } from '../cor
 import { Builder, FLAG } from '../track.js';
 import { sound } from '../audio.js';
 import { houseParts, boulder } from './props.js';
+import { dress } from './dress.js';
 
 const station = (y) => new Builder(0, y, 0, 0).straight(18, 0, FLAG.STATION);
 const lift = (b, len, rise) => b.straight(len, rise, FLAG.LIFT);
@@ -84,6 +85,13 @@ const volcan = {
     w.scatter(new THREE.SphereGeometry(1, 12, 8), mat('#ff6a1a', { glow: [1.6, 2.6] }), lava, { cast: false });
     w.billboards(glow, { color: '#ff7a2a', shade: '#ff3a0a', opacity: 0.4, additive: true, fog: false });
     w.billboards([{ x: crater.x, y: high - 14, z: crater.z, w: 30, h: 26 }], { color: '#ffb040', shade: '#ff3a0a', opacity: 0.55, additive: true, fog: false });
+    // Les pentes brûlées : arbres calcinés, blocs de basalte, herbes rousses et braises.
+    dress(w, [
+      ['snag', ['#241410', '#3a221a'], 300, { near: 5, far: 46, size: [0.8, 2.1] }],
+      ['stone', ['#2a1a18', '#3a2420', '#54302a'], 700, { near: 4, far: 50, size: [0.5, 2.3] }],
+      ['tuft', ['#8a5a24', '#6a4a20', '#a86a2a'], 450, { near: 4, far: 40, size: [0.6, 1.4] }],
+      ['ember', ['#ff7a1a', '#ffb02e'], 220, { near: 4, far: 40, size: [0.6, 1.8], glow: 1.7, sink: 0 }],
+    ], { seed: 67, avoid: (p) => lava.some((l) => (l.x - p.x) ** 2 + (l.z - p.z) ** 2 < (l.s + 0.6) ** 2) });
     const smoke = [];
     for (let k = 0; k < 40; k++) smoke.push({ x: crater.x + rr(-9, 9) + k * 1.1, y: high + 4 + k * 2.4, z: crater.z + rr(-9, 9), s: 12 + k * 0.9 });
     w.billboards(smoke, { color: '#5a4448', shade: '#2a1c24', opacity: 0.75 });
@@ -238,6 +246,12 @@ const bonbons = {
       }
     }
     w.billboards(floss, { color: '#ffc0e4', shade: '#ff8ac8', opacity: 0.92 });
+    // Le sol sucré : boules de gomme, petites sucettes et petits gâteaux.
+    dress(w, [
+      ['gumdrop', PASTEL, 380, { near: 4, far: 46, size: [0.4, 1.3] }],
+      [['stick', 'lolly', ['swirl', '#ffffff']], PASTEL, 150, { near: 5, far: 40, size: [0.6, 1.3], base: '#ffffff' }],
+      [['cake', 'cream', ['cherry', '#d81e3c']], ['#ffffff', '#ff9ac4', '#c8f0d8', '#ffe29a'], 130, { near: 6, far: 44, size: [0.8, 2], base: '#c8864a' }],
+    ], { seed: 68, avoid: (p) => choco.some((c) => (c.x - p.x) ** 2 + (c.z - p.z) ** 2 < (c.s + 0.6) ** 2) });
     w.hoops([M('drop', 40), M('return', 40), M('return', 90)], PASTEL);
     w.particles({ count: 320, box: 46, color: '#ffffff', size: 0.2, fall: 0.8, sway: 1 });
   },

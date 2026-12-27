@@ -2,6 +2,7 @@
 import { Builder, FLAG } from '../track.js';
 import { leafy, plantTrees } from './props.js';
 import * as K from './m-commun.js';
+import { dress } from './dress.js';
 
 const { THREE, V } = K;
 
@@ -437,18 +438,18 @@ export default {
     (w.galleries ||= []).push(...enclosed);
 
     // ---------- La rivière, ses barques et le fort au loin ----------
-    K.water(w, new THREE.PlaneGeometry(1300, 150).rotateX(-Math.PI / 2).translate(0, -0.6, -135), '#4a7f8a', 0.72);
+    K.water(w, new THREE.PlaneGeometry(1300, 150).rotateX(-Math.PI / 2).translate(0, -0.6, -135), '#3a8ea0', 0.8);
     K.mirror(w, shell.filter((m) => m.position.z > -52 && m.position.z < 52 && Math.abs(m.position.x) < 60), -0.6);
     const wood = K.plain('#7a4a2a', { rough: 0.9 });
     const boats = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 18; i++) {
       const g = new THREE.Group();
       K.mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1.4, 0.8, 4), wood, { parent: g });
       K.mesh(new THREE.CylinderGeometry(0.2, 0.34, 1.2, 8), K.plain(w.pick(['#e8303c', '#ffb52e', '#2a8ad8'])), { parent: g, pos: [0, 0.6, 0.6] });
       K.mesh(new THREE.SphereGeometry(0.22, 10, 8), K.plain('#c08860'), { parent: g, pos: [0, 1.4, 0.6] });
       g.userData.sight = 'Barque de la Yamuna';
       w.add(g);
-      boats.push({ g, x: -200 + i * 62 + rr(-14, 14), z: rr(-190, -142), v: rr(1.2, 2.6) * (i % 2 ? 1 : -1) });
+      boats.push({ g, x: -250 + i * 29 + rr(-9, 9), z: rr(-195, -74), v: rr(1.2, 2.6) * (i % 2 ? 1 : -1) });
     }
     w.animate((dt, time) => {
       for (const b of boats) {
@@ -458,6 +459,23 @@ export default {
         b.g.rotation.y = b.v > 0 ? Math.PI / 2 : -Math.PI / 2;
       }
     });
+    // Lotus, roseaux et marches au bord de l’eau : la rivière n’est plus un miroir vide.
+    const pads = [], lotus = [];
+    for (let i = 0; i < 110; i++) {
+      const cx = rr(-240, 240), cz = rr(-200, -68);
+      for (let k = 0; k < 9; k++) {
+        const x = cx + rr(-5, 5), z = cz + rr(-3.5, 3.5);
+        pads.push({ x, y: -0.56, z, s: rr(0.5, 1.3), ry: rr(0, 6), c: w.pick(['#3f7a34', '#5a9a3c', '#2f6a30']) });
+        if (k % 4 === 0) lotus.push({ x, y: -0.35, z, s: rr(0.6, 1.1), c: w.pick(['#ff8ac0', '#fff4f8', '#ff5a9a']) });
+      }
+    }
+    w.scatter(new THREE.CircleGeometry(1, 10, 0.35, Math.PI * 2 - 0.7).rotateX(-Math.PI / 2), K.plain('#ffffff', { rough: 0.8 }), pads, { cast: false });
+    w.scatter(new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.7, 1), K.plain('#ffffff', { rough: 0.7 }), lotus, { cast: false });
+    for (const [bank, dir] of [[-60, -1], [-210, 1]]) {
+      for (let k = 0; k < 4; k++) K.put(w, K.block(420, 0.5, 1.3, 6), paving, { cast: false }).position.set(0, -0.2 - k * 0.14, bank + dir * (0.65 + k * 1.3));
+    }
+    const reed = K.weld([0, 1, 2, 3, 4].map((i) => new THREE.ConeGeometry(0.07, 1.6 + (i % 3) * 0.5, 4).translate(Math.cos(i * 2.4) * 0.28, 0.8 + (i % 3) * 0.25, Math.sin(i * 2.4) * 0.28)));
+    w.scatter(reed, K.plain('#8a9a4a', { rough: 1 }), Array.from({ length: 420 }, (_, i) => ({ x: rr(-280, 280), y: -0.7, z: i % 2 ? rr(-69, -65) : rr(-204, -200), s: rr(0.7, 1.4), ry: rr(0, 6) })), { cast: false });
     for (let i = 0; i < 9; i++) K.put(w, new THREE.CylinderGeometry(12, 13, 24, 12), red).position.set(-420 + i * 30, 12, -290);
     K.put(w, K.block(260, 18, 16, 8), red).position.set(-300, 9, -296);
 
@@ -549,5 +567,12 @@ export default {
     w.supports({ color: '#e8d8c0', real: '#c8b8a0', from: w.mark('garden', 130), to: w.mark('dome', -30), every: 14 });
     w.blocked = (p) => (Math.hypot(p.x, p.z) < 60 && p.y < 84) || (Math.abs(p.x) > 92 && Math.abs(p.z) < 36) || (p.z > 172 && Math.abs(p.x) < 28);
     w.hoops([w.mark('drop', 26)], ['#ffd23f'], { radius: 3.8 });
+    // Autour des jardins clos : massifs d’œillets d’Inde, herbes et buissons jusqu’à la rivière.
+    dress(w, [
+      ['bush', ['#3f6a2a', '#5f8a3e', '#4a7a34'], 380, { near: 6, far: 52, size: [0.8, 1.8] }],
+      ['tuft', ['#8a9a4a', '#a8a050', '#7a8a3a'], 900, { near: 4, far: 48, size: [0.7, 1.5] }],
+      [['stems', 'petals'], ['#ff9a1a', '#ffd23f', '#e8306a', '#f4f0ff'], 620, { near: 4, far: 36, base: '#4a7a2a', size: [0.9, 1.7] }],
+      ['stone', ['#d8c0a0', '#b89878'], 200, { near: 4, far: 40, size: [0.4, 1.1] }],
+    ], { seed: 65, avoid: (p) => (p.z > -214 && p.z < -56) || (p.x > -66 && p.x < 66 && p.z > 48 && p.z < 182) });
   },
 };
