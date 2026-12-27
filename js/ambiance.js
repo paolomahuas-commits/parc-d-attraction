@@ -25,11 +25,8 @@ const VOICES = {
     sound.tone(any(130, 180), 0.2, { type: 'triangle', gain: 0.2 * g, to: any(300, 420) });
     if (Math.random() < 0.3) sound.horn(Math.random() < 0.6 ? 'poire' : 'auto', 0.35 * g);
   },
-  // La montée, la chute, les cris.
-  frissons: (g) => {
-    sound.hiss(0.8, { freq: 500, to: 160, q: 1, gain: 0.22 * g });
-    for (let k = 0; k < 2; k++) sound.voice('cri', any(0.8, 1.6), 0.2 + k * any(0.1, 0.3), 0.4 * g);
-  },
+  // La montée et la chute. Pas de voix ici : répétées toutes les secondes, elles lassaient.
+  frissons: (g) => sound.hiss(0.8, { freq: 500, to: 160, q: 1, gain: 0.22 * g }),
   // Les rails qui claquent.
   rails: (g) => {
     for (let k = 0; k < 9; k++) sound.hiss(0.035, { freq: any(800, 1100), q: 5, gain: 0.2 * g, delay: k * any(0.085, 0.1) });

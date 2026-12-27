@@ -2843,7 +2843,7 @@ function updateMusic(dt) {
   music.attach(sound.ctx, sound.master, sound.noise);
   const mode = app.mode;
   // Une parade, un concert, une borne d'arcade : leur musique passe avant celle du lieu.
-  if (fete?.music) return void music.update(dt, { track: fete.music, crowd: 0.06, whee: true, dusk: app.dusk });
+  if (fete?.music) return void music.update(dt, { track: fete.music, whee: true, dusk: app.dusk });
   if (mode === 'coaster') {
     const w = voyages.world;
     if (!w || app.loading) return;
@@ -2853,27 +2853,25 @@ function updateMusic(dt) {
     if (w.speed > 16 && dt > 0 && (p.y - lastHeight) / dt < -6) music.scream(view === 'bord' ? 1 : 0.6);
     lastHeight = p.y;
     music.update(dt, {
-      track: AMBIENT[w.def.id], energy: speed, dusk: app.dusk, crowd: view === 'bord' ? 0.004 : 0.012,
-      rumble: view === 'panorama' ? 0 : speed * (view === 'bord' ? 1 : 0.5),
+      track: AMBIENT[w.def.id], energy: speed, dusk: app.dusk, rumble: view === 'panorama' ? 0 : speed * (view === 'bord' ? 1 : 0.5),
       water: underwater ? 0.14 : 0, birds: amb.birds && !underwater, bells: amb.bells,
     });
   } else if (mode === 'domino') {
-    const crowd = arena.state === 'falling' ? 0.012 : arena.state === 'done' ? 0.11 : 0.03;
-    music.update(dt, { track: 'dominos', falling: arena.state === 'falling', progress: arena.progress, crowd });
+    music.update(dt, { track: 'dominos', falling: arena.state === 'falling', progress: arena.progress });
   } else if (mode === 'balade') {
     const { music: track, ambience } = RIVERS[app.river];
     music.update(dt, { track, energy: 0, water: ambience.water, birds: ambience.birds, bells: ambience.bells, dusk: app.dusk });
   }
-  else if (mode === 'stands') music.update(dt, { track: 'kermesse', crowd: 0.07, birds: false, whee: true });
+  else if (mode === 'stands') music.update(dt, { track: 'kermesse', birds: false, whee: true });
   else if (mode === 'walk') {
     const aboardGuest = park.guests.find((g) => g.riding), ride = aboardGuest?.riding;
-    if (ride) music.update(dt, { track: plus.music ?? aboardGuest.base.music ?? RIDE_MUSIC[aboardGuest.base.id] ?? 'carrousel', crowd: 0.02, whee: Boolean(ride.boost), dusk: app.dusk });
+    if (ride) music.update(dt, { track: plus.music ?? aboardGuest.base.music ?? RIDE_MUSIC[aboardGuest.base.id] ?? 'carrousel', whee: Boolean(ride.boost), dusk: app.dusk });
     else {
       const track = walk.course ? walk.course.place(walk.pos).music : placeMusic(walk.pos), fair = track === 'foire' || track === 'gourmand';
-      music.update(dt, { track, crowd: fair ? 0.085 : 0.045, birds: !fair, whee: true, water: track === 'lagon' ? 0.07 : 0, dusk: app.dusk });
+      music.update(dt, { track, birds: !fair, whee: true, water: track === 'lagon' ? 0.07 : 0, dusk: app.dusk });
     }
   }
-  else music.update(dt, { track: 'foire', crowd: 0.06, birds: true, whee: true, dusk: app.dusk });
+  else music.update(dt, { track: 'foire', birds: true, whee: true, dusk: app.dusk });
 }
 
 function render() {

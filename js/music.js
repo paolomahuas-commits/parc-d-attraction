@@ -550,7 +550,7 @@ export class Music {
     this.volume = this.crowdVolume = this.ducked = 1;
     this.name = null;
     this.state = { energy: 0.5, falling: false, progress: 0 };
-    this.timers = { bird: 2, cricket: 1, scream: 0, crowd: 0, water: 0, whee: 6, bells: 3 };
+    this.timers = { bird: 2, cricket: 1, scream: 0, water: 0, whee: 6, bells: 3 };
   }
 
   attach(ctx, destination, noise) {
@@ -597,8 +597,6 @@ export class Music {
       source.start(ctx.currentTime, Math.random());
       return { filter, gain: out.gain };
     };
-    this.crowd = loop('bandpass', 620, 0.8);
-    this.murmur = loop('bandpass', 1150, 1.4);
     this.water = loop('lowpass', 520, 0.5);
     this.rumble = loop('lowpass', 150, 0.9);
   }
@@ -731,7 +729,7 @@ export class Music {
   }
 
   // Appelé à chaque image.
-  update(dt, { track, energy = 0.5, falling = false, progress = 0, dusk = 0, crowd = 0, water = 0, rumble = 0, birds = false, whee = false, bells = false }) {
+  update(dt, { track, energy = 0.5, falling = false, progress = 0, dusk = 0, water = 0, rumble = 0, birds = false, whee = false, bells = false }) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     this.state.energy = energy;
@@ -744,12 +742,6 @@ export class Music {
 
     const timers = this.timers;
     for (const key in timers) timers[key] -= dt;
-    if (timers.crowd <= 0) {
-      timers.crowd = 0.25 + Math.random() * 0.35;
-      this.crowd.gain.setTargetAtTime(crowd * (0.6 + Math.random() * 0.8), now, 0.25);
-      this.murmur.gain.setTargetAtTime(crowd * Math.random() * 0.5, now, 0.18);
-      this.crowd.filter.frequency.setTargetAtTime(450 + Math.random() * 350, now, 0.3);
-    }
     if (timers.water <= 0) {
       timers.water = 0.5 + Math.random() * 0.8;
       this.water.gain.setTargetAtTime(water * (0.3 + Math.random()), now, 0.3);
