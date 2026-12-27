@@ -2,7 +2,7 @@
 import { THREE, mat, mesh, canvasTexture } from '../core.js';
 import { sound } from '../audio.js';
 import { Game, swing } from './base.js';
-import { box, ball, cyl, wood, paint, metal, glow, canvasCloth, bulbs, twinkle, plush, PLUSH_KINDS, PLUSH_NAMES, rand, rr, pick } from './kit.js';
+import { box, ball, cyl, wood, paint, metal, glow, velvet, bulbs, twinkle, plush, PLUSH_KINDS, PLUSH_NAMES, rand, rr, pick } from './kit.js';
 
 // ---------- Le marteau de force ----------
 export class Marteau extends Game {
@@ -54,6 +54,7 @@ export class Marteau extends Game {
     this.best = 0;
     this.swingT = -1;
     this.rise = null;
+    this.mash = null;
   }
 
   left() { return [this.tries, this.tries > 1 ? 'coups' : 'coup']; }
@@ -64,8 +65,27 @@ export class Marteau extends Game {
     const low = this.by(0.84, 0.9, 0.94);
     this.gauge = ready ? { value: swing(this.clock, this.by(0.9, 0.62, 0.45)), zone: [low, 1] } : null;
     let angle = -0.35 + Math.sin(time * 2) * 0.04;
-    if (input.press && ready) {
+    let strike = input.press && ready;
+    if (input.pad && ready) {
+      // À la manette : trois secondes pour marteler le bouton et gonfler la force.
+      if (input.press) {
+        this.mash ??= { time: 3, power: 0 };
+        this.mash.power += this.by(0.095, 0.085, 0.076);
+        sound.tone(220 + this.mash.power * 500, 0.06, { type: 'square', gain: 0.06 });
+      }
+      const m = this.mash;
+      strike = false;
+      if (m) {
+        m.power = Math.max(0, m.power - dt * 0.2);
+        m.time -= dt;
+        angle -= Math.min(1, m.power) * 0.55;
+        strike = m.time <= 0 || m.power >= 1;
+      }
+      this.gauge = { value: Math.min(1, m?.power ?? 0), zone: [low, 1] };
+    }
+    if (strike) {
       this.force = this.gauge.value;
+      this.mash = null;
       this.gauge = null;
       this.swingT = 0;
       this.tries--;
@@ -131,7 +151,7 @@ export class Taupes extends Game {
     this.camera = { pos: new THREE.Vector3(0, 2.75, 0.35), target: new THREE.Vector3(0, 0.82, -2.85), fov: 46, width: 2.3 };
     this.action = 'Taper';
     const g = this.group;
-    mesh(box(2.15, TOP, 1.85, 0.08), canvasCloth('#e2475f', '#fff4e4', 14), { parent: g, pos: [0, TOP / 2 - 0.02, -2.8] });
+    mesh(box(2.15, TOP, 1.85, 0.08), velvet('#b03a58', 2), { parent: g, pos: [0, TOP / 2 - 0.02, -2.8] });
     mesh(box(2.25, 0.07, 1.95, 0.03), mat('#59b852', { rough: 0.95 }), { parent: g, pos: [0, TOP, -2.8] });
     this.moles = HOLES.map(([x, z]) => {
       mesh(new THREE.TorusGeometry(0.2, 0.045, 10, 30).rotateX(Math.PI / 2), mat('#8a5630', { rough: 0.95 }), { parent: g, pos: [x, TOP + 0.04, z] });

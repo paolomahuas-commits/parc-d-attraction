@@ -865,11 +865,24 @@ const HINTS = {
     [[['ZQSD'], 'Viser'], [['Espace'], 'Lancer'], [['N'], 'Niveau'], [['M'], 'Réglages'], [['Échap'], 'Retour']],
   ],
 };
+// Les stands dont la manette se joue autrement le disent dans la barre d'aide.
+const STALL_HINTS = {
+  basket: [[['Stick'], 'Bas, puis haut : lancer']],
+  marteau: [[['a'], 'Marteler']],
+  bowling: [[['a'], 'Lancer'], [['Stick'], 'Effet']],
+  carabine: [[['a'], 'Tirer'], [['lt'], 'Retenir son souffle']],
+  flechettes: [[['a'], 'Lancer'], [['lt'], 'Retenir son souffle']],
+};
+function hintsFor(name) {
+  const list = HINTS[name][padActive ? 0 : 1];
+  const own = name === 'stands' && padActive ? STALL_HINTS[stands.def.id] : null;
+  return own ? [list[0], ...own, ...list.slice(2)] : list;
+}
 function writeHelp() {
   for (const b of document.querySelectorAll('[data-key]')) b.textContent = keyName(b.dataset.key);
   $('gestes').querySelector('span').textContent = padActive ? 'Tenir : gestes' : 'Gestes';
   for (const bar of document.querySelectorAll('[data-hints]')) {
-    bar.replaceChildren(...HINTS[bar.dataset.hints][padActive ? 0 : 1].map(([names, text]) => {
+    bar.replaceChildren(...hintsFor(bar.dataset.hints).map(([names, text]) => {
       const chip = document.createElement('span');
       for (const name of names) {
         const cap = document.createElement('b');
@@ -884,6 +897,7 @@ function writeHelp() {
   }
 }
 
+stands.onSelect = () => padActive && writeHelp();
 function setPadActive(on) {
   padActive = on;
   document.body.classList.toggle('pad', on);
@@ -1414,6 +1428,9 @@ function standInput() {
     y: axis((has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0) - (pad ? gamepad.ly + gamepad.ry : 0)),
     press: standPress,
     held: standHeld || keys.has('Space') || keys.has('Enter') || (pad && (gamepad.held.has('a') || gamepad.rt > 0.35)),
+    // Les gestes propres à la manette : élan au stick gauche, gâchette gauche pour retenir son souffle.
+    pad, sy: pad ? -gamepad.ly : 0,
+    breath: keys.has('ShiftLeft') || (pad && gamepad.lt > 0.35),
   };
   standPress = false;
   return out;

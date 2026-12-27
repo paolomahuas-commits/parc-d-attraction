@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { THREE, mat, mesh, applyStyle, canvasTexture, rng } from '../core.js';
 import { sound } from '../audio.js';
 import { Confetti } from '../effects.js';
-import { booth, box, cyl, ball, wood, canvasCloth, bulbs, twinkle, plush, reticle, PLUSH_KINDS, PLUSH_NAMES } from './kit.js';
+import { booth, box, cyl, ball, wood, canvasCloth, bulbs, twinkle, plush, reticle, cheer, PLUSH_KINDS, PLUSH_NAMES } from './kit.js';
 import { Chamboule, Bowling, Basket } from './throwing.js';
 import { Anneaux, Canards, Carabine, Flechettes } from './skill.js';
 import { Marteau, Taupes, Pince } from './fair.js';
@@ -13,18 +13,18 @@ const $ = (id) => document.getElementById(id);
 
 export const GAMES = [
   { id: 'chamboule', name: 'Chamboule-tout', short: 'Chamboule', Game: Chamboule, colors: ['#e2475f', '#fff4e4'], help: 'Maintenez le bouton pour prendre de la force et relâchez dans la zone dorée. Trois balles.' },
-  { id: 'bowling', name: 'Bowling', Game: Bowling, colors: ['#3b2a6f', '#7c62d0'], depth: 9.4, floor: false, help: 'Choisissez la direction, puis lancez quand la jauge est dans la zone dorée. Trois manches.' },
-  { id: 'basket', name: 'Basket', Game: Basket, colors: ['#ff7a2e', '#fff4e4'], help: 'Lancez quand la jauge est dans la zone dorée. Après trois paniers, le cercle bouge.' },
+  { id: 'bowling', name: 'Bowling', Game: Bowling, colors: ['#3b2a6f', '#7c62d0'], depth: 9.4, floor: false, help: 'Lancez quand la jauge est dorée, puis courbez la boule avec le stick pendant qu’elle roule. Trois manches.' },
+  { id: 'basket', name: 'Basket', Game: Basket, colors: ['#ff7a2e', '#fff4e4'], help: 'Manette : stick vers le bas, puis d’un coup vers le haut quand la jauge est dorée. Sinon, le bouton. Le cercle finit par bouger.' },
   { id: 'anneaux', name: 'Anneaux', Game: Anneaux, colors: ['#2f9a5a', '#fff4e4'], help: 'Lancez vos anneaux sur les goulots. La bouteille dorée vaut le gros lot.' },
   { id: 'canards', name: 'Pêche aux canards', short: 'Canards', Game: Canards, colors: ['#2f7fd8', '#fff4e4'], help: 'Placez le crochet sur l’anneau d’un canard, puis pêchez. Trente secondes.' },
-  { id: 'carabine', name: 'Carabine à bouchons', short: 'Carabine', Game: Carabine, colors: ['#12806f', '#fff4e4'], help: 'Les étoiles, tout en haut, rapportent le plus. Quinze bouchons.' },
-  { id: 'marteau', name: 'Marteau de force', short: 'Marteau', Game: Marteau, colors: ['#c0405a', '#ffd34a'], help: 'Frappez quand la jauge est tout en haut pour faire sonner la cloche.' },
-  { id: 'flechettes', name: 'Ballons et fléchettes', short: 'Fléchettes', Game: Flechettes, colors: ['#8b4fc4', '#fff4e4'], help: 'Éclatez les ballons avec vos huit fléchettes. Les dorés valent cinq fois plus.' },
+  { id: 'carabine', name: 'Carabine à bouchons', short: 'Carabine', Game: Carabine, painted: false, colors: ['#12806f', '#fff4e4'], help: 'Les étoiles rapportent le plus. Gâchette gauche : retenez votre souffle pour viser droit.' },
+  { id: 'marteau', name: 'Marteau de force', short: 'Marteau', Game: Marteau, colors: ['#c0405a', '#ffd34a'], help: 'Manette : martelez A pendant trois secondes pour gonfler la force. Sinon, frappez quand la jauge est en haut.' },
+  { id: 'flechettes', name: 'Ballons et fléchettes', short: 'Fléchettes', Game: Flechettes, colors: ['#8b4fc4', '#fff4e4'], help: 'Les ballons dorés valent cinq fois plus. Gâchette gauche : retenez votre souffle pour ne plus trembler.' },
   { id: 'taupes', name: 'Tape-taupes', Game: Taupes, colors: ['#e8884a', '#fff4e4'], help: 'Tapez les taupes dès qu’elles sortent. La taupe couronnée vaut cinq fois plus.' },
   { id: 'pince', name: 'Pince à peluches', short: 'Pince', Game: Pince, colors: ['#ff6fa8', '#fff4e4'], help: 'Amenez la pince au-dessus d’une peluche, puis faites-la descendre. Cinq essais.' },
   // À deux en même temps ; seul, on affronte un forain.
   { id: 'duel', name: 'Duel de taupes', short: 'Duel', Game: DuelTaupes, together: true, colors: ['#3f7fd8', '#e2475f'], help: 'Tapez plus de taupes que votre adversaire, en même temps que lui. Trente secondes.' },
-  { id: 'chevaux', name: 'Course de chevaux', short: 'Chevaux', Game: Chevaux, together: true, colors: ['#2f9a5a', '#ffd34a'], help: 'Lancez vos balles dans les trous : plus le trou est haut, plus votre cheval avance.' },
+  { id: 'chevaux', name: 'Course de chevaux', short: 'Chevaux', Game: Chevaux, together: true, colors: ['#2f9a5a', '#ffd34a'], help: 'Les trous bougent : visez un peu devant eux. Plus le trou est haut, plus votre cheval avance.' },
   { id: 'bataille', name: 'Bataille de ballons d’eau', short: 'Ballons d’eau', Game: Bataille, together: true, colors: ['#2f7fd8', '#9fe0ff'], help: 'Déplacez-vous, esquivez et lancez vos ballons. Quarante secondes.' },
 ];
 
@@ -195,11 +195,11 @@ export class Stands {
     if (this.current) this.scene.remove(this.current.stand, this.current.game.group);
     let entry = this.games.get(def.id);
     if (!entry) {
-      const b = booth({ title: def.name, colors: def.colors, depth: def.depth, floor: def.floor ?? true });
-      if (def.floor === false) mesh(box(6.8, 0.1, (def.depth ?? 4.6) + 1.2), mat('#3a2f52', { rough: 0.8 }), { parent: b.group, pos: [0, -0.22, -(def.depth ?? 4.6) / 2 + 0.4] });
+      const b = booth({ id: def.id, title: def.name, colors: def.colors, depth: def.depth, floor: def.floor ?? true, cast: def.cast ?? true, painted: def.painted ?? true });
+      if (def.floor === false) mesh(box(8.8, 0.1, (def.depth ?? 4.6) + 1.2), mat('#3a2f52', { rough: 0.8 }), { parent: b.group, pos: [0, -0.22, -(def.depth ?? 4.6) / 2 + 0.4] });
       const game = new def.Game(this);
       game.id = def.id;
-      entry = { stand: b.group, lights: b.lights, hanging: b.hanging, game, depth: def.depth ?? 4.6 };
+      entry = { stand: b.group, lights: b.lights, hanging: b.hanging, people: b.people, game, depth: def.depth ?? 4.6 };
       this.games.set(def.id, entry);
     }
     this.current = entry;
@@ -212,6 +212,7 @@ export class Stands {
     const active = bar.children[this.index];
     bar.scrollLeft = active.offsetLeft - bar.offsetLeft - (bar.clientWidth - active.clientWidth) / 2;
     this.store('stand', def.id);
+    this.onSelect?.();
   }
 
   get game() { return this.current.game; }
@@ -278,8 +279,9 @@ export class Stands {
     this.shelf.clear();
     if (!this.current) return;
     const z = -this.current.depth + 0.3;
-    mesh(box(5.4, 0.06, 0.34), wood(), { parent: this.shelf, pos: [0, 2.82, z] });
     const shown = this.prizes.slice(-14);
+    // L'étagère de vos gains n'apparaît qu'avec le premier lot.
+    if (shown.length) mesh(box(5.1, 0.06, 0.34), wood(), { parent: this.shelf, pos: [0, 2.82, z] });
     shown.forEach((p, i) => {
       const toy = plush(p.kind, p.color, p.giant ? 0.62 : p.big ? 0.42 : 0.3);
       toy.position.copy(this.slot(i));
@@ -343,6 +345,7 @@ export class Stands {
   }
 
   celebrate(at) {
+    this.joy = 2.6;
     this.confetti.burst(tmp.copy(at), 140, 4.5, 0.45);
     this.confetti.burst(tmp.set(-2.6, 3.4, -1), 90, 4, 0.5);
     this.confetti.burst(tmp.set(2.6, 3.4, -1), 90, 4, 0.5);
@@ -449,6 +452,8 @@ export class Stands {
     for (const g of this.gondolas) g.rotation.z = -this.wheel.rotation.z;
     twinkle(this.lights, time);
     twinkle(this.current.lights, time);
+    this.joy = Math.max(0, (this.joy ?? 0) - dt);
+    cheer(this.current.people, time, this.joy);
     this.current.hanging.forEach((toy, i) => (toy.rotation.z = Math.sin(time * 1.3 + i * 1.7) * 0.05));
     this.confetti.update(dt);
   }

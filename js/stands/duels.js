@@ -4,7 +4,7 @@ import { THREE, mat, mesh } from '../core.js';
 import { sound } from '../audio.js';
 import { Game } from './base.js';
 import { Taupes } from './fair.js';
-import { box, cyl, ball, wood, canvasCloth, reticle } from './kit.js';
+import { box, cyl, ball, wood, metal, extra, reticle } from './kit.js';
 
 const paint = (color, rough = 0.6) => mat(color, { rough });
 const clamp = THREE.MathUtils.clamp;
@@ -126,8 +126,37 @@ export class DuelTaupes extends Taupes {
 }
 
 // ---------- La course de chevaux ----------
+// Un cheval de manège et son jockey, de profil.
+function galloper(color, coat) {
+  const horse = new THREE.Group();
+  const hide = paint(coat, 0.55), mane = paint('#2b2233', 0.8);
+  mesh(new THREE.CapsuleGeometry(0.052, 0.13, 4, 12).rotateZ(Math.PI / 2), hide, { parent: horse });
+  mesh(new THREE.CapsuleGeometry(0.028, 0.09, 4, 10), hide, { parent: horse, pos: [0.11, 0.055, 0], rot: [0, 0, -0.7] });
+  mesh(new THREE.CapsuleGeometry(0.028, 0.055, 4, 10), hide, { parent: horse, pos: [0.165, 0.1, 0], rot: [0, 0, 1.15] });
+  for (const z of [-0.017, 0.017]) mesh(new THREE.ConeGeometry(0.01, 0.03, 6), hide, { parent: horse, pos: [0.135, 0.138, z] });
+  mesh(box(0.02, 0.1, 0.03, 0.008), mane, { parent: horse, pos: [0.095, 0.085, 0], rot: [0, 0, -0.7] });
+  mesh(new THREE.CapsuleGeometry(0.018, 0.08, 4, 8), mane, { parent: horse, pos: [-0.135, -0.005, 0], rot: [0, 0, -0.8] });
+  horse.userData.legs = [-0.085, -0.045, 0.055, 0.095].map((x, i) => {
+    const leg = new THREE.Group();
+    leg.position.set(x, -0.03, i % 2 ? 0.025 : -0.025);
+    mesh(new THREE.CapsuleGeometry(0.012, 0.065, 3, 8), hide, { parent: leg, pos: [0, -0.045, 0] });
+    mesh(box(0.028, 0.018, 0.028, 0.006), mane, { parent: leg, pos: [0, -0.09, 0] });
+    horse.add(leg);
+    return leg;
+  });
+  // La selle, la casaque et la toque du jockey.
+  mesh(box(0.08, 0.022, 0.115, 0.008), paint(color, 0.4), { parent: horse, pos: [-0.005, 0.05, 0] });
+  mesh(new THREE.CapsuleGeometry(0.028, 0.045, 4, 10), paint(color, 0.45), { parent: horse, pos: [0.005, 0.105, 0], rot: [0, 0, -0.55] });
+  mesh(ball(0.028, 14, 10), paint('#f2c6a0', 0.7), { parent: horse, pos: [0.04, 0.16, 0] });
+  mesh(new THREE.SphereGeometry(0.031, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), paint(color, 0.3), { parent: horse, pos: [0.04, 0.165, 0] });
+  mesh(ball(0.009, 8, 6), metal('#ffd34a'), { parent: horse, pos: [0.04, 0.198, 0] });
+  horse.scale.setScalar(1.15);
+  return horse;
+}
 const FINISH = 18;
 const HOLES3 = [[-0.55, 1.05, 1], [0, 1.05, 1], [0.55, 1.05, 1], [-0.3, 1.42, 2], [0.3, 1.42, 2], [0, 1.78, 3]];
+// Chaque étage va et vient à son rythme, le trou du haut plus que les autres.
+const SLIDE = { 1: [0.24, 1.15, 0], 2: [0.34, 1.75, Math.PI], 3: [0.62, 2.35, 1.3] };
 
 export class Chevaux extends Game {
   constructor(stands) {
@@ -139,20 +168,22 @@ export class Chevaux extends Game {
     const g = this.group;
     mesh(box(2.1, 1.35, 0.1), paint('#2f6f4a'), { parent: g, pos: [0, 1.4, -2.68] });
     mesh(box(2.25, 0.12, 0.45), wood(), { parent: g, pos: [0, 0.66, -2.55] });
-    for (const [x, y, v] of HOLES3) {
-      mesh(new THREE.TorusGeometry(0.15, 0.028, 8, 28), paint(v === 3 ? '#ffd34a' : v === 2 ? '#e2475f' : '#fff4e4', 0.4), { parent: g, pos: [x, y, -2.61] });
-      mesh(new THREE.CircleGeometry(0.14, 24), paint('#10180f', 1), { parent: g, pos: [x, y, -2.62], cast: false });
-    }
+    this.holes = HOLES3.map(([x, y, v]) => {
+      const hole = new THREE.Group();
+      hole.position.set(x, y, -2.61);
+      mesh(new THREE.TorusGeometry(0.15, 0.028, 8, 28), paint(v === 3 ? '#ffd34a' : v === 2 ? '#e2475f' : '#fff4e4', 0.4), { parent: hole });
+      mesh(new THREE.CircleGeometry(0.14, 24), paint('#10180f', 1), { parent: hole, pos: [0, 0, -0.01], cast: false });
+      g.add(hole);
+      return hole;
+    });
+    // Les rainures dans lesquelles les trous coulissent.
+    for (const y of [1.05, 1.42, 1.78]) mesh(box(1.95, 0.03, 0.02, 0.008), paint('#1d4a32', 0.8), { parent: g, pos: [0, y, -2.625], cast: false });
     // La piste : une voie par cheval, au-dessus du plateau.
     mesh(box(3.1, 0.95, 0.08), paint('#3b2a6f'), { parent: g, pos: [0, 2.68, -2.95] });
     this.runners = ['#e2475f', '#3f7fd8', '#2fbf6a'].map((color, i) => {
       const y = 2.98 - i * 0.29;
       mesh(box(2.9, 0.025, 0.03), paint('#fff4e4'), { parent: g, pos: [0, y - 0.11, -2.88] });
-      const horse = new THREE.Group();
-      mesh(box(0.22, 0.11, 0.06, 0.03), paint(color, 0.4), { parent: horse });
-      mesh(box(0.07, 0.13, 0.05, 0.02), paint(color, 0.4), { parent: horse, pos: [0.11, 0.08, 0], rot: [0, 0, -0.4] });
-      mesh(box(0.1, 0.05, 0.05, 0.02), paint(color, 0.4), { parent: horse, pos: [0.15, 0.13, 0] });
-      for (const x of [-0.07, 0.07]) mesh(box(0.03, 0.09, 0.03, 0.008), paint('#2b2233'), { parent: horse, pos: [x, -0.08, 0] });
+      const horse = galloper(color, ['#8a5a34', '#e8ded0', '#3a2a28'][i]);
       horse.position.set(-1.3, y, -2.86);
       g.add(horse);
       return { view: horse, y };
@@ -173,6 +204,13 @@ export class Chevaux extends Game {
   }
 
   left() { return [Math.max(0, Math.ceil(FINISH - this.places[0])), 'pas à faire']; }
+
+  // Où se trouvera un trou à l'instant « t » : plus le niveau monte, plus il court.
+  holeAt(i, t) {
+    const [x, y, v] = HOLES3[i];
+    const [range, speed, phase] = SLIDE[v];
+    return [x + Math.sin(t * speed * this.by(0.8, 1, 1.3) + phase) * range * this.by(0.8, 1, 1.2), y, v];
+  }
 
   throwBall(who, aim, spread) {
     this.wait[who] = 0.75;
@@ -195,7 +233,8 @@ export class Chevaux extends Game {
         if (two.press && this.wait[1] <= 0) this.throwBall(1, this.aim2, 0.05);
       } else if ((this.think -= dt) <= 0) {
         this.think = this.by(1.7, 1.35, 1.05) * rand(0.75, 1.3);
-        const [x, y] = HOLES3[Math.random() < 0.55 ? Math.floor(rand(0, 3)) : Math.random() < 0.7 ? 3 + Math.floor(rand(0, 2)) : 5];
+        const k = Math.random() < 0.55 ? Math.floor(rand(0, 3)) : Math.random() < 0.7 ? 3 + Math.floor(rand(0, 2)) : 5;
+        const [x, y] = this.holeAt(k, this.clock + 0.55);
         this.aim2.set(x, y, -2.6);
         this.throwBall(1, this.aim2, this.by(0.2, 0.16, 0.12));
       }
@@ -211,7 +250,8 @@ export class Chevaux extends Game {
       b.view.position.lerpVectors(b.from, b.to, Math.min(1, b.t));
       b.view.position.y += Math.sin(Math.min(1, b.t) * Math.PI) * 0.55;
       if (b.t < 1) continue;
-      const hole = HOLES3.find(([x, y]) => Math.hypot(b.to.x - x, b.to.y - y) < 0.14);
+      const reach = this.by(0.14, 0.125, 0.11);
+      const hole = HOLES3.map((_, k) => this.holeAt(k, this.clock)).find(([x, y]) => Math.hypot(b.to.x - x, b.to.y - y) < reach);
       if (hole && !this.over) {
         this.places[b.who] += hole[2];
         sound.tone(520 + hole[2] * 180, 0.16, { type: 'triangle', gain: 0.14 });
@@ -222,10 +262,13 @@ export class Chevaux extends Game {
       this.balls.splice(i, 1);
       this.stands.refresh();
     }
+    this.holes.forEach((hole, k) => (hole.position.x = this.holeAt(k, this.clock)[0]));
     this.runners.forEach((r, i) => {
       const goal = -1.3 + Math.min(1, this.places[i] / FINISH) * 2.6;
       r.view.position.x += (goal - r.view.position.x) * Math.min(1, dt * 6);
-      r.view.position.y = r.y + (Math.abs(goal - r.view.position.x) > 0.01 ? Math.abs(Math.sin(time * 18)) * 0.03 : 0);
+      const gallop = Math.abs(goal - r.view.position.x) > 0.01;
+      r.view.position.y = r.y + 0.02 + (gallop ? Math.abs(Math.sin(time * 18)) * 0.03 : 0);
+      r.view.userData.legs.forEach((leg, k) => (leg.rotation.z = gallop ? Math.sin(time * 18 + (k > 1 ? Math.PI : 0) + (k % 2) * 0.5) * 0.7 : 0));
     });
     this.sight2.position.copy(this.aim2);
     this.sight2.visible = !this.over && Boolean(two);
@@ -240,15 +283,32 @@ export class Chevaux extends Game {
 // ---------- La bataille de ballons d'eau ----------
 const NEAR = -1.1, FAR = -4.1, SIDE = 1.5;
 
-function fighter(group, color, z) {
-  const g = new THREE.Group();
-  mesh(new THREE.CapsuleGeometry(0.2, 0.42, 6, 14), paint(color, 0.7), { parent: g, pos: [0, 0.62, 0] });
-  mesh(ball(0.17, 18, 14), paint('#e9b48c', 0.8), { parent: g, pos: [0, 1.14, 0] });
-  mesh(cyl(0.19, 0.19, 0.08, 18), paint(color, 0.5), { parent: g, pos: [0, 1.3, 0] });
-  for (const s of [-1, 1]) mesh(new THREE.CapsuleGeometry(0.065, 0.3, 4, 10), paint(color, 0.7), { parent: g, pos: [s * 0.27, 0.66, 0], rot: [0, 0, s * 0.25] });
-  g.position.set(0, 0, z);
-  group.add(g);
-  return g;
+function fighter(group, color, cap, z, ry) {
+  const v = extra(group, 0, z, ry, 0.8, { top: color, pants: '#f4f1ea', cap });
+  // Un brassard de flottaison et un ballon prêt dans la main.
+  const inflate = paint(cap, 0.25);
+  mesh(new THREE.TorusGeometry(0.085, 0.035, 8, 18), inflate, { parent: v.arms[0], pos: [0, -0.2, 0], rot: [Math.PI / 2, 0, 0] });
+  const hand = mesh(ball(0.11, 16, 12), paint(color, 0.15), { parent: v.arms[1], pos: [0, -0.66, 0.02], scale: [1, 1.15, 1] });
+  return { group: v.group, body: v.body, legs: v.legs, arms: v.arms, hand, throwing: 0, was: 0, phase: 0 };
+}
+
+// La petite vie d'un combattant : il court, arme son bras, et s'ébroue quand il est trempé.
+function move(f, dt, time, x, wet, ready) {
+  const pace = Math.min(1, Math.abs(x - f.was) / Math.max(1e-3, dt) / 1.2);
+  f.was = x;
+  f.phase += dt * 11 * pace;
+  f.group.position.x = x;
+  f.throwing = Math.max(0, f.throwing - dt * 3.2);
+  const swing = Math.sin(f.phase) * 0.75 * pace;
+  f.legs[0].rotation.x = swing;
+  f.legs[1].rotation.x = -swing;
+  f.group.position.y = Math.abs(Math.sin(f.phase)) * 0.06 * pace;
+  f.body.rotation.z = wet > 0 ? Math.sin(time * 28) * 0.14 * Math.min(1, wet) : 0;
+  f.arms[0].rotation.set(-swing * 0.8, 0, wet > 0 ? -2.4 : -0.15);
+  if (wet > 0) f.arms[1].rotation.set(0, 0, 2.4);
+  else if (f.throwing > 0) f.arms[1].rotation.set(-3 + (1 - f.throwing) * 2.4, 0, 0.15);
+  else f.arms[1].rotation.set(ready ? -2.3 + Math.sin(time * 4) * 0.08 : swing * 0.8, 0, 0.2);
+  f.hand.visible = ready && f.throwing < 0.6 && !wet;
 }
 
 export class Bataille extends Game {
@@ -262,11 +322,20 @@ export class Bataille extends Game {
     const g = this.group;
     mesh(box(4, 0.06, 4.4), paint('#59b852', 0.95), { parent: g, pos: [0, 0.01, -2.6] });
     mesh(box(4, 0.02, 0.08), paint('#fff4e4', 0.8), { parent: g, pos: [0, 0.05, -2.6] });
-    for (const z of [NEAR - 0.45, FAR + 0.45]) {
-      for (const x of [-1.2, 0, 1.2]) mesh(box(0.42, 0.28, 0.24, 0.05), canvasCloth('#e2475f', '#fff4e4', 6), { parent: g, pos: [x, 0.17, z] });
+    // Des caisses de ballons de chaque côté et deux tonneaux d'eau.
+    for (const z of [NEAR - 0.55, FAR + 0.55]) {
+      for (const x of [-1.25, 1.25]) {
+        mesh(box(0.42, 0.24, 0.3, 0.03), wood(), { parent: g, pos: [x, 0.16, z] });
+        for (let k = 0; k < 5; k++) mesh(ball(0.075, 12, 9), paint(['#ff6a8a', '#4aa8ff', '#ffd34a', '#7be0a0', '#b48bff'][k], 0.15), { parent: g, pos: [x - 0.13 + k * 0.065, 0.32 + (k % 2) * 0.04, z + (k % 2) * 0.05] });
+      }
     }
-    this.mine = fighter(g, '#e2475f', NEAR);
-    this.foe = fighter(g, '#3f7fd8', FAR);
+    for (const x of [-1.78, 1.78]) {
+      mesh(cyl(0.22, 0.19, 0.56, 18), wood(), { parent: g, pos: [x, 0.32, -2.6] });
+      for (const y of [0.15, 0.48]) mesh(cyl(0.225, 0.225, 0.04, 18), metal('#8a93a8'), { parent: g, pos: [x, y, -2.6] });
+      mesh(cyl(0.2, 0.2, 0.02, 18), paint('#7fdcff', 0.05), { parent: g, pos: [x, 0.6, -2.6] });
+    }
+    this.mine = fighter(g, '#e2475f', '#ffd34a', NEAR, Math.PI);
+    this.foe = fighter(g, '#3f7fd8', '#fff4e4', FAR, 0);
     this.balls = [];
     this.splashes = [];
     this.marks = [0, 1].map((i) => {
@@ -291,7 +360,8 @@ export class Bataille extends Game {
   left() { return [Math.ceil(this.time), 'secondes']; }
 
   toss(who) {
-    this.cool[who] = 0.85;
+    this.cool[who] = 0.66;
+    (who ? this.foe : this.mine).throwing = 1;
     const view = mesh(ball(0.12, 14, 10), paint(who ? '#4aa8ff' : '#ff6a8a', 0.15), { parent: this.group });
     const x = this.x[who], z = who ? FAR : NEAR;
     this.balls.push({ view, who, x, z, to: who ? NEAR : FAR, t: 0 });
@@ -327,8 +397,9 @@ export class Bataille extends Game {
     this.marks.forEach((m) => (m.visible = false));
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const b = this.balls[i];
-      b.t += dt / 0.95;
-      b.view.position.set(b.x, 0.9 + Math.sin(Math.min(1, b.t) * Math.PI) * 1.1 - b.t * 0.3, b.z + (b.to - b.z) * Math.min(1, b.t));
+      b.t += dt / 0.68;
+      b.view.position.set(b.x, 1.05 + Math.sin(Math.min(1, b.t) * Math.PI) * 0.85 - b.t * 0.45, b.z + (b.to - b.z) * Math.min(1, b.t));
+      b.view.scale.set(1, 1 + Math.sin(time * 26) * 0.12, 1);
       const mark = this.marks[1 - b.who];
       mark.visible = true;
       mark.position.set(b.x, 0.07, b.to);
@@ -355,10 +426,8 @@ export class Bataille extends Game {
       s.view.scale.setScalar(1 + s.t * 5);
       if (s.t > 0.25) (this.group.remove(s.view), this.splashes.splice(i, 1));
     }
-    this.mine.position.x = this.x[0];
-    this.foe.position.x = this.x[1];
-    this.mine.rotation.z = Math.sin(time * 30) * 0.12 * Math.min(1, this.wet[0]);
-    this.foe.rotation.z = Math.sin(time * 30) * 0.12 * Math.min(1, this.wet[1]);
+    move(this.mine, dt, time, this.x[0], this.wet[0], !this.over && this.cool[0] <= 0.15);
+    move(this.foe, dt, time, this.x[1], this.wet[1], !this.over && this.cool[1] <= 0.15);
     if (this.over || this.time > 0) return;
     const [a, c] = names(this.stands);
     const won = this.score > this.other;
@@ -368,8 +437,15 @@ export class Bataille extends Game {
   }
 
   splash(at) {
-    const view = mesh(new THREE.TorusGeometry(0.12, 0.03, 6, 20).rotateX(Math.PI / 2), paint('#cfefff', 0.2), { parent: this.group, cast: false });
+    const view = new THREE.Group();
+    const water = paint('#cfefff', 0.1);
+    mesh(new THREE.TorusGeometry(0.12, 0.03, 6, 20).rotateX(Math.PI / 2), water, { parent: view, cast: false });
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2;
+      mesh(ball(0.028, 8, 6), water, { parent: view, pos: [Math.cos(a) * 0.14, 0.09 + (k % 3) * 0.06, Math.sin(a) * 0.14], cast: false });
+    }
     view.position.set(at.x, 0.12, at.z);
+    this.group.add(view);
     this.splashes.push({ view, t: 0 });
   }
 }

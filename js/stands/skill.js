@@ -2,7 +2,7 @@
 import { THREE, mat, mesh, canvasTexture } from '../core.js';
 import { sound } from '../audio.js';
 import { Game } from './base.js';
-import { box, ball, cyl, wood, paint, metal, glow, canvasCloth, rand, rr, pick, bulbs } from './kit.js';
+import { box, ball, cyl, wood, paint, metal, glow, velvet, rand, rr, pick, bulbs } from './kit.js';
 
 const tmp = new THREE.Vector3();
 
@@ -25,7 +25,7 @@ export class Anneaux extends Game {
     this.camera = { pos: new THREE.Vector3(0, 2.55, 0.9), target: new THREE.Vector3(0, 0.95, -2.85), fov: 48, width: 2.6 };
     this.sway = 0.045;
     const g = this.group;
-    mesh(box(2.5, 0.08, 1.75), canvasCloth('#2f9a5a', '#37a866', 2), { parent: g, pos: [0, DECK - 0.04, -2.9] });
+    mesh(box(2.5, 0.08, 1.75), paint('#2f9a5a', 0.95), { parent: g, pos: [0, DECK - 0.04, -2.9] });
     mesh(box(2.55, DECK - 0.1, 1.7), wood(), { parent: g, pos: [0, (DECK - 0.1) / 2, -2.9] });
     const profile = [[0, 0], [0.085, 0], [0.09, 0.2], [0.075, 0.27], [0.032, 0.34], [0.03, 0.43], [0.04, 0.44], [0.04, 0.46], [0, 0.46]];
     const glass = new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 18);
@@ -142,7 +142,7 @@ export class Canards extends Game {
     const at = new THREE.Group();
     at.position.set(0, 0, -2.9);
     g.add(at);
-    mesh(cyl(1.5, 1.42, WATER + 0.02, 48, true), canvasCloth('#3f7fd8', '#fff4e4', 24), { parent: at, pos: [0, (WATER + 0.02) / 2, 0] });
+    mesh(cyl(1.5, 1.42, WATER + 0.02, 48, true), velvet('#2f6fc8', 4), { parent: at, pos: [0, (WATER + 0.02) / 2, 0] });
     mesh(new THREE.TorusGeometry(1.5, 0.08, 12, 60).rotateX(Math.PI / 2), paint('#e2475f', 0.3), { parent: at, pos: [0, WATER + 0.04, 0] });
     mesh(cyl(0.34, 0.34, 0.2, 28), paint('#fff4e4'), { parent: at, pos: [0, WATER + 0.05, 0] });
     mesh(new THREE.ConeGeometry(0.3, 0.34, 8), glow('#ffb52e', 0.2, 0.5), { parent: at, pos: [0, WATER + 0.32, 0] });
@@ -334,13 +334,15 @@ export class Carabine extends Game {
     super(stands);
     this.facing(-3.55, [-1.5, 1.5], [0.85, 2.45]);
     this.windy = true;
+    this.steady = true;
     this.camera = { pos: new THREE.Vector3(0, 1.9, 1.6), target: new THREE.Vector3(0, 1.6, -3.5), fov: 48, width: 3.2 };
     this.sway = 0.035;
     this.action = 'Tirer';
     const g = this.group;
     this.targets = [];
     for (const rail of RAILS) {
-      mesh(box(4.4, 0.16, 0.06), canvasCloth(rail.color, '#fff4e4', 22), { parent: g, pos: [0, rail.y - rail.r - 0.07, rail.z + 0.05] });
+      mesh(box(4.4, 0.16, 0.06), paint(rail.color, 0.55), { parent: g, pos: [0, rail.y - rail.r - 0.07, rail.z + 0.05] });
+      for (const y of [0.075, -0.075]) mesh(box(4.4, 0.022, 0.02, 0.006), metal('#ffd34a'), { parent: g, pos: [0, rail.y - rail.r - 0.07 + y, rail.z + 0.08] });
       const map = targetFace(rail.kind);
       for (let i = 0; i < rail.count; i++) {
         const pivot = new THREE.Group();
@@ -443,6 +445,7 @@ export class Flechettes extends Game {
     super(stands);
     this.facing(-3.45, [-1.4, 1.4], [0.8, 2.6]);
     this.windy = true;
+    this.steady = true;
     this.camera = { pos: new THREE.Vector3(0, 1.85, 1.3), target: new THREE.Vector3(0, 1.68, -3.5), fov: 48, width: 3.1 };
     this.sway = 0.075;
     const g = this.group;

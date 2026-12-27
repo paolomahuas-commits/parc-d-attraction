@@ -1,6 +1,8 @@
 // Le décor commun des stands : baraque rayée, guirlandes, peluches à gagner.
 import { THREE, mat, mesh, canvasTexture, signTexture, RoundedBoxGeometry, rng } from '../core.js';
 import { drawWheel } from '../fete/identite.js';
+import { mural } from '../fx/paintings.js';
+import { Visitor, everyone } from '../park/crowd.js';
 
 export const rand = rng(91);
 export const pick = (list) => list[Math.floor(rand() * list.length)];
@@ -191,27 +193,215 @@ export function plush(kind, color = pick(COATS[kind] ?? COATS.ours), scale = 0.5
 
 export const randomPlush = (scale) => plush(pick(PLUSH_KINDS), undefined, scale);
 
-// La baraque : plancher, fond de toile, poteaux, auvent festonné, enseigne, guirlandes, peluches pendues.
-export function booth({ title, colors = ['#e2475f', '#fff4e4'], accent = '#ffb52e', width = 6.4, depth = 4.6, floor = true }) {
+// ---------- Les belles toiles ----------
+const shade = (color, k) => `#${new THREE.Color(color).multiplyScalar(k).getHexString()}`;
+const tint = (color, k) => `#${new THREE.Color(color).lerp(new THREE.Color('#ffffff'), k).getHexString()}`;
+
+// Un rideau de velours : des plis arrondis, un damas discret et un galon d'or en bas.
+const velvets = new Map();
+export function velvet(color, repeat = 1) {
+  const key = `${color}/${repeat}`;
+  if (!velvets.has(key)) {
+    const r = rng(1234);
+    const t = canvasTexture(512, 512, (g, W, H) => {
+      g.fillStyle = shade(color, 0.72);
+      g.fillRect(0, 0, W, H);
+      // Les plis : clair sur le dessus, sombre au creux.
+      for (let x = 0; x < W; x += 64) {
+        const fold = g.createLinearGradient(x, 0, x + 64, 0);
+        fold.addColorStop(0, 'rgba(10,4,18,0.55)');
+        fold.addColorStop(0.45, 'rgba(255,240,230,0.2)');
+        fold.addColorStop(0.6, 'rgba(255,240,230,0.06)');
+        fold.addColorStop(1, 'rgba(10,4,18,0.55)');
+        g.fillStyle = fold;
+        g.fillRect(x, 0, 64, H);
+      }
+      // Le damas : de petites étoiles tissées.
+      g.fillStyle = 'rgba(255,224,150,0.28)';
+      for (let y = 36; y < H - 70; y += 68) {
+        for (let x = 32 + ((y / 68) % 2) * 32; x < W; x += 64) {
+          g.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2, d = i % 2 ? 3 : 9;
+            g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+          }
+          g.fill();
+        }
+      }
+      // Le grain du tissu.
+      for (let i = 0; i < 5200; i++) {
+        g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)';
+        g.fillRect(r() * W, r() * H, 1.5, 4);
+      }
+      // Le galon et ses glands, en bas.
+      g.fillStyle = '#c8962c';
+      g.fillRect(0, H - 40, W, 14);
+      g.fillStyle = '#ffd86a';
+      g.fillRect(0, H - 38, W, 5);
+      for (let x = 8; x < W; x += 16) {
+        g.fillStyle = x % 32 === 8 ? '#e2b13c' : '#ffd86a';
+        g.beginPath();
+        g.moveTo(x - 6, H - 26);
+        g.lineTo(x + 6, H - 26);
+        g.lineTo(x, H - 3);
+        g.fill();
+      }
+    });
+    t.wrapS = THREE.RepeatWrapping;
+    t.repeat.x = repeat;
+    velvets.set(key, mat('#ffffff', { map: t, rough: 0.95, side: THREE.DoubleSide }));
+  }
+  return velvets.get(key);
+}
+
+// La toile du toit : bandes satinées, coutures, étoiles peintes et liseré d'or.
+const roofs = new Map();
+export function awning(a, b, count = 7) {
+  const key = a + b + count;
+  if (!roofs.has(key)) {
+    const r = rng(4321);
+    const t = canvasTexture(512, 256, (g, W, H) => {
+      const w = W / (count * 2);
+      for (let i = 0; i < count * 2; i++) {
+        const c = i % 2 ? b : a;
+        const band = g.createLinearGradient(i * w, 0, (i + 1) * w, 0);
+        band.addColorStop(0, shade(c, 0.74));
+        band.addColorStop(0.5, tint(c, 0.16));
+        band.addColorStop(1, shade(c, 0.74));
+        g.fillStyle = band;
+        g.fillRect(i * w, 0, w + 1, H);
+        g.fillStyle = '#ffd86a';
+        g.fillRect(i * w - 1, 0, 2, H);
+        if (i % 2 === 0) {
+          for (let y = 34; y < H - 40; y += 74) {
+            g.beginPath();
+            for (let k = 0; k < 10; k++) {
+              const at = (k / 10) * Math.PI * 2 - Math.PI / 2, d = k % 2 ? w * 0.11 : w * 0.26;
+              g.lineTo(i * w + w / 2 + Math.cos(at) * d, y + Math.sin(at) * d);
+            }
+            g.fill();
+          }
+        }
+      }
+      for (let i = 0; i < 2600; i++) {
+        g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
+        g.fillRect(r() * W, r() * H, 3, 1.5);
+      }
+      g.fillStyle = '#c8962c';
+      g.fillRect(0, H - 16, W, 16);
+      g.fillStyle = '#ffd86a';
+      for (let x = 10; x < W; x += 26) {
+        g.beginPath();
+        g.arc(x, H - 8, 5, 0, Math.PI * 2);
+        g.fill();
+      }
+    });
+    roofs.set(key, mat('#ffffff', { map: t, rough: 0.8, side: THREE.DoubleSide }));
+  }
+  return roofs.get(key);
+}
+
+const RIBBONS = ['#ff7ab8', '#ffb52e', '#5cc4ff', '#8fd14f', '#b06ae8', '#e2475f'];
+
+// Un lot emballé : la boîte, son ruban et son nœud.
+function parcel(parent, x, y, z, color, s = 0.26) {
+  mesh(box(s, s, s, 0.03), paint(color, 0.5), { parent, pos: [x, y + s / 2, z] });
+  const gold = glow('#ffd34a', 0.18, 0.5);
+  mesh(box(s * 0.2, s * 1.04, s * 1.04, 0.01), gold, { parent, pos: [x, y + s / 2, z] });
+  mesh(box(s * 1.04, s * 0.2, s * 1.04, 0.01), gold, { parent, pos: [x, y + s / 2, z] });
+  for (const e of [-1, 1]) mesh(new THREE.TorusGeometry(s * 0.16, s * 0.05, 6, 14), gold, { parent, pos: [x + e * s * 0.13, y + s * 1.08, z], rot: [0, 0, e * 0.6] });
+}
+
+// Une coupe dorée.
+function cup(parent, x, y, z) {
+  const gold = metal('#ffcf4a');
+  mesh(cyl(0.09, 0.11, 0.05, 16), gold, { parent, pos: [x, y + 0.025, z] });
+  mesh(cyl(0.025, 0.035, 0.11, 10), gold, { parent, pos: [x, y + 0.11, z] });
+  mesh(cyl(0.12, 0.05, 0.17, 18), gold, { parent, pos: [x, y + 0.25, z] });
+  for (const e of [-1, 1]) mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 14), gold, { parent, pos: [x + e * 0.125, y + 0.26, z] });
+}
+
+// Une étagère garnie : peluches, paquets et coupes, au hasard mais toujours pleine.
+function prizeShelf(parent, width, seed) {
+  mesh(box(width, 0.07, 0.46), wood(), { parent, pos: [0, 0, 0] });
+  mesh(box(width, 0.05, 0.03, 0.01), glow('#ffd34a', 0.2, 0.7), { parent, pos: [0, -0.005, 0.24] });
+  const r = rng(seed), n = Math.max(2, Math.round(width / 0.46));
+  for (let i = 0; i < n; i++) {
+    const x = -width / 2 + (width / n) * (i + 0.5), kind = Math.floor(r() * 8);
+    if (kind === 0) parcel(parent, x, 0.035, 0, RIBBONS[Math.floor(r() * RIBBONS.length)]);
+    else if (kind === 1) cup(parent, x, 0.035, 0);
+    else {
+      const pet = PLUSH_KINDS[Math.floor(r() * PLUSH_KINDS.length)], coats = COATS[pet];
+      const toy = plush(pet, coats[Math.floor(r() * coats.length)], 0.33 + r() * 0.07);
+      toy.position.set(x, 0.035, 0.02);
+      toy.rotation.y = (r() - 0.5) * 0.5;
+      parent.add(toy);
+    }
+  }
+}
+
+// Une personne au fond du stand. Elle ne compte pas parmi les promeneurs du parc.
+export function extra(parent, x, z, ry, scale, wear = null) {
+  const v = new Visitor(parent, { scale, wear });
+  everyone.splice(everyone.indexOf(v), 1);
+  v.group.position.set(x, 0, z);
+  v.group.rotation.y = ry;
+  return v;
+}
+
+// La baraque : plancher, velours, fresque peinte, murs de lots, auvent festonné, enseigne, guirlandes,
+// le forain et ses clients au fond.
+export function booth({ id = 'canards', title, colors = ['#e2475f', '#fff4e4'], accent = '#ffb52e', width = 8.4, depth = 4.6, floor = true, cast = true, painted = true }) {
   const g = new THREE.Group();
   const half = width / 2;
   const back = -depth;
-  if (floor) mesh(box(width + 0.4, 0.2, depth + 1.2), wood(), { parent: g, pos: [0, -0.1, -depth / 2 + 0.4] });
-  mesh(new THREE.PlaneGeometry(width, 3.7), canvasCloth(colors[0], colors[1], 16), { parent: g, pos: [0, 1.85, back] });
+  // La couleur profonde du stand : la première, sauf si elle est trop claire.
+  const deep = colors[0];
+  if (floor) {
+    mesh(box(width + 0.4, 0.2, depth + 1.2), wood(), { parent: g, pos: [0, -0.1, -depth / 2 + 0.4] });
+    mesh(box(2.3, 0.02, depth - 0.6, 0.01), velvet(deep, 1), { parent: g, pos: [0, 0.005, -depth / 2 + 0.2], cast: false });
+    for (const s of [-1, 1]) mesh(box(0.07, 0.03, depth - 0.6, 0.01), paint('#ffd86a', 0.4), { parent: g, pos: [s * 1.19, 0.008, -depth / 2 + 0.2], cast: false });
+  }
+  mesh(new THREE.PlaneGeometry(width, 3.7), velvet(deep, 2), { parent: g, pos: [0, 1.85, back] });
+  // La fresque peinte du stand, dans son cadre ; pas derrière des cibles qui lui ressembleraient.
+  if (painted) {
+    const picture = mural(id, colors);
+    picture.material.color.setScalar(0.86);
+    picture.position.set(0, 1.7, back + 0.03);
+    picture.scale.setScalar(0.94);
+    g.add(picture);
+  }
   for (const s of [-1, 1]) {
-    mesh(new THREE.PlaneGeometry(depth * 0.62, 3.7), canvasCloth(colors[0], colors[1], 8), { parent: g, pos: [s * half, 1.85, back + depth * 0.31], rot: [0, -s * Math.PI / 2, 0] });
+    mesh(new THREE.PlaneGeometry(depth * 0.62, 3.7), velvet(deep, 1), { parent: g, pos: [s * half, 1.85, back + depth * 0.31], rot: [0, -s * Math.PI / 2, 0] });
     for (const z of [0.25, back]) {
       mesh(cyl(0.09, 0.1, 3.75, 14), paint(accent), { parent: g, pos: [s * half, 1.87, z] });
       mesh(ball(0.15), glow('#fff1a8', 0.35, 0.9), { parent: g, pos: [s * half, 3.85, z] });
     }
+    // Les murs de lots, au fond de chaque côté de la fresque.
+    const wide = half - 2.62;
+    [0.72, 1.55, 2.38].forEach((y, row) => {
+      const shelf = new THREE.Group();
+      shelf.position.set(s * (2.58 + wide / 2), y, back + 0.27);
+      prizeShelf(shelf, wide, 300 + row * 7 + (s > 0 ? 50 : 0) + id.length);
+      g.add(shelf);
+    });
+    // Et le long des côtés, tournés vers le joueur.
+    [1.25, 2.3].forEach((y, row) => {
+      const shelf = new THREE.Group();
+      shelf.position.set(s * (half - 0.26), y, back + depth * 0.34);
+      shelf.rotation.y = -s * Math.PI / 2;
+      prizeShelf(shelf, depth * 0.42, 700 + row * 11 + (s > 0 ? 90 : 0) + id.length);
+      g.add(shelf);
+    });
   }
   // Auvent : une toile en pente puis une frise de festons.
-  mesh(new THREE.PlaneGeometry(width + 0.5, 1.7), canvasCloth(colors[0], colors[1], 14), { parent: g, pos: [0, 4.06, -0.42], rot: [-1.15, 0, 0] });
-  const n = 14, w = (width + 0.5) / n;
+  mesh(new THREE.PlaneGeometry(width + 0.5, 1.7), awning(colors[0], colors[1], 8), { parent: g, pos: [0, 4.06, -0.42], rot: [-1.15, 0, 0] });
+  const n = 18, w = (width + 0.5) / n;
   for (let i = 0; i < n; i++) {
     const flap = new THREE.CircleGeometry(w / 2, 14, Math.PI, Math.PI);
     mesh(flap, mat(colors[i % 2], { rough: 0.9, side: THREE.DoubleSide }), { parent: g, pos: [-half - 0.25 + w * (i + 0.5), 3.71, 0.35], cast: false });
     mesh(box(w, 0.14, 0.05, 0.02), mat(colors[i % 2], { rough: 0.9 }), { parent: g, pos: [-half - 0.25 + w * (i + 0.5), 3.77, 0.35] });
+    mesh(ball(0.035, 8, 6), metal('#ffcf4a'), { parent: g, pos: [-half - 0.25 + w * (i + 0.5), 3.71 - w / 2, 0.35], cast: false });
   }
   const board = sign(title, colors[0], 3.7, 0.79);
   board.position.set(0, 4.3, 0.34);
@@ -220,25 +410,49 @@ export function booth({ title, colors = ['#e2475f', '#fff4e4'], accent = '#ffb52
   const inner = sign(title, colors[0], 2.9, 0.62);
   inner.position.set(0, 3.33, back + 0.16);
   g.add(inner);
-  for (let i = 0; i < 16; i++) {
-    mesh(new THREE.CircleGeometry(width / 32, 14, Math.PI, Math.PI), mat(i % 2 ? colors[1] : accent, { rough: 0.9 }), { parent: g, pos: [-half + (width / 16) * (i + 0.5), 3.72, back + 0.05], cast: false });
+  const flags = Math.round(width / 0.4);
+  for (let i = 0; i < flags; i++) {
+    mesh(new THREE.CircleGeometry(width / flags / 2, 14, Math.PI, Math.PI), mat(i % 2 ? colors[1] : accent, { rough: 0.9 }), { parent: g, pos: [-half + (width / flags) * (i + 0.5), 3.72, back + 0.05], cast: false });
   }
   const lights = [
-    ...bulbs(g, new THREE.Vector3(-half, 3.62, 0.42), new THREE.Vector3(half, 3.62, 0.42), 30, 0.08),
-    ...bulbs(g, new THREE.Vector3(-half + 0.1, 3.2, back + 0.12), new THREE.Vector3(half - 0.1, 3.2, back + 0.12), 22, 0.28),
+    ...bulbs(g, new THREE.Vector3(-half, 3.62, 0.42), new THREE.Vector3(half, 3.62, 0.42), 38, 0.08),
+    ...bulbs(g, new THREE.Vector3(-half + 0.1, 3.2, back + 0.12), new THREE.Vector3(half - 0.1, 3.2, back + 0.12), 30, 0.28),
   ];
   // Des peluches pendues de chaque côté, à gagner.
   const hanging = [];
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
-      const toy = plush(PLUSH_KINDS[(i * 3 + (s > 0 ? 1 : 5)) % PLUSH_KINDS.length], undefined, 0.48);
-      toy.position.set(s * (half - 0.28), 2.5 - i * 0.66, -0.55 - i * 0.55);
+      const toy = plush(PLUSH_KINDS[(i * 3 + (s > 0 ? 1 : 5)) % PLUSH_KINDS.length], undefined, 0.5);
+      toy.position.set(s * (half - 0.45), 2.62 - i * 0.62, -0.15 - i * 0.4);
       toy.rotation.y = -s * 0.55;
       g.add(toy);
       hanging.push(toy);
     }
   }
-  return { group: g, lights, hanging };
+  // Au fond : le forain d'un côté, un enfant et un visiteur de l'autre.
+  const people = [];
+  if (cast) {
+    people.push(extra(g, -(half - 0.75), back + 0.8, 0.42, 1.04, { top: deep, pants: '#2b2b33', cap: accent }));
+    people.push(extra(g, half - 0.65, back + 0.75, -0.45, 0.98));
+    people.push(extra(g, half - 1.15, back + 1.1, -0.3, 0.72));
+  }
+  return { group: g, lights, hanging, people };
+}
+
+// La petite vie du fond : on salue, on regarde, et l'on applaudit quand le lot tombe.
+export function cheer(people, time, joy) {
+  people.forEach((v, i) => {
+    const t = time + i * 2.3;
+    const wave = i === 0 ? Math.max(0, Math.min(1, 2 - Math.abs((t % 9) - 6))) : 0;
+    v.body.rotation.y = Math.sin(t * 0.55) * 0.18;
+    v.group.position.y = joy > 0 ? Math.abs(Math.sin(t * 8)) * 0.14 * Math.min(1, joy) : 0;
+    v.arms.forEach((arm, k) => {
+      const side = k ? 1 : -1;
+      if (joy > 0) arm.rotation.set(-2.7, 0, side * (0.25 + Math.sin(t * 11) * 0.22));
+      else if (k === 1 && wave) arm.rotation.set(-wave * 0.3, 0, 0.08 + wave * (2.3 + Math.sin(t * 9) * 0.3));
+      else arm.rotation.set(Math.sin(t * 1.4 + k) * 0.05, 0, side * 0.1);
+    });
+  });
 }
 
 // Le viseur : un anneau et un point, toujours face au joueur.

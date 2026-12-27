@@ -2,7 +2,7 @@
 import { THREE, mat, mesh, canvasTexture, mergeGeometries } from '../core.js';
 import { sound } from '../audio.js';
 import { Game, CANNON, physics, lob, knock, swing } from './base.js';
-import { box, ball, cyl, wood, paint, metal, glow, canvasCloth, rr, pick } from './kit.js';
+import { box, ball, cyl, wood, paint, metal, glow, velvet, rr, pick } from './kit.js';
 
 const UP = new CANNON.Vec3(0, 1, 0);
 const tipped = new CANNON.Vec3();
@@ -46,7 +46,7 @@ export class Chamboule extends Game {
     this.sway = 0.055;
     const g = this.group;
     mesh(box(2.1, 0.09, 0.62), wood(), { parent: g, pos: [0, TABLE - 0.045, -2.85] });
-    mesh(new THREE.PlaneGeometry(2.1, 0.46), canvasCloth('#3f7fd8', '#fff4e4', 10), { parent: g, pos: [0, TABLE - 0.31, -2.535] });
+    mesh(new THREE.PlaneGeometry(2.1, 0.46), velvet('#2f5fb8'), { parent: g, pos: [0, TABLE - 0.31, -2.535] });
     for (const x of [-0.95, 0.95]) mesh(box(0.1, TABLE - 0.09, 0.1), wood(), { parent: g, pos: [x, (TABLE - 0.09) / 2, -2.95] });
     // La balle en main, prête à partir.
     this.held = mesh(ball(0.105), paint('#e2475f', 0.55), { parent: g, pos: [0.55, 1.3, -0.15] });
@@ -282,6 +282,9 @@ export class Bowling extends Game {
     } else {
       this.gauge = null;
       this.rolling += dt;
+      // L'effet : le stick courbe la trajectoire tant que la boule roule sur la piste.
+      const v = this.ballBody.velocity;
+      if (input.x && !this.clearing && this.ballBody.position.z > -6.6 && v.z < -1) v.x += input.x * this.by(1.5, 1.2, 0.95) * dt;
     }
     this.phys.step(dt);
     if (this.ballBody && !this.clearing) {
@@ -401,6 +404,9 @@ export class Basket extends Game {
     this.made = 0;
     this.streak = 0;
     this.wait = 0;
+    this.pull = 0; // l'élan pris au stick
+    this.armed = 0;
+    this.held2 = 0.5;
     this.placeHoop(0);
   }
 
@@ -432,8 +438,28 @@ export class Basket extends Game {
     this.arrow.position.set(aimX * 0.36, 1.08, -0.75);
     this.arrow.rotation.y = Math.atan2(-aimX * 0.7, 3.5);
     const half = this.by(0.12, 0.085, 0.06);
-    this.gauge = ready ? { value: swing(this.clock, this.by(1.1, 0.9, 0.68)), zone: [0.5 - half, 0.5 + half] } : null;
-    if (input.press && ready) {
+    let value = swing(this.clock, this.by(1.1, 0.9, 0.68));
+    let shoot = input.press && ready;
+    if (input.pad) {
+      // À la manette : on arme en tirant le stick vers le bas, on lance en le remontant d'un coup.
+      const pulling = ready && input.sy < -0.5;
+      if (pulling) {
+        this.pull = Math.min(1, this.pull + dt * 5);
+        this.armed = 0.3;
+        this.held2 = value;
+      } else {
+        this.pull = Math.max(0, this.pull - dt * 3);
+        this.armed = Math.max(0, this.armed - dt);
+        value = this.armed > 0 ? this.held2 : 0;
+      }
+      shoot = ready && this.armed > 0 && input.sy > 0.5;
+      if (input.press && ready && !shoot) this.say('Stick vers le bas pour armer, puis d’un coup vers le haut.');
+    }
+    this.held.position.y -= this.pull * 0.22;
+    this.gauge = ready ? { value, zone: [0.5 - half, 0.5 + half] } : null;
+    if (shoot) {
+      if (input.pad) this.gauge.value = this.held2;
+      this.armed = this.pull = 0;
       this.shots--;
       this.wait = 0.9;
       const from = this.held.position;

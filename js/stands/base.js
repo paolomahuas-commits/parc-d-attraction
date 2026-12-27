@@ -72,15 +72,24 @@ export class Game {
 
   tick(dt, time, input) {
     this.clock += dt;
+    // Retenir son souffle : le viseur cesse presque de trembler, tant qu'il reste de l'air.
+    if (this.steady) {
+      this.air = Math.max(0, Math.min(1, (this.air ?? 1) + dt * (input.breath && !this.winded ? -0.45 : 0.3)));
+      if (this.air === 0) this.winded = true;
+      else if (this.air > 0.5) this.winded = false;
+    }
+    const calm = this.steady && input.breath && !this.winded ? 0.12 : 1;
     for (let i = this.tasks.length - 1; i >= 0; i--) {
       if (this.clock >= this.tasks[i].at) this.tasks.splice(i, 1)[0].fn();
     }
     this.shot.copy(this.aim);
     if (this.sway) {
-      this.shot.x += Math.sin(time * 2.3) * this.sway + Math.sin(time * 5.1) * this.sway * 0.35;
-      this.shot[this.flat ? 'z' : 'y'] += Math.cos(time * 3.1) * this.sway * 0.8;
+      const sway = this.sway * calm;
+      this.shot.x += Math.sin(time * 2.3) * sway + Math.sin(time * 5.1) * sway * 0.35;
+      this.shot[this.flat ? 'z' : 'y'] += Math.cos(time * 3.1) * sway * 0.8;
     }
     this.step(dt, time, input);
+    if (this.steady) this.gauge = this.over || (this.air ?? 1) > 0.995 ? null : { value: this.air, zone: [0.5, 1] };
   }
 
   // Fin de manche : « prize » vaut null, 'petit', 'grand' ou une peluche précise.

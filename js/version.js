@@ -3,6 +3,8 @@ export const VERSION = '4.5';
 export const DATE = '27 décembre 2026';
 
 export const NEWS = [
+  ['Des stands vraiment garnis', 'Velours, fresques peintes, étagères de lots et forain au fond. Trous mobiles aux chevaux et personnages à la bataille d’eau.'],
+  ['De nouveaux gestes à la manette', 'Basket au stick, marteau à la force du pouce, effet au bowling et souffle retenu aux tirs.'],
   ['Votre stand et les comptoirs', 'Tenez votre stand : crêpes, glaces, barbe à papa et limonade. Aux comptoirs, composez, emportez et croquez en marchant.'],
   ['La grande ferme et le mini-golf', 'Dix-sept espèces d’animaux avec chacune ses gestes, des corvées, et six trous de mini-golf sur la plage.'],
   ['Balles, trampolines et sable', 'Une mer de balles réglable, des trampolines à quatre hauteurs avec figures, et une plage où bâtir, creuser et s’ensevelir.'],
