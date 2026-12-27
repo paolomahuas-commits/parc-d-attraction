@@ -105,6 +105,8 @@ export class Visitor {
     const eyes = pick(['#22303f', '#3a2410', '#1f4a3a']), style = Math.floor(rand() * 4);
     this.colors = [skin, hair, eyes, top, pants, shoe, style === 3 ? pick(TOPS) : top, '#ffffff', '#7a3030'];
     const cut = wear ? 3 : style; // l'uniforme comprend la casquette
+    this.style = cut;
+    this.staff = Boolean(wear); // un employé reste à son poste
     if (wear) [this.colors[TOP], this.colors[PANT], this.colors[CAP]] = [wear.top, wear.pants, wear.cap];
     this.body.add(dressed(`buste${cut}`, torso(cut), this.colors, true)); // seule la silhouette du buste porte une ombre
     this.legs = [-1, 1].map((s) => this.limb(this.group, 'jambe', LEG, s * 0.095, 0.81));
@@ -173,6 +175,9 @@ export class Visitor {
 
   // « who » décrit le promeneur ; « crowd » gère les obstacles et les exclamations.
   update(dt, time, who, crowd) {
+    // Parti faire un tour avec un joueur : il n'est plus là pour l'instant.
+    if (this.taken) return void (this.group.visible = false);
+    if (this.pause > 0) this.pause -= dt;
     const at = this.at, b = this.b;
     // Trop loin pour être vu : inutile de le dessiner.
     const gap = at ? Math.min(Math.hypot(at.x - who.x, at.y - who.z), who.other ? Math.hypot(at.x - who.other.x, at.y - who.other.z) : Infinity) : 0;
@@ -193,7 +198,7 @@ export class Visitor {
           if (end) this.step = -this.step;
           this.next += this.step;
         }
-      } else if (b.hit <= 0.3) {
+      } else if (b.hit <= 0.3 && !(this.pause > 0)) {
         at.x += (dx / d) * this.speed * dt;
         at.y += (dz / d) * this.speed * dt;
         const turn = Math.atan2(dx, dz) - this.group.rotation.y;

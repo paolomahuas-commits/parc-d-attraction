@@ -165,15 +165,31 @@ export class DuoGestes {
       playing: () => Boolean(f.duo),
       stop: () => (f.duo = null),
       moved: () => false,
-      here: () => this.g.friend === f && !f.perch && f.body.group.visible,
+      here: () => this.g.companions.includes(f) && f.leaving === undefined && !f.perch && f.body.group.visible,
     };
   }
-  // Avec qui : l'autre joueur s'il est près et libre, sinon la personne qui vous accompagne.
+  // Avec qui : l'autre joueur s'il est près et libre, sinon la personne qui vous accompagne,
+  // sinon le passant qui se trouve là.
   partnerOf(p) {
     const o = this.players[2 - p.n];
     if (o && o !== p && this.g.free(o) && o.walk.stance?.kind !== 'swim' && far(o.walk.pos, p.walk.pos) < 4.5) return this.walker(o);
-    const f = this.g.friend;
-    return f && !f.perch && f.body.group.visible ? this.mate(f) : null;
+    const f = this.g.mateOf(p);
+    if (f) return !f.perch && f.body.group.visible ? this.mate(f) : null;
+    const near = this.g.passerbyNear(p);
+    return near ? { stranger: near, name: 'le passant', label: 'Le passant', at: near.at } : null;
+  }
+  // Le passant accepte : il devient votre partenaire.
+  resolve(p) {
+    const b = this.partnerOf(p);
+    if (!b?.stranger) return b;
+    const f = this.g.recruit(p, b.stranger);
+    return f ? this.mate(f) : null;
+  }
+  // Celui-ci s'en va : on arrête ce qu'on faisait avec lui.
+  drop(f) {
+    const s = this.sessionOf({ f });
+    if (s) this.end(s);
+    if (this.chat?.players.some((x) => x.f === f)) this.endChat(true);
   }
   who(p) {
     const b = this.partnerOf(p);
@@ -200,7 +216,7 @@ export class DuoGestes {
         { label: 'Tape là', disabled: !this.g.free(p), run: () => this.g.highFive(p) },
       ] },
       { label: 'Danses à deux', sub: 'valse, ronde, miroir', items: [
-        { label: 'Valse', sub, disabled: !ready, run: () => this.g.danceTogether(p, b.p ?? null) },
+        { label: 'Valse', sub, disabled: !ready, run: () => { const x = this.resolve(p); if (x) this.g.danceTogether(p, x.p ?? null); } },
         item('ronde'), item('miroir'),
       ] },
     ];
@@ -208,8 +224,9 @@ export class DuoGestes {
 
   // ---------- Un geste chronométré ----------
   start(p, id) {
-    const a = this.walker(p), b = this.partnerOf(p), def = DUOS[id];
-    if (!b || !this.g.free(p)) return void this.api.toast('Approchez-vous de l’autre joueur ou appelez un ami.');
+    const a = this.walker(p), def = DUOS[id];
+    const b = this.g.free(p) ? this.resolve(p) : null;
+    if (!b) return void this.api.toast('Approchez-vous de l’autre joueur, d’un passant, ou appelez un ami.');
     for (const old of [this.sessionOf(a), this.sessionOf(b)]) if (old) this.end(old);
     if (b.f) this.g.releaseHand(b.f);
     for (const x of [a, b]) if (x.walk) { x.walk.tether = null; x.walk.stance = null; x.walk.hero.act = null; }
@@ -313,7 +330,7 @@ export class DuoGestes {
   // ---------- Sur les épaules ----------
   // Qui porte qui, du point de vue de ce joueur.
   carried(p) {
-    const w = p.walk, f = this.g.friend;
+    const w = p.walk, f = this.g.mateOf(p);
     if (w.tether?.shoulders) return { over: true, with: 'du joueur ' + (3 - p.n) };
     const rider = this.players.find((o) => o.walk.tether?.shoulders && o.walk.tether.walk === w);
     if (rider) return { rider, with: `le joueur ${rider.n}` };
@@ -321,8 +338,8 @@ export class DuoGestes {
   }
 
   carry(p) {
-    const b = this.partnerOf(p), w = p.walk;
-    if (!b || !this.g.free(p)) return void this.api.toast('Approchez-vous de l’autre joueur ou appelez un ami.');
+    const w = p.walk, b = this.g.free(p) ? this.resolve(p) : null;
+    if (!b) return void this.api.toast('Approchez-vous de l’autre joueur, d’un passant, ou appelez un ami.');
     if (this.g.held(p)) this.g.drop(this.g.held(p));
     w.hero.act = null;
     w.stance = { kind: 'porter' };
@@ -356,8 +373,8 @@ export class DuoGestes {
 
   // ---------- Chat perché ----------
   startChat(p) {
-    const b = this.partnerOf(p);
-    if (!b || !this.g.free(p)) return void this.api.toast('Approchez-vous de l’autre joueur ou appelez un ami.');
+    const b = this.g.free(p) ? this.resolve(p) : null;
+    if (!b) return void this.api.toast('Approchez-vous de l’autre joueur, d’un passant, ou appelez un ami.');
     this.endChat(true);
     const mark = mesh(new THREE.ConeGeometry(0.2, 0.42, 8), mat('#ff2f55', { emissive: '#ff2f55', emissiveIntensity: 0.6 }), { parent: this.g.group, cast: false });
     mark.rotation.x = Math.PI;
@@ -388,7 +405,7 @@ export class DuoGestes {
   stepChat(dt) {
     const c = this.chat;
     if (!c) return;
-    if (c.players.some((x) => (x.p ? !this.g.free(x.p) : this.g.friend !== x.f))) return this.endChat(true);
+    if (c.players.some((x) => (x.p ? !this.g.free(x.p) : !this.g.companions.includes(x.f) || x.f.leaving !== undefined))) return this.endChat(true);
     c.left -= dt;
     c.safe -= dt;
     const cat = c.players[c.cat], mouse = c.players[1 - c.cat];

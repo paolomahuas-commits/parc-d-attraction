@@ -436,6 +436,7 @@ export class Guest {
     const walk = this.walk;
     this.leave();
     this.drop();
+    this.park.yieldSeat?.(ride); // celui qui vous accompagne laisse la seconde place au joueur
     const mate = this.mates.find((g) => g.base === ride);
     // L'autre occupe la première place : on prend la seconde.
     let seat = ride;

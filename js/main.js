@@ -2008,6 +2008,8 @@ const gamepad2 = new Gamepads();
 const camera2 = new THREE.PerspectiveCamera(60, 1, 0.3, 2000);
 const cam2 = { pos: new THREE.Vector3(), target: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fov: 55, snap: true };
 const rider2 = new Passenger();
+// Celui qui vous accompagne monte aussi à bord, quand la seconde place est libre.
+const companion = new Passenger();
 let walk2 = null;
 let dresser = players[0]; // celui qui choisit son personnage
 let lead = players[0]; // le dernier à avoir changé de vue
@@ -2153,8 +2155,15 @@ function boardBoat() {
   const rig = app.river ? cruises.world?.boat : balade.rig;
   if (!rig) return;
   const duo = Boolean(players[1]);
+  const mate = !duo && gestes.mateOf(players[0]);
   rider.board(rig, walk.hero.rider.look);
-  rider.group.position.x += duo ? 0.3 : 0;
+  rider.group.position.x += duo || mate ? 0.3 : 0;
+  companion.group.removeFromParent();
+  if (mate) {
+    companion.board(rig, mate.look);
+    companion.group.position.x -= 0.3;
+    applyStyle(companion.group);
+  }
   if (!duo) return;
   rider2.board(rig, players[1].walk.hero.rider.look);
   rider2.group.position.x -= 0.3;
@@ -2725,6 +2734,7 @@ function update(dt) {
       if (!app.loading) {
         rider.update(time);
         if (players[1]) rider2.update(time);
+        else if (companion.group.parent) companion.update(time);
         boatPlay.steer((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0));
         boatPlay.update(dt, time);
         cruises.update(dt, time, app.dusk);
@@ -2743,7 +2753,8 @@ function update(dt) {
       if (app.mode === 'balade') {
         rider.update(time);
         if (players[1]) rider2.update(time);
-      } else rider.group.visible = rider2.group.visible = false;
+        else if (companion.group.parent) companion.update(time);
+      } else rider.group.visible = rider2.group.visible = companion.group.visible = false;
       walkStep(dt);
       confetti.update(dt);
       spray.update(dt);
@@ -3014,6 +3025,7 @@ function aboard(v) {
   const own = (n) => inside && (players.length === 1 || v.p?.n === n);
   rider.group.visible = !own(1);
   rider2.group.visible = Boolean(players[1]) && !own(2);
+  companion.group.visible = true;
 }
 
 function setDetail(on) {

@@ -868,6 +868,11 @@ export class Folk {
         const x = s.x + p.x * c + p.z * n, z = s.z - p.x * n + p.z * c;
         p.ry += s.ry;
         const b = p.b;
+        // Parti faire un tour avec un joueur : ni visible ni gênant.
+        if (p.taken) {
+          p.at.set(x, -20, z);
+          continue;
+        }
         if (close || s.route || b.hit > 0 || b.ox || b.oz) {
           const event = meet(b, x, z, 0.24 * p.w * p.h, who, dt, this.grid, { fixed: s.def.seated, alert: p.phase % 1 < 0.7, moving: Boolean(s.route), heading: s.route ? [n, c] : null });
           if (event) {
@@ -882,6 +887,10 @@ export class Folk {
         this.answer(s, s.t);
       }
       for (const p of s.people) {
+        if (p.taken) {
+          for (const h of p.hands) h.copy(p.at); // ce qu'il tenait disparaît avec lui
+          continue;
+        }
         if (p.b.hit > 0) {
           this.reel(p, s, p.b.who ?? who);
           p.at.y = p.y;
@@ -900,7 +909,7 @@ export class Folk {
       pool.instanceColor.needsUpdate = true;
     }
     // Les exclamations passent avant les bavardages.
-    this.requests = this.requests.filter((r) => !(r.p.b?.hit > 0));
+    this.requests = this.requests.filter((r) => !(r.p.b?.hit > 0) && !r.p.taken);
     this.shouts = this.shouts.filter((r) => (r.left -= dt) > 0);
     this.requests.push(...this.shouts.map((r) => ({ ...r, loud: true })));
     this.speak(eyes);

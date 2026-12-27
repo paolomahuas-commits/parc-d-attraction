@@ -7,6 +7,8 @@ import { Humanoid } from './humanoid.js';
 import { Roue } from './roue.js';
 import { actPose, cadence, gait, stance } from './vehicles.js';
 import { DuoGestes } from './duo-gestes.js';
+import { passerby } from './passants.js';
+import { Passenger } from './boats/passenger.js';
 import { DANCES } from './moves.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -14,6 +16,8 @@ const clamp = THREE.MathUtils.clamp;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const hand = new THREE.Vector3(), other = new THREE.Vector3(), tmp = new THREE.Vector3();
+const NAMES = ['Camille', 'Sacha', 'Noa', 'Charlie', 'Alix', 'Sam', 'Lou', 'Andrea'];
+const YES = ['Avec plaisir !', 'Oh oui, je viens !', 'D’accord, je vous suis !'];
 const WHEELED = new Set(['rollers', 'skate', 'trott', 'velo', 'scooter']);
 // Les manèges qui donnent le tournis, et ceux qui donnent le fou rire.
 const SPINNY = new Set(['tasses', 'chaises', 'pirate', 'pieuvre', 'carrousel', 'chenille']);
@@ -47,7 +51,8 @@ export class Gestes {
     this.group = new THREE.Group();
     api.park.group.add(this.group);
     this.balls = [];
-    this.friend = null;
+    this.companions = []; // ceux qui vous accompagnent : un par joueur
+    api.park.yieldSeat = (ride) => { for (const f of this.companions) if (f.aboard?.base === ride) this.alight(f); };
     this.clock = 0;
     this.wheels = [new Roue(1), new Roue(2)];
     this.gauges = [1, 2].map((n) => {
@@ -297,18 +302,8 @@ export class Gestes {
   wheelOf(p) { return this.wheels[p.n - 1]; }
   get anyOpen() { return this.wheels.some((w) => w.isOpen); }
 
-  visitorNear(p) {
-    const w = p.walk;
-    let best = null, near = 3.6;
-    for (const s of this.park.folk.scenes) {
-      if (Math.hypot(s.x - w.pos.x, s.z - w.pos.z) > 8) continue;
-      for (const person of s.people) {
-        const d = Math.hypot(person.at.x - w.pos.x, person.at.z - w.pos.z);
-        if (d < near) (near = d), (best = { person, scene: s });
-      }
-    }
-    return best;
-  }
+  passerbyNear(p) { return passerby(this.park, p.walk.pos); }
+  mateOf(p) { return this.companions.find((f) => f.to === p.walk && !f.leaving); }
 
   partner(p) {
     const o = this.walkers[2 - p.n];
@@ -319,19 +314,23 @@ export class Gestes {
   openWheel(p) {
     const w = p.walk, onFoot = this.free(p), partner = this.partner(p);
     const emote = (id, label, sub) => ({ label, sub, run: () => w.emote(id), disabled: !onFoot && !['rire', 'surprise', 'joie', 'peur'].includes(id) });
-    const held = w.tether || this.walkers.some((o) => o.walk.tether?.walk === w) || this.friend?.holding === w;
+    const f = this.mateOf(p), near = this.passerbyNear(p);
+    const held = w.tether || this.walkers.some((o) => o.walk.tether?.walk === w) || f?.holding === w;
+    const nobody = 'approchez-vous de quelqu’un';
     const friend = [
       partner
         ? { label: 'Prendre la main', sub: `du joueur ${partner.n}`, run: () => this.holdPartner(p, partner) }
-        : { label: held ? 'Lâcher la main' : 'Donner la main', sub: this.friend ? 'à votre ami' : 'appelez d’abord un ami', disabled: !held && !(this.friend && onFoot), run: () => this.toggleHand(p) },
-      { label: this.friend ? 'Dire au revoir' : 'Appeler un ami', sub: this.friend ? 'il rentre chez lui' : 'il vous accompagne', run: () => (this.friend ? this.sendFriend() : this.callFriend(p)) },
-      { label: 'Discuter', sub: this.visitorNear(p) ? 'avec le passant' : 'approchez-vous de quelqu’un', disabled: !this.visitorNear(p), run: () => this.talk(p) },
+        : { label: held ? 'Lâcher la main' : 'Donner la main', sub: f ? `à ${f.name}` : near ? 'au passant' : nobody, disabled: !held && !((f || near) && onFoot), run: () => this.toggleHand(p) },
+      { label: 'Inviter le passant', sub: near ? 'pour vous accompagner' : nobody, disabled: !near || !onFoot, run: () => this.recruit(p, this.passerbyNear(p) ?? near) },
+      f ? { label: 'Dire au revoir', sub: `à ${f.name}`, run: () => this.sendFriend(p) }
+        : { label: 'Appeler un ami', sub: 'il vous accompagne', run: () => this.callFriend(p) },
+      { label: 'Discuter', sub: near ? 'avec le passant' : f ? `avec ${f.name}` : nobody, disabled: !near && !f, run: () => this.talk(p) },
     ];
     const items = [
       { label: 'Expressions', sub: 'rire, joie…', items: [emote('rire', 'Rire'), emote('surprise', 'Surprise'), emote('joie', 'Joie'), emote('peur', 'Peur')] },
       { label: 'Danses', sub: 'en mesure', disabled: !onFoot, items: [emote('parc', 'Du parc'), emote('twist', 'Twist'), emote('disco', 'Disco'), emote('valse', 'Valse'), emote('robot', 'Robot')] },
       { label: w.stance?.kind === 'sit' ? 'Se lever' : 'S’asseoir', sub: 'n’importe où', disabled: !onFoot || ['swim', 'climb', 'top'].includes(w.stance?.kind), run: () => this.sit(p) },
-      { label: 'Amitié', sub: 'main, discussion', items: friend },
+      { label: 'Amitié', sub: near ? 'un passant est là' : 'main, discussion', items: friend },
       // Saluer et le salto ont leurs boutons : la roue laisse la place aux gestes à deux.
       ...this.duo.items(p),
     ];
@@ -359,39 +358,138 @@ export class Gestes {
     w.speed = 0;
   }
 
-  // ---------- L'ami et la main ----------
+  // ---------- L'ami, le passant et la main ----------
   callFriend(p) {
+    if (this.mateOf(p)) return;
     const looks = [
       { hairStyle: 'long', hair: '#8a2f1a', shirt: '#22b39a', pants: '#35456b', skin: '#e9b48c' },
       { hairStyle: 'boucles', hair: '#1c1412', shirt: '#ff7a45', pants: '#4f7a3a', skin: '#a66e48' },
       { hairStyle: 'queue', hair: '#e3b454', shirt: '#7c5cd6', pants: '#2b2b33', skin: '#f2c6a0' },
       { hairStyle: 'court', hair: '#4a2a18', shirt: '#e2475f', pants: '#2a6f86', skin: '#c98d66', glasses: 'rondes' },
     ];
-    const look = pick(looks), name = pick(['Camille', 'Sacha', 'Noa', 'Charlie']);
-    const body = new Humanoid({ outline: 0.009, age: p.walk.hero.rider.look.age === 'enfant' ? 'enfant' : 'adulte', ...look });
-    body.group.scale.setScalar(1.25);
-    this.group.add(body.group);
-    this.api.applyStyle(body.group);
-    const w = p.walk;
-    body.group.position.set(w.pos.x - Math.sin(w.facing) * 1.6, w.pos.y, w.pos.z - Math.cos(w.facing) * 1.6);
-    this.friend = { body, name, to: w, phase: 0, facing: w.facing, holding: null };
+    const f = this.addMate(p, pick(looks), this.freshName());
     this.api.onFriend?.();
-    this.api.toast(`${name} vous rejoint ! Ouvrez la roue des gestes pour lui donner la main.`);
-    this.bubble(body.group.position, `Salut, c’est ${name} !`);
-    w.hero.say('salut');
+    this.api.toast(`${f.name} vous rejoint ! Ouvrez la roue des gestes pour lui donner la main.`);
+    this.bubble(f.body.group.position, `Salut, c’est ${f.name} !`);
+    p.walk.hero.say('salut');
     sound.star();
   }
 
-  sendFriend() {
-    const f = this.friend;
+  freshName() {
+    const free = NAMES.filter((n) => !this.companions.some((f) => f.name === n));
+    return pick(free.length ? free : NAMES);
+  }
+
+  // Un passant quitte sa place pour faire un bout de chemin avec vous.
+  recruit(p, near = this.passerbyNear(p)) {
+    if (!near) return null;
+    if (this.mateOf(p)) this.sendFriend(p);
+    const taken = near.take();
+    const f = this.addMate(p, taken.look, this.freshName(), taken.restore, near.at);
+    this.api.onFriend?.();
+    this.api.toast(`${f.name} vous accompagne. Dans la roue : main, discussion, câlins, jeux et danses.`);
+    this.bubble(f.body.group.position, pick(YES));
+    sound.star();
+    return f;
+  }
+
+  addMate(p, look, name, restore = null, from = null) {
+    const w = p.walk;
+    const full = { age: w.hero.rider.look.age === 'enfant' ? 'enfant' : 'adulte', ...look };
+    const body = new Humanoid({ outline: 0.009, ...full });
+    body.group.scale.setScalar(1.25);
+    this.group.add(body.group);
+    this.api.applyStyle(body.group);
+    if (from) body.group.position.set(from.x, w.pos.y, from.z);
+    else body.group.position.set(w.pos.x - Math.sin(w.facing) * 1.6, w.pos.y, w.pos.z - Math.cos(w.facing) * 1.6);
+    const f = { body, look: full, name, restore, to: w, phase: 0, facing: w.facing, holding: null };
+    this.companions.push(f);
+    return f;
+  }
+
+  // Au revoir : il s'éloigne en saluant.
+  sendFriend(p) {
+    this.part(this.mateOf(p), p.walk.pos);
+  }
+
+  part(f, from) {
     if (!f) return;
+    this.duo.drop(f);
     if (f.perch) f.perch.stance = null;
-    this.duo.clear();
-    this.bubble(f.body.group.position, 'À bientôt !');
+    f.perch = null;
     this.releaseHand(f);
-    this.api.toast(`${f.name} vous salue et s’en va.`);
+    this.alight(f);
+    const at = f.body.group.position;
+    f.leaving = 2.6;
+    f.away = Math.atan2(at.x - from.x, at.z - from.z);
+    f.body.group.visible = true;
+    this.bubble(at, 'À bientôt !');
+    this.api.toast(f.restore ? `${f.name} reprend sa promenade.` : `${f.name} vous salue et s’en va.`);
+  }
+
+  walkAway(f, dt, time) {
+    const at = f.body.group.position, host = this.walkers[0].walk;
+    at.x += Math.sin(f.away) * 1.3 * dt;
+    at.z += Math.cos(f.away) * 1.3 * dt;
+    host.obstacles.resolve(at, 0.32, at.y);
+    at.y = host.floorAt(at.x, at.z, at.y);
+    f.phase += dt * cadence(1.3);
+    f.body.group.rotation.y = f.away;
+    f.body.walk(f.phase, gait(1.3), time);
+    if (f.leaving > 1.2) f.body.hand(1, 0.45, 1.72 + Math.sin(time * 11) * 0.06, 0.12);
+    f.body.blink(time, 0.8);
+    if ((f.leaving -= dt) > 0) return;
     this.group.remove(f.body.group);
-    this.friend = null;
+    f.restore?.(); // le passant retrouve sa place dans le parc
+    this.companions.splice(this.companions.indexOf(f), 1);
+  }
+
+  // ---------- Sur les manèges, avec vous ----------
+  aboard(f, player, time) {
+    const guest = player.guest, base = guest.base;
+    f.body.group.visible = false;
+    f.perch = f.duo = f.tag = null;
+    this.releaseHand(f);
+    // La seconde place s'il n'y a que vous et qu'elle est voisine ; sinon, serré contre vous.
+    const shared = guest.mates.some((g) => g.base === base) || this.companions.some((o) => o !== f && o.aboard?.base === base);
+    const wanted = !shared && base.second && guest.riding === base ? 'second' : 'beside';
+    if (f.aboard?.base !== base || f.aboard.wanted !== wanted) {
+      this.alight(f);
+      const rider = (f.rider ??= new Passenger());
+      rider.own ??= rider.group.scale.x;
+      let seat = guest.riding.seat, free = null, how = 'beside';
+      if (wanted === 'second') {
+        const other = base.second();
+        other.board?.(time);
+        // Une autre nacelle, à plusieurs mètres : on reste ensemble dans la vôtre.
+        if (other.seat.getWorldPosition(hand).distanceTo(guest.riding.seat.getWorldPosition(tmp)) < 4.5) {
+          seat = other.seat;
+          how = 'second';
+          free = () => other.leave?.();
+        } else other.leave?.();
+      }
+      rider.sitOn(seat, f.look, base.pose);
+      rider.group.scale.setScalar(rider.own / (base.scale ?? 1));
+      this.api.applyStyle(rider.group);
+      f.aboard = { base, wanted, how, free, guest };
+    }
+    if (f.aboard.how === 'beside') {
+      // À cheval ou suspendu, on se met l'un derrière l'autre ; assis, côte à côte.
+      const behind = ['straddle', 'hang', 'fly', 'slide'].includes(base.pose);
+      if (!f.rider.motion) f.rider.group.position.set(behind ? 0 : 0.34, 0, behind ? -0.46 : 0);
+      if (!behind && !guest.rider.motion) guest.rider.group.position.x = -0.3;
+    }
+    f.rider.update(time);
+  }
+
+  alight(f) {
+    if (!f.aboard) return;
+    const { guest, how, free } = f.aboard;
+    if (how === 'beside' && guest.riding) guest.rider.group.position.x = 0;
+    f.rider.group.removeFromParent();
+    free?.();
+    f.aboard = null;
+    f.landed = true;
   }
 
   releaseHand(f) {
@@ -404,9 +502,11 @@ export class Gestes {
     if (w.tether) return w.letGo();
     const follower = this.walkers.find((o) => o.walk.tether?.walk === w);
     if (follower) return follower.walk.letGo();
-    const f = this.friend;
+    let f = this.mateOf(p);
+    if (f?.holding === w) return this.releaseHand(f);
+    // Personne avec vous : on tend la main au passant.
+    f ??= this.recruit(p);
     if (!f) return;
-    if (f.holding === w) return this.releaseHand(f);
     if (this.held(p)) this.drop(this.held(p));
     f.to = w;
     f.holding = w;
@@ -447,22 +547,23 @@ export class Gestes {
       w.reward('Tape là !', 40);
       return;
     }
-    if (this.friend) {
-      this.friend.five = 1.3;
+    const f = this.mateOf(p);
+    if (f) {
+      f.five = 1.3;
       setTimeout(meet, 500);
       return;
     }
-    const near = this.visitorNear(p);
+    const near = this.passerbyNear(p);
     if (near) {
-      near.scene.react = { kind: 'salut', x: w.pos.x, z: w.pos.z, left: 2 };
+      near.hello(w.pos.x, w.pos.z);
       setTimeout(meet, 500);
     } else this.api.toast('Personne à portée de main. Appelez un ami ou approchez-vous d’un passant.');
   }
 
   // 245. Une valse à deux : face à face, sur la même mesure.
   danceTogether(p, partner) {
-    const w = p.walk;
-    this.releaseHand(this.friend);
+    const w = p.walk, f = this.mateOf(p);
+    this.releaseHand(f);
     if (partner) {
       const o = partner.walk;
       o.facing = Math.atan2(w.pos.x - o.pos.x, w.pos.z - o.pos.z);
@@ -475,9 +576,8 @@ export class Gestes {
       w.emote('valse');
       w.reward('Danse à deux', 120);
       o.reward('Danse à deux', 120);
-    } else if (this.friend) {
-      this.friend.dancing = true;
-      this.friend.to = w;
+    } else if (f) {
+      f.dancing = true;
       w.stance = null;
       w.emote('valse');
       w.reward('Danse à deux', 120);
@@ -486,13 +586,25 @@ export class Gestes {
   }
 
   stepFriend(dt, time) {
-    const f = this.friend;
-    if (!f) return;
-    const player = this.walkers.find((p) => p.walk === f.to) ?? this.walkers[0];
-    const w = (f.to = player.walk), body = f.body, at = body.group.position;
-    body.group.visible = !player.guest.riding && !w.course;
-    if (f.holding && (w.hero.id !== 'walk' || player.guest.riding || w.stance?.kind !== 'hand')) this.releaseHand(f);
-    if (f.perch && (f.perch !== w || w.hero.id !== 'walk' || player.guest.riding || w.stance?.kind !== 'porter')) {
+    for (const f of [...this.companions]) this.stepMate(f, dt, time);
+  }
+
+  stepMate(f, dt, time) {
+    if (f.leaving !== undefined) return this.walkAway(f, dt, time);
+    const player = this.walkers.find((p) => p.walk === f.to);
+    // Le joueur est parti : son compagnon aussi.
+    if (!player) return this.part(f, this.walkers[0].walk.pos);
+    if (player.guest.riding) return this.aboard(f, player, time);
+    this.alight(f);
+    const w = player.walk, body = f.body, at = body.group.position;
+    body.group.visible = !w.course;
+    if (f.landed) {
+      // Descendu du manège : le voilà à côté de vous.
+      f.landed = false;
+      at.set(w.pos.x - Math.cos(w.facing) * 1.1, w.pos.y, w.pos.z + Math.sin(w.facing) * 1.1);
+    }
+    if (f.holding && (w.hero.id !== 'walk' || w.stance?.kind !== 'hand')) this.releaseHand(f);
+    if (f.perch && (f.perch !== w || w.hero.id !== 'walk' || w.stance?.kind !== 'porter')) {
       // Descendu : à côté du porteur.
       at.set(f.perch.pos.x - Math.cos(f.perch.facing) * 0.9, f.perch.pos.y, f.perch.pos.z + Math.sin(f.perch.facing) * 0.9);
       f.perch = null;
@@ -530,7 +642,7 @@ export class Gestes {
     const side = f.dancing ? 0 : holding ? 0.72 : 1.1, behind = f.dancing ? -1.3 : holding ? 0 : 1.2; // en dansant : face à vous
     const goal = tmp.set(w.pos.x - Math.cos(w.facing) * side - Math.sin(w.facing) * behind, w.pos.y, w.pos.z + Math.sin(w.facing) * side - Math.cos(w.facing) * behind);
     const far = Math.hypot(goal.x - at.x, goal.z - at.z);
-    if (far > 14 || player.guest.riding) at.copy(goal);
+    if (far > 14) at.copy(goal);
     const pace = holding ? far * 12 : Math.min(9, far * 2.6);
     const move = far > (holding ? 0.01 : 0.25) ? Math.min(far, pace * dt) : 0;
     if (move) {
@@ -565,28 +677,30 @@ export class Gestes {
   bubble(at, text) { this.park.folk.shout({ at: at.clone(), h: 1.25 }, text, 3); }
 
   talk(p) {
-    const near = this.visitorNear(p);
-    if (!near) return;
-    const w = p.walk, { person, scene } = near;
-    w.facing = Math.atan2(person.at.x - w.pos.x, person.at.z - w.pos.z);
-    scene.react = { kind: 'salut', x: w.pos.x, z: w.pos.z, left: 2.5 };
+    const w = p.walk, f = this.mateOf(p);
+    // La personne devant vous, sinon celle qui vous accompagne.
+    const who = this.passerbyNear(p) ?? (f ? { at: f.body.group.position, h: 1.25, hello: () => {}, name: f.name } : null);
+    if (!who) return;
+    w.facing = Math.atan2(who.at.x - w.pos.x, who.at.z - w.pos.z);
+    who.hello(w.pos.x, w.pos.z);
+    const speaker = who.person ?? who;
     const hello = pick(HELLOS);
-    this.park.folk.shout(person, hello, 3.2);
+    this.park.folk.shout(speaker, hello, 3.2);
     w.hero.say('salut');
     const answer = (topic) => {
       this.api.fete.screen.close();
       p.guest.tell(topic.say);
       setTimeout(() => {
         const reply = pick(topic.replies);
-        this.park.folk.shout(person, reply, 4);
-        scene.react = { kind: topic.label === 'Une blague' ? 'bravo' : 'salut', x: w.pos.x, z: w.pos.z, left: 2.5 };
+        this.park.folk.shout(speaker, reply, 4);
+        who.hello(w.pos.x, w.pos.z, topic.label === 'Une blague' ? 'bravo' : 'salut');
         this.api.toast(reply);
         if (topic.label === 'Une blague') w.emote('rire');
       }, 1500);
     };
     this.api.fete.show({
       kind: 'discussion',
-      title: 'Discuter',
+      title: who.name ? `Discuter avec ${who.name}` : 'Discuter',
       text: `« ${hello} »`,
       items: [
         ...TOPICS.map((topic) => ({ label: topic.label, sub: topic.say, run: () => answer(topic) })),
@@ -606,7 +720,7 @@ export class Gestes {
     const busy = this.walkers.find((o) => o !== p && (o.walk.hero.act || o.walk.hero.fall) && near(o.walk.pos, 11));
     if (flying) look = flying.pos;
     else if (busy) look = tmp.copy(busy.walk.pos).setY(busy.walk.pos.y + 1.6);
-    else if (this.friend && !w.tether && near(this.friend.body.group.position, 2.2) && Math.sin(time * 0.6) > 0.3) look = tmp.copy(this.friend.body.group.position).setY(w.pos.y + 1.6);
+    else if (this.mateOf(p) && !w.tether && near(this.mateOf(p).body.group.position, 2.2) && Math.sin(time * 0.6) > 0.3) look = tmp.copy(this.mateOf(p).body.group.position).setY(w.pos.y + 1.6);
     else {
       const talker = this.park.folk.requests.find((r) => near(r.p.at, 8));
       if (talker) look = tmp.copy(talker.p.at).setY(talker.p.at.y + 1.5 * (talker.p.h ?? 1));
