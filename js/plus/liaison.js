@@ -210,6 +210,7 @@ export function createLiaison(game) {
       hud.say(text);
     },
     board: (who, ride) => (who ?? me().guest).board(ride, game.time()),
+    toast: (text) => toast(text),
     photo: (guest) => souvenirs.shoot(guest),
     souvenir(guest, data) {
       souvenirs.keep(data);

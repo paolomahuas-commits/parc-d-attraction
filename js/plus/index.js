@@ -50,6 +50,7 @@ export class Plus {
         tell: (ride, text) => this.hooks.say(this.seen(ride), text),
         board: (who, ride) => this.hooks.board(who, ride),
         photo: (guest) => this.hooks.photo(guest),
+        toast: (text) => this.hooks.toast?.(text),
         souvenir: (guest, data) => this.hooks.souvenir(guest, data),
       },
     };

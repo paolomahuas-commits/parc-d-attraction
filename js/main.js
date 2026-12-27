@@ -314,7 +314,7 @@ function useSpot(p = players[0]) {
   }
   return true;
 }
-const playOrLeave = () => (me.riding ? me.leave() : gestes.action(players[0]) || carAction(players[0]) || useSpot());
+const playOrLeave = () => (me.riding ? me.leave() : carAction(players[0]) || gestes.action(players[0]) || useSpot());
 
 // ---------- À deux sur le même véhicule : passager, puis volant ----------
 const SHARED = { auto: 'à côté', velo: 'en tandem' };
@@ -322,7 +322,8 @@ const SHARED = { auto: 'à côté', velo: 'en tandem' };
 function seatFor(p) {
   if (players.length < 2 || p.walk.mate || p.guest.riding || p.walk.hero.fall) return null;
   const o = players[2 - p.n], w = o.walk;
-  if (!SHARED[w.hero.id] || w.mate || w.hero.place || o.guest.riding || w.hero.fall) return null;
+  // « place » ne suffit pas : un visiteur invité libère sa place au second joueur.
+  if (!SHARED[w.hero.id] || w.mate || players.some((x) => x.walk.mate === w) || o.guest.riding || w.hero.fall) return null;
   return Math.hypot(w.pos.x - p.walk.pos.x, w.pos.z - p.walk.pos.z) < 2.8 && Math.abs(w.pos.y - p.walk.pos.y) < 1 && Math.abs(w.speed) < 3 ? o : null;
 }
 function hopIn(p, driver) {
@@ -1262,7 +1263,7 @@ function playerPad(p, dt) {
       // B range d'abord la photo souvenir.
       if (on('b') && plus.hud.cardOpen) return plus.hud.closeCard();
       // A joue, monte ou goûte quand on est dans un rond ; ailleurs il saisit, grimpe, saute ou rattrape la figure.
-      if (on('a') && !gestes.action(p) && !carAction(p) && !walk.land() && !useSpot(p)) p.padJump = true;
+      if (on('a') && !carAction(p) && !gestes.action(p) && !walk.land() && !useSpot(p)) p.padJump = true;
       if (app.mode !== mode) return;
       if (on('y')) p.queuedAct = 0;
       if (on('x')) p.queuedAct = 1;
@@ -1726,7 +1727,7 @@ function deckPress(slot) {
 [0, 1, 2].forEach((slot) => hold($(`act-${slot}`), () => deckPress(slot)));
 hold($('do'), () => {
   if (me.riding) me.act();
-  else if (!gestes.action(players[0]) && !carAction(players[0]) && !walk.land() && !useSpot()) jumpQueued = touchJump = true;
+  else if (!carAction(players[0]) && !gestes.action(players[0]) && !walk.land() && !useSpot()) jumpQueued = touchJump = true;
 }, () => (touchJump = false));
 hold($('run'), () => (croix.press(players[0], 'rt') || (runHeld = true)), () => (runHeld = false));
 $('travel-prev').addEventListener('click', (e) => { sound.unlock(); (me.riding ? me.cycleSize(-1) : cycleTravel(-1)); e.currentTarget.blur(); });

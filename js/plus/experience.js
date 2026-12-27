@@ -203,7 +203,7 @@ export class Experience {
   buildInvites(park) {
     this.park = park;
     for (let i = 0; i < 2; i++) {
-      const spot = { kind: 'use', verb: 'Inviter', label: 'Inviter ce visiteur à monter avec vous', x: 0, z: -9999, r: 0, last: true, use: (guest) => this.invite(guest) };
+      const spot = { kind: 'use', verb: 'Inviter', label: 'Proposer à ce visiteur de vous accompagner', x: 0, z: -9999, r: 0, last: true, use: (guest) => this.invite(guest) };
       this.invites.push(spot);
       this.ctx.spots.push(spot);
     }
@@ -213,8 +213,9 @@ export class Experience {
     if (this.buddy) return;
     const friend = new Visitor(this.ctx.moving, { scale: 1.02 });
     friend.group.position.set(guest.walk.pos.x + 1, 0, guest.walk.pos.z + 1);
-    this.buddy = { friend, guest, rode: false, hidden: null, t: 0 };
+    this.buddy = { friend, guest, rode: false, hidden: null, car: null, t: 0 };
     sound.star();
+    this.ctx.events.toast('Ce visiteur vous suit. Montez sur un manège ou prenez la voiture : il s’assoit à côté de vous.');
     this.ctx.events.say({ at: friend.group.position, h: 2.2 }, pick(['Avec plaisir !', 'Oh oui, je viens !', 'D’accord, je vous suis !']));
   }
 
@@ -225,6 +226,25 @@ export class Experience {
     const walk = guest.walk;
     const g = friend.group;
     if (!this.guests.includes(guest)) return this.dismiss();
+    // En voiture : il monte à la place du passager, sauf si le second joueur la prend.
+    const taken = this.guests.some((o) => o.walk.mate === walk);
+    const drives = !guest.riding && walk.hero.id === 'auto' && !walk.mate && !taken;
+    if (drives) {
+      if (!b.car) {
+        b.car = walk;
+        walk.hero.group.add(g);
+        g.position.set(-0.27, -0.1, -0.32);
+        g.rotation.set(0, 0, 0);
+        friend.legs.forEach((leg) => (leg.rotation.x = -1.45));
+        friend.arms.forEach((arm) => (arm.rotation.x = -0.5));
+        this.ctx.events.say({ at: walk.pos, h: 2.4 }, 'En voiture ! C’est parti.');
+      }
+      // La caisse s'élargit : le conducteur à gauche, l'invité à droite.
+      walk.hero.place = 'driver';
+      b.t = 0;
+      return;
+    }
+    if (b.car) this.stepOut(b);
     if (guest.riding) {
       if (!b.rode) {
         b.rode = true;
@@ -264,9 +284,21 @@ export class Experience {
     if (b.t > 180) this.dismiss();
   }
 
+  // Il descend de voiture et reprend sa marche à côté.
+  stepOut(b) {
+    const walk = b.car, { friend } = b;
+    b.car = null;
+    if (!this.guests.some((o) => o.walk.mate === walk) && walk.hero.place === 'driver') walk.hero.place = null;
+    this.ctx.moving.add(friend.group);
+    friend.group.position.set(walk.pos.x + Math.cos(walk.facing) * 1.4, walk.pos.y, walk.pos.z - Math.sin(walk.facing) * 1.4);
+    friend.legs.forEach((leg) => (leg.rotation.x = 0));
+    friend.arms.forEach((arm) => (arm.rotation.x = 0));
+  }
+
   dismiss() {
     const b = this.buddy;
     if (!b) return;
+    if (b.car) this.stepOut(b);
     b.friend.group.removeFromParent();
     if (b.hidden) b.hidden.group.visible = true;
     this.buddy = null;
