@@ -421,7 +421,9 @@ function showDeck() {
   const ways = [cross?.left?.label ?? 'Confettis', cross?.right?.label ?? 'Personnage', cross?.down?.label ?? 'Feu d\'artifice'];
   if (!ride && croix.verb(players[0])) labels[3] = croix.verb(players[0]);
   const moves = !ride && croix.moves(players[0]);
-  if (moves) [labels[0], labels[1]] = [moves.y, moves.x];
+  if (moves) [labels[0], labels[1]] = [moves.y ?? '—', moves.x ?? '—'];
+  // Pendant un jeu qui mène le personnage, seuls les gestes du jeu sont annoncés.
+  if (!ride && croix.defis.holds(players[0])) [labels[0], labels[1], labels[2], labels[3]] = [moves?.y ?? '—', moves?.x ?? '—', '—', moves?.a ?? labels[3]];
   const bar = croix.barLabel(players[0]);
   const key = `${labels.join('|')}|${bar}|${swimming && strokeName(walk)}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}|${cross?.rb?.label}|${ways.join('|')}`;
   if (key === deckShown) return;
@@ -2729,7 +2731,9 @@ function card(p) {
   const chip = (key, text, letter = '') => [label(p, key), letter, text];
   // Ce que l'endroit propose à pied : la croix, RB, RT, les figures.
   const place = ride || w.mate ? null : croix.actions(p);
-  const actions = ride
+  // Pendant un jeu qui mène le personnage, seuls les gestes du jeu sont annoncés.
+  const playing = !ride && croix.defis.holds(p);
+  let actions = ride
     ? [
       chip('y', g.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', 'y'),
       ...(ride.noSpeed ? [] : [chip('x', `Vitesse : ${g.speedName}`, 'x')]),
@@ -2757,7 +2761,11 @@ function card(p) {
         chip('rt', place?.rt?.label ?? (w.hero.id === 'walk' ? 'Courir' : 'Accélérer')),
         chip('rb', place?.rb?.label ?? 'Véhicule · tenir : gestes'),
       ];
-  if (place?.y && !ride && !w.mate) {
+  if (playing) {
+    const moves = croix.moves(p);
+    actions = Object.entries(moves ?? { a: croix.verb(p) }).map(([key, text]) => chip(key, text, key));
+  }
+  if (place?.y && !ride && !w.mate && !playing) {
     const at = actions.findIndex((c) => c[1] === 'y');
     actions.splice(Math.max(0, at), at < 0 ? 0 : 1, chip('y', place.y.label, 'y'));
   }

@@ -89,12 +89,12 @@ export function curling(ctx) {
   const game = {
     id: 'curling', name: 'La manche de curling', kind: 'monde', verb: 'Viser / Balayer', team: true, freeze: true,
     rule: 'Stick pour viser, A pour la force, puis A pour balayer.',
-    result: (run) => `Points : ${run.score} · Adversaire : ${run.s?.theirs ?? 0}`,
+    result: (run) => (run.s?.duo ? `Joueur 1 : ${run.score} · Joueur 2 : ${run.s.theirs}` : `Points : ${run.score} · Adversaire : ${run.s?.theirs ?? 0}`),
     start(run) {
       const root = new THREE.Group();
       ctx.moving.add(root);
       const color = set.opt('couleur');
-      const ride = mount(ctx, run, broom(), { pose: 'idle', seat: [0, 0.05, 0], cam: [7.5, 0.5], fixed: Math.PI });
+      const rides = (run.match?.players ?? [run.p]).map((player) => mount(ctx, run, broom(), { player, pose: 'idle', seat: [0, 0.05, 0], cam: [7.5, 0.5], fixed: Math.PI }));
       const aim = group(root);
       for (let i = 1; i <= 12; i++) put(aim, box(0.12, 0.03, 0.55, 0.01), paint('#ff5d97'), [0, 0.07, i * 1.4]);
       aim.position.set(X, 0, O.z + L.z0);
@@ -102,12 +102,14 @@ export function curling(ctx) {
       bar.className = 'jauge';
       bar.innerHTML = '<i></i><u></u>';
       run.stage.append(bar);
-      run.s = { root, ride, aim, bar, stones: [], turn: 0, total: set.opt('pierres') * 2, skill: set.opt('rival'), ice: set.opt('glace'), spin: set.opt('effet'), colors: [color, color === '#ffc531' ? '#e2475f' : '#ffc531'], duo: Boolean(run.match), power: 0, way: 1, theirs: 0 };
+      run.s = { root, rides, aim, bar, stones: [], turn: 0, total: set.opt('pierres') * 2, skill: set.opt('rival'), ice: set.opt('glace'), spin: set.opt('effet'), colors: [color, color === '#ffc531' ? '#e2475f' : '#ffc531'], duo: Boolean(run.match), power: 0, way: 1, theirs: 0 };
       applyStyle(root);
       prepare(run);
     },
-    action(run) {
+    action(run, cam, p) {
       const s = run.s;
+      // À deux, chacun lance sa pierre ; les deux peuvent balayer.
+      if (s.duo && (s.phase === 'vise' || s.phase === 'force') && s.rides[s.side].player !== p) return;
       if (s.phase === 'vise') {
         s.phase = 'force';
         s.power = 0;
@@ -123,12 +125,12 @@ export function curling(ctx) {
       }
     },
     update(run, dt) {
-      const s = run.s, k = s.stone, steer = s.ride.steer();
+      const s = run.s, k = s.stone, steer = s.rides[s.duo ? s.side : 0].steer();
       const mine = tally(s.stones);
       run.score = mine[0];
       s.theirs = mine[1];
       const left = Math.ceil((s.total - s.turn) / 2);
-      run.status(s.duo ? `Joueur ${s.side + 1}` : `Vous : ${mine[0]} · Eux : ${mine[1]}`, `${left} tour${left > 1 ? 's' : ''}`);
+      run.status(s.duo ? `Joueur 1 : ${mine[0]} · Joueur 2 : ${mine[1]}` : `Vous : ${mine[0]} · Eux : ${mine[1]}`, `${left} tour${left > 1 ? 's' : ''}`);
       let hint = '';
       if (s.phase === 'vise') {
         s.angle = clamp(s.angle - steer.x * 0.2 * dt, -0.12, 0.12);
@@ -215,16 +217,18 @@ export function curling(ctx) {
       cur.mesh.rotation.y += Math.hypot(cur.vx, cur.vz) * cur.spin * dt;
       // Le balayeur suit la pierre, un peu en retrait, et la caméra avec lui.
       const z = clamp(cur.z - 1.1, L.z0 - 1.4, L.house - 1);
-      s.ride.rider.pose = s.sweep > 0 ? 'ski' : 'idle';
-      s.ride.thing.children[0].position.x = 0.24 + (s.sweep > 0 ? Math.sin(run.time * 30) * 0.18 : 0);
-      s.ride.thing.children[1].position.x = 0.24 + (s.sweep > 0 ? Math.sin(run.time * 30) * 0.3 : 0);
-      s.ride.place(X + cur.x - 0.85, 0.02, O.z + z, 0, run.time);
-      cue(run, hint);
+      s.rides.forEach((ride, i) => {
+        ride.rider.pose = s.sweep > 0 ? 'ski' : 'idle';
+        ride.thing.children[0].position.x = 0.24 + (s.sweep > 0 ? Math.sin(run.time * 30 + i) * 0.18 : 0);
+        ride.thing.children[1].position.x = 0.24 + (s.sweep > 0 ? Math.sin(run.time * 30 + i) * 0.3 : 0);
+        ride.place(X + cur.x + (i ? 0.6 : -0.85), 0.02, O.z + z - i * 0.5, 0, run.time);
+      });
+      cue(run, s.duo && (s.phase === 'vise' || s.phase === 'force') ? `Joueur ${s.side + 1} : ${s.phase === 'vise' ? 'visez' : 'dosez la force'}` : hint);
     },
     stop(run) {
       const s = run.s;
       if (!s) return;
-      s.ride.release([L.x - 6, L.z0]);
+      s.rides.forEach((ride, i) => ride.release([L.x - 5.5 - i, L.z0]));
       // Les pierres restent en place pour le dernier coup d'œil, jusqu'à la partie suivante.
       this.last?.removeFromParent();
       this.last = s.root;
