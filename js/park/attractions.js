@@ -9,6 +9,7 @@ import { sound } from '../audio.js';
 import { paint, glow, cloth, box, cyl, ball, cone, ring, put, group, beam, bake, board, lamps, swag, bakeByArea } from './kit.js';
 import { Visitor } from './crowd.js';
 import { lifter, sized } from './lift.js';
+import { THINGS, furnish } from './etages.js';
 
 const COLORS = ['#e2475f', '#3f7fd8', '#ffb52e', '#2fbf6a', '#8b4fc4', '#ff7ab8'];
 const gold = () => paint('#ffc531', { rough: 0.3, metal: 0.6 });
@@ -328,6 +329,22 @@ export function buildAttractions(parent, world, effects) {
         follow?.(); // le second joueur suit à l'étage
       },
     }];
+    // Sur l'étage : des objets entre les chevaux et la balustrade.
+    const stuff = group(world.carouselDeck);
+    const places = Array.from({ length: 8 }, (_, i) => {
+      const a = (i / 8) * Math.PI * 2 + 0.3 + Math.PI / 8;
+      return [Math.cos(a) * 7.55, 7.53, Math.sin(a) * 7.55, Math.PI / 2 - a];
+    });
+    carousel.options.push({
+      id: 'objets', title: 'Sur l’étage', names: THINGS, at: 0, usual: 0,
+      set(i) {
+        stuff.clear();
+        furnish(stuff, i, places);
+        // Pour les voir, on ouvre l'étage.
+        const storeys = carousel.options.find((o) => o.id === 'etages');
+        if (i && storeys.at === 0) storeys.set((storeys.at = 1));
+      },
+    });
     rides.push(carousel);
     updaters.push((dt, t, on) => {
       world.carouselRate = on.has(carousel) ? carousel.rate : 1;

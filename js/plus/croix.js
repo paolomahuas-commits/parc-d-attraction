@@ -9,7 +9,7 @@ import { DEFIS, GESTES } from './manege-defis.js';
 const at = new THREE.Vector3(), dir = new THREE.Vector3(), screen = new THREE.Vector3(), seatAt = new THREE.Vector3(), push = new THREE.Vector3();
 const rand = (a, b) => a + Math.random() * (b - a);
 // Les réglages d'un manège qui relèvent de la personnalisation, dans l'ordre où on les propose.
-const PERSO = ['etages', 'palier', 'descente', 'motif', 'decor', 'kart', 'circuit', 'puissance', 'traineau', 'teinte', 'wagons', 'plancher', 'virages', 'taille', 'parcours', 'pilotes', 'cabine', 'piste', 'bosses', 'train', 'bache', 'largage', 'bras', 'jumelles', 'sommet'];
+const PERSO = ['etages', 'objets', 'palier', 'descente', 'motif', 'decor', 'kart', 'circuit', 'puissance', 'traineau', 'teinte', 'wagons', 'plancher', 'virages', 'taille', 'parcours', 'pilotes', 'cabine', 'piste', 'bosses', 'train', 'bache', 'largage', 'bras', 'jumelles', 'sommet'];
 
 // ---------- La mascotte : un canard doré suspendu à un petit ballon rouge ----------
 function mascot() {

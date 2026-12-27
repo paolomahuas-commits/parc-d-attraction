@@ -3,6 +3,7 @@ import { THREE, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
 import { paint, glow, ball, cyl, box, put, group, beam } from '../park/kit.js';
 import { prop } from './defis-objets.js';
+import { THINGS, furnish } from '../park/etages.js';
 
 // Tout est mesuré sur la piste : un étage tous les trois mètres, des rampes de cinq mètres.
 const TOP = 3, RUN = 5, EDGE = 7;
@@ -14,7 +15,7 @@ const HALF = [[-1, 1], [-1, 0], [0, 1]];
 export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
   const cars = ride.cars;
   const deck = group(ride.stage, x, 0.1, z);
-  let floors = 0, size = 1, slide = false;
+  let floors = 0, size = 1, slide = false, things = 0;
 
   const glass = new THREE.MeshStandardMaterial({ color: '#bfe8ff', transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
   const tint = ['#8fd8ff', '#ffb8e0', '#c8ffb0'];
@@ -92,6 +93,15 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
       ramp(from - RUN, TOP * k, from, y, HALF[k][0] * B, HALF[k][1] * B, tint[k]);
       for (const px of [from + 0.15, EDGE - 0.15]) for (const s of [-B, B]) put(deck, cyl(0.14, 0.18, y, 10), gold, [px, y / 2, s]);
       for (let n = 0; n < 12; n++) put(deck, ball(0.11, 8, 6), glow(n % 2 ? '#8fe8ff' : '#ff8ae0', 1.2, 2.6), [from + ((EDGE - from) * n) / 11, y - 0.22, B]);
+      // Les objets se posent sur une tablette, hors de la rambarde : les autos ne les traversent pas.
+      if (things) {
+        const places = [];
+        for (const s of [-1, 1]) {
+          put(deck, box(EDGE - from, 0.08, 0.7), paint(tint[k], { rough: 0.4 }), [(from + EDGE) / 2, y - 0.08, s * (B + 0.36)]);
+          for (const u of [0.15, 0.5, 0.85]) places.push([from + (EDGE - from) * u, y - 0.04, s * (B + 0.4), s > 0 ? 0 : Math.PI]);
+        }
+        furnish(group(deck), things, places);
+      }
     }
     // La descente, à droite : en pente droite, ou en toboggan qui lance les autos.
     ramp(EDGE, TOP * floors, EDGE + RUN, 0, -B, B, slide ? '#ffd23f' : '#b9c8ff', slide);
@@ -122,6 +132,13 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
   });
   option('palier', 'Taille de l’étage', ['petit', 'moyen', 'grand'], (i) => ((size = i), update()), 1);
   option('descente', 'Descente', ['en rampe', 'en toboggan'], (i) => ((slide = i === 1), update()));
+  option('objets', 'Sur les étages', THINGS, (i) => {
+    things = i;
+    // Pour les voir, on bâtit au moins un étage.
+    const storeys = ride.options.find((o) => o.id === 'etages');
+    if (i && !floors) storeys.set((storeys.at = 1));
+    else update();
+  });
 
   // ---------- Les autres autos visitent les étages, et le toboggan lance ----------
   const trip = () => {

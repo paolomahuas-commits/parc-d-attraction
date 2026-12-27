@@ -499,6 +499,7 @@ export class World {
       this.upperHorses.push({ horse, phase: i * 2.3 });
     }
     const roofs = [[cap, 9], [frieze, 7], [knob, 11.3], [lights, 0]];
+    this.carouselDeck = upper;
     this.carouselFloors = (n) => {
       upper.visible = n === 2;
       for (const [part, y] of roofs) part.position.y = y + (n === 2 ? 6.4 : 0);
