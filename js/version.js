@@ -1,8 +1,15 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '4.9';
+export const VERSION = '5.0';
 export const DATE = '27 décembre 2026';
 
 export const NEWS = [
+  ['De 5 à 200 mètres', 'Manèges et mer de balles changent vraiment de taille. Les plus grands vous emmènent dans la plaine des géants.'],
+  ['Des étages bien remplis', 'Neuf équipements dans la mer de balles, et huit sortes d’objets sur les étages du carrousel et des autos tamponneuses.'],
+  ['Des vagues qui renversent', 'Aux grosses vagues, plongez, sautez ou fuyez. Renversé, appuyez vite sur A ; et l’eau monte sur le sable.'],
+  ['Une plage vivante', 'Du monde dans l’eau et sur le sable, des bâtisseurs, des transats, des parasols au choix et de vraies cages de water-polo.'],
+  ['Gaufres et bretzels à composer', 'La forme, la taille, les garnitures et le nombre : de une à cinq.'],
+  ['Des stands à régler', 'Essais, difficulté, lots, taille, mouvement et décor. À la fin, A rejoue et le ralenti montre les réussites.'],
+  ['Turbo et dominos', 'En voyage, RT maintenu donne le turbo. Aux dominos, LB et RB changent de famille et la croix reste active pendant la chute.'],
   ['Des défis pour deux', 'Les deux joueurs participent à chaque défi. Celui qui est éliminé suit l’autre en spectateur.'],
   ['Des gestes à deux', 'Câlin, porter sur les épaules, check secret, pierre-feuille-ciseaux, chat perché, valse, ronde et danse miroir.'],
   ['Les passants vous répondent', 'Donnez-leur la main, discutez, dansez et emmenez-les sur les manèges et en bateau.'],
