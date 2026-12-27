@@ -333,6 +333,17 @@ export class Croix {
   }
 
   // ---------- A et B ----------
+  button(p, key) {
+    return this.defis.button(p, key);
+  }
+
+  // Les gestes au choix de l'épreuve en cours, par touche.
+  moves(p) {
+    const run = this.defis.runs.get(p);
+    const list = run && !run.over && run.def.buttons;
+    return list ? Object.fromEntries(list.map((b) => [b.key, b.label])) : null;
+  }
+
   confirm(p) {
     return this.defis.confirm(p);
   }

@@ -420,6 +420,8 @@ function showDeck() {
   const above = cross?.up?.label ?? (me.heightName ? `Hauteur\u00a0: ${me.heightName.replaceAll(' ', '\u00a0')}` : padActive ? 'Haut de l’écran' : walk.lookingUp ? 'Baisser' : 'Ciel');
   const ways = [cross?.left?.label ?? 'Confettis', cross?.right?.label ?? 'Personnage', cross?.down?.label ?? 'Feu d\'artifice'];
   if (!ride && croix.verb(players[0])) labels[3] = croix.verb(players[0]);
+  const moves = !ride && croix.moves(players[0]);
+  if (moves) [labels[0], labels[1]] = [moves.y, moves.x];
   const bar = croix.barLabel(players[0]);
   const key = `${labels.join('|')}|${bar}|${swimming && strokeName(walk)}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}|${cross?.rb?.label}|${ways.join('|')}`;
   if (key === deckShown) return;
@@ -1320,6 +1322,7 @@ function playerPad(p, dt) {
     const way = ['up', 'down', 'left', 'right'].find(on) || (croix.freezes(p) ? stickDir : '');
     if (way) croix.press(p, way);
     if (on('a')) croix.confirm(p);
+    for (const key of ['x', 'y']) if (on(key)) croix.button(p, key);
     if (on('b')) croix.back(p);
     if (rx || ry) turner.turn(-rx * 2.6 * dt, ry * 1.7 * dt);
     return;
@@ -1635,6 +1638,13 @@ window.addEventListener('keydown', (raw) => {
       e.preventDefault();
       keys.delete(e.code);
       return void (e.repeat || croix.confirm(players[0]));
+    }
+    // Les épreuves à plusieurs gestes : R et E, comme les boutons bleu et jaune affichés (ou X et Y).
+    const extra = { KeyR: 'x', KeyE: 'y', KeyX: 'x', KeyY: 'y' }[e.code];
+    if (extra && croix.button(players[0], extra)) {
+      e.preventDefault();
+      keys.delete(e.code);
+      return;
     }
   }
   if (app.mode === 'walk' && !e.repeat) {
@@ -2052,6 +2062,7 @@ park.defiVerb = (guest) => playerOf(guest) && croix.verb(playerOf(guest));
 park.defiBusy = (guest) => Boolean(playerOf(guest) && croix.defis.state(playerOf(guest)));
 park.defiAct = (guest) => Boolean(playerOf(guest)) && croix.confirm(playerOf(guest));
 park.croix = croix;
+croix.defis.keyName = (p, key) => label(p, key);
 // Les ronds dorés du volley et des concours de sable lancent la partie tout de suite.
 park.fete.playPlace = (guest) => {
   const p = playerOf(guest), place = p && croix.here(p);

@@ -432,8 +432,8 @@ const KINDS = {
     update(run, dt, cam) {
       run.def.update?.(run, dt, cam);
     },
-    action(run, cam) {
-      run.def.action?.(run, cam);
+    action(run, cam, p) {
+      run.def.action?.(run, cam, p);
     },
     dir(run, way) {
       run.def.dir?.(run, way);
@@ -569,6 +569,7 @@ export class Defis {
     document.body.append(root);
     const run = { p: mate.p, host: mate.host, def: lead.def, kind: lead.kind, root, lead, match: lead.match, things: [], time: 0, score: 0, over: null, stage: root.querySelector('.scene'), clear() {} };
     root.querySelector('.quitter').addEventListener('click', (e) => { e.currentTarget.blur(); this.close(mate.p); });
+    if (lead.def.buttons) this.keys(root, mate.p, lead.def);
     this.runs.set(mate.p, run);
     lead.match.runs.push(run);
     this.place(root, mate.p);
@@ -628,6 +629,7 @@ export class Defis {
     root.querySelector('.quitter').addEventListener('click', (e) => { e.currentTarget.blur(); this.close(p); });
     root.querySelector('.agir').addEventListener('pointerdown', (e) => { e.preventDefault(); this.confirm(p); });
     root.querySelector('.agir').hidden = Boolean(kind.dirs);
+    if (def.buttons) this.keys(root, p, def);
     this.runs.set(p, run);
     match?.runs.push(run);
     this.place(root, p);
@@ -639,6 +641,33 @@ export class Defis {
     sound.star();
   }
 
+  // Plusieurs gestes au choix : une rangée de boutons, A, X et Y, qui remplace le bouton unique.
+  keys(root, p, def) {
+    const agir = root.querySelector('.agir');
+    if (agir) agir.hidden = true;
+    const row = el('<div class="touches"></div>');
+    for (const { key, label } of def.buttons) {
+      const b = el('<button type="button"><i></i><span></span></button>');
+      b.dataset.key = key;
+      write(b.querySelector('i'), key.toUpperCase());
+      write(b.querySelector('span'), label);
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.button(p, key); });
+      row.append(b);
+    }
+    root.append(row);
+  }
+
+  // X et Y ne servent qu'aux épreuves qui les annoncent ; A passe aussi par « confirm ».
+  button(p, key) {
+    const run = this.runs.get(p);
+    if (!run || this.menus.has(p)) return false;
+    const lead = run.lead && !run.lead.over ? run.lead : run;
+    if (!lead.def.buttons?.some((b) => b.key === key)) return false;
+    if (key === 'a') return this.confirm(p);
+    if (!lead.over && !run.waiting) lead.def.button?.(lead, key, p);
+    return true;
+  }
+
   end(p, win, title) {
     const run = this.runs.get(p);
     if (!run || run.over) return;
@@ -648,6 +677,7 @@ export class Defis {
     kind.stop?.(run);
     run.sight.hidden = true;
     run.stage.textContent = '';
+    run.root.querySelector('.touches')?.remove();
     run.root.querySelector('.agir').hidden = true;
     run.root.querySelector('.quitter').hidden = true;
     const key = `defi-${host.id}-${def.id}`, low = def.low ?? kind.low, best = Number(this.recall(key)) || 0;
@@ -691,6 +721,7 @@ export class Defis {
     const other = def.team ? null : this.other(run);
     run.waiting = false;
     run.over.since = run.time;
+    run.root.querySelector('.touches')?.remove();
     run.root.classList.remove('regarde');
     run.stage.textContent = '';
     const format = def.result ?? kind.result ?? ((r) => `Score : ${r.score}`);
@@ -765,7 +796,7 @@ export class Defis {
       if (run.time - run.over.since > 0.8) this.play(p, run.host, run.def);
       return true;
     }
-    run.kind.action?.(run, p.camera ?? this.camera);
+    run.kind.action?.(run, p.camera ?? this.camera, p);
     return true;
   }
 
@@ -794,6 +825,8 @@ export class Defis {
       run.root.hidden = !shown;
       if (!shown) continue;
       this.place(run.root, p);
+      // Le nom des touches suit ce que le joueur tient : manette ou clavier.
+      for (const b of run.root.querySelectorAll('.touches button')) write(b.firstChild, this.keyName?.(p, b.dataset.key) ?? b.dataset.key.toUpperCase());
       run.time += dt;
       if (run.over) {
         run.over.since ??= run.time;

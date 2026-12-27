@@ -582,6 +582,12 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 .defi p.consigne { top: 45%; width: max-content; max-width: min(720px, 88%); white-space: normal; text-align: center; font-size: 1.15rem; padding: 10px 22px; border-radius: 22px; background: var(--candy); animation: defi-pop 0.3s ease-out; }
 .defi button { pointer-events: auto; font: inherit; font-weight: 800; cursor: pointer; color: var(--ink); background: var(--sugar); border: 3px solid var(--ink); border-radius: 999px; }
 .defi .quitter { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); padding: 2px 14px; font-size: 0.78rem; }
+.defi .touches { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); display: flex; gap: 12px; pointer-events: none; white-space: nowrap; }
+.defi .touches button { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px 9px 9px; font-size: 0.98rem; box-shadow: 0 5px 0 var(--ink); }
+.defi .touches i { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 5px; border-radius: 999px; font-style: normal; color: #fff; background: #3ea94f; }
+.defi .touches [data-key='x'] i { background: #2f6fd6; }
+.defi .touches [data-key='y'] i { background: #d98a00; }
+@media (max-width: 700px) { .defi .touches { gap: 6px; } .defi .touches button { padding: 6px 10px 6px 6px; font-size: 0.8rem; } }
 .defi .agir { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); min-width: 150px; padding: 12px 22px; font-size: 1.05rem; background: var(--sun); box-shadow: 0 5px 0 var(--ink); }
 .defi .agir:active { transform: translateX(-50%) translateY(3px); box-shadow: 0 2px 0 var(--ink); }
 .defi.touche::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 90px 30px #ff2f55; animation: defi-flash 0.55s ease-out forwards; }
