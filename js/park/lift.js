@@ -1,6 +1,8 @@
 // Le plateau élévateur : tout un manège monte sur des colonnes télescopiques, jusqu'aux nuages.
 import { THREE, settings } from '../core.js';
 import { paint, glow, box, cyl, ring, put, group, bake, lamps } from './kit.js';
+import { PLAINE } from '../layout.js';
+import { occupy } from './plaine.js';
 
 // Le verre d'une matière : la même peinture, que l'on traverse du regard.
 const glassOf = (pair, cache) => {
@@ -61,7 +63,8 @@ export const ALTITUDES = [0, 30, 70, 130, 220];
 const gold = () => paint('#ffc531', { rough: 0.3, metal: 0.6 });
 
 // « raised » : les objets qui montent. « shape » : le plateau, rond { r } ou rectangulaire { w, d }.
-export function lifter(parent, { x, z, ry = 0, r, w, d, color = '#7c5cd6', legs, keep }, raised) {
+export function lifter(parent, { x, z, ry = 0, r, w, d, color = '#7c5cd6', legs, keep, span = r ? r * 2 : Math.max(w, d) }, raised) {
+  const at = { x, z }; // le centre du moment : chez lui, ou dans la plaine des géants
   // Le plateau, sous les pieds du manège.
   const plate = group(parent, x, 0, z, ry);
   const slab = paint(color, { rough: 0.45, metal: 0.3 });
@@ -116,8 +119,8 @@ export function lifter(parent, { x, z, ry = 0, r, w, d, color = '#7c5cd6', legs,
     next() { this.level = (this.level + 1) % ALTITUDES.length; },
     resize(k) {
       raised.forEach((object, i) => {
-        object.position.x = x + (made[i].x - x) * k;
-        object.position.z = z + (made[i].z - z) * k;
+        object.position.x = at.x + (made[i].x - x) * k;
+        object.position.z = at.z + (made[i].z - z) * k;
         object.scale.copy(made[i].size).multiplyScalar(k);
         heights[i] = bases[i] * k;
         object.position.y = heights[i] + this.y;
@@ -125,9 +128,21 @@ export function lifter(parent, { x, z, ry = 0, r, w, d, color = '#7c5cd6', legs,
       plate.scale.set(k, 1, k);
       ground.scale.set(k, 1, k);
     },
-    // Sans passager, le manège redescend tout seul.
+    span,
+    get dx() { return at.x - x; },
+    get dz() { return at.z - z; },
+    move(to) {
+      at.x = to?.x ?? x;
+      at.z = to?.z ?? z;
+      plate.position.set(at.x, plate.position.y, at.z);
+      ground.position.set(at.x, 0, at.z);
+    },
+    // Sans passager, le manège redescend tout seul, et rentre de la plaine des géants.
     update(dt, busy) {
-      if (!busy) this.level = 0;
+      if (!busy) {
+        this.level = 0;
+        if (at.x !== x || at.z !== z) this.home?.();
+      }
       const goal = ALTITUDES[this.level], before = this.y, gap = goal - this.y;
       // Rapide loin du but, doux à l'arrivée.
       const speed = Math.min(32, Math.max(3, Math.abs(gap) * 0.9));
@@ -159,4 +174,24 @@ export function lifter(parent, { x, z, ry = 0, r, w, d, color = '#7c5cd6', legs,
   };
   lift.update(0, false);
   return lift;
+}
+
+// La taille d'un manège entier : au-delà de ce que sa place permet, il part dans la plaine des géants,
+// avec ses passagers.
+export function sized(ride, parent) {
+  const lift = ride.lift, home = ride.centre?.clone();
+  ride.span = lift.span;
+  ride.resize = (k) => {
+    const far = k * lift.span > Math.max(22, lift.span * 1.15);
+    lift.move(far ? PLAINE : null);
+    lift.resize(k);
+    if (home) ride.centre.set(home.x + lift.dx, home.y, home.z + lift.dz);
+    occupy(ride, far, parent);
+  };
+  lift.home = () => {
+    ride.resize(1);
+    ride.scale = 1;
+    const option = ride.options?.find((o) => o.id === 'taille');
+    if (option) option.at = option.usual;
+  };
 }

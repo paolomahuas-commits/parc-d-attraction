@@ -5,7 +5,7 @@ import { TOWER, OCTOPUS, COASTER } from '../layout.js';
 import { sound } from '../audio.js';
 import { paint, glow, cloth, box, cyl, ball, cone, ring, put, group, beam, bake, board, lamps, swag, bakeByArea } from './kit.js';
 import { seated, signpost, fence } from './attractions.js';
-import { lifter } from './lift.js';
+import { lifter, sized } from './lift.js';
 
 const COLORS = ['#e2475f', '#3f7fd8', '#ffb52e', '#2fbf6a', '#8b4fc4', '#ff7ab8'];
 const gold = () => paint('#ffc531', { rough: 0.3, metal: 0.6 });
@@ -29,13 +29,13 @@ export function buildRides2(parent, effects) {
     if (bulbs.length > from.bulbs) lamps(built, bulbs.splice(from.bulbs));
     bake(built);
     ride.lift = lifter(root, shape, [deck]);
-    ride.resize = (k) => ride.lift.resize(k);
+    sized(ride, root);
   };
 
   // ---------- La tour de chute libre ----------
   {
     const { x, z } = TOWER;
-    const HEIGHTS = [20, 30, 60, 100, 150, 220];
+    const HEIGHTS = [5, 10, 30, 60, 100, 150, 220];
     // La tour est faite de tronçons qui apparaissent à mesure qu'elle grandit.
     const STEP = 9.6, PARTS = Math.ceil((HEIGHTS[HEIGHTS.length - 1] + 6) / STEP);
     const sizeFor = (h) => Math.ceil((h + 6) / STEP) * STEP;
@@ -73,7 +73,7 @@ export function buildRides2(parent, effects) {
       root.add(plate);
       return plate;
     });
-    let tall = sizeFor(HEIGHTS[1]);
+    let tall = sizeFor(HEIGHTS[2]);
     const solid = { x, z, r: 5.4, tall };
     const grow = () => {
       parts.forEach((part, n) => (part.visible = n * STEP < tall - 0.1));
@@ -115,7 +115,7 @@ export function buildRides2(parent, effects) {
       id: 'chute', name: 'Tour de chute', pose: 'sit', seat, distance: 12, eyeHeight: 1.5, boost: true,
       spot: { x: x - (x / Math.hypot(x, z)) * 7.6, z: z - (z / Math.hypot(x, z)) * 7.6 }, centre: new THREE.Vector3(x, 0, z),
       places: 1, placeName: 'Siège', actName: 'Lever les bras',
-      size: { title: 'Hauteur', names: HEIGHTS.map((h) => `${h} m`), at: 1 },
+      size: { title: 'Hauteur', names: HEIGHTS.map((h) => `${h} m`), at: 2 },
       starts: true,
       board() { y = 1.4; v = 0; phase = 'wait'; clock = 2.5; riders[0].visible = false; return 0; },
       place() {},
@@ -143,7 +143,7 @@ export function buildRides2(parent, effects) {
     updaters.push((dt, time, on) => {
       const mine = on.has(ride);
       const rate = mine ? ride.rate : 0.8;
-      const top = HEIGHTS[mine ? ride.size.at : 1];
+      const top = HEIGHTS[mine ? ride.size.at : 2];
       // La tour grandit (ou rétrécit) jusqu'à la taille voulue, sans passer sous la nacelle.
       const want = Math.max(sizeFor(top), sizeFor(y - 2));
       if (tall !== want) {

@@ -17,7 +17,12 @@ const RAINBOW = ['#ff4f6a', '#ffb02a', '#fff06a', '#5aff9a', '#3ee8ff', '#b07cff
 const LEVELS = [['arrêt', 0], ['au ralenti', 0.5], ['normale', 1.1], ['rapide', 2.2], ['à fond', 4]];
 const HOSTABLE = ['roue', 'fleurs', 'petite', 'lucioles', 'nuages', 'titan', 'carrousel', 'chaises', 'tasses', 'pirate', 'autos', 'chute', 'pieuvre', 'mine', 'grand', 'faucon', 'rafting', 'chenille'];
 const RIDE_SIZES = [['petite', 0.75], ['normale', 1], ['grande', 1.25], ['géante', 1.5]];
-const STRETCH = [['normale', 1], ['haute', 1.5], ['vertigineuse', 2.1]];
+// De 5 à 200 mètres, avec la taille d'origine à sa place dans la liste : [nom, facteur].
+const metres = (span) => {
+  const own = Math.round(span);
+  return [...[5, 10, 20, 50, 100, 200].filter((m) => Math.abs(m - own) > own * 0.15), own]
+    .sort((a, b) => a - b).map((m) => (m === own ? [`${m} m (normale)`, 1] : [`${m} m`, m / span]));
+};
 const STAR_STEPS = [10, 25, 50, 100, 200, 400, 800];
 const view = new THREE.Vector3(), toStar = new THREE.Vector3();
 let skins = null;
@@ -79,11 +84,18 @@ export class Experience {
     const ctx = this.ctx;
     // La taille, la longueur et la hauteur, pour les manèges qui s'y prêtent.
     if (ride.resize) {
-      const sizes = ride.sizes ?? RIDE_SIZES;
-      own.push({ id: 'taille', title: ride.sizeTitle ?? 'Taille du manège', names: sizes.map((s) => s[0]), at: 1, usual: 1, set: (i, guest) => this.resize(guest.base, sizes[i][1]) });
+      // Un manège entier se choisit en mètres, de 5 à 200 ; des wagons ou une bouée, du petit au géant.
+      const sizes = ride.span ? metres(ride.span) : ride.sizes ?? RIDE_SIZES;
+      const usual = ride.span ? sizes.findIndex((s) => s[1] === 1) : 1;
+      own.push({ id: 'taille', title: ride.sizeTitle ?? 'Taille du manège', names: sizes.map((s) => s[0]), at: usual, usual, set: (i, guest) => this.resize(guest.base, sizes[i][1]) });
     }
     if (ride.lengthen) own.push({ id: 'parcours', title: 'Longueur du parcours', names: ['x1', 'x2', 'x3'], at: 0, usual: 0, set: (i, guest) => guest.base.lengthen(i + 1) });
-    if (ride.stretch) own.push({ id: 'relief', title: 'Hauteur du circuit', names: STRETCH.map((s) => s[0]), at: 0, usual: 0, set: (i, guest) => guest.base.stretch(STRETCH[i][1]) });
+    if (ride.stretch) {
+      const P = ride.track.P, floor = P[0].y;
+      const tall = P.reduce((top, p) => Math.max(top, p.y), floor) - floor;
+      const heights = metres(Math.max(1, tall)), usual = heights.findIndex((h) => h[1] === 1);
+      own.push({ id: 'relief', title: 'Hauteur du circuit', names: heights.map((h) => h[0]), at: usual, usual, set: (i, guest) => guest.base.stretch(heights[i][1]) });
+    }
     if (!ride.noStars) own.push({ id: 'etoiles', title: 'Étoiles à attraper', names: ['oui', 'non'], at: 0, set() {} });
     own.push({
       id: 'intensite', title: 'Intensité', names: ['famille', 'sensations', 'extrême'], at: 1,
@@ -109,7 +121,11 @@ export class Experience {
     if ((ride.scale ?? 1) === k) return;
     ride.resize(k);
     ride.scale = k;
-    for (const g of this.guests) if (g.base === ride && g.rider.own) g.rider.group.scale.setScalar(g.rider.own / k);
+    for (const g of this.guests) {
+      if (g.base !== ride) continue;
+      g.cut = true; // la caméra saute avec le manège, sans traverser le pays
+      if (g.rider.own) g.rider.group.scale.setScalar(g.rider.own / k);
+    }
     applyStyle(this.ctx.root.parent);
   }
 

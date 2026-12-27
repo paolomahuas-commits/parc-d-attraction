@@ -8,7 +8,7 @@ import { addHull } from '../boats/hull.js';
 import { sound } from '../audio.js';
 import { paint, glow, cloth, box, cyl, ball, cone, ring, put, group, beam, bake, board, lamps, swag, bakeByArea } from './kit.js';
 import { Visitor } from './crowd.js';
-import { lifter } from './lift.js';
+import { lifter, sized } from './lift.js';
 
 const COLORS = ['#e2475f', '#3f7fd8', '#ffb52e', '#2fbf6a', '#8b4fc4', '#ff7ab8'];
 const gold = () => paint('#ffc531', { rough: 0.3, metal: 0.6 });
@@ -123,7 +123,7 @@ export function buildAttractions(parent, world, effects) {
     if (bulbs.length > from.bulbs) lamps(built, bulbs.splice(from.bulbs));
     bake(built);
     ride.lift = lifter(root, shape, [deck, ...more]);
-    ride.resize = (k) => ride.lift.resize(k);
+    sized(ride, root);
   };
 
   // ---------- Les trois grandes roues ----------
@@ -199,8 +199,8 @@ export function buildAttractions(parent, world, effects) {
     };
     rides.push(ride);
     const k = spec.R / 19, foot = 2 + 9 * k, spread = 1.9 + 1.7 * k;
-    ride.lift = lifter(root, { x: spec.x, z: spec.z, ry: wheel.root.rotation.y, w: foot * 2 + 5, d: spread * 2 + 5, color: spec.color, legs: [[-foot * 0.6, 0], [foot * 0.6, 0]], keep: true }, [wheel.root]);
-    ride.resize = (k) => ride.lift.resize(k);
+    ride.lift = lifter(root, { x: spec.x, z: spec.z, ry: wheel.root.rotation.y, w: foot * 2 + 5, d: spread * 2 + 5, color: spec.color, legs: [[-foot * 0.6, 0], [foot * 0.6, 0]], keep: true, span: spec.R * 2 }, [wheel.root]);
+    sized(ride, root);
     if (spec.id === 'lucioles') fireflies(root, spec, ride, updaters);
     // Sous la roue, on passe : seuls les pieds et l'estrade d'embarquement sont solides.
     const face = wheel.root.rotation.y, cos = Math.cos(face), sin = Math.sin(face);

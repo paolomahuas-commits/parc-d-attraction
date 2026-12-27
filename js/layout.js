@@ -147,6 +147,8 @@ export const CYCLEWAY = [
 ];
 // Le parc des pistes est loin de la fête : on y passe par le portique planté sur la place.
 export const COURSES = { x: 0, z: 2000 };
+// La plaine des géants, loin de tout : là où les attractions de 50 à 200 mètres ont la place.
+export const PLAINE = { x: -2400, z: 0, r: 440 };
 export const COURSES_GATE = { x: 8, z: -13.5 };
 
 export const CYCLE_HALF = 2;
