@@ -9,6 +9,7 @@ import { compose } from './fete/comptoir.js';
 import { paint, glow, box, cyl, ball, cone, put, group, board, bake, lamps, swag } from './park/kit.js';
 import { NEIGES, RADIUS, HILL, floor } from './hiver/lieu.js';
 import { activities } from './hiver/index.js';
+import { SNOWMOBILE } from './hiver/circuit.js';
 
 export { NEIGES };
 const O = NEIGES;
@@ -85,10 +86,16 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     }
     solids.push({ x, z, r: 0.75 * size });
   };
-  // La forêt ferme le parc ; la piste des traîneaux passe juste devant.
+  // La forêt ferme le parc ; la piste des motoneiges la traverse.
+  const nearTrail = (x, z) => SNOWMOBILE.some(([ax, az], i) => {
+    const [bx, bz] = SNOWMOBILE[(i + 1) % SNOWMOBILE.length];
+    const k = THREE.MathUtils.clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1);
+    return Math.hypot(x - ax - (bx - ax) * k, z - az - (bz - az) * k) < 7;
+  });
   for (let i = 0; i < 190; i++) {
     const a = rand() * Math.PI * 2, d = 96 + rand() * 32, x = O.x + Math.sin(a) * d, z = O.z + Math.cos(a) * d;
     if (z < O.z - 60 && Math.abs(x - O.x) < 52) continue; // la montagne reste dégagée
+    if (nearTrail(x - O.x, z - O.z)) continue;
     fir(x, z, 1 + rand() * 1.1, i % 6 === 0);
   }
   fir(O.x, O.z - 4, 2.4, true);

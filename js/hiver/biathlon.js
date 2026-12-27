@@ -5,8 +5,8 @@ import { sound } from '../audio.js';
 import { paint, box, cyl, put, group, board } from '../park/kit.js';
 import { O, clamp, chrono, COLOURS, activity, cue, mount } from './commun.js';
 
-const LOOP = [[-46, 44], [-36, 51], [-40, 63], [-54, 69], [-70, 58], [-76, 38], [-69, 25], [-56, 32]];
-const RANGE = { x: -46, z: 44, board: 33 };
+const LOOP = [[-48, 44], [-39, 50], [-41, 62], [-54, 69], [-70, 58], [-76, 38], [-69, 26], [-58, 33]];
+const RANGE = { x: -48, z: 44, board: 33 };
 const LAPS = [['1 tour, 1 tir', 1], ['2 tours, 2 tirs', 2], ['3 tours, 3 tirs', 3], ['4 tours, 4 tirs', 4], ['5 tours, 5 tirs', 5]];
 const TARGETS = [['3 cibles', 3], ['4 cibles', 4], ['5 cibles', 5], ['6 cibles', 6], ['8 cibles', 8]];
 const WINDS = [['Pas de vent', 0], ['Petite brise', 0.25], ['Vent', 0.5], ['Vent fort', 0.8], ['Tempête', 1.2]];

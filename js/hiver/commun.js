@@ -28,7 +28,17 @@ export function activity(ctx, { id, name, inside, spot, settings, defis, onSet }
       },
     })),
   });
-  ctx.zone((p) => (!p.guest.riding && inside(p.walk.pos.x - O.x, p.walk.pos.z - O.z) ? { place: place() } : null));
+  ctx.zone((p) => {
+    if (p.guest.riding) return null;
+    // Pendant une partie (et tant qu'on reste près de l'endroit où elle finit), le lieu reste celui
+    // du jeu, même si la piste mène loin de son point de départ.
+    const run = ctx.park.croix?.defis.runs.get(p);
+    if (run && String(run.host.id).startsWith('hiver-')) {
+      const spot = run.over ? (run.endedAt ??= p.walk.pos.clone()) : null;
+      if (!run.over || p.walk.pos.distanceTo(spot) < 5) return run.host.id === `hiver-${id}` ? { place: place() } : null;
+    }
+    return inside(p.walk.pos.x - O.x, p.walk.pos.z - O.z) ? { place: place() } : null;
+  });
   const [x, z, label, verb = 'Jouer'] = spot;
   ctx.spot(O.x + x, O.z + z, label, verb, (guest) => ctx.play(guest), 1.5, ctx.floor(O.x + x, O.z + z));
   return { opt, chosen, lists };

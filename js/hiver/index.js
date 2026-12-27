@@ -5,8 +5,12 @@ import { bataille } from './bataille.js';
 import { biathlon } from './biathlon.js';
 import { patin } from './patin.js';
 import { hockey } from './hockey.js';
+import { curling } from './curling.js';
+import { circuit } from './circuit.js';
+import { igloo } from './igloo.js';
+import { peche } from './peche.js';
 
-const ACTIVITIES = [glisse, saut, bataille, biathlon, patin, hockey];
+const ACTIVITIES = [glisse, saut, bataille, biathlon, patin, hockey, curling, circuit, igloo, peche];
 
 export function activities(deps) {
   const { park, say } = deps;

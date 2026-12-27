@@ -5,7 +5,7 @@ export const NEIGES = { x: 0, z: -2000 };
 export const RADIUS = 100;
 export const HILL = { x: NEIGES.x + 24, z: NEIGES.z - 18, r: 17, h: 8 };
 // La montagne des pistes, au nord : on monte de « foot » (le pied) à « top » (le sommet).
-export const SLOPE = { foot: -46, top: -92, h: 22, wide: 44, fade: 12 };
+export const SLOPE = { foot: -46, top: -92, h: 22, wide: 44, fade: 24 };
 
 const smooth = THREE.MathUtils.smoothstep;
 
