@@ -3,6 +3,9 @@ export const VERSION = '4.5';
 export const DATE = '27 décembre 2026';
 
 export const NEWS = [
+  ['La maison hantée fait peur', 'Il y fait noir, l’orage éclate, les portraits changent et ce qui dort se réveille quand on approche.'],
+  ['Le train fantôme reconstruit', 'Voie plus longue en zigzag, lanterne, squelettes, araignées, crâne géant et une montée avant la chute.'],
+  ['Des manèges à votre taille', 'Autos tamponneuses jusqu’à cinquante, chenille, étoiles filantes, chaises volantes avec peluches, et un atelier de grands huit plus clair.'],
   ['Des stands vraiment garnis', 'Velours, fresques peintes, étagères de lots et forain au fond. Trous mobiles aux chevaux et personnages à la bataille d’eau.'],
   ['De nouveaux gestes à la manette', 'Basket au stick, marteau à la force du pouce, effet au bowling et souffle retenu aux tirs.'],
   ['Votre stand et les comptoirs', 'Tenez votre stand : crêpes, glaces, barbe à papa et limonade. Aux comptoirs, composez, emportez et croquez en marchant.'],

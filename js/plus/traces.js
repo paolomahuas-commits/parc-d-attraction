@@ -40,13 +40,24 @@ export function aquagliss(times = 1) {
   return b.mark('bassin').straight(9, -2.3).open();
 }
 
-// Le train fantôme (proposition 53) : deux chemins au choix à l'aiguillage.
+// Le train fantôme (proposition 53) : deux chemins au choix à l'aiguillage, des zigzags dans le noir,
+// puis une montée lente avant la chute vers la sortie.
 export function fantome(way = 0) {
   const b = new Builder(-55, 0.35, -2.5, 90).mark('quai').straight(8, 0, STATION).mark('entree').glide(5, 0, 2.6)
     .bend(90, 3, 0, 2.6).glide(4, 0, 2.4).mark('aiguillage');
-  if (way) b.glide(2, 0, 2.6).bend(90, 3.5, 0, 2.6).glide(6, 0, 2.6).bend(90, 1.5, 0, 2.4).bend(-90, 1.5, 0, 2.4).glide(0.5, 0, 2.4);
-  else b.bend(90, 2.5, 0, 2.6).glide(10.5, 0, 2.6);
-  b.mark('jonction').glide(3, 0, 2.6).bend(90, 2, 0, 2.4).glide(5.5, 0, 2.8).bend(90, 2, 0, 2.4);
+  // Un zigzag : un écart d'un côté, puis retour, sans changer de cap.
+  const wiggle = (side) => [-1, 1, 1, -1].forEach((turn) => b.bend(turn * side * 40, 2, 0, 2.8));
+  if (way) {
+    b.glide(2, 0, 2.6).bend(90, 3.5, 0, 2.6);
+    wiggle(1);
+    b.glide(0.86, 0, 2.6).bend(90, 1.5, 0, 2.4).bend(-90, 1.5, 0, 2.4).glide(0.5, 0, 2.4);
+  } else {
+    b.bend(90, 2.5, 0, 2.6);
+    wiggle(1);
+    wiggle(-1);
+    b.glide(0.22, 0, 2.6);
+  }
+  b.mark('jonction').glide(3, 1, 1.5).mark('sommet').bend(90, 2, 0, 1.6).mark('chute').glide(4, -1, 7).glide(1.5, 0, 2.8).bend(90, 2, 0, 2.4);
   return b.open(0.25);
 }
 

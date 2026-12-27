@@ -8,6 +8,7 @@ import { glow, cloth, ball, cone, ring, beam, lamps, swag } from '../park/kit.js
 import { signpost } from '../park/attractions.js';
 import { paint, box, cyl, put, group, bake, board, gold, white, dark, chrome, wood, stone, COLORS, neighbour, seatAt, secondSeat, banner, clamp } from './outils.js';
 import * as TRACES from './traces.js';
+import { selfLit, stoneTexture, plankTexture, lining, ground, decor, creature, bats, flash } from './frisson.js';
 
 const basis = new THREE.Matrix4(), side = new THREE.Vector3(), tmp = new THREE.Vector3(), aim = new THREE.Vector3();
 const f = frame();
@@ -689,134 +690,171 @@ function fantome(ctx) {
   const track = tracks[0];
   const still = group(ctx.still);
   const roof = group(ctx.root);
-  const surprises = group(ctx.moving);
-  const wall = paint('#3b2b55', { rough: 0.9 }), night = paint('#171024', { rough: 1 }), trim = paint('#6a4a9a', { rough: 0.6 });
-  const x0 = -58.5, x1 = -36.5, z0 = -17.5, z1 = -4.6, H = 3.6;
-  put(still, box(x1 - x0, 0.1, z1 - z0), night, [(x0 + x1) / 2, 0.05, (z0 + z1) / 2]);
-  put(still, box(x1 - x0, H, 0.3), wall, [(x0 + x1) / 2, H / 2, z0]);
+  const front = group(roof);
+  const inner = group(ctx.root); // les surfaces peintes, dehors comme dedans
+  const live = group(ctx.moving);
+  const wall = paint('#2a2036', { rough: 0.9 }), trim = paint('#6a4a9a', { rough: 0.6 }), black = paint('#0b0710', { rough: 1 });
+  const x0 = -58.5, x1 = -36.5, z0 = -17.5, z1 = -4.6, H = 3.6, mx = (x0 + x1) / 2;
+  // Dehors, de la vieille pierre ; dedans, ce qu'en montrent les bougies.
+  const facade = mat('#efe8ff', { map: stoneTexture(11, false, 100), rough: 0.95 });
+  const stones = selfLit(stoneTexture(4)), planks = selfLit(plankTexture(15, false));
+  const d = decor();
+  put(still, box(x1 - x0, 0.1, z1 - z0), black, [mx, 0.05, (z0 + z1) / 2]);
+  ground(inner, planks, x0 + 0.15, z0 + 0.15, x1 - 0.15, z1 - 0.15, 0.11);
+  put(still, box(x1 - x0, H, 0.3), wall, [mx, H / 2, z0]);
   for (const x of [x0, x1]) put(still, box(0.3, H, z1 - z0), wall, [x, H / 2, (z0 + z1) / 2]);
+  lining(inner, facade, x0, z0 - 0.16, x1, z0 - 0.16, H, Math.PI);
+  lining(inner, facade, x0 - 0.16, z0, x0 - 0.16, z1, H, -Math.PI / 2);
+  lining(inner, facade, x1 + 0.16, z0, x1 + 0.16, z1, H, Math.PI / 2);
+  lining(inner, stones, x0, z0 + 0.16, x1, z0 + 0.16, H, 0);
+  lining(inner, stones, x0 + 0.16, z0, x0 + 0.16, z1, H, Math.PI / 2);
+  lining(inner, stones, x1 - 0.16, z0, x1 - 0.16, z1, H, -Math.PI / 2);
   // La façade, percée là où la voie entre et sort.
   const holes = [];
   for (let i = 1; i < track.N; i++) if ((track.P[i - 1].z - z1) * (track.P[i].z - z1) < 0) holes.push(track.P[i].x);
   holes.sort((p, q) => p - q);
+  const piece = (a, b, height, y) => {
+    put(front, box(b - a, height, 0.3), wall, [(a + b) / 2, y + height / 2, z1]);
+    lining(front, facade, a, z1 + 0.16, b, z1 + 0.16, height, 0, 4.8, y);
+    lining(front, stones, a, z1 - 0.16, b, z1 - 0.16, height, Math.PI, 4.8, y);
+  };
   let from = x0;
-  const front = group(roof);
   // La voie franchit la façade de biais : l'ouverture laisse de la marge au wagonnet.
   for (const hole of [...holes, x1 + 1.65]) {
     const to = Math.min(x1, hole - 1.65);
-    if (to > from + 0.2) put(front, box(to - from, H, 0.3), wall, [(from + to) / 2, H / 2, z1]);
+    if (to > from + 0.2) piece(from, to, H, 0);
     from = hole + 1.65;
   }
+  // Chaque ouverture est une gueule : des crocs, deux yeux, des lambeaux de rideau.
   for (const hole of holes) {
-    put(front, box(3.3, 1, 0.3), wall, [hole, H - 0.5, z1]);
-    put(front, new THREE.TorusGeometry(1.65, 0.18, 8, 28, Math.PI), trim, [hole, 1.4, z1 + 0.2]);
+    piece(hole - 1.65, Math.min(x1, hole + 1.65), 0.6, H - 0.6);
+    put(front, new THREE.TorusGeometry(1.65, 0.2, 8, 28, Math.PI), trim, [hole, 1.4, z1 + 0.2]);
+    for (let i = 1; i < 10; i++) {
+      const a = (i / 10) * Math.PI, long = i % 2 ? 0.55 : 0.32;
+      put(front, cone(0.11, long, 8), white(), [hole + Math.cos(a) * 1.5, 1.4 + Math.sin(a) * 1.5 - long / 2, z1 + 0.22], [Math.PI, 0, 0]);
+    }
+    d.eyes(front, hole, H + 0.12, z1 + 0.26, 0, '#ff3a2a', 0.2);
+    for (let i = 0; i < 7; i++) put(front, box(0.2, 0.3 + ((i * 5) % 4) * 0.12, 0.03), black, [hole - 1.2 + i * 0.4, 2.55 - ((i * 5) % 4) * 0.06, z1], [0, 0, ((i % 3) - 1) * 0.09]);
   }
-  // Toit, tourelles, crâne géant et fenêtres qui luisent.
-  put(roof, box(x1 - x0 + 0.6, 0.3, z1 - z0 + 0.6), paint('#241a38', { rough: 0.9 }), [(x0 + x1) / 2, H + 0.15, (z0 + z1) / 2]);
-  for (const x of [x0 + 1.4, x1 - 1.4, (x0 + x1) / 2]) {
-    const tall = x === (x0 + x1) / 2 ? 3.6 : 2.4;
-    put(roof, cyl(1.3, 1.4, tall, 10), wall, [x, H + tall / 2, z1 - 1.6]);
-    put(roof, cone(1.7, 2.4, 10), trim, [x, H + tall + 1.2, z1 - 1.6]);
-    put(roof, box(0.5, 0.8, 0.1), glow('#ffb52e', 0.5, 2.2), [x, H + tall * 0.6, z1 - 0.25]);
+  // Toit, tours penchées, crâne géant et fenêtres qui luisent.
+  put(roof, box(x1 - x0 + 0.6, 0.3, z1 - z0 + 0.6), paint('#1c1430', { rough: 0.9 }), [mx, H + 0.15, (z0 + z1) / 2]);
+  for (const [x, z, tall, lean] of [[x0 + 1.4, z1 - 1.6, 2.4, 0.07], [x1 - 1.4, z1 - 1.6, 2.6, -0.08], [mx, z1 - 2.4, 3.8, 0.02], [x0 + 1.4, z0 + 1.6, 1.8, -0.05], [x1 - 1.4, z0 + 1.6, 1.6, 0.09]]) {
+    const tower = group(roof, x, H, z);
+    tower.rotation.z = lean;
+    put(tower, cyl(1.15, 1.35, tall, 10), paint('#8a76b0', { rough: 0.95 }), [0, tall / 2, 0]);
+    put(tower, cone(1.65, 2.8, 10), paint('#4c3878', { rough: 0.9 }), [0, tall + 1.4, 0]);
+    put(tower, ball(0.16), gold(), [0, tall + 2.85, 0]);
+    for (const a of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) put(tower, box(0.5, 0.8, 0.1), glow('#ffb52e', 0.7, 2.4), [Math.sin(a) * 1.24, tall * 0.55, Math.cos(a) * 1.24], [0, a, 0]);
   }
-  const skull = group(roof, (x0 + x1) / 2 - 5.5, H + 1.4, z1 + 0.1);
-  put(skull, ball(1.25, 20, 14), white(), [0, 0, 0], null, [1, 1.05, 0.7]);
-  put(skull, box(1.2, 0.7, 0.7, 0.2), white(), [0, -1.1, 0.1]);
-  for (const x of [-0.45, 0.45]) put(skull, ball(0.34), glow('#8dff6a', 0.9, 2.8), [x, 0.05, 0.72]);
-  for (let i = -2; i <= 2; i++) put(skull, box(0.08, 0.5, 0.1), night, [i * 0.22, -1.15, 0.46]);
+  const big = d.skull(roof, mx - 5.5, H + 1.35, z1 + 0.1, 5.6, '#8dff6a');
+  big.rotation.z = -0.08;
   const title = board('Le Train Fantôme', '#7c4fc0', 9, 1.7);
-  title.position.set((x0 + x1) / 2 + 2.6, H + 0.9, z1 + 0.4);
+  title.position.set(mx + 2.6, H + 0.95, z1 + 0.45);
   roof.add(title);
-  // Les cloisons entre les couloirs, et des lanternes de couleur.
-  put(still, box(12.5, 2.2, 0.16), wall, [-48.6, 1.1, -6.6]);
-  put(still, box(0.16, 2.2, 2.4), wall, [-44, 1.1, -9.6]);
-  for (const [x, z, c] of [[-38, -6, '#8dff6a'], [-40, -14, '#b06aff'], [-47, -16.6, '#ff6a5a'], [-52, -12, '#6ad8ff'], [-57.4, -8, '#8dff6a'], [-48, -9, '#ffb52e']]) {
-    put(still, ball(0.16), glow(c, 1.3, 2.6), [x, 2.4, z]);
-    put(still, ring(0.26, 0.03, 12), dark(), [x, 2.4, z]);
+  // Les côtés et le dos ne sont pas des murs nus : contreforts, fenêtres à barreaux, tombes, enseigne.
+  const side3 = [[x0 - 0.16, z0, 0, 1, -1, 0, z1 - z0], [x1 + 0.16, z0, 0, 1, 1, 0, z1 - z0], [x0, z0 - 0.16, 1, 0, 0, -1, x1 - x0]];
+  for (const [ox, oz, ux, uz, nx, nz, length] of side3) {
+    const at = (along, out, y) => [ox + ux * along + nx * out, y, oz + uz * along + nz * out];
+    const ry = Math.atan2(nx, nz), bays = Math.round(length / 3.4);
+    for (let i = 0; i <= bays; i++) {
+      const along = 0.3 + (i * (length - 0.6)) / bays;
+      put(still, box(0.55, H + 0.3, 0.45, 0.08), paint('#9a86c0', { rough: 0.95 }), at(along, 0.15, (H + 0.3) / 2), [0, ry, 0]);
+      put(still, cone(0.42, 0.7, 4), wall, at(along, 0.15, H + 0.65), [0, ry + Math.PI / 4, 0]);
+      if (i === bays) continue;
+      const mid = along + (length - 0.6) / bays / 2;
+      put(still, box(1, 1.3, 0.1, 0.05), glow(i % 2 ? '#8dff6a' : '#ff9a3a', 0.55, 2.2), at(mid, 0.04, 1.75), [0, ry, 0]);
+      for (const k of [-0.25, 0.25]) put(still, box(0.08, 1.4, 0.08), black, at(mid + k, 0.12, 1.75), [0, ry, 0]);
+      put(still, box(1.3, 0.14, 0.24), wall, at(mid, 0.1, 2.48), [0, ry, 0]);
+      d.eyes(still, ...at(mid, 0.14, 1.9), ry, '#1a0a10', 0.07);
+      const [tx, , tz] = at(mid + (i % 2 ? 0.5 : -0.4), 0.75, 0);
+      if (i % 3 === 2) d.pumpkin(still, tx, 0, tz, 1).rotation.y = ry;
+      else d.tombstone(still, tx, tz, ry + (i % 2 ? 0.2 : -0.15), 0.65);
+    }
+    const name = board('Le Train Fantôme', '#7c4fc0', 6.4, 1.3);
+    name.position.set(...at(length / 2, 0.45, H - 0.45));
+    name.rotation.y = ry;
+    ctx.root.add(name);
   }
-  for (let i = 0; i < 16; i++) {
-    const x = x0 + 1 + ((i * 7.31) % (x1 - x0 - 2)), y = 1.4 + ((i * 3.7) % 1.6);
-    for (const d of [-0.09, 0.09]) put(still, ball(0.035), glow(i % 2 ? '#ff4a3a' : '#ffe23a', 1.6, 2.8), [x + d, y, z0 + 0.2]);
+  for (const x of [-52.6, -48.4, -44.2]) {
+    d.pumpkin(still, x, 0, z1 + 0.55, 1);
+    d.candle(still, x + 0.6, 0, z1 + 0.45, 0.5);
   }
-  ctx.solids.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: (x1 - x0) / 2 + 0.3, hd: (z1 - z0) / 2 + 0.3, tall: H });
-  // Les surprises : chacune bondit quand le wagonnet arrive à sa hauteur.
-  const popups = [];
-  const popup = (at, kind, way = null) => {
-    const t = tracks[way ?? 0];
-    sample(t, Math.min(t.length - 0.1, at + 2.4), f);
+  // ----- Dedans -----
+  for (const [a, b, e, g] of [[-54.85, -6.6, -42.35, -6.6], [-44, -10.8, -44, -8.4]]) {
+    const flat = b === g, face = flat ? [0, Math.PI] : [Math.PI / 2, -Math.PI / 2];
+    put(still, box(flat ? e - a : 0.16, 2.6, flat ? 0.16 : g - b), wall, [(a + e) / 2, 1.3, (b + g) / 2]);
+    lining(inner, stones, a, b + (flat ? 0.09 : 0), e + (flat ? 0 : 0.09), g + (flat ? 0.09 : 0), 2.6, face[0]);
+    lining(inner, stones, a - (flat ? 0 : 0.09), b - (flat ? 0.09 : 0), e - (flat ? 0 : 0.09), g - (flat ? 0.09 : 0), 2.6, face[1]);
+  }
+  for (const [x, z] of [[-37.2, -7.6], [-37.2, -11.4]]) d.coffin(still, x, 0.1, z, -Math.PI / 2, z < -9);
+  for (let i = 0; i < 7; i++) d.tombstone(still, -55 + i * 2.6 + (i % 2) * 0.4, -16.95, (i % 3 - 1) * 0.2, 0.8);
+  for (const [x, z, sc] of [[-37.4, -16.5, 1.4], [-57.6, -16.4, 1.2], [-37.3, -5.6, 0.9], [-42.6, -10.2, 1], [-53.5, -9.6, 0.9]]) d.pumpkin(still, x, 0.1, z, sc);
+  for (const [x, z] of [[-37.1, -9.4], [-37.1, -13.6], [-44.4, -11.2], [-50.2, -16.9], [-41, -16.9], [-57.8, -13.8], [-55.4, -8], [-46, -10], [-49, -9.9]]) {
+    d.candle(still, x, 0.1, z, 0.65);
+    d.candle(still, x + 0.14, 0.1, z + 0.12, 0.4);
+    d.candle(still, x - 0.1, 0.1, z + 0.18, 0.25);
+  }
+  for (const [x, z, long] of [[-40.6, -10.4, 1.1], [-38, -13.5, 1.6], [-46, -14, 1], [-50, -10.4, 0.8], [-56, -14.6, 1.5], [-53, -15, 1.1], [-41, -6.6, 0.7]]) d.chain(still, x, H, z, long);
+  for (const [x, y, z, ry, size] of [[-39, 3.05, -7.2, 0, 1.3], [-44.6, 2.95, -12.6, Math.PI / 2, 1.4], [-49.6, 2.95, -12, Math.PI / 2, 1.5], [-57, 3, -7.4, 0, 1.3], [-37.3, 2.8, -16.6, -Math.PI / 4, 1.6], [-57.7, 2.8, -16.6, Math.PI / 4, 1.6], [-57.7, 2.8, -5.4, (3 * Math.PI) / 4, 1.4], [-37.3, 2.8, -5.4, (-3 * Math.PI) / 4, 1.4]]) d.cobweb(still, x, y, z, ry, size);
+  for (const [x, y, z, ry] of [[-36.72, 2.4, -13, -Math.PI / 2], [-46.5, 2.7, -17.3, 0], [-52.6, 1.5, -17.3, 0], [-58.3, 2.2, -15.6, Math.PI / 2], [-51, 2.2, -6.74, Math.PI], [-46.4, 1.3, -6.74, Math.PI]]) d.eyes(still, x, y, z, ry, ry ? '#ff3a2a' : '#ffe23a', 0.09);
+  for (const [x, y, z, ry] of [[-42.6, 1.9, -17.2, 0], [-48.8, 2.3, -6.8, Math.PI], [-58.2, 1.6, -8.4, Math.PI / 2]]) d.skull(still, x, y, z, 1.7, '#8dff6a').rotation.y = ry;
+  const mists = [[-39, -9], [-44, -13], [-50, -12.4], [-46, -15.2], [-55.6, -12], [-57, -7.6], [-41, -15.6]].map(([x, z]) => d.mist(live, x, 0.24, z, 4.6));
+  bake(inner);
+  ctx.solids.push({ x: mx, z: (z0 + z1) / 2, hw: (x1 - x0) / 2 + 0.3, hd: (z1 - z0) / 2 + 0.3, tall: H });
+
+  // ----- Ceux qui guettent au bord de la voie -----
+  const shout = (low, high) => () => {
+    sound.tone(low, 0.9, { type: 'sawtooth', gain: 0.17, to: high });
+    sound.hiss(0.6, { freq: 800, q: 1.3, gain: 0.35, to: 2600 });
+  };
+  const cackle = () => [0, 1, 2, 3, 4].forEach((i) => setTimeout(() => sound.tone(640 - i * 40, 0.14, { type: 'square', gain: 0.1, to: 920 - i * 50 }), i * 150));
+  const clang = () => (sound.tone(95, 1.1, { type: 'square', gain: 0.16, to: 60 }), sound.hiss(0.3, { freq: 3400, q: 4, gain: 0.35 }));
+  const lurkers = [];
+  // « way » : le chemin où elle guette (null : les deux). « at » : la distance sur la voie.
+  const lurk = (way, at, hand, kind, o = {}) => {
+    sample(tracks[way ?? 0], at, f);
     side.crossVectors(f.u, f.t).normalize();
-    const g = group(surprises, f.p.x + side.x * 1.4, 0, f.p.z + side.z * 1.4, Math.atan2(-f.t.x, -f.t.z));
-    const shape = group(g);
-    if (kind === 'fantome') {
-      put(shape, ball(0.55, 16, 12), white(), [0, 1.7, 0]);
-      put(shape, cone(0.62, 1.4, 14), white(), [0, 1.05, 0]);
-      for (const x of [-0.18, 0.18]) put(shape, ball(0.1), dark(), [x, 1.78, 0.5]);
-      put(shape, ball(0.14), dark(), [0, 1.45, 0.5], null, [1, 1.4, 0.6]);
-    } else if (kind === 'squelette') {
-      put(shape, ball(0.32, 14, 10), white(), [0, 1.9, 0]);
-      for (const x of [-0.12, 0.12]) put(shape, ball(0.08), glow('#ff4a3a', 1.8, 3), [x, 1.93, 0.28]);
-      beam(shape, [0, 0.7, 0], [0, 1.6, 0], 0.07, white(), 6);
-      for (let i = 0; i < 4; i++) put(shape, box(0.7 - i * 0.07, 0.07, 0.12), white(), [0, 1.5 - i * 0.18, 0]);
-      for (const x of [-1, 1]) beam(shape, [x * 0.3, 1.5, 0], [x * 0.8, 2.2, 0.3], 0.055, white(), 6);
-    } else if (kind === 'araignee') {
-      beam(shape, [0, 2.1, 0], [0, 3.6, 0], 0.02, white(), 4);
-      put(shape, ball(0.42, 14, 10), night, [0, 1.8, 0]);
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        beam(shape, [0, 1.8, 0], [Math.cos(a) * 0.95, 1.5, Math.sin(a) * 0.95], 0.045, night, 5);
-      }
-      for (const x of [-0.13, 0.13]) put(shape, ball(0.09), glow('#ff4a3a', 1.8, 3), [x, 1.88, 0.38]);
-    } else {
-      // Une paire d'yeux immenses dans le noir.
-      for (const x of [-0.34, 0.34]) {
-        put(shape, ball(0.26, 14, 10), glow('#ffe23a', 1.4, 2.8), [x, 1.6, 0]);
-        put(shape, ball(0.1), night, [x, 1.6, 0.24], null, [0.6, 1.8, 0.6]);
-      }
-    }
-    bake(shape);
-    const item = { g, shape, age: 9, kind };
-    shape.visible = false;
-    popups.push(item);
-    return item;
+    const by = f.p.clone(), ahead = f.t.clone();
+    const home = by.clone().addScaledVector(side, hand * (o.off ?? 1.7));
+    const it = creature(live, kind, d);
+    it.g.position.set(home.x, o.y ?? 0, home.z);
+    // Tournée vers le wagonnet qui arrive.
+    it.g.rotation.y = Math.atan2(by.x - ahead.x * 2 - home.x, by.z - ahead.z * 2 - home.z);
+    it.g.scale.setScalar(o.scale ?? 1);
+    it.g.visible = !o.hide;
+    lurkers.push({ it, by, home, way, at, age: 9, done: false, lunge: 0.3, hold: 1.8, ...o });
   };
-  const scare = (item) => (mine) => {
-    item.age = 0;
-    if (!mine) return;
-    sound.tone(item.kind === 'fantome' ? 300 : 150, 0.9, { type: 'sawtooth', gain: 0.08, to: item.kind === 'araignee' ? 900 : 620 });
-    sound.hiss(0.5, { freq: 700, q: 1.5, gain: 0.25 });
-  };
-  const fork = track.marks.aiguillage;
-  const triggers = [
-    { at: 'entree', run: scare(popup(track.marks.entree, 'yeux')) },
-    { at: fork - 4, run: scare(popup(fork - 4, 'fantome')) },
-    { at: fork + 4, run: (mine, ride) => scare(popups[ride.way ? 3 : 2])(mine) },
-    { at: 'jonction', run: null },
-  ];
-  popup(fork + 4, 'squelette', 0);
-  popup(fork + 4, 'araignee', 1);
-  triggers[3].run = scare(popup(track.marks.jonction + 3, 'fantome'));
-  // À l'aiguillage : le manche à gauche ou à droite choisit le couloir.
-  triggers.push({
-    at: fork - 0.4,
-    run(mine, ride, entry) {
-      const x = entry?.main?.x ?? 0;
-      ride.way = x > 0.4 ? 1 : x < -0.4 ? 0 : mine ? ride.chosen ?? Math.round(Math.random()) : Math.round(Math.random());
-      ride.chosen = null;
-      if (mine) ctx.events.tell(ride, ride.way ? 'À droite : le couloir aux araignées !' : 'À gauche : le couloir des squelettes !');
-    },
-  });
-  ctx.updaters.push((dt) => {
-    for (const p of popups) {
-      p.age += dt;
-      const t = p.age;
-      p.shape.visible = t < 2.6;
-      if (!p.shape.visible) continue;
-      const k = t < 0.25 ? t / 0.25 : t > 2.1 ? (2.6 - t) / 0.5 : 1;
-      p.shape.scale.setScalar(0.2 + 0.8 * k);
-      p.shape.position.y = p.kind === 'araignee' ? (1 - k) * 2 : (k - 1) * 1.4;
-      p.shape.rotation.z = Math.sin(t * 18) * 0.12 * k;
-    }
-  });
+  const fork = tracks[0].marks.aiguillage, m0 = tracks[0].marks, m1 = tracks[1].marks;
+  lurk(null, fork - 4.6, -1, 'fantome', { off: 1.6, hide: true, cry: shout(320, 980), tint: 'rgba(200, 230, 255, 0.5)' });
+  // Le couloir des squelettes.
+  lurk(0, fork + 5.5, -1, 'squelette', { off: 1.55, cry: shout(150, 620) });
+  lurk(0, fork + 9.5, 1, 'mains', { off: 1.3, lunge: 0.15, hide: true, cry: shout(100, 400) });
+  lurk(0, fork + 13.2, -1, 'sorciere', { off: 2.15, hide: true, cry: cackle, tint: 'rgba(120, 255, 130, 0.45)' });
+  // Le couloir aux araignées.
+  lurk(1, m1.aiguillage + 6, 1, 'araignee', { off: 1.45, lunge: 0.2, hide: true, cry: shout(150, 900), tint: 'rgba(255, 80, 60, 0.4)' });
+  lurk(1, m1.aiguillage + 10.6, 1, 'vampire', { off: 1.6, hide: true, cry: shout(240, 1400), tint: 'rgba(255, 60, 80, 0.45)' });
+  lurk(1, m1.jonction - 2.2, 1, 'araignee', { off: 1.3, scale: 0.7, lunge: 0.2, hide: true, cry: shout(180, 1000) });
+  // La fin, commune : l'armure avant la montée, le grand crâne au sommet, le dernier fantôme après la chute.
+  lurk(null, m0.jonction + 1, -1, 'armure', { off: 1.6, lunge: 0.15, cry: clang });
+  lurk(null, m0.chute + 2.4, 1, 'fantome', { off: 1.45, lunge: 0.2, hide: true, cry: shout(460, 1500), tint: 'rgba(200, 230, 255, 0.6)' });
+  lurk(null, m0.chute + 4.8, 1, 'mains', { off: 1.3, lunge: 0.15, hide: true, cry: shout(110, 440) });
+  // Un convive attablé à gauche de l'entrée, et le grand crâne face à la montée.
+  const skeleton = creature(live, 'squelette', d);
+  skeleton.g.position.set(-37.7, -0.1, -14.6);
+  skeleton.g.rotation.y = -0.6;
+  const giant = creature(live, 'crane', d);
+  giant.g.position.set(x0 + 0.75, 0.1, -12.2);
+  giant.g.rotation.y = Math.PI / 2;
+  giant.g.scale.setScalar(1.15);
+  // Au bout du premier couloir, deux yeux énormes qui foncent sur le wagonnet.
+  const stare = creature(live, 'yeux', d).g;
+  stare.position.set(-39, 0.2, -17);
+  const flock = bats(live, 16);
+  flock.g.position.set(-39, 0.2, -9);
+
+  // La lanterne du wagonnet.
+  const lantern = new THREE.PointLight('#ffb070', 0, 8, 1.4);
+  ctx.root.add(lantern);
   // La voie passe devant la maison : on ne la traverse pas à pied, et rien ne s'y installe.
   for (let s = 0; s < track.length; s += 0.9) {
     sample(track, s, f);
@@ -824,7 +862,44 @@ function fantome(ctx) {
   }
   const quai = station(ctx, still, track, 0.5, 7.5, -1, { name: 'Embarquement', color: '#7c4fc0', roof: false, sign: false });
   const spot = { x: quai.x, z: quai.z };
-  const { ride } = trackRide(ctx, {
+  const triggers = [
+    {
+      at: 'entree',
+      run(mine) {
+        if (mine) sound.tone(110, 1.6, { type: 'sawtooth', gain: 0.12, to: 62 });
+      },
+    },
+    {
+      at: m0.entree + 7.6, // la porte
+      run(mine, ride) {
+        if (!mine) return;
+        flock.burst();
+        ctx.storm.k = 1;
+        flash();
+        sound.hiss(2, { freq: 170, q: 0.4, gain: 0.5, to: 40 });
+        ctx.events.fright(ride);
+      },
+    },
+    // À l'aiguillage : le manche à gauche ou à droite choisit le couloir.
+    {
+      at: fork - 0.4,
+      run(mine, ride, entry) {
+        const x = entry?.main?.x ?? 0;
+        ride.way = x > 0.4 ? 1 : x < -0.4 ? 0 : mine ? ride.chosen ?? Math.round(Math.random()) : Math.round(Math.random());
+        ride.chosen = null;
+        if (mine) ctx.events.tell(ride, ride.way ? 'À droite : le couloir aux araignées !' : 'À gauche : le couloir des squelettes !');
+      },
+    },
+    {
+      at: 'chute',
+      run(mine, ride) {
+        if (!mine) return;
+        sound.voice('cri');
+        ctx.events.fright(ride);
+      },
+    },
+  ];
+  const { ride, train } = trackRide(ctx, {
     id: 'fantome', name: 'Le Train Fantôme', track, tracks, stop: 4, spot, cars: 1, car: ghostCar(), distance: 5.5, view0: 'bord', pitch0: 0.9,
     roll: 0.4, harness: false, triggers, actName: 'Choisir le couloir',
     arrive: () => sound.tone(220, 1.2, { type: 'sine', gain: 0.08, to: 90 }),
@@ -833,6 +908,49 @@ function fantome(ctx) {
       base.chosen = base.chosen === 0 ? 1 : 0;
       ctx.events.tell(base, base.chosen ? 'Aiguillage réglé à droite.' : 'Aiguillage réglé à gauche.');
     },
+  });
+  ride.noStars = true; // rien de rose qui flotte dans le noir
+  ride.tip = 'À l’aiguillage, poussez le manche à gauche ou à droite.';
+  const car = train[0].g;
+  const within = () => car.position.z < z1 - 0.2 && car.position.x > x0 && car.position.x < x1;
+  ctx.dark.push((guest) => (guest?.base === ride && within() ? 0.96 : 0));
+  let clack = 0, beat = 0;
+  ctx.updaters.push((dt, time, on) => {
+    const mine = on.has(ride), dark = mine && within();
+    lantern.intensity = dark ? 4.5 + Math.sin(time * 13) * 0.6 + Math.random() * 0.5 : 0;
+    if (dark) lantern.position.set(car.position.x + Math.sin(ride.yaw) * 1.6, car.position.y + 1.7, car.position.z + Math.cos(ride.yaw) * 1.6);
+    mists.forEach((m, i) => (m.rotation.y = time * 0.1 * (i % 2 ? 1 : -1)));
+    flock.update(dt, time);
+    // La montée : la chaîne claque et le cœur cogne.
+    const climbing = dark && ride.s >= m0.jonction && ride.s < m0.chute && ride.way === 0;
+    if (climbing && (clack -= dt) < 0) (clack = 0.4), sound.clack();
+    if (climbing && (beat -= dt) < 0) (beat = 0.8), sound.tone(60, 0.14, { type: 'sine', gain: 0.32, to: 40 });
+    const sees = dark && ride.way === 0 && ride.s < fork && car.position.x > -41;
+    stare.visible = car.position.x > -41 ? ride.s < fork - 1.2 : true;
+    const rush = sees ? THREE.MathUtils.smoothstep(ride.s, fork - 4, fork - 1.2) : 0;
+    stare.position.z = -17 + rush * 5.4;
+    stare.scale.setScalar(1 + rush * 0.25);
+    for (const l of lurkers) {
+      l.age += dt;
+      const ahead = l.at - ride.s;
+      if (mine && !l.done && ahead < (l.lead ?? 2.6) && ahead > -0.5 && (l.way === null || l.way === ride.way)) {
+        l.done = true;
+        l.age = 0;
+        l.cry();
+        flash(l.tint);
+        ctx.events.fright(ride);
+      }
+      if (ahead > 4) l.done = false; // au tour suivant
+      const t = l.age;
+      const k = t < 0.18 ? t / 0.18 : t < l.hold ? 1 : Math.max(0, 1 - (t - l.hold) / 0.5);
+      l.it.g.visible = !l.hide || k > 0.01;
+      l.it.g.position.x = l.home.x + (l.by.x - l.home.x) * l.lunge * k;
+      l.it.g.position.z = l.home.z + (l.by.z - l.home.z) * l.lunge * k;
+      l.it.pose(k, time);
+    }
+    const close = dark ? Math.max(0, 1 - car.position.distanceTo(giant.g.position) / 5) : 0;
+    giant.pose(close, time);
+    skeleton.pose(dark ? 0.6 : 0, time);
   });
   // Vu de dehors, le toit et la façade s'effacent pour que l'on suive le wagonnet.
   ctx.views.push((viewer) => { roof.visible = !(viewer && viewer.base === ride && viewer.view !== 'bord'); });

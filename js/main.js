@@ -2878,7 +2878,16 @@ function drawView(v, i) {
   waterUniforms.dusk.value = app.dusk;
   show.before(camera, v.rect.h * pixelRatio, i === 0);
   const halo = 0.14 + app.dusk * 0.3 - (app.night ?? 0) * 0.14; // les bouquets restent nets
-  present(v, scene, app.dusk > 0.3 || fireworks.active ? halo : 0);
+  // Dans les maisons qui font peur, le jour s'éteint pour celui qui y est, et les éclairs le rallument.
+  const dark = app.mode === 'walk' ? park.gloom(v.p?.guest ?? park.guests[0]) : 0;
+  v.gloom = (v.gloom ?? 0) + (dark - (v.gloom ?? 0)) * 0.14;
+  const lit = v.gloom > 0.02 ? atmosphere.darken(v.gloom * (1 - 0.7 * park.lightning)) : null;
+  // Il ne neige pas à l'intérieur.
+  const flakes = ensemble?.saisons.points, falling = flakes?.visible;
+  if (lit && flakes) flakes.visible = false;
+  present(v, scene, lit ? 0.4 : app.dusk > 0.3 || fireworks.active ? halo : 0);
+  if (flakes) flakes.visible = falling;
+  lit?.();
 }
 
 // Directement à l'écran si rien n'est à ajouter ; sinon par la chaîne : halo puis retouche d'image.

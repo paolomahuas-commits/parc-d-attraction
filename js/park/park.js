@@ -194,6 +194,10 @@ export class Park {
   }
 
   // Avant de dessiner l'image vue par « viewer » : lui seul, à bord, ne voit pas son propre corps.
+  // Le noir qu'il fait là où se trouve ce visiteur, et l'éclair qui passe.
+  gloom(guest) { return this.plus.gloom(guest); }
+  get lightning() { return this.plus.lightning; }
+
   prepareView(viewer) {
     this.plus.prepareView(viewer);
     this.fete.prepareView(viewer);

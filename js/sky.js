@@ -70,6 +70,8 @@ const fragment = `
     #include <colorspace_fragment>
   }`;
 
+const NIGHT_SKY = new THREE.Color('#6a58b0'), NIGHT_GROUND = new THREE.Color('#1a0f24'), NIGHT_FOG = new THREE.Color('#06030e');
+
 export class Atmosphere {
   constructor(renderer, scene) {
     this.renderer = renderer;
@@ -153,6 +155,31 @@ export class Atmosphere {
     this.sun.shadow.mapSize.set(size, size);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
+  }
+
+  // Le noir des maisons qui font peur : posé le temps d'une image, puis défait par la fonction rendue.
+  darken(k) {
+    const u = this.uniforms, scene = this.scene, fog = scene.fog, sun = this.sun, hemi = this.hemi, renderer = this.renderer;
+    const colors = [hemi.color, hemi.groundColor, fog.color, u.top.value, u.hor.value, u.bot.value, u.sunColor.value, u.haze.value];
+    const kept = colors.map((c) => c.clone());
+    const numbers = [sun.intensity, hemi.intensity, fog.near, fog.far, scene.environmentIntensity, u.clouds.value, u.stars.value];
+    sun.intensity *= 1 - 0.95 * k;
+    hemi.intensity *= 1 - 0.7 * k;
+    hemi.color.lerp(NIGHT_SKY, k);
+    hemi.groundColor.lerp(NIGHT_GROUND, k);
+    fog.color.lerp(NIGHT_FOG, k);
+    u.haze.value.copy(fog.color);
+    fog.near += (7 - fog.near) * k;
+    fog.far += (48 - fog.far) * k;
+    scene.environmentIntensity *= 1 - 0.92 * k;
+    for (const c of [u.top.value, u.hor.value, u.bot.value]) c.lerp(NIGHT_FOG, k);
+    u.sunColor.value.multiplyScalar(1 - k);
+    u.clouds.value *= 1 - k;
+    u.stars.value = Math.max(u.stars.value, k * 0.5);
+    return () => {
+      colors.forEach((c, i) => c.copy(kept[i]));
+      [sun.intensity, hemi.intensity, fog.near, fog.far, scene.environmentIntensity, u.clouds.value, u.stars.value] = numbers;
+    };
   }
 
   // « night » : le ciel s'assombrit pour un feu d'artifice, sans plonger le parc dans le noir.

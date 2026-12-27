@@ -594,6 +594,10 @@ body.pad #plan .manette { display: block; }
 }
 @media (max-height: 520px) { #plan .vue { width: 62vh; } #plan .manette { font-size: 0.66rem; } #plan .zooms { right: 4px; bottom: 4px; gap: 3px; padding: 2px; } #plan .zooms button { padding: 1px 8px; font-size: 0.68rem; } #plan .zooms b { font-size: 0.68rem; } #plan .liste { max-height: 62vh; } #plan h2, #atelier h2 { font-size: 1.1rem; } #atelier .feuille { gap: 5px; padding: 8px 10px; } #atelier .etapes, #atelier .piece small, #atelier .dit { display: none; } #atelier canvas { height: 46vh; } #atelier .piece svg { max-height: 7vh; } }
 
+/* L'éclair des maisons qui font peur. */
+#frisson { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; }
+#frisson.coup { animation: frisson 0.6s ease-out; }
+@keyframes frisson { 0% { opacity: 0.95; } 18% { opacity: 0.15; } 34% { opacity: 0.7; } 100% { opacity: 0; } }
 #album { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; padding: 14px; background: rgba(12, 10, 40, 0.62); }
 #album .feuille { display: flex; flex-direction: column; gap: 10px; width: min(900px, 100%); max-height: 100%; padding: 14px 16px; border-radius: 22px; background: var(--sugar); border: 3px solid var(--ink); box-shadow: 0 0 0 4px var(--sun); }
 #album header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

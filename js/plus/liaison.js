@@ -210,6 +210,9 @@ export function createLiaison(game) {
       hud.say(text);
     },
     board: (who, ride) => (who ?? me().guest).board(ride, game.time()),
+    // Un sursaut : la manette tremble dans les mains de ceux qui l'ont vécu.
+    // (« who » : un visiteur, ou un manège pour tous ceux qui sont à bord)
+    fright: (who) => players.filter((p) => p.guest && (p.guest === who || p.guest.base === who)).forEach((p) => p.pad?.rumble(0.8, 0.9, 320)),
     toast: (text) => toast(text),
     photo: (guest) => souvenirs.shoot(guest),
     souvenir(guest, data) {

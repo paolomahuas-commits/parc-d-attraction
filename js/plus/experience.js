@@ -84,7 +84,7 @@ export class Experience {
     }
     if (ride.lengthen) own.push({ id: 'parcours', title: 'Longueur du parcours', names: ['x1', 'x2', 'x3'], at: 0, usual: 0, set: (i, guest) => guest.base.lengthen(i + 1) });
     if (ride.stretch) own.push({ id: 'relief', title: 'Hauteur du circuit', names: STRETCH.map((s) => s[0]), at: 0, usual: 0, set: (i, guest) => guest.base.stretch(STRETCH[i][1]) });
-    own.push({ id: 'etoiles', title: 'Étoiles à attraper', names: ['oui', 'non'], at: 0, set() {} });
+    if (!ride.noStars) own.push({ id: 'etoiles', title: 'Étoiles à attraper', names: ['oui', 'non'], at: 0, set() {} });
     own.push({
       id: 'intensite', title: 'Intensité', names: ['famille', 'sensations', 'extrême'], at: 1,
       set: (i, guest) => {
@@ -449,7 +449,7 @@ export class Experience {
 
   // Des étoiles flottent autour du passager : on en garde une au centre de la vue pour l'attraper.
   catchStars(dt, time, guest, state, seatAt) {
-    const off = state.base.options?.find((o) => o.id === 'etoiles')?.at === 1;
+    const off = state.base.noStars || state.base.options?.find((o) => o.id === 'etoiles')?.at === 1;
     if (!state.sky) {
       const maps = starSkins();
       state.sky = {

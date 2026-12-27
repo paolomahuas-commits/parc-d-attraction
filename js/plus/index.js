@@ -32,6 +32,7 @@ export class Plus {
     const ctx = {
       root, still, moving, world, effects, recall, store,
       rides: [], solids: [], spots: [], updaters: [], views: [], bulbs: [], rare: null,
+      dark: [], storm: { k: 0 }, // les lieux où il fait noir, et l'orage qui les éclaire
       // Les obstacles ajoutés après coup : le décor déjà tiré au sort ne doit pas bouger pour eux.
       late: [],
       guests: () => park.guests,
@@ -47,6 +48,7 @@ export class Plus {
       mood: (mood) => this.hooks.mood(mood),
       events: {
         say: (target, text, spoken) => this.hooks.say(this.seen(target), text, spoken),
+        fright: (guest) => this.hooks.fright?.(guest),
         tell: (ride, text) => this.hooks.say(this.seen(ride), text),
         board: (who, ride) => this.hooks.board(who, ride),
         photo: (guest) => this.hooks.photo(guest),
@@ -102,9 +104,13 @@ export class Plus {
 
   update(dt, time, on) {
     for (const ride of this.rides) ride.lift?.update?.(dt, on.has(ride));
+    this.ctx.storm.k = Math.max(0, this.ctx.storm.k - dt * 3.2);
     for (const run of this.ctx.updaters) run(dt, time, on);
     this.experience.update(dt, time);
   }
+
+  gloom(guest) { return this.ctx.dark.reduce((k, dark) => Math.max(k, dark(guest)), 0); }
+  get lightning() { return this.ctx.storm.k; }
 
   // Avant de dessiner l'image d'un joueur : certains toits s'effacent pour ceux qui regardent dedans.
   prepareView(viewer) {
