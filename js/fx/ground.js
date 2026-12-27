@@ -229,53 +229,14 @@ function tracks(parent) {
 }
 
 // ---------- Les quartiers ----------
-function medallion(colors, motif) {
-  return drawn(512, (g, s) => {
-    const c = s / 2;
-    g.translate(c, c);
-    const disc = (radius, color) => {
-      g.fillStyle = color;
-      g.beginPath();
-      g.arc(0, 0, radius, 0, Math.PI * 2);
-      g.fill();
-    };
-    disc(c - 2, colors[0]);
-    disc(c - 26, colors[1]);
-    disc(c - 40, colors[2]);
-    g.fillStyle = colors[1];
-    for (let i = 0; i < 28; i++) {
-      g.save();
-      g.rotate((i / 28) * Math.PI * 2);
-      g.fillRect(-4, c - 24, 8, 12);
-      g.restore();
-    }
-    motif(g, c - 56, colors);
-  });
-}
-const star = (g, R, color, points = 5, inner = 0.45) => {
-  g.fillStyle = color;
-  g.beginPath();
-  for (let i = 0; i < points * 2; i++) {
-    const a = (i / (points * 2)) * Math.PI * 2 - Math.PI / 2, d = i % 2 ? R * inner : R;
-    g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
-  }
-  g.closePath();
-  g.fill();
-};
 const medal = (key) => { const [x, z, r] = MEDALLIONS[key]; return { x, z, r }; };
 const DISTRICTS = [
-  { name: 'Les grandes roues', ...medal('roues'), colors: ['#1d3b72', '#ffd23f', '#3f7fd8'], post: '#2b4a8c', light: '#9fd4ff', head: 'anneau',
-    motif: (g, R) => { g.strokeStyle = '#fff7ef'; g.lineWidth = 14; g.beginPath(); g.arc(0, 0, R * 0.8, 0, 7); g.stroke(); g.lineWidth = 7; for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8); g.stroke(); } star(g, R * 0.2, '#ffd23f'); } },
-  { name: 'Le lagon', ...medal('lagon'), colors: ['#0c6f7a', '#f6e3b0', '#17a5a0'], post: '#0c8f84', light: '#8fffe8', head: 'coquille',
-    motif: (g, R) => { g.strokeStyle = '#e9fffb'; g.lineWidth = 16; g.lineCap = 'round'; for (let k = -2; k <= 2; k++) { g.beginPath(); for (let x = -R; x <= R; x += 8) { const y = k * R * 0.3 + Math.sin(x * 0.045 + k) * 18; if (Math.hypot(x, y) > R) continue; g.lineTo(x, y); } g.stroke(); } } },
-  { name: 'La mine', ...medal('mine'), colors: ['#4a2f1b', '#e8b45a', '#9a6434'], post: '#6a4526', light: '#ffb45e', head: 'lanterne',
-    motif: (g, R) => { g.strokeStyle = '#5a3a1e'; g.lineWidth = 6; for (let x = -R; x <= R; x += 34) { const h = Math.sqrt(R * R - x * x); g.beginPath(); g.moveTo(x, -h); g.lineTo(x, h); g.stroke(); } star(g, R * 0.55, '#ffc531', 8, 0.6); } },
-  { name: 'La glisse', ...medal('glisse'), colors: ['#2b2b33', '#ff7a45', '#8d929c'], post: '#4a4e5a', light: '#ffd2a0', head: 'projecteur',
-    motif: (g, R) => { const r2 = rng(8); for (let i = 0; i < 16; i++) { g.save(); g.translate((r2() - 0.5) * R * 1.4, (r2() - 0.5) * R * 1.4); g.rotate(r2() * 6); star(g, 14 + r2() * 30, ['#ff4f8b', '#12d0bc', '#ffc531', '#7c5cd6'][i % 4], 3 + (i % 4), 0.5); g.restore(); } } },
-  { name: 'Les sensations', ...medal('sensations'), colors: ['#3b1d66', '#12d0bc', '#7c5cd6'], post: '#5a3a9a', light: '#d0a8ff', head: 'etoile',
-    motif: (g, R) => { g.strokeStyle = '#e9d8ff'; g.lineWidth = 12; g.beginPath(); for (let i = 0; i < 260; i++) { const a = i * 0.07, d = (i / 260) * R; g.lineTo(Math.cos(a) * d, Math.sin(a) * d); } g.stroke(); star(g, R * 0.28, '#ffd23f'); } },
-  { name: 'Le carrousel', ...medal('carrousel'), colors: ['#a3284f', '#ffd23f', '#ff7ab8'], post: '#d8476a', light: '#ffe2a8', head: 'couronne',
-    motif: (g, R) => { for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#fff7ef' : '#ff4f8b'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, (i / 12) * Math.PI * 2, ((i + 1) / 12) * Math.PI * 2); g.fill(); } star(g, R * 0.34, '#ffc531'); } },
+  { name: 'Les grandes roues', ...medal('roues'), post: '#2b4a8c', light: '#9fd4ff', head: 'anneau' },
+  { name: 'Le lagon', ...medal('lagon'), post: '#0c8f84', light: '#8fffe8', head: 'coquille' },
+  { name: 'La mine', ...medal('mine'), post: '#6a4526', light: '#ffb45e', head: 'lanterne' },
+  { name: 'La glisse', ...medal('glisse'), post: '#4a4e5a', light: '#ffd2a0', head: 'projecteur' },
+  { name: 'Les sensations', ...medal('sensations'), post: '#5a3a9a', light: '#d0a8ff', head: 'etoile' },
+  { name: 'Le carrousel', ...medal('carrousel'), post: '#d8476a', light: '#ffe2a8', head: 'couronne' },
 ];
 
 function districtPost(parent, d, x, z) {
@@ -312,7 +273,6 @@ function districts(parent, world, walk, lampSpots) {
   const still = group(parent);
   const solid = (x, z, r) => walk.solids.some((s) => !s.ghost && (s.hw ? Math.abs(x - s.x) < s.hw + r && Math.abs(z - s.z) < s.hd + r : Math.hypot(x - s.x, z - s.z) < s.r + r));
   for (const d of DISTRICTS) {
-    decal(parent, medallion(d.colors, d.motif), d.r * 2, d.r * 2, d.x, d.z, Math.atan2(-d.x, -d.z), 0.08);
     let placed = 0;
     for (let i = 0; i < 16 && placed < 6; i++) {
       const a = (i / 16) * Math.PI * 2 + 0.2, x = d.x + Math.sin(a) * (d.r + 0.9), z = d.z + Math.cos(a) * (d.r + 0.9);

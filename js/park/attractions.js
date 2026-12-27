@@ -160,7 +160,21 @@ export function buildAttractions(parent, world, effects) {
     rides.push(ride);
     const k = spec.R / 19, foot = 2 + 9 * k, spread = 1.9 + 1.7 * k;
     ride.lift = lifter(root, { x: spec.x, z: spec.z, ry: wheel.root.rotation.y, w: foot * 2 + 5, d: spread * 2 + 5, color: spec.color, legs: [[-foot * 0.6, 0], [foot * 0.6, 0]] }, [wheel.root]);
-    if (n) solids.push({ x: spec.x, z: spec.z, r: reach });
+    // Sous la roue, on passe : seuls les pieds et l'estrade d'embarquement sont solides.
+    const face = wheel.root.rotation.y, cos = Math.cos(face), sin = Math.sin(face);
+    const at = (lx, lz) => ({ x: spec.x + lx * cos + lz * sin, z: spec.z - lx * sin + lz * cos });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) solids.push({ ...at(sx * foot, sz * spread), r: 0.35 + 0.3 * k });
+    const wide = 4.6 + 3 * k, deep = 4.2 + 1.4 * k;
+    // L'estrade : un pavage de ronds, dont on atteint le dessus par les marches ou d'un saut.
+    const nx = Math.ceil((wide - 0.7) / 0.7), nz = Math.ceil((deep - 0.7) / 0.7);
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) solids.push({ ...at(-wide / 2 + 0.42 + (i / nx) * (wide - 0.84), -deep / 2 + 0.42 + (j / nz) * (deep - 0.84)), r: 0.42, top: 0.5, step: 0.2 });
+    for (let i = 0; i < 3; i++) for (const lx of [-0.9, -0.3, 0.3, 0.9]) solids.push({ ...at(lx, 2.3 + 0.7 * k + i * 0.36), r: 0.3, top: 0.5 - i * 0.14, step: 0.45 });
+    // Les roues géantes reçoivent la même estrade que les trois premières.
+    if (n > 2) {
+      const stand = group(still, spec.x, 0, spec.z, face);
+      put(stand, box(wide, 0.5, deep), paint('#9a6434', { rough: 0.85 }), [0, 0.25, 0]);
+      for (let i = 0; i < 3; i++) put(stand, box(2.4, 0.16, 0.4), paint('#9a6434', { rough: 0.85 }), [0, 0.42 - i * 0.14, 2.3 + 0.7 * k + i * 0.36]);
+    }
     updaters.push((dt, t, on) => { wheel.rate = on.has(ride) ? ride.rate : 1; });
   });
 

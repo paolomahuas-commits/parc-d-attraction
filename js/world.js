@@ -1,7 +1,7 @@
 // Décor : sol, allées, lagon, arbres, collines, grande roue, carrousel, chapiteaux, guirlandes.
 import { chasing, rippling } from './fx/common.js';
 import { THREE, RoundedBoxGeometry, mergeGeometries, mat, mesh, instanced, setInstance, rng, rocky, canvasTexture } from './core.js';
-import { PLAZA_RADIUS, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WHEELS, WORLD_RADIUS, MEDALLIONS, occupied, inBeach } from './layout.js';
+import { PLAZA_RADIUS, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WHEELS, WORLD_RADIUS, occupied, inBeach, MER, onBridge } from './layout.js';
 import { realTrees, grassTufts } from './nature.js';
 import { buildHorizon } from './horizon.js';
 import { noise3 } from './core.js';
@@ -187,11 +187,11 @@ export class World {
     const free = (x, z) => {
       const d = (p) => Math.hypot(x - p.x, z - p.z);
       if (Math.hypot(x, z) < PLAZA_RADIUS + 0.8 || d(LAGOON) < LAGOON.r + 3.4 || occupied(x, z, 1)) return false;
+      if (x > MER.x0 - 4 && Math.abs(z - MER.z) < MER.half + 2) return false; // la mer
       if (d(FERRIS) < 12 || d(CAROUSEL) < 10 || d(ICE_CREAM) < 4.6) return false;
       if (tents.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 4.6)) return false;
       if (Math.abs(x) - 45 < 5 && Math.abs(x) - 45 > -5 && z > 10 && z < 36) return false; // gares
       if (this.riverSamples.some((p) => d(p) < 8)) return false;
-      if (Object.values(MEDALLIONS).some(([mx, mz, r]) => Math.hypot(x - mx, z - mz) < r + 0.3)) return false;
       return !this.pathSamples.some((p) => d(p) < 3.2);
     };
     this.group.add(grassTufts(free));
@@ -267,12 +267,18 @@ export class World {
       const d = LAGOON.r + 0.4 + r() * 1.6;
       // Pas de rochers sur la plage.
       const s = (0.35 + r() * r() * 1.3) * (inBeach(a) ? 0 : 1);
-      setInstance(rocks, i, LAGOON.x + Math.cos(a) * d, s * 0.25, LAGOON.z + Math.sin(a) * d, s, s * 0.7, s, 0, r() * 6, 0);
+      const x = LAGOON.x + Math.cos(a) * d, z = LAGOON.z + Math.sin(a) * d;
+      setInstance(rocks, i, x, s * 0.25, z, s, s * 0.7, s, 0, r() * 6, 0);
+      // On ne les traverse pas : on marche dessus, et l'on passe ainsi à l'eau de partout.
+      const top = s * 0.9;
+      if (s && !onBridge(x, z)) this.solids.push({ x, z, r: s * 0.86, top, wet: true });
     }
   }
 
   blocked(x, z, margin = 0) {
     const d = (p) => Math.hypot(x - p.x, z - p.z);
+    // La mer, devant la plage : rien n'y pousse.
+    if (x > MER.x0 - 3 && Math.abs(z - MER.z) < MER.half + 4) return true;
     if (Math.hypot(x, z) < PLAZA_RADIUS + 6) return true;
     if (d(LAGOON) < LAGOON.r + 6 || occupied(x, z, 3)) return true;
     if (d(FERRIS) < 24 || d(CAROUSEL) < 14 || d(ICE_CREAM) < 14) return true;

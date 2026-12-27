@@ -3,6 +3,11 @@
 const CELL = 4;
 const key = (i, j) => (i + 512) * 2048 + (j + 512);
 
+// « top » : on peut se tenir dessus. On y monte d'un pas s'il est bas (« step »), sinon d'un saut.
+// Les rochers des berges (« wet ») se gravissent à pied par les promeneurs, pas par les passants.
+const reachable = (s, y, who) => (s.wet && who?.walker) || y >= s.top - (s.step ?? 0.06);
+const inside = (s, x, z, pad) => (s.hw ? Math.abs(x - s.x) < s.hw + pad && Math.abs(z - s.z) < s.hd + pad : Math.hypot(x - s.x, z - s.z) < s.r + pad);
+
 export class SolidGrid {
   constructor(list) {
     this.source = list;
@@ -47,18 +52,35 @@ export class SolidGrid {
   // Ressort le rond (p.x, p.z, rayon) de tout ce qu'il chevauche.
   // « y » : hauteur des pieds, pour franchir en sautant ce qui est bas.
   // « hit » reçoit la direction de sortie de chaque choc.
-  resolve(p, radius, y = 0, hit = null) {
+  // « who » : { walker } pour un promeneur, qui entre dans l'eau là où les passants s'arrêtent.
+  resolve(p, radius, y = 0, hit = null, who = null) {
     // Deux obstacles voisins peuvent se renvoyer le rond : on repasse tant qu'il en touche un.
     let touched = false;
-    for (let pass = 0; pass < 3 && this.pushOut(p, radius, y, hit); pass++) touched = true;
+    for (let pass = 0; pass < 3 && this.pushOut(p, radius, y, hit, who); pass++) touched = true;
     return touched;
   }
 
-  pushOut(p, radius, y, hit) {
+  // Y a-t-il un rocher de rive sous (x, z) ?
+  onRock(x, z) { return this.near(x, z, 0.2).some((s) => s.wet && s.top !== undefined && inside(s, x, z, 0.3)); }
+
+  // Le dessus du plus haut appui que les pieds (à la hauteur « y ») peuvent atteindre en (x, z).
+  topAt(x, z, y, who = null) {
+    this.sync();
+    let best = 0;
+    for (const s of this.cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) {
+      if (s.top !== undefined && s.top > best && reachable(s, y, who) && inside(s, x, z, 0.12)) best = s.top;
+    }
+    return best;
+  }
+
+  pushOut(p, radius, y, hit, who = null) {
     let touched = false;
     for (const s of this.near(p.x, p.z, radius + 0.1)) {
       // « h » : on passe par-dessus ; « from » : on passe par-dessous (garde-corps d'un pont).
       if ((s.h && y > s.h) || (s.from && y < s.from)) continue;
+      // « shore » : la berge retient les passants, pas les promeneurs.
+      if (who?.walker && s.shore) continue;
+      if (s.top !== undefined && reachable(s, y, who)) continue;
       const dx = p.x - s.x, dz = p.z - s.z;
       if (s.hw) {
         // Un bloc rectangulaire : on ressort par le bord le plus proche.
@@ -68,7 +90,7 @@ export class SolidGrid {
         p.x += nx * inX;
         p.z += nz * inZ;
         touched = true;
-        hit?.(nx, nz);
+        hit?.(nx, nz, s);
         continue;
       }
       const d = Math.hypot(dx, dz), r = s.r + radius;
@@ -77,7 +99,7 @@ export class SolidGrid {
       p.x = s.x + nx * r;
       p.z = s.z + nz * r;
       touched = true;
-      hit?.(nx, nz);
+      hit?.(nx, nz, s);
     }
     return touched;
   }

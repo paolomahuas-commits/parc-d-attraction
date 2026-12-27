@@ -117,6 +117,7 @@ export function buildThemes(parent, world, spots, solids) {
   const free = (x, z, r = 0.6) => !spots.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + r + 1.2)
     && !world.pathSamples.some((p) => Math.hypot(x - p.x, z - p.z) < r + 2.6);
   const block = (x, z, r, h) => solids.push({ x, z, r, ...(h ? { h } : {}) });
+  const perch = (x, z, r, top) => solids.push({ x, z, r, top, step: top <= 0.45 ? 0.45 : 0.06 });
   // Pose « make(x, z, a) » en « n » endroits sur un cercle, en sautant les places prises.
   const around = (spec, n, radius, make, turn = 0.3, r = 0.8) => {
     for (let i = 0; i < n; i++) {
@@ -151,13 +152,13 @@ export function buildThemes(parent, world, spots, solids) {
   const barrel = (x, z) => {
     put(still, cyl(0.46, 0.46, 1.05, 14), WOOD(), [x, 0.52, z]);
     for (const y of [0.18, 0.86]) put(still, ring(0.48, 0.035, 20), DARK(), [x, y, z]);
-    block(x, z, 0.5, 1);
+    perch(x, z, 0.5, 1.06);
   };
-  const rock = (x, z, s) => { put(still, ball(s, 7, 5), STONE(), [x, s * 0.45, z], [0, rand() * 3, 0], [1.2, 0.75, 1]); block(x, z, s, 0.9); };
+  const rock = (x, z, s) => { put(still, ball(s, 7, 5), STONE(), [x, s * 0.45, z], [0, rand() * 3, 0], [1.2, 0.75, 1]); perch(x, z, s, 1.15 * s); };
   const planter = (x, z, color) => {
     put(still, cyl(0.62, 0.5, 0.55, 16), WHITE(), [x, 0.28, z]);
     for (let i = 0; i < 9; i++) put(still, ball(0.17, 8, 6), paint(i % 3 ? color : '#ffe27a'), [x + Math.cos(i * 2.4) * 0.36, 0.66 + (i % 2) * 0.1, z + Math.sin(i * 2.4) * 0.36]);
-    block(x, z, 0.65, 0.8);
+    perch(x, z, 0.65, 0.74);
   };
 
   // ---------- Le royaume du carrousel ----------

@@ -62,6 +62,8 @@ export function buildDecor(parent, world, free, solids) {
   const updaters = [], bulbs = [], flowers = [], bushes = [], visitors = [];
   const rand = rng(1907);
   const block = (x, z, r, h) => solids.push({ x, z, r, ...(h ? { h } : {}) });
+  // Comme dans la vie : on saute par-dessus, ou l'on atterrit dessus.
+  const perch = (x, z, r, top) => solids.push({ x, z, r, top, step: top <= 0.45 ? 0.45 : 0.06 });
 
   // ---------- Les briques du décor ----------
   const benches = [];
@@ -87,7 +89,7 @@ export function buildDecor(parent, world, free, solids) {
       const a = i * 2.4, d = Math.sqrt(i / 11) * 0.42 * size;
       flowers.push([x + Math.cos(a) * d, 0.82 * size + rand() * 0.12 - d * 0.25, z + Math.sin(a) * d, 0.75 * size, tone]);
     }
-    block(x, z, 0.55 * size, 0.7);
+    perch(x, z, 0.55 * size, 0.74 * size);
   };
   // Un parterre rond bordé de pierres.
   const bed = (x, z, r) => {
@@ -147,7 +149,6 @@ export function buildDecor(parent, world, free, solids) {
 
   // ---------- La place centrale et les carrefours ----------
   mosaic(root, 0, 0, 7.6, ['#c98a5a', '#f1dfc0', '#d9596f', '#3f8fb0'], 16);
-  for (const [x, z, r] of [[0, -31.5, 3.6], [0, -106, 4.4], [-41, 22, 4], [41, 26, 4], [-60, 52, 3.4], [-37, -30, 3.2]]) mosaic(root, x, z, r, ['#8f6ac0', '#f1dfc0', '#e8a53a', '#3f9a78'], 10);
   hopscotch(still, -5.5, 15, 0.3);
   hopscotch(still, 6, -9, -2.6);
   // Des empreintes dorées qui mènent à la fête.
@@ -212,6 +213,8 @@ export function buildDecor(parent, world, free, solids) {
     const x = LAGOON.x + Math.cos(a) * (LAGOON.r + 3.6), z = LAGOON.z + Math.sin(a) * (LAGOON.r + 3.6);
     const nx = LAGOON.x + Math.cos(a + 0.038) * (LAGOON.r + 3.6), nz = LAGOON.z + Math.sin(a + 0.038) * (LAGOON.r + 3.6);
     if (inBeach(a - 0.02) || inBeach(a + 0.06)) continue; // la barrière s'ouvre sur la plage
+    // Quatre passages pour descendre se baigner.
+    if ([-0.66, -0.33, 0, 0.74].some((gap) => Math.abs(a + 0.019 - Math.PI - gap) < 0.06)) continue;
     put(still, box(0.14, 0.9, 0.14), WHITE(), [x, 0.45, z]);
     put(still, ball(0.1), GOLD(), [x, 0.96, z]);
     for (const y of [0.42, 0.78]) beam(still, [x, y, z], [nx, y, nz], 0.04, WHITE(), 5);

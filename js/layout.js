@@ -187,3 +187,14 @@ export const occupied = (x, z, margin = 0) =>
     ? Math.hypot(x - a.x, z - a.z) < a.r + margin
     : Math.abs(x - a.x) < a.w / 2 + margin && Math.abs(z - a.z) < a.d / 2 + margin)) ||
   nearCycle(x, z, margin);
+
+// Là où l'on nage : le lagon (hors de l'île et de la passerelle) et la mer, devant la plage.
+export const MER = { x0: FETE.plage.x + 7.6, x1: FETE.plage.x + 53, z: FETE.plage.z, half: 46 };
+export const onBridge = (x, z) => x > PASSERELLE.x0 - 0.5 && x < PASSERELLE.x1 + 0.2 && Math.abs(z - PASSERELLE.z) < PASSERELLE.w / 2 + 0.2;
+// « slack » : on est déjà dans l'eau, le bord retient un peu avant que l'on reprenne pied.
+export function waterAt(x, z, slack = 0) {
+  if (Math.hypot(x - LAGOON.x, z - LAGOON.z) < LAGOON.r - 0.8 + slack) {
+    return Math.hypot(x - ILE.x, z - ILE.z) >= ILE.r + 0.5 - slack && !onBridge(x, z);
+  }
+  return x > MER.x0 - slack && Math.abs(z - MER.z) < MER.half;
+}

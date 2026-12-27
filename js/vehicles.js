@@ -157,6 +157,68 @@ function emote(h, s, a) {
   }
 }
 
+// Les nages : le crawl, le dos crawlé, la brasse et le plongeon.
+function swimPose(h, s) {
+  const p = s.stance, t = s.time, moving = Math.min(1, s.k * 6);
+  const style = p.style ?? 'crawl', back = style === 'dos', dive = p.dive;
+  h.posture(HIP, 0, 0.05);
+  // Couché sur l'eau quand on avance, debout quand on flotte : sur le dos, on fait aussi la planche.
+  p.lie = (p.lie ?? 0) + ((dive !== undefined || back ? 1 : moving > 0.3 ? 1 : 0) - (p.lie ?? 0)) * Math.min(1, s.dt * 4);
+  const lie = p.lie;
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    if (dive !== undefined) {
+      // Les bras devant la tête, les jambes jointes qui battent.
+      h.foot(i, side * 0.08, 0.04, Math.sin(t * 12 + i * Math.PI) * 0.14);
+      h.hand(i, side * 0.09, 1.92, 0.08);
+    } else if (back) {
+      const a = t * 3.8 + i * Math.PI, push = moving > 0.3 ? 1 : 0;
+      h.foot(i, side * 0.12, 0.06 + Math.sin(t * 8 + i * Math.PI) * 0.06, Math.sin(t * 8 + i * Math.PI) * 0.18);
+      // Le bras passe par-dessus, hors de l'eau, et revient le long du corps.
+      if (push) h.hand(i, side * 0.34, 1.2 + Math.cos(a) * 0.74, 0.06 - Math.sin(a) * (Math.sin(a) < 0 ? 0.6 : 0.24));
+      else h.hand(i, side * (0.62 + Math.sin(t * 2.2) * 0.06), 1.16, 0.05);
+    } else if (moving <= 0.3) {
+      h.foot(i, side * (0.14 + Math.sin(t * 3 + i * Math.PI) * 0.08), 0.18 + Math.cos(t * 3 + i * Math.PI) * 0.1, Math.sin(t * 3 + i * Math.PI) * 0.18);
+      h.hand(i, side * (0.5 + Math.sin(t * 2.4) * 0.12), 1.18, 0.24 + Math.cos(t * 2.4) * 0.16);
+    } else if (style === 'brasse') {
+      // Les deux bras ensemble : ils s'allongent, s'écartent puis reviennent ; les jambes en grenouille.
+      const a = t * 4.2, reach = Math.cos(a), sweep = Math.max(0, Math.sin(a));
+      const kick = Math.max(0, -Math.cos(a));
+      h.foot(i, side * (0.1 + Math.max(0, Math.sin(a)) * 0.3), 0.08 + kick * 0.34, -kick * 0.12);
+      h.hand(i, side * (0.1 + sweep * 0.56), 1.32 + reach * 0.56, 0.3 + reach * 0.08);
+    } else {
+      const a = t * 4.6 + i * Math.PI;
+      h.foot(i, side * 0.11, 0.12, Math.sin(t * 9 + i * Math.PI) * 0.2);
+      // Sous le ventre on tire, par-dessus le dos on ramène : le bras sort de l'eau.
+      h.hand(i, side * 0.32, 1.2 + Math.cos(a) * 0.72, 0.08 + Math.sin(a) * (Math.sin(a) > 0 ? 0.34 : 0.5));
+    }
+  }
+  s.move.py = HIP;
+  if (dive !== undefined) {
+    // La tête la première, sous la surface, puis on remonte.
+    const down = Math.sin(dive * Math.PI), rise = Math.cos(dive * Math.PI);
+    s.move.rx = 1.5 + rise * 0.55;
+    s.move.dy = -0.95 - down * 1.15;
+    h.neck.rotation.x -= 0.5;
+  } else if (back) {
+    // Sur le dos : on se retourne et l'on se couche en arrière, la tête dans le sens de la nage.
+    s.move.ry = Math.PI;
+    s.move.rx = lie * 1.42;
+    s.move.dy = -0.84 + Math.sin(t * 2.6) * 0.03;
+    h.neck.rotation.x += lie * 0.42;
+  } else {
+    const flat = style === 'brasse' ? 0.98 : 1.1, bob = style === 'brasse' && moving > 0.3 ? Math.sin(t * 4.2) * 0.08 : Math.sin(t * 2.6) * 0.035;
+    s.move.rx = 0.16 + lie * flat;
+    s.move.dy = -1.22 + lie * 0.43 + bob;
+    h.neck.rotation.x -= lie * flat * 0.95;
+  }
+  // Une vague passe : elle soulève un instant.
+  if (p.bob > 0) {
+    s.move.dy += Math.sin(p.bob * Math.PI) * 0.34;
+    p.bob = Math.max(0, p.bob - s.dt * 1.3);
+  }
+}
+
 // Assis, nager, grimper, porter, tenir la main : ce qui dure tant qu'on ne bouge pas autrement.
 function stance(h, s) {
   const p = s.stance, t = s.time;
@@ -171,24 +233,7 @@ function stance(h, s) {
     }
     h.neck.rotation.y += Math.sin(t * 0.37) * 0.35;
   } else if (p.kind === 'swim') {
-    const moving = Math.min(1, s.k * 3);
-    h.posture(HIP, 0, 0.05);
-    for (let i = 0; i < 2; i++) {
-      const side = i ? 1 : -1, a = t * 4.6 + i * Math.PI;
-      if (moving > 0.3) {
-        h.foot(i, side * 0.11, 0.12, Math.sin(t * 9 + i * Math.PI) * 0.2);
-        h.hand(i, side * 0.3, 1.2 + Math.cos(a) * 0.72, 0.08 + Math.max(0, Math.sin(a)) * 0.34);
-      } else {
-        h.foot(i, side * (0.14 + Math.sin(t * 3 + i * Math.PI) * 0.08), 0.18 + Math.cos(t * 3 + i * Math.PI) * 0.1, Math.sin(t * 3 + i * Math.PI) * 0.18);
-        h.hand(i, side * (0.5 + Math.sin(t * 2.4) * 0.12), 1.18, 0.24 + Math.cos(t * 2.4) * 0.16);
-      }
-    }
-    // Couché sur l'eau quand on avance, debout quand on flotte : seuls la tête et les bras dépassent.
-    p.lie = (p.lie ?? 0) + (moving - (p.lie ?? 0)) * Math.min(1, s.dt * 4);
-    s.move.rx = 0.16 + p.lie * 1.1;
-    s.move.py = HIP;
-    s.move.dy = -1.22 + p.lie * 0.3 + Math.sin(t * 2.6) * 0.035;
-    h.neck.rotation.x -= p.lie * 1.05;
+    swimPose(h, s);
   } else if (p.kind === 'climb') {
     const phase = p.y * 8.5;
     h.posture(HIP, 0.02, 0.06);
@@ -890,6 +935,7 @@ export class Traveller {
     this.rider.anchored = ANCHORED.has(this.id);
     this.seat();
     this.current.pose(this.rider, { ...state, act, move, distance: this.distance, place: this.place, crank: this.crank });
+    if (this.id !== 'jetpack' && this.rider.bag) this.rider.bag.visible = state.stance?.kind !== 'swim'; // on ne nage pas avec son sac
     this.tilt.rotation.set(move.rx, move.ry, move.rz);
     pivot.set(move.px, move.py, move.pz);
     this.tilt.position.copy(pivot).sub(pivot.applyEuler(this.tilt.rotation));

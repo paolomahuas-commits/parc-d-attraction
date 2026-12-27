@@ -2218,6 +2218,19 @@ export const DICTIONNAIRE = {
   "La croix vers le haut mène aux boutons du haut et au plan, qui se grossit jusqu’à quatre fois.": ["D-pad up reaches the top buttons and the map, which zooms up to four times.", "Arriba en la cruceta lleva a los botones superiores y al plano, que se amplía hasta cuatro veces.", "السهم العلوي يصل إلى الأزرار العليا وإلى الخريطة التي تُكبَّر حتى أربع مرات."],
   "Retouches de la fête": ["Touches to the fair", "Retoques en la feria", "لمسات على المهرجان"],
   "Un vrai pavage dans la Fête foraine, des bancs où l’on s’assied, des bonshommes de neige complets et le petit train vu de l’intérieur.": ["Real paving in the Funfair, benches you sit on, complete snowmen and the little train seen from inside.", "Un pavimento de verdad en la feria, bancos donde sentarse, muñecos de nieve completos y el trenecito visto desde dentro.", "رصف حقيقي في المدينة الترفيهية، ومقاعد للجلوس، ورجال ثلج مكتملون، والقطار الصغير من الداخل."],
+  "Crawl": ["Front crawl", "Crol", "سباحة حرة"],
+  "Dos crawlé": ["Backstroke", "Estilo espalda", "سباحة الظهر"],
+  "Brasse": ["Breaststroke", "Braza", "سباحة الصدر"],
+  "Plonger": ["Dive", "Sumergirse", "الغوص"],
+  "Nager vite": ["Swim fast", "Nadar rápido", "السباحة بسرعة"],
+  "À la nage": ["Swimming", "A nado", "سباحة"],
+  "Vous continuez à la nage.": ["You carry on swimming.", "Sigue a nado.", "تواصل السباحة."],
+  "La baignade": ["Swimming", "El baño", "السباحة"],
+  "On entre dans l’eau et l’on en sort de partout : crawl, dos crawlé, brasse et plongeon. La monture attend sur la berge.": ["Get in and out of the water anywhere: front crawl, backstroke, breaststroke and dive. Your ride waits on the shore.", "Se entra y se sale del agua por cualquier sitio: crol, espalda, braza y zambullida. La montura espera en la orilla.", "ادخل الماء واخرج منه من أي مكان: سباحة حرة وعلى الظهر وعلى الصدر وغوص. ومركبتك تنتظر على الضفة."],
+  "La mer": ["The sea", "El mar", "البحر"],
+  "Devant la plage, des vagues, des bouées, des ballons, des baigneurs et un water-polo.": ["Off the beach: waves, buoys, balls, swimmers and water polo.", "Frente a la playa: olas, boyas, balones, bañistas y waterpolo.", "أمام الشاطئ: أمواج وعوامات وكرات وسبّاحون وكرة ماء."],
+  "Des obstacles comme dans la vie": ["Obstacles as in real life", "Obstáculos como en la vida", "عوائق كما في الواقع"],
+  "On saute sur les pots, on marche sur les rochers et l’on passe sous les grandes roues. Les murs invisibles ont disparu.": ["Jump onto flower pots, walk over rocks and pass under the Ferris wheels. The invisible walls are gone.", "Se salta sobre las macetas, se camina sobre las rocas y se pasa bajo las norias. Han desaparecido los muros invisibles.", "اقفز فوق أصص الزهور وامشِ على الصخور ومرّ تحت العجلات الدوّارة. اختفت الجدران الخفية."],
 };
 
 // Les phrases à trous : $1 et $2 reprennent les parties variables, traduites à leur tour.
@@ -2299,6 +2312,8 @@ export const MODELES = [
   [/^Tournoi : (\d+) points\. Appuyez sur « Rejouer » pour la manche (\d+) : (.+)\.$/, ["Tournament: $1 points. Press “Play again” for round $2: $3.", "Torneo: $1 puntos. Pulse «Jugar otra vez» para la ronda $2: $3.", "البطولة: $1 نقطة. اضغط «العب مجدداً» للجولة $2: $3."]],
   [/^Tournoi terminé : (\d+) points\.$/, ["Tournament over: $1 points.", "Torneo terminado: $1 puntos.", "انتهت البطولة: $1 نقطة."]],
   [/^Record du tournoi : (\d+) points\.$/, ["Tournament record: $1 points.", "Récord del torneo: $1 puntos.", "الرقم القياسي للبطولة: $1 نقطة."]],
+  [/^À la sortie de l’eau : (.+)\.$/, ["Once out of the water: $1.", "Al salir del agua: $1.", "عند الخروج من الماء: $1."]],
+  [/^But ! (\d+) à (\d+)\.$/, ["Goal! $1-$2.", "¡Gol! $1 a $2.", "هدف! $1 مقابل $2."]],
   [/^(.+)\. Activé\.$/, ["$1. On.", "$1. Activado.", "$1. مفعّل."]],
   [/^(.+)\. Désactivé\.$/, ["$1. Off.", "$1. Desactivado.", "$1. غير مفعّل."]],
   [/^Reprendre : (.+)$/, ["Resume: $1", "Reanudar: $1", "استئناف: $1"]],

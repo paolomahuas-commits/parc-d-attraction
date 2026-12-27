@@ -380,6 +380,11 @@ class Fete {
       sound.tone(a, 0.45, { type: 'sawtooth', gain: 0.07, to: b });
       return this.once(`animal-${data}`) ? this.reward(3, 'Une caresse qui fait plaisir.') : null;
     }
+    if (what === 'polo') {
+      sound.cheer();
+      this.game.confetti.burst(tmp.set(pos.x, 1.6, pos.z), 40, 4, 0.5);
+      return this.game.toast(`But ! ${data[0]} à ${data[1]}.`);
+    }
     if (what === 'sand') { sound.hiss(0.3, { freq: 900, gain: 0.2 }); return this.game.toast(data ? `Votre château de sable s’élève : étage ${data}.` : 'La marée a repris le château. À reconstruire !'); }
     if (what === 'taste') {
       const tasted = this.read('gouts', []);

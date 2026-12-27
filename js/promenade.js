@@ -1,11 +1,11 @@
 // La promenade : un petit explorateur et des activités satisfaisantes à déclencher.
 import { THREE, RoundedBoxGeometry, mat, mesh, instanced, setInstance, rng, signTexture } from './core.js';
-import { SPAWN, ACTIVITIES, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WORLD_RADIUS, PASSERELLE, ILE, inBeach, ROCHER } from './layout.js';
+import { SPAWN, ACTIVITIES, LAGOON, CAROUSEL, WORLD_RADIUS, PASSERELLE, inBeach, ROCHER, waterAt } from './layout.js';
 import { surfaceAt, trampolines } from './fete/sols.js';
 import { sound } from './audio.js';
 import { Dominoes } from './dominoes.js';
 import { PLAZA_DOMINOES } from './shows.js';
-import { Traveller, cadence } from './vehicles.js';
+import { Traveller, cadence, TRAVELS } from './vehicles.js';
 import { TURBO, EMOTES, DANCES, BALANCE } from './moves.js';
 import { SolidGrid } from './park/physics.js';
 import { skateFloor, skateLip, onRail } from './park/skate.js';
@@ -24,14 +24,12 @@ function shore() {
     const x = LAGOON.x + Math.cos(a) * R, z = LAGOON.z + Math.sin(a) * R;
     if (x < LAGOON.x && Math.abs(z - PASSERELLE.z) < PASSERELLE.w / 2 + 1) continue;
     if (inBeach((a + Math.PI * 2) % (Math.PI * 2))) continue; // la plage : on entre dans l'eau
-    list.push({ x, z, r: 1.2 });
+    list.push({ x, z, r: 1.2, shore: true }); // les promeneurs, eux, peuvent y entrer
   }
   return list;
 }
 const SOLIDS = [
   { x: CAROUSEL.x, z: CAROUSEL.z, r: 9.6 },
-  { x: FERRIS.x, z: FERRIS.z, r: 9 },
-  { x: ICE_CREAM.x, z: ICE_CREAM.z, r: 5 },
   // Le lagon : une ceinture, ouverte à l'ouest pour la passerelle de l'île (131).
   ...shore(),
   // Le rocher à grimper : au sommet, on passe au-dessus de lui.
@@ -41,6 +39,13 @@ const SOLIDS = [
 ];
 
 export const TOTAL_STARS = 12;
+
+const WALKER = { walker: true };
+
+// Dans l'eau, les quatre boutons ont leur propre rôle : trois nages et le plongeon.
+export const SWIMS = [{ id: 'crawl', name: 'Crawl', walk: 2.4, run: 3.8 }, { id: 'dos', name: 'Dos crawlé', walk: 2, run: 3.1 }, { id: 'brasse', name: 'Brasse', walk: 1.7, run: 2.6 }];
+export const DIVE = 'Plonger';
+const DIVE_TIME = 1.5;
 
 // Un promeneur. Le premier porte aussi les activités de la place (dalles, ballons, étoiles…) ;
 // le second joueur partage ce monde avec lui : on le crée en lui passant « host ».
@@ -118,7 +123,9 @@ export class Walk {
   // Ce qu'on peut heurter là où l'on se trouve.
   get obstacles() { return this.course?.grid ?? this.grid; }
   // La hauteur du sol sous (x, z), pour qui a les pieds à la hauteur « y ».
-  floorAt(x, z, y = this.pos.y) { return this.course ? this.course.floor(x, z, y) : Math.max(skateFloor(x, z, y), surfaceAt(x, z, y)); }
+  floorAt(x, z, y = this.pos.y) { return this.course ? this.course.floor(x, z, y) : Math.max(skateFloor(x, z, y), surfaceAt(x, z, y), this.grid.topAt(x, z, y, WALKER)); }
+  // Sort un promeneur de ce qu'il chevauche (lui, entre dans l'eau là où les passants s'arrêtent).
+  settle(at = this.pos, radius = this.hero.travel.radius, y = this.pos.y, hit = null) { return this.obstacles.resolve(at, radius, y, hit, WALKER); }
 
   // Le second joueur entre ou sort de la partie.
   join(other) {
@@ -439,7 +446,7 @@ export class Walk {
   // Un geste : certains font un petit bond, les figures se font en l'air.
   perform(slot, grounded = (this.course ? this.onGround : this.pos.y < 0.9) && this.vy <= 0) {
     const def = this.hero.actions[slot];
-    if (!def || this.hero.act || this.hero.fall) return;
+    if (!def || this.hero.act || this.hero.fall || this.stance?.kind === 'swim') return;
     if (grounded && (def.hop || def.air)) {
       this.vy = def.hop ?? 9.4;
       this.airDone = true;
@@ -562,6 +569,7 @@ export class Walk {
   }
 
   setTravel(id) {
+    this.ashore = null; // on a choisi autre chose : la monture laissée sur la berge est rangée
     this.hero.set(id);
     this.speed = 0;
     this.vel.set(0, 0, 0);
@@ -585,7 +593,13 @@ export class Walk {
       jump = held = run = false;
     }
     const swimming = this.stance?.kind === 'swim';
-    if (swimming) (jump = held = false);
+    if (swimming) {
+      if (act !== null) this.swimStyle(act);
+      if (jump) this.dive();
+      act = null;
+      jump = held = false;
+    }
+    this.climbOut = Math.max(0, (this.climbOut || 0) - dt);
     // Jouer d'une main : on marche jusqu'au point touché.
     if (this.goal) {
       const dx = this.goal.x - this.pos.x, dz = this.goal.z - this.pos.z, d = Math.hypot(dx, dz);
@@ -605,16 +619,19 @@ export class Walk {
     this.dizzySpin = Math.max(0, this.dizzySpin - dt);
     const len = Math.hypot(mx, my);
     if (len > 1) { mx /= len; my /= len; }
-    const travel = this.hero.travel;
+    let travel = this.hero.travel;
     let steer = 0, throttle = 0;
     const onFoot = travel.id === 'walk';
     const gentle = this.slow ? 0.62 : this.level === 'enfant' ? 0.8 : 1;
-    const top = (swimming ? (run ? 3.8 : 2.4) : onFoot ? (run ? travel.sprint : travel.top) : travel.top * (run ? TURBO : 1)) * gentle;
+    const stroke = swimming ? SWIMS.find((s) => s.id === this.stance.style) ?? SWIMS[0] : null;
+    const top = (swimming ? (run ? stroke.run : stroke.walk) : onFoot ? (run ? travel.sprint : travel.top) : travel.top * (run ? TURBO : 1)) * gentle;
     if (run && !onFoot && my > -0.15) my = 1; // le bouton d'accélération suffit à rouler
     if (onFoot) {
       // À pied, on va dans la direction indiquée à l'écran.
       const sin = Math.sin(this.camYaw), cos = Math.cos(this.camYaw);
       const wish = new THREE.Vector3(mx * cos - my * sin, 0, -mx * sin - my * cos).multiplyScalar(top);
+      // En plongeant, on file droit devant soi.
+      if (this.stance?.dive !== undefined) wish.set(Math.sin(this.facing), 0, Math.cos(this.facing)).multiplyScalar(4.2 * gentle);
       this.vel.lerp(wish, Math.min(1, dt * 10));
     } else {
       // En véhicule : avant et arrière pour rouler ou freiner, gauche et droite pour tourner.
@@ -648,7 +665,10 @@ export class Walk {
     const margin = travel.radius;
     const pace = Math.abs(this.speed);
     let bumped = false, touched = false;
-    const hit = (nx, nz) => { bumped ||= this.headOn(nx, nz); touched = true; };
+    // Un obstacle bas (pot, caillou, banc) arrête, mais ne fait pas tomber.
+    const hit = (nx, nz, s) => { bumped ||= (s?.top ?? s?.h ?? 9) >= 1.3 && this.headOn(nx, nz); touched = true; };
+    // Sortir de l'eau par la berge : le nageur grimpe plus haut qu'une marche.
+    const step = swimming || this.climbOut > 0 ? 1.8 : 0.45;
     // On avance par petits pas : même lancé, on ne passe pas à travers un banc.
     const steps = Math.min(8, Math.max(1, Math.ceil((Math.hypot(this.vel.x, this.vel.z) * dt) / 0.25)));
     let lip = null;
@@ -656,9 +676,12 @@ export class Walk {
       const px = this.pos.x, pz = this.pos.z;
       this.pos.addScaledVector(this.vel, dt / steps);
       // En vol, au-dessus des toits, plus rien n'arrête.
-      if (!(travel.fly && this.pos.y > 7)) this.obstacles.resolve(this.pos, margin, this.pos.y, hit);
+      if (!(travel.fly && this.pos.y > 7)) this.settle(this.pos, margin, this.pos.y, hit);
       // Le flanc d'une rampe est trop haut pour une marche : il arrête comme un mur.
-      const tooHigh = (x, z) => this.floorAt(x, z) - this.pos.y > 0.45;
+      const tooHigh = (x, z) => {
+        const rise = this.floorAt(x, z) - this.pos.y;
+        return rise > step && !(rise < 1.4 && this.grid.onRock(x, z));
+      };
       if (tooHigh(this.pos.x, this.pos.z)) {
         if (!tooHigh(this.pos.x, pz)) this.pos.z = pz;
         else if (!tooHigh(px, this.pos.z)) this.pos.x = px;
@@ -668,13 +691,6 @@ export class Walk {
       lip ||= this.course ? this.course.lip(px, pz, this.pos.x, this.pos.z) : skateLip(px, pz, this.pos.x, this.pos.z);
     }
     if (touched) this.speed *= Math.exp(-4 * dt);
-    // Les véhicules s'arrêtent au bord de l'eau : on ne s'y baigne qu'à pied.
-    if (!onFoot && !travel.fly && this.inWater()) {
-      const back = Math.atan2(this.pos.x - LAGOON.x, this.pos.z - LAGOON.z);
-      this.pos.x = LAGOON.x + Math.sin(back) * (LAGOON.r - 0.6);
-      this.pos.z = LAGOON.z + Math.cos(back) * (LAGOON.r - 0.6);
-      this.speed *= 0.3;
-    }
     // Au sommet du rocher, la rambarde retient.
     if (this.stance?.kind === 'top') {
       const dx = this.pos.x - ROCHER.x, dz = this.pos.z - ROCHER.z, d = Math.hypot(dx, dz), most = ROCHER.r - 0.45;
@@ -682,7 +698,7 @@ export class Walk {
       else if (d > most) { this.pos.x = ROCHER.x + (dx / d) * most; this.pos.z = ROCHER.z + (dz / d) * most; }
     }
     // Foncer de face dans un obstacle à vive allure fait tomber.
-    if (bumped && this.falls && active && pace > (this.level === 'expert' ? 6.5 : 9.5) && travel.id !== 'auto' && !travel.fly) this.crash(true, 'Aïe ! Freinez avant l’obstacle.');
+    if (bumped && !onFoot && this.falls && active && pace > (this.level === 'expert' ? 6.5 : 9.5) && travel.id !== 'auto' && !travel.fly) this.crash(true, 'Aïe ! Freinez avant l’obstacle.');
     const far = Math.hypot(this.pos.x, this.pos.z);
     if (this.course) this.course.keepInside(this.pos);
     else if (far > WORLD_RADIUS) { this.pos.x *= WORLD_RADIUS / far; this.pos.z *= WORLD_RADIUS / far; }
@@ -709,6 +725,8 @@ export class Walk {
           this.dragged = Math.max(this.dragged, 1.6);
         }
       } else if (floor < this.pos.y && this.pos.y - floor <= 0.6) this.pos.y = floor;
+      // On gravit un rocher au lieu de s'y trouver d'un coup.
+      else if (floor - this.pos.y > 0.3 && this.climbOut <= 0) this.pos.y = Math.min(floor, this.pos.y + 6 * dt);
     }
     const grounded = this.pos.y <= floor + 0.02 && this.vy <= 0;
     if (jump && grounded && !onTr && travel.id !== 'auto' && !travel.fly) {
@@ -732,7 +750,8 @@ export class Walk {
     const falling = this.vy;
     this.pos.y += this.vy * dt;
     if (this.pos.y <= floor) {
-      this.pos.y = floor;
+      // Une berge haute se grimpe en un instant, sans saut brusque.
+      this.pos.y = floor - this.pos.y > 0.35 && (this.climbOut > 0 || (this.onGround && this.vy <= 0)) ? Math.min(floor, this.pos.y + 7 * dt) : floor;
       if (onTr && active) {
         this.bounce = held ? Math.min(19.5, Math.max(13, this.bounce + 2.4)) : 12;
         this.vy = this.bounce;
@@ -760,7 +779,8 @@ export class Walk {
     } else this.grind = 0;
     this.squash = Math.max(0, this.squash - dt * 3.5);
     if (!this.host) this.world(dt, time);
-    this.swim(dt, onFoot);
+    this.swim(dt);
+    travel = this.hero.travel; // la baignade a pu changer de monture
 
     // Animation du personnage.
     const speed = Math.hypot(this.vel.x, this.vel.z);
@@ -871,7 +891,7 @@ export class Walk {
     this.speed = this.vy = 0;
     this.facing = at.facing;
     this.camYaw = at.facing + Math.PI;
-    this.obstacles.resolve(this.pos, this.hero.travel.radius, this.pos.y);
+    this.settle();
     sound.star();
   }
 
@@ -887,29 +907,85 @@ export class Walk {
 
   inWater() {
     if (this.course) return false;
-    const { x, z, y } = this.pos;
-    if (Math.hypot(x - LAGOON.x, z - LAGOON.z) > LAGOON.r - 0.9) return false;
-    if (Math.hypot(x - ILE.x, z - ILE.z) < ILE.r - 0.4) return false;
-    return y < 0.25; // sur la passerelle, on reste au sec
+    const { x, y, z } = this.pos;
+    return y < 0.25 && waterAt(x, z, this.stance?.kind === 'swim' ? 0.25 : 0);
   }
 
-  // 211. Dans le lagon, on nage.
-  swim(dt, onFoot) {
-    const wet = onFoot && this.inWater();
-    if (wet && this.stance?.kind !== 'swim') {
-      this.stance = { kind: 'swim' };
-      this.hero.act = null;
-      sound.splash();
-      this.effects.spray.emit(tmp.copy(this.pos).setY(0.3), drift.set(0, 3, 0), '#cdf4ff', 0.5);
-      if (this.live) this.events.swim?.(this);
-    } else if (!wet && this.stance?.kind === 'swim') this.stance = null;
+  // 211. Dans le lagon ou à la mer, on nage : la monture reste sur la berge et revient à la sortie.
+  swim(dt) {
+    const wet = this.inWater();
+    if (wet && this.stance?.kind !== 'swim') this.dipIn();
+    else if (!wet && this.stance?.kind === 'swim') {
+      this.stance = null;
+      this.climbOut = 0.8;
+    }
+    if (!wet && this.ashore) this.remount();
     if (this.stance?.kind !== 'swim') return;
+    const s = this.stance;
+    if (s.dive !== undefined) {
+      const before = s.dive;
+      s.dive += dt / DIVE_TIME;
+      if (before < 0.75 && s.dive >= 0.75) this.splash(0.5); // on refait surface
+      if (s.dive >= 1) delete s.dive;
+    }
     this.stroke = (this.stroke ?? 0) - dt;
-    if (this.stroke > 0) return;
+    if (this.stroke > 0 || s.dive !== undefined) return;
     const speed = Math.hypot(this.vel.x, this.vel.z);
-    this.stroke = speed > 0.6 ? 0.34 : 0.9;
+    this.stroke = speed > 0.6 ? (s.style === 'brasse' ? 0.72 : 0.34) : 0.9;
     for (let i = 0; i < 3; i++) this.effects.spray.emit(tmp.set(this.pos.x + rand(-0.4, 0.4), 0.12, this.pos.z + rand(-0.4, 0.4)), drift.set(rand(-0.6, 0.6), rand(0.4, 1.4), rand(-0.6, 0.6)), '#dff6ff', 0.2);
     if (speed > 0.6) sound.hiss(0.18, { freq: 900, q: 1, gain: 0.12, to: 400 });
+  }
+
+  dipIn() {
+    if (this.hero.id !== 'walk') {
+      this.ashore = this.hero.id;
+      this.wear('walk');
+    }
+    this.stance = { kind: 'swim', style: this.style ?? 'crawl' };
+    this.hero.act = this.balance = null;
+    this.splash(1);
+    if (this.live) this.events.swim?.(this);
+  }
+
+  // La monture attend sur la berge : on la reprend dès qu'on est au sec, assez loin du bord.
+  remount() {
+    if (this.course || this.stance || this.hero.fall || !this.onGround || this.hero.id !== 'walk' || this.mate || this.tether) return;
+    const radius = TRAVELS.find((t) => t.id === this.ashore)?.radius ?? 0.6, { x, z } = this.pos;
+    for (let i = 0; i < 8; i++) if (waterAt(x + Math.cos(i * 0.785) * (radius + 0.6), z + Math.sin(i * 0.785) * (radius + 0.6))) return;
+    if (this.settle(tmp.copy(this.pos), radius)) return;
+    const id = this.ashore;
+    this.ashore = null;
+    this.speed = 0;
+    this.vel.set(0, 0, 0);
+    this.wear(id);
+    sound.click(1);
+  }
+
+  wear(id) {
+    this.hero.set(id);
+    this.camDist = id === 'walk' ? 9.5 : 11;
+  }
+
+  splash(size) {
+    sound.splash();
+    for (let i = 0; i < 1 + size * 3; i++) this.effects.spray.emit(tmp.set(this.pos.x + rand(-0.5, 0.5), 0.3, this.pos.z + rand(-0.5, 0.5)), drift.set(rand(-1, 1), 2 + size * 2, rand(-1, 1)), '#cdf4ff', 0.3 + size * 0.2);
+  }
+
+  // Y, X et B dans l'eau : la nage change.
+  swimStyle(slot) {
+    const style = SWIMS[slot];
+    if (!style) return;
+    this.style = this.stance.style = style.id;
+    this.events.toast(style.name);
+    sound.click(1);
+  }
+
+  // A dans l'eau : on pique sous la surface, puis on remonte.
+  dive() {
+    if (this.stance?.kind !== 'swim' || this.stance.dive !== undefined) return;
+    this.stance.dive = 0;
+    this.stroke = 0.9;
+    this.splash(1);
   }
 
   // 212. À l'échelle ou aux prises : haut et bas avec le manche.
@@ -962,7 +1038,7 @@ export class Walk {
     this.pos.y = to.pos.y;
     this.vel.copy(to.vel);
     Object.assign(this, { vy: 0, speed: to.speed, facing: to.facing, onGround: true, airTime: 0, boost: 0 });
-    this.stance = to.stance?.kind === 'swim' ? { kind: 'swim' } : null;
+    this.stance = to.stance?.kind === 'swim' ? { kind: 'swim', style: to.stance.style, dive: to.stance.dive } : null;
     if (input.act !== null && input.act !== undefined) this.perform(input.act);
     const speed = Math.hypot(to.vel.x, to.vel.z);
     if (speed > 0.05) this.phase = to.phase;
@@ -993,7 +1069,7 @@ export class Walk {
       this.hero.rider.express(face, def.time);
       this.hero.say({ rire: 'rire', surprise: 'oh', joie: 'youpi', peur: 'peur' }[face]);
     }
-    if (this.hero.id !== 'walk') return Boolean(face);
+    if (this.hero.id !== 'walk' || this.stance?.kind === 'swim') return Boolean(face);
     if (this.stance && this.stance.kind !== 'sit' && this.stance.kind !== 'top' && !face) return false;
     this.hero.act = null;
     return this.hero.emote(def);

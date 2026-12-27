@@ -2,7 +2,7 @@
 // marché gourmand (134), boutique (135), concert (136), accrobranche (137), labyrinthe (138),
 // piscine à balles (139), mur d'escalade (140), trampolines (141), arcade (142), chantier (148).
 import { THREE, applyStyle, rng, canvasTexture, instanced, setInstance, mat, rocky } from '../core.js';
-import { FETE, ILE, PASSERELLE } from '../layout.js';
+import { FETE, ILE, PASSERELLE, MER } from '../layout.js';
 import { water } from '../world.js';
 import { lamps, swag, bakeByArea } from '../park/kit.js';
 import { addSurface, trampolines } from './sols.js';
@@ -107,6 +107,7 @@ function island(ctx) {
   const planks = Math.round((x1 - x0) / 0.55);
   for (let i = 0; i < planks; i++) put(ctx.still, box(0.5, 0.08, w, 0.01), paint(i % 3 ? '#9a6a3c' : '#86592f', { rough: 0.9 }), [x0 + (i + 0.5) * ((x1 - x0) / planks), 0.09, z]);
   for (const side of [-1, 1]) railing(ctx, x0 + 0.6, z + (side * w) / 2 + side * 0.15, x1, z + (side * w) / 2 + side * 0.15, { height: 0.8 });
+  addSurface(x0, z - w / 2, x1, z + w / 2, 0.13);
   const r = rng(91);
   for (let i = 0; i < 90; i++) {
     const side = i % 2 ? 1 : -1, px = 44.6 + r() * 4.4, pz = z + side * (w / 2 + 0.5 + r() * 2.6), h = 1.3 + r() * 1.6;
@@ -115,12 +116,13 @@ function island(ctx) {
   }
   disc(ctx, ILE.x, ILE.z, ILE.r + 0.5, sand(), 0.08);
   disc(ctx, ILE.x + 1, ILE.z, ILE.r - 2.2, paint('#6fae45', { rough: 1 }), 0.095);
-  // On ne tombe pas à l'eau : le bord de l'île retient, sauf à l'arrivée de la passerelle.
+  // Le bord de l'île retient les passants, pas les promeneurs : ils se baignent d'où ils veulent.
   for (let a = 0; a < Math.PI * 2; a += 0.12) {
     const px = ILE.x + Math.cos(a) * (ILE.r + 0.45), pz = ILE.z + Math.sin(a) * (ILE.r + 0.45);
-    if (px < ILE.x && Math.abs(pz - z) < w / 2 + 0.6) continue;
-    ctx.solids.push({ x: px, z: pz, r: 0.55 });
-    if (Math.round(a / 0.12) % 3 === 0) put(ctx.still, rocky(new THREE.IcosahedronGeometry(0.55, 1), 0.3, 1.8), stone(), [px, 0.15, pz]);
+    if (px < ILE.x && Math.abs(pz - z) < w / 2 + 0.9) continue;
+    const boulder = Math.round(a / 0.12) % 3 === 0;
+    ctx.solids.push(boulder ? { x: px, z: pz, r: 0.52, top: 0.62, wet: true } : { x: px, z: pz, r: 0.55, shore: true });
+    if (boulder) put(ctx.still, rocky(new THREE.IcosahedronGeometry(0.55, 1), 0.3, 1.8), stone(), [px, 0.15, pz]);
   }
   palm(ctx, ILE.x + 4.6, ILE.z - 3.2, 0.3);
   palm(ctx, ILE.x + 5, ILE.z + 2.6, -0.25);
@@ -129,7 +131,8 @@ function island(ctx) {
   put(ctx.still, box(3, 1.9, 2.4), wood(), [ILE.x + 1.6, 1, ILE.z + 3.9]);
   put(ctx.still, cone(2.7, 1.5, 4), paint('#c9a24a', { rough: 1 }), [ILE.x + 1.6, 2.7, ILE.z + 3.9], [0, Math.PI / 4, 0]);
   put(ctx.still, box(0.8, 1.3, 0.1), dark(), [ILE.x + 1.6, 0.65, ILE.z + 2.68]);
-  ctx.solids.push({ x: ILE.x + 1.6, z: ILE.z + 3.9, hw: 1.6, hd: 1.3 });
+  // « tall » : la caméra ne passe pas non plus à travers la cabane.
+  ctx.solids.push({ x: ILE.x + 1.6, z: ILE.z + 3.9, hw: 1.75, hd: 1.45, tall: 3.2 });
   put(ctx.still, box(1, 0.55, 0.7), paint('#7a4a22'), [ILE.x + 3, 0.36, ILE.z - 0.6]);
   put(ctx.still, box(1.02, 0.1, 0.72), gold(), [ILE.x + 3, 0.68, ILE.z - 0.6]);
   ctx.solids.push({ x: ILE.x + 3, z: ILE.z - 0.6, r: 0.6 });
@@ -292,13 +295,158 @@ function banner2(ctx, x, z, name, color, facing = 0, width = 5) {
   }
 }
 
+// Une crête d'écume : des milliers de bulles serrées du côté du rivage, qui s'effilochent au large.
+function foamTexture(r) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 1024;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 2600; i++) {
+    const y = r() * c.height, lean = r() ** 2;
+    const x = 12 + Math.sin(y * 0.021) * 6 + Math.sin(y * 0.067) * 4 + lean * 46;
+    g.fillStyle = `rgba(245, 252, 255, ${(1 - lean) * (0.25 + r() * 0.6) * (0.55 + 0.45 * Math.sin(y * 0.013) ** 2)})`;
+    g.beginPath();
+    g.arc(x, y, 0.8 + r() * (3.2 - lean * 2), 0, Math.PI * 2);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// La mer : des vagues qui roulent vers le sable, des nageurs, des bouées, des ballons et un water-polo.
+function seaLife(ctx, c) {
+  const x0 = MER.x0, things = [], tmpA = new THREE.Vector3(), up = new THREE.Vector3(0, 2.4, 0);
+  const push = (mesh, radius, box, y, phase = things.length * 1.7) => {
+    const t = { mesh, radius, box, y, phase, vel: new THREE.Vector2(), home: mesh.position.clone() };
+    things.push(t);
+    return t;
+  };
+  // Les vagues : quatre crêtes d'écume irrégulières.
+  const r = rng(63);
+  const foam = foamTexture(r);
+  const waves = [0, 1, 2, 3].map((i) => {
+    const material = new THREE.MeshBasicMaterial({ map: foam, transparent: true, opacity: 0, depthWrite: false });
+    const g = group(ctx.moving, x0, 0.1, c.z);
+    const crest = new THREE.Mesh(new THREE.PlaneGeometry(2.4, MER.half * 2 - 1).rotateX(-Math.PI / 2), material);
+    if (i % 2) crest.scale.z = -1;
+    crest.material.side = THREE.DoubleSide;
+    g.add(crest);
+    return { g, material, at: i / 4, hit: new WeakSet() };
+  });
+  // La ligne de bouées, au large.
+  const buoys = [];
+  for (let z = -MER.half + 4; z <= MER.half - 4; z += 5.5) {
+    const b = group(ctx.moving, x0 + 15, 0.16, c.z + z);
+    put(b, new THREE.SphereGeometry(0.42, 14, 10), paint((z / 5.5) & 1 ? '#fff7ef' : '#e2475f', { rough: 0.35 }), [0, 0, 0]);
+    put(b, cyl(0.04, 0.04, 0.5, 6), dark(), [0, 0.6, 0]);
+    put(b, box(0.34, 0.2, 0.03), paint('#ffc531'), [0.19, 0.75, 0]);
+    buoys.push(b);
+  }
+  // Des bouées gonflables et des ballons que l'on pousse en nageant.
+  ['#ff5d97', '#ffc531', '#12b5a5', '#7c5cd6', '#ff7a45'].forEach((color, i) => {
+    const ring = group(ctx.moving, x0 + 3 + (i % 3) * 3.4, 0.14, c.z - 30 + i * 6.5);
+    put(ring, new THREE.TorusGeometry(0.72, 0.24, 10, 24).rotateX(Math.PI / 2), paint(color, { rough: 0.3 }), [0, 0, 0]);
+    if (i === 1) { // le canard jaune
+      put(ring, new THREE.SphereGeometry(0.3, 12, 10), paint('#ffc531'), [0.72, 0.42, 0]);
+      put(ring, cone(0.1, 0.22, 8), paint('#ff7a45'), [1.06, 0.4, 0], [0, 0, -Math.PI / 2]);
+    }
+    push(ring, 0.95, [x0 + 1, x0 + 14, c.z - 40, c.z + 8], 0.14);
+  });
+  for (let i = 0; i < 4; i++) {
+    const ball = group(ctx.moving, x0 + 4 + i * 2.6, 0.4, c.z - 2 + (i % 2) * 4);
+    for (let k = 0; k < 6; k++) put(ball, new THREE.SphereGeometry(0.4, 6, 10, (k / 6) * Math.PI * 2, Math.PI / 3), paint(k % 2 ? ['#e2475f', '#3f7fd8', '#2fae5f', '#ff7a45'][i] : '#fff7ef'), [0, 0, 0]);
+    push(ball, 0.45, [x0 + 0.5, x0 + 14, c.z - 12, c.z + 10], 0.32).rolls = true;
+  }
+  // Le water-polo : deux cages flottantes et le ballon jaune.
+  const px = x0 + 7, south = c.z + 16, north = c.z + 38, score = [0, 0];
+  for (const [z, back] of [[south, -1], [north, 1]]) {
+    for (const s of [-1, 1]) {
+      put(ctx.still, cyl(0.09, 0.09, 1.5, 10), white(), [px + s * 1.9, 0.6, z]);
+      put(ctx.still, new THREE.SphereGeometry(0.34, 12, 8), paint('#e2475f'), [px + s * 1.9, 0.08, z]);
+      put(ctx.still, cyl(0.06, 0.06, 1.1, 8), white(), [px + s * 1.9, 0.55, z + back * 0.55], [back * 0.7, 0, 0]);
+    }
+    put(ctx.still, cyl(0.09, 0.09, 3.9, 10), white(), [px, 1.35, z], [0, 0, Math.PI / 2]);
+    for (let k = -1.6; k <= 1.61; k += 0.4) put(ctx.still, box(0.025, 1.2, 0.025), white(), [px + k, 0.72, z + back * 0.5], [back * 0.45, 0, 0]);
+    for (let y = 0.25; y <= 1.21; y += 0.32) put(ctx.still, box(3.6, 0.025, 0.025), white(), [px, y, z + back * (0.8 - y * 0.45)]);
+  }
+  const polo = group(ctx.moving, px, 0.34, (south + north) / 2);
+  put(polo, new THREE.SphereGeometry(0.42, 18, 14), paint('#ffd23f', { rough: 0.35 }), [0, 0, 0]);
+  for (const rot of [[0, 0, 0], [Math.PI / 2, 0, 0]]) put(polo, new THREE.TorusGeometry(0.42, 0.018, 6, 36), dark(), [0, 0, 0], rot);
+  const ball = push(polo, 0.5, [x0 + 0.5, x0 + 14, south - 1.4, north + 1.4], 0.34);
+  ball.rolls = true;
+  // Des baigneurs qui nagent leurs longueurs.
+  const swimmers = [0, 1, 2].map((i) => ({ who: actor(ctx.moving, x0 + 9 + i * 2.2, c.z - 34 + i * 5, 0, 1.05), at: r() * 40, x: x0 + 9 + i * 2.2, z: c.z - 34 + i * 5, speed: 0.9 + r() * 0.5 }));
+  ctx.updaters.push((dt, time) => {
+    const walkers = [...ctx.walkers()];
+    for (const w of waves) {
+      w.at = (w.at + dt * 0.075) % 1;
+      const x = x0 + 17 - 17 * w.at;
+      w.g.position.set(x, 0.09 + Math.sin(w.at * Math.PI) * 0.05, c.z + Math.sin(time * 0.4 + w.at * 9) * 0.6);
+      w.material.opacity = Math.sin(w.at * Math.PI) * 0.95;
+      if (w.at < 0.02) w.hit = new WeakSet();
+      for (const { walk } of walkers) {
+        // La vague soulève le nageur qu'elle traverse.
+        if (walk.stance?.kind === 'swim' && walk.pos.x > x0 - 0.5 && Math.abs(walk.pos.x - x) < 0.8 && !w.hit.has(walk)) {
+          w.hit.add(walk);
+          walk.stance.bob = 1;
+          ctx.effects.spray.emit?.(tmpA.copy(walk.pos).setY(0.4), up, '#e9fbff', 0.6);
+        }
+      }
+    }
+    buoys.forEach((b, i) => { b.position.y = 0.16 + Math.sin(time * 1.9 + i) * 0.07; b.rotation.z = Math.sin(time * 1.4 + i * 2) * 0.16; });
+    for (const t of things) {
+      const m = t.mesh;
+      for (const { walk } of walkers) {
+        const dx = m.position.x - walk.pos.x, dz = m.position.z - walk.pos.z, d = Math.hypot(dx, dz);
+        if (d < t.radius + 0.45 && d > 0.01 && walk.pos.y < 1) t.vel.set(dx / d, dz / d).multiplyScalar(2.2 + Math.abs(walk.speed) * 1.1);
+      }
+      const [ax, bx, az, bz] = t.box;
+      m.position.x += t.vel.x * dt;
+      m.position.z += t.vel.y * dt;
+      if (m.position.x < ax || m.position.x > bx) t.vel.x = -t.vel.x * 0.6;
+      if (m.position.z < az || m.position.z > bz) t.vel.y = -t.vel.y * 0.6;
+      m.position.x = THREE.MathUtils.clamp(m.position.x, ax, bx);
+      m.position.z = THREE.MathUtils.clamp(m.position.z, az, bz);
+      m.position.y = t.y + Math.sin(time * 2.1 + t.phase) * 0.05;
+      if (t.rolls) { m.rotation.x += t.vel.y * dt * 1.6; m.rotation.z -= t.vel.x * dt * 1.6; }
+      else m.rotation.y += t.vel.length() * dt * 0.5;
+      t.vel.multiplyScalar(Math.exp(-0.9 * dt));
+    }
+    // Un but : le ballon franchit la ligne entre les poteaux.
+    const b = ball.mesh.position;
+    if (Math.abs(b.x - px) < 1.75 && (b.z < south - 0.15 || b.z > north + 0.15)) {
+      score[b.z < south ? 1 : 0]++;
+      b.copy(ball.home);
+      ball.vel.set(0, 0);
+      const near = walkers.find((w) => Math.hypot(w.walk.pos.x - px, w.walk.pos.z - (south + north) / 2) < 24);
+      if (near) ctx.open('polo', near.guest, score);
+    }
+    for (const s of swimmers) {
+      // Aller et retour le long de la plage, couchés sur l'eau, les bras en moulinet.
+      s.at += dt * s.speed;
+      const go = s.at % 40, back = go > 20;
+      const v = s.who, z = s.z + (back ? 40 - go : go) - 2;
+      v.group.position.set(s.x, -0.72 + Math.sin(time * 3 + s.x) * 0.05, z);
+      v.group.rotation.set(1.3, back ? Math.PI : 0, 0, 'YXZ');
+      v.arms.forEach((arm, i) => arm.rotation.set(-time * 4 * s.speed + i * Math.PI, 0, (i ? 1 : -1) * 0.2));
+      v.legs.forEach((leg, i) => (leg.rotation.x = Math.sin(time * 9 + i * Math.PI) * 0.4));
+    }
+  });
+}
+
 // ---------- 133. La plage ----------
 function beach(ctx) {
   const c = FETE.plage, x0 = c.x - 15, z0 = c.z - 41, z1 = c.z + 41;
   patch(ctx, c.x - 4, c.z, 22, 82, sand(), 0.03);
-  const sea = put(ctx.moving, new THREE.PlaneGeometry(30, 92), water(), [c.x + 22, 0.05, c.z], [-Math.PI / 2, 0, 0]);
+  const wide = MER.x1 - MER.x0 + 1;
+  const sea = put(ctx.moving, new THREE.PlaneGeometry(wide, MER.half * 2), water(), [MER.x0 - 1 + wide / 2, 0.05, c.z], [-Math.PI / 2, 0, 0]);
   sea.receiveShadow = false;
-  for (let z = z0; z <= z1; z += 1.4) ctx.solids.push({ x: c.x + 7.4, z, r: 0.75 });
+  // Le sable fait le tour de la baie : pas d'herbe qui trempe.
+  for (const s of [-1, 1]) patch(ctx, MER.x0 + 17, c.z + s * (MER.half + 1.7), 34, 3.6, sand(), 0.06);
+  // Les passants restent sur le sable ; les promeneurs entrent dans la mer.
+  for (let z = z0; z <= z1; z += 1.4) ctx.solids.push({ x: c.x + 7.4, z, r: 0.75, shore: true });
+  seaLife(ctx, c);
   const foam = put(ctx.moving, box(0.5, 0.04, 82), white(), [c.x + 7, 0.07, c.z]);
   ctx.updaters.push((dt, time) => (foam.position.x = c.x + 6.6 + Math.sin(time * 1.3) * 0.5));
   for (let i = 0; i < 9; i++) {

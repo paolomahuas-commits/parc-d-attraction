@@ -318,10 +318,9 @@ export function buildMidway(parent, games) {
   const updaters = [], solids = [], spots = [], visitors = [], bulbs = [];
   const { z0, z1 } = MIDWAY;
 
-  // Le sol pavé de l'allée, avec trois rosaces au milieu.
+  // Le sol pavé de l'allée.
   put(still, box(16.4, 0.09, z0 - z1 - 1), paint('#9a8466', { rough: 0.9 }), [0, 0.0, (z0 + z1) / 2]);
   paveMidway(root, z0, z1);
-  for (const z of [-43.5, -69, -83]) mosaic(root, 0, z, 1.9, ['#8a3f52', '#f4e2bd', '#e8a53a', '#2f7f8f'], 12);
 
   // Le portique d'entrée.
   for (const s of [-1, 1]) {

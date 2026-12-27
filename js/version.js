@@ -1,8 +1,11 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '4.4';
-export const DATE = '26 décembre 2026';
+export const VERSION = '4.5';
+export const DATE = '27 décembre 2026';
 
 export const NEWS = [
+  ['La baignade', 'On entre dans l’eau et l’on en sort de partout : crawl, dos crawlé, brasse et plongeon. La monture attend sur la berge.'],
+  ['La mer', 'Devant la plage, des vagues, des bouées, des ballons, des baigneurs et un water-polo.'],
+  ['Des obstacles comme dans la vie', 'On saute sur les pots, on marche sur les rochers et l’on passe sous les grandes roues. Les murs invisibles ont disparu.'],
   ['Des volumes au choix', 'Un curseur pour les phrases, les klaxons et sifflets, les bruitages, la musique et la foule, avec un essai qui se répète.'],
   ['Le plan à la manette', 'La croix vers le haut mène aux boutons du haut et au plan, qui se grossit jusqu’à quatre fois.'],
   ['Retouches de la fête', 'Un vrai pavage dans la Fête foraine, des bancs où l’on s’assied, des bonshommes de neige complets et le petit train vu de l’intérieur.'],

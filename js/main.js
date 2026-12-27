@@ -21,7 +21,7 @@ import { scope } from './profil.js';
 import { Confort, comfort } from './confort.js';
 import { Guide } from './guide.js';
 import { Carnet } from './carnet.js';
-import { Walk, TOTAL_STARS } from './promenade.js';
+import { Walk, TOTAL_STARS, SWIMS, DIVE } from './promenade.js';
 import { Confetti, Particles, Fireworks, Petals } from './effects.js';
 import { Wardrobe } from './wardrobe.js';
 import { sound } from './audio.js';
@@ -380,11 +380,13 @@ function showDeck() {
   const ride = me.riding, spot = me.spot, landing = !ride && walk.landing;
   const car = !ride && !walk.mate && seatFor(players[0]);
   const gesture = !ride && !car && gestes?.label(players[0]);
+  const swimming = !ride && walk.stance?.kind === 'swim';
   const labels = ride
     ? [me.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', `Vitesse : ${me.speedName}`, ride.rest ? 'Se lever' : 'Descendre', me.actName]
     : walk.mate ? [...walk.hero.actions.map((a) => a.name), 'Descendre', 'Prendre le volant']
-      : [...walk.hero.actions.map((a) => a.name), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? 'Lâcher la main' : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
-  const run = ride ? 'Plus vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
+      : swimming ? [...SWIMS.map((s) => s.name), spot ? spot.verb ?? VERBS[spot.kind] : DIVE]
+        : [...walk.hero.actions.map((a) => a.name), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? 'Lâcher la main' : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
+  const run = ride ? 'Plus vite' : swimming ? 'Nager vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
   // La croix vers le haut : la hauteur sur un manège, sinon les boutons du haut à la manette, le ciel au clavier.
   const above = me.heightName ? `Hauteur\u00a0: ${me.heightName.replaceAll(' ', '\u00a0')}` : padActive ? 'Haut de l’écran' : walk.lookingUp ? 'Baisser' : 'Ciel';
   const key = `${labels.join('|')}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}`;
@@ -399,7 +401,7 @@ function showDeck() {
   $('do').classList.toggle('land', Boolean(landing));
   $('do').classList.remove('wait');
   document.body.classList.toggle('sizing', Boolean(ride?.size));
-  $('travel-name').textContent = me.sizeName ?? TRAVELS.find((t) => t.id === walk.hero.id).name;
+  $('travel-name').textContent = me.sizeName ?? (swimming ? 'À la nage' : TRAVELS.find((t) => t.id === walk.hero.id).name);
   $('travel-prev').setAttribute('aria-label', ride ? 'Réglage précédent' : 'Moyen de transport précédent');
   $('travel-next').setAttribute('aria-label', ride ? 'Réglage suivant' : 'Moyen de transport suivant');
   $('play').hidden = Boolean(ride) || !spot;
@@ -628,9 +630,16 @@ function setTravel(id) {
 const myTravels = (p) => TRAVELS.filter((t) => !t.rare || t.id === p.walk.hero.id || envie?.owns(`véhicule:${t.id}`));
 function cycleTravel(side, p = players[0]) {
   const list = myTravels(p);
-  pickTravel(p, list[(list.findIndex((t) => t.id === p.walk.hero.id) + side + list.length) % list.length].id);
+  const now = p.walk.ashore ?? p.walk.hero.id;
+  pickTravel(p, list[(list.findIndex((t) => t.id === now) + side + list.length) % list.length].id);
 }
 function pickTravel(p, id) {
+  // Dans l'eau, on ne prend pas de monture : elle attendra la sortie.
+  if (p.walk.stance?.kind === 'swim') {
+    p.walk.ashore = id === 'walk' ? null : id;
+    store(p.n === 1 ? 'travel' : 'travel2', id);
+    return tellFrom(p, id === 'walk' ? 'Vous continuez à la nage.' : `À la sortie de l’eau : ${TRAVELS.find((t) => t.id === id).name}.`);
+  }
   if (p.n === 1) return setTravel(id);
   p.walk.setTravel(id);
   store('travel2', p.walk.hero.id);
@@ -1123,7 +1132,7 @@ function wheelPad(p, dt, cross, on) {
 }
 function vehicleWheel(p) {
   gestes.wheelOf(p).open('Véhicules', myTravels(p).map((t) => ({
-    label: t.name, sub: t.id === p.walk.hero.id ? 'en cours' : null, run: () => pickTravel(p, t.id),
+    label: t.name, sub: t.id === (p.walk.ashore ?? p.walk.hero.id) ? 'en cours' : null, run: () => pickTravel(p, t.id),
   })), wheelHelp(p));
 }
 const wheelHelp = (p) => p.n === 1 && !padActive ? 'Souris ou flèches, puis Entrée · Échap pour fermer' : `Visez avec le stick · ${label(p, 'a')} valider · ${label(p, 'b')} retour`;
@@ -2434,6 +2443,12 @@ function card(p) {
         chip('b', 'Descendre', 'b'),
         chip('a', 'Prendre le volant', 'a'),
       ]
+      : w.stance?.kind === 'swim'
+        ? [
+          ...SWIMS.map((s, i) => chip('yxb'[i], s.name, 'yxb'[i])),
+          chip('a', spot ? spot.verb ?? VERBS[spot.kind] : DIVE, 'a'),
+          chip('rt', 'Nager vite'),
+        ]
       : [
         ...(comfort.level === 'enfant' ? [] : w.hero.actions.map((a, i) => chip('yxb'[i], a.name, 'yxb'[i]))),
         chip('a', w.landing ? 'Réception !' : seatFor(p) ? 'Monter à deux' : gestes?.label(p) ?? (spot ? spot.verb ?? VERBS[spot.kind] : w.tether ? 'Lâcher la main' : w.hero.id === 'auto' ? 'Frein à main' : 'Sauter'), 'a'),
@@ -2452,7 +2467,7 @@ function card(p) {
   else if (g.waiting) hint = `Le manège attend le joueur ${other.n}. ${a} : partir sans attendre.`;
   else if (!ride && other.guest.waiting) hint = `Le joueur ${other.n} vous attend : ${other.guest.riding.name}.`;
   else if (spot && !ride) hint = `${a} : ${spot.label}`;
-  return { title: ride ? ride.name : w.mate ? 'Passager' : TRAVELS.find((t) => t.id === w.hero.id).name, points: `${number(w.score)} pts`, actions, hint };
+  return { title: ride ? ride.name : w.mate ? 'Passager' : w.stance?.kind === 'swim' ? 'À la nage' : TRAVELS.find((t) => t.id === w.hero.id).name, points: `${number(w.score)} pts`, actions, hint };
 }
 
 const AMBIENT = { nuages: 'montagnes', ocean: 'abysses', espace: 'cosmos', dinos: 'jungle', neige: 'flocons', canyon: 'western', ville: 'neon', foret: 'feerie', volcan: 'western', bonbons: 'comptine', corps: 'cosmos',
@@ -2896,7 +2911,7 @@ function saveSpot() {
     // Sur un manège, en pleine figure ou en excursion, on garde la dernière place sûre.
     if (me.riding || walk.stance || walk.hero.fall || walk.tether || walk.mate || fete.cine.kind || (walk.course && walk.course !== courses)) return;
     const round = (v) => Math.round(v * 100) / 100;
-    data.walk = { x: round(walk.pos.x), y: round(walk.pos.y), z: round(walk.pos.z), facing: round(walk.facing), yaw: round(walk.camYaw), pitch: round(walk.camPitch), travel: walk.hero.id, course: walk.course === courses };
+    data.walk = { x: round(walk.pos.x), y: round(walk.pos.y), z: round(walk.pos.z), facing: round(walk.facing), yaw: round(walk.camYaw), pitch: round(walk.camPitch), travel: walk.ashore ?? walk.hero.id, course: walk.course === courses };
   } else if (mode === 'coaster') {
     if (!voyages.world) return;
     data.ride = app.ride;
@@ -2990,7 +3005,7 @@ function start(data = {}) {
   // 276. Qui a déjà joué découvre ce qui a changé ; 274. les statistiques ne partent qu'avec son accord.
   ensemble.compte.announce();
 }
-window.claude?.hot?.snapshot?.(() => ({ mode: app.mode, style: app.paint ? 'paint' : settings.style, ride: app.ride, view: app.coasterView, rideSpeed: app.rideSpeed, chain: app.chain, travel: walk.hero.id, evening: app.evening, muted: sound.muted, popped: walk.popped, music: music.on, show: arena.index, word: arena.word }));
+window.claude?.hot?.snapshot?.(() => ({ mode: app.mode, style: app.paint ? 'paint' : settings.style, ride: app.ride, view: app.coasterView, rideSpeed: app.rideSpeed, chain: app.chain, travel: walk.ashore ?? walk.hero.id, evening: app.evening, muted: sound.muted, popped: walk.popped, music: music.on, show: arena.index, word: arena.word }));
 
 // Accès pour les essais automatiques et les captures.
 window.__parc = {
