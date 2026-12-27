@@ -14,7 +14,7 @@ import { buildSkate } from './skate.js';
 import { Plus } from '../plus/index.js';
 import { buildFete } from '../fete/lieux.js';
 import { buildExcursions } from '../fete/excursions.js';
-import { FOODS, makeFood } from '../fete/gourmandises.js';
+import { FOODS, makeFood, makePastry } from '../fete/gourmandises.js';
 import { FERRIS, CAROUSEL, LAGOON, WHEELS, ICE_CREAM, ACTIVITIES, ATTRACTIONS, TOWER, OCTOPUS, COASTER, SKATE, THEMES, nearCycle, FETE } from '../layout.js';
 import { paint, box, ball, cyl, cone, put, ring } from './kit.js';
 
@@ -597,7 +597,7 @@ export class Guest {
       up.add(food);
       const color = serving(kind, o, up, food);
       applyStyle(g);
-      return { g, up, food, color };
+      return { g, up, food, color, units: food.userData.units };
     };
     const main = carry(1);
     this.held = { ...main, kind, age: 0, bites: 0, keep: Boolean(o.keep), extra: o.count === 2 ? carry(0) : null, biteAt: null };
@@ -683,10 +683,9 @@ export class Guest {
       const lift = Math.sin(Math.min(1, beat / 0.8) * Math.PI);
       if (!busy) eating(h, held.kind, lift, beat, held.age);
       if (Math.floor((held.age + PERIOD * 0.6) / PERIOD) > held.bites) {
-        held.bites++;
-        held.food.scale.setScalar(Math.max(0, 1 - held.bites * 0.25));
+        const done = this.nibble(held);
         this.crunch(held, h);
-        if (held.bites === 4) {
+        if (done) {
           this.tell('Délicieux !');
           sound.note(12, 0.14);
           this.drop();
@@ -706,10 +705,9 @@ export class Guest {
 
   // Une bouchée à la demande ; finie, la seconde passe dans la main droite. Vrai quand tout est mangé.
   chew(held, h) {
-    held.bites++;
-    held.food.scale.setScalar(Math.max(0, 1 - held.bites * 0.25));
+    const done = this.nibble(held);
     this.crunch(held, h);
-    if (held.bites < 4) return false;
+    if (!done) return false;
     this.tell('Délicieux !');
     sound.note(12, 0.14);
     if (!held.extra) {
@@ -720,6 +718,21 @@ export class Guest {
     this.walk.hero.rider.arms[1].lower.add(held.extra.g);
     Object.assign(held, held.extra, { extra: null, bites: 0, biteAt: null });
     return false;
+  }
+
+  // Quatre bouchées par friandise ; plusieurs pièces se mangent l'une après l'autre (deux bouchées
+  // chacune quand il y en a beaucoup). Vrai quand il ne reste plus rien.
+  nibble(held) {
+    held.bites++;
+    const units = held.units;
+    if (!units) {
+      held.food.scale.setScalar(Math.max(0, 1 - held.bites * 0.25));
+      return held.bites >= 4;
+    }
+    const per = units.length > 2 ? 2 : 4;
+    const unit = units[units.length - 1 - Math.floor((held.bites - 1) / per)];
+    unit?.scale.setScalar(unit.userData.k * Math.max(0, 1 - (((held.bites - 1) % per) + 1) / per));
+    return held.bites >= units.length * per;
   }
 
   drop() {
@@ -762,6 +775,7 @@ function serving(kind, o, up, food) {
     o.scoops.forEach((color, i) => put(food, ball(0.088 - i * 0.008, 14, 10), paint(color, { rough: 0.6 }), [0, 0.05 + i * 0.115, 0]));
     return o.scoops[0];
   }
+  if (o.form) return makePastry(kind, o, food);
   if (FOODS[kind]) {
     makeFood(kind, up, food);
     if (!topping) return FOODS[kind];
