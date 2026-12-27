@@ -886,7 +886,7 @@ const HINTS = {
     [[['← →'], 'Spectacle'], [['Espace'], 'Faire tomber'], [['C'], 'Caméra'], [['R'], 'Réglages du spectacle'], [['M'], 'Réglages']],
   ],
   stands: [
-    [[['Sticks'], 'Viser'], [['a'], 'Lancer'], [['lb', 'rb'], 'Stand'], [['x'], 'Niveau'], [['y'], 'Rejouer'], [['b'], 'Retour'], [['menu'], 'Réglages']],
+    [[['Sticks'], 'Viser'], [['a'], 'Lancer'], [['lb', 'rb'], 'Stand'], [['x'], 'Niveau'], [['y'], 'Recommencer'], [['b'], 'Retour'], [['menu'], 'Réglages']],
     [[['ZQSD'], 'Viser'], [['Espace'], 'Lancer'], [['N'], 'Niveau'], [['M'], 'Réglages'], [['Échap'], 'Retour']],
   ],
 };
@@ -1347,16 +1347,23 @@ function playerPad(p, dt) {
 
   if (on('b')) {
     if (mode === 'balade' && croix.back(p)) return;
+    if (mode === 'stands' && stands.stopReplay()) return;
     return goBack();
   }
 
   if (mode === 'stands') {
     if (on('view')) return void plus.view(p);
-    // Chacun son tour : seul celui qui joue lance.
-    if ((on('a') || on('rt')) && (players.length === 1 || p === players[stands.current?.game.together ? 0 : turn])) standPress = true;
+    // La partie est finie : n'importe qui rejoue avec A, revoit avec Y.
+    if (stands.game.over) {
+      if (on('a') && stands.ready) stands.again();
+      if (on('y')) stands.stopReplay() || stands.replay();
+    } else {
+      // Chacun son tour : seul celui qui joue lance.
+      if ((on('a') || on('rt')) && (players.length === 1 || p === players[stands.current?.game.together ? 0 : turn])) standPress = true;
+      if (on('y')) stands.again();
+    }
     const to = bumper || (cross === 'right' ? 1 : cross === 'left' ? -1 : 0);
     if (to) stands.select(stands.index + to);
-    if (on('y')) stands.again();
     if (on('x') || rise) stands.cycleLevel(rise || 1);
     return;
   }
@@ -1633,7 +1640,8 @@ window.addEventListener('keydown', (raw) => {
   if (app.mode === 'stands') {
     if (e.code === 'KeyN' && !e.repeat) stands.cycleLevel(1);
     if (['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) standPress = true;
+    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) stands.game.over ? stands.ready && stands.again() : (standPress = true);
+    if (e.code === 'KeyE' && !e.repeat) stands.stopReplay() || stands.replay();
   }
   if (app.mode === 'walk' && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.code === 'Space' && !e.repeat) {
@@ -1836,6 +1844,8 @@ $('travel-prev').addEventListener('click', (e) => { sound.unlock(); (me.riding |
 $('travel-next').addEventListener('click', (e) => { sound.unlock(); (me.riding ? croix.bumper(players[0], 1) || me.cycleSize(1) : croix.press(players[0], 'rb') || cycleTravel(1)); e.currentTarget.blur(); });
 $('gestes').addEventListener('click', (e) => { sound.unlock(); e.currentTarget.blur(); if (!me.riding) gestes.openWheel(players[0]); });
 $('travel-name').addEventListener('click', () => { sound.unlock(); if (!me.riding && !walk.mate) vehicleWheel(players[0]); });
+$('stand-watch').addEventListener('click', (e) => { sound.unlock(); stands.stopReplay() || stands.replay(); e.currentTarget.blur(); });
+$('stand-quit').addEventListener('click', (e) => { e.currentTarget.blur(); goBack(); });
 $('stand-level').addEventListener('click', (e) => { sound.unlock(); stands.cycleLevel(1); e.currentTarget.blur(); });
 hold($('stand-action'), () => (standPress = standHeld = true), () => (standHeld = false));
 $('dress').addEventListener('click', (e) => { sound.unlock(); if (!croix.press(players[0], 'right')) wardrobe.open ? wardrobe.toggle(false) : openWardrobe(); if (e.detail) e.currentTarget.blur(); });
@@ -2087,7 +2097,7 @@ stands.verdict = (game) => {
   rounds.set(game.id, scores);
   const next = players[1 - turn];
   const both = scores.includes(null) ? '' : ` Joueur 1 : ${number(scores[0])}, joueur 2 : ${number(scores[1])}.`;
-  return `${both} Au tour du joueur ${next.n} : appuyez sur ${label(next, 'y') || '« Rejouer »'}.`;
+  return `${both} Au tour du joueur ${next.n} : appuyez sur ${label(next, 'a') || '« Rejouer »'}.`;
 };
 
 const isSplit = () => views.length > 1;

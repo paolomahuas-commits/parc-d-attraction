@@ -8,6 +8,7 @@ import { Chamboule, Bowling, Basket } from './throwing.js';
 import { Anneaux, Canards, Carabine, Flechettes } from './skill.js';
 import { Marteau, Taupes, Pince } from './fair.js';
 import { DuelTaupes, Chevaux, Bataille } from './duels.js';
+import { Tape } from './revoir.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -44,6 +45,9 @@ export class Stands {
     this.ray = new THREE.Raycaster();
     this.dusk = 0;
     this.shake = 0;
+    this.tape = new Tape(); // le ralenti de la fin de manche
+    this.overFor = 0;
+    this.againLabel = () => null;
     // À deux, chacun son tour : « prefix » dit à qui c'est, « verdict » complète l'annonce de fin.
     this.prefix = () => '';
     this.verdict = () => '';
@@ -190,6 +194,7 @@ export class Stands {
 
   select(i) {
     this.custom = null;
+    this.tape.stop(); // on range le ralenti avant de changer de stand
     this.index = (i + GAMES.length) % GAMES.length;
     const def = this.def;
     if (this.current) this.scene.remove(this.current.stand, this.current.game.group);
@@ -249,6 +254,8 @@ export class Stands {
       this.onRound?.();
     }
     this.flushTrophy();
+    this.tape.clear();
+    this.overFor = 0;
     $('pops').replaceChildren();
     this.game.reset();
     const own = this.custom;
@@ -262,12 +269,39 @@ export class Stands {
     }
     $('stand-level').textContent = `Niveau : ${LEVELS[this.level]}`;
     $('stand-again').classList.remove('big');
+    this.showEnd();
     $('stand-action').textContent = this.game.action;
     this.say(own ? `${this.prefix()}${own.name} : marquez ${own.goal} points pour gagner ${own.prize}.` : `${this.prefix()}${this.def.help}`);
     this.refresh();
   }
 
   restyle(object) { applyStyle(object); }
+
+  // ---------- La fin d'une manche : rejouer, revoir, quitter ----------
+  // Un instant de répit, pour que le dernier tir ne relance pas la partie.
+  get ready() { return Boolean(this.current) && this.game.over && this.overFor > 0.9; }
+
+  replay() {
+    if (!this.ready || !this.tape.play(this.game.group)) return false;
+    this.showEnd();
+    return true;
+  }
+
+  stopReplay() {
+    if (!this.tape.playing) return false;
+    this.tape.stop();
+    this.showEnd();
+    return true;
+  }
+
+  showEnd() {
+    const bar = $('stand-row'), done = this.ready;
+    bar.classList.toggle('fini', done);
+    bar.classList.toggle('ralenti', this.tape.playing);
+    $('stand-end').hidden = !done;
+    $('stand-again-label').textContent = (done && this.againLabel()) || 'Rejouer';
+    $('stand-watch-label').textContent = this.tape.playing ? 'Arrêter le ralenti' : 'Revoir';
+  }
 
   // ---------- Les peluches gagnées, alignées au fond du stand ----------
   slot(i) {
@@ -388,7 +422,9 @@ export class Stands {
     // Sur un écran étroit, on recule juste assez pour voir tout le jeu.
     const half = dist * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect;
     const back = Math.max(1, c.width / 2 / half);
-    out.pos.copy(c.target).addScaledVector(tmp, back * 1.1);
+    const slow = this.tape.playing ? Math.sin(this.tape.progress * Math.PI) : 0;
+    out.pos.copy(c.target).addScaledVector(tmp, back * 1.1 * (1 - slow * 0.18));
+    out.pos.x += slow * c.width * 0.22;
     out.up.set(0, 1, 0);
     out.fov = c.fov;
     out.stiff = 5;
@@ -408,22 +444,33 @@ export class Stands {
     this.camera = camera;
     this.eye.copy(camera.position);
     const game = this.game;
-    if (ctl.x || ctl.y) {
+    if (this.tape.playing) {
+      if (!this.tape.step(dt)) this.showEnd();
+    } else if (ctl.x || ctl.y) {
       game.aim.x += ctl.x * 1.5 * dt;
       if (game.flat) game.aim.z -= ctl.y * 1.3 * dt;
       else game.aim.y += ctl.y * 1.15 * dt;
       game.clampAim();
     }
-    game.tick(dt, time, ctl);
+    if (!this.tape.playing) {
+      game.tick(dt, time, ctl);
+      if (game.over) {
+        const was = this.ready;
+        this.overFor += dt;
+        if (!was && this.ready) this.showEnd();
+      }
+      // On filme la manche, et encore un instant après le dernier coup.
+      if (this.overFor < 1.2) this.tape.record(game.group, dt);
+    }
 
     const sight = this.sight;
-    sight.visible = game.reticle && !game.over;
+    sight.visible = game.reticle && !game.over && !this.tape.playing;
     sight.position.copy(game.shot);
     if (game.flat) sight.rotation.set(-Math.PI / 2, 0, 0);
     else sight.quaternion.copy(camera.quaternion);
     sight.scale.setScalar(Math.max(0.6, camera.position.distanceTo(game.shot) * 0.17));
 
-    const gauge = game.over ? null : game.gauge;
+    const gauge = game.over || this.tape.playing ? null : game.gauge;
     $('stand-gauge').hidden = !gauge;
     if (gauge) {
       $('stand-zone').style.left = `${gauge.zone[0] * 100}%`;

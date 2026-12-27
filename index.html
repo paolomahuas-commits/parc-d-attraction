@@ -87,6 +87,15 @@ body[data-mode='stands'] #toast { top: 30%; }
 #stand-zone { position: absolute; top: 0; bottom: 0; background: var(--sun); }
 #stand-mark { position: absolute; top: 0; bottom: 0; width: 7px; margin-left: -4px; background: #fff; border-radius: 4px; box-shadow: 0 0 8px #fff; }
 #stand-again.big { background: var(--candy); }
+/* Pendant la manche : lancer, rejouer, niveau. À la fin : rejouer, revoir, quitter. */
+#stand-row #stand-watch, #stand-row #stand-quit, #stand-row #stand-again .key { display: none; }
+#stand-row.fini #stand-action { display: none; }
+#stand-row.fini #stand-watch, #stand-row.fini #stand-quit { display: inline-flex; align-items: center; gap: 6px; }
+#stand-row.fini #stand-again { display: inline-flex; align-items: center; gap: 8px; font-size: 1.1rem; padding: 10px 22px; }
+#stand-row.fini #stand-again .key:not(:empty) { display: inline-grid; }
+#stand-end { margin: 0; padding: 5px 16px; border-radius: 999px; background: var(--sugar); color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 0 0 3px var(--sun); font-weight: 800; animation: defi-carte 0.22s ease-out; }
+#stand-end[hidden] { display: none; }
+body.touch:not(.pad) #stand-end { display: none; }
 #pops { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
 .pop { position: absolute; transform: translate(-50%, -50%); font-family: var(--display); font-size: 1.6rem; color: var(--sugar); text-shadow: 0 3px 0 var(--ink), 0 0 12px rgba(29, 33, 80, 0.9); white-space: nowrap; animation: pop 1.1s ease-out forwards; }
 .pop.big { font-size: 2.6rem; color: var(--sun); }
@@ -1028,9 +1037,12 @@ body.calme #hud, body.calme #carte { opacity: 0; }
       <p class="help" id="stand-msg" role="status"></p>
       <p id="stand-wind" hidden></p>
       <div id="stand-gauge" aria-hidden="true" hidden><i id="stand-zone"></i><u id="stand-mark"></u></div>
-      <div class="row center">
+      <p id="stand-end" hidden><span>Partie terminée : appuyez sur</span> <b class="key" data-key="a"></b> <span>pour rejouer</span></p>
+      <div class="row center" id="stand-row">
         <button type="button" class="chip big" id="stand-action">Lancer</button>
-        <button type="button" class="chip" id="stand-again">Rejouer</button>
+        <button type="button" class="chip" id="stand-again"><b class="key" data-key="a"></b> <span id="stand-again-label">Rejouer</span></button>
+        <button type="button" class="chip" id="stand-watch"><b class="key" data-key="y"></b> <span id="stand-watch-label">Revoir</span></button>
+        <button type="button" class="chip" id="stand-quit"><b class="key" data-key="b"></b> <span>Quitter</span></button>
         <button type="button" class="chip" id="stand-level">Niveau : facile</button>
       </div>
       <div class="showbar" id="stand-pick" role="group" aria-label="Choisir un stand"></div>

@@ -31,6 +31,7 @@ export class DefisStands {
       this.tour.next = null;
       stands.select(next);
     };
+    stands.againLabel = () => (this.tour?.next != null ? 'Manche suivante' : null);
     stands.duel = (won, human) => {
       if (won && !human) this.envie.add('duels');
     };
