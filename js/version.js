@@ -3,6 +3,10 @@ export const VERSION = '4.5';
 export const DATE = '27 décembre 2026';
 
 export const NEWS = [
+  ['Votre stand et les comptoirs', 'Tenez votre stand : crêpes, glaces, barbe à papa et limonade. Aux comptoirs, composez, emportez et croquez en marchant.'],
+  ['La grande ferme et le mini-golf', 'Dix-sept espèces d’animaux avec chacune ses gestes, des corvées, et six trous de mini-golf sur la plage.'],
+  ['Balles, trampolines et sable', 'Une mer de balles réglable, des trampolines à quatre hauteurs avec figures, et une plage où bâtir, creuser et s’ensevelir.'],
+  ['Accrobranche, escalade et labyrinthes', 'Trois parcours en hauteur, trois voies à gravir, des labyrinthes de cinq univers et un palais des glaces à trois niveaux.'],
   ['De vraies exclamations', 'Cris, « youhou », rires, klaxons, sifflets et applaudissements ont été entièrement refaits.'],
   ['Une croix qui sert', 'À la ferme : nourrir, brosser, caresser, appeler. Sur les manèges : un défi de ballons, un canard doré à trouver et la photo.'],
   ['Un plan plus clair', 'Les lieux sont rangés par genre et par couleur. À la manette, on vise un lieu, puis « Montrer le chemin ».'],
