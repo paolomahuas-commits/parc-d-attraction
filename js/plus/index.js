@@ -33,6 +33,7 @@ export class Plus {
       root, still, moving, world, effects, recall, store,
       rides: [], solids: [], spots: [], updaters: [], views: [], bulbs: [], rare: null,
       dark: [], storm: { k: 0 }, // les lieux où il fait noir, et l'orage qui les éclaire
+      zones: [], // les lieux à pied qui ont leurs défis et leurs réglages
       // Les obstacles ajoutés après coup : le décor déjà tiré au sort ne doit pas bouger pour eux.
       late: [],
       guests: () => park.guests,

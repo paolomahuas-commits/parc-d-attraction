@@ -1,6 +1,9 @@
 // Les deux aventures en hauteur : l'accrobranche (trois difficultés, choisies à l'entrée) et le mur
 // d'escalade (trois voies, de vraies prises, des rochers à esquiver).
-import { THREE, applyStyle, rng, canvasTexture, mat } from '../core.js';
+import { THREE, applyStyle, rng, canvasTexture, mat, settings as settingsOf } from '../core.js';
+import { Particles } from '../effects.js';
+import { Visitor } from '../park/crowd.js';
+import { onFoot, collect, beacon, bit, squat, seconds } from './epreuves.js';
 import { FETE } from '../layout.js';
 import { bakeByArea } from '../park/kit.js';
 import { paint, box, cyl, ball, cone, put, group, beam, glow, gold, white, dark, wood, board, banner, spot, patch } from './outils.js';
@@ -11,6 +14,11 @@ import { sound } from '../audio.js';
 const tmp = new THREE.Vector3();
 const HALF = 1.3; // demi-côté d'une plateforme
 
+export const SEASONS = ['été', 'automne', 'neige', 'nuit aux lanternes'];
+const LEAVES = [
+  ['#2f7a3c', '#3f9447', '#54a04e', '#6db35a'], ['#c8621f', '#e08a2a', '#b5432a', '#e8b53a'],
+  ['#7f9c94', '#96b0a8', '#b0c6c0', '#cbdcd8'], ['#1f4a3a', '#2a5a46', '#346a50', '#3f7a58'],
+];
 export const COURSES = [
   {
     name: 'Facile', sub: 'À 2 mètres : des ponts larges et de petits sauts', h: 2, color: '#2fae5f', air: 3, prize: 15,
@@ -33,6 +41,9 @@ export function ropeCourse(ctx) {
   patch(ctx, c.x - 1, c.z, 37, 18, paint('#9a7148', { rough: 1 }), 0.02);
   const all = group(ctx.root);
   let now = null, solids = [], floors = [], level = 1;
+  // La saison, les cabanes et la passerelle qu'on secoue.
+  let season = 0, cabins = 0, shaking = 0;
+  const air = new Particles(ctx.moving, { capacity: 300, size: 0.22, gravity: 0.35, drag: 1.2, floor: 0 });
   const bark = () => paint('#6e4a2c', { rough: 1 }), rope = () => paint('#d2ad66', { rough: 1 }), plank = (i) => paint(['#b07a45', '#a06c3a', '#bd8a55'][i % 3], { rough: 0.9 });
 
   const build = (walk) => {
@@ -40,7 +51,13 @@ export function ropeCourse(ctx) {
     floors.forEach(removeSurface);
     floors = [];
     all.clear();
-    const still = group(all), movers = [], next = [];
+    const still = group(all), movers = [], next = [], swings = [], slides = [];
+    const snow = () => paint('#f4f8fc', { rough: 0.9 });
+    if (season === 2) put(still, box(37, 0.02, 18, 0.005), paint('#e9eef5', { rough: 1 }), [c.x - 1, 0.035, c.z]);
+    if (season === 1) {
+      const fallen = rng(31);
+      for (let k = 0; k < 260; k++) put(still, box(0.26, 0.015, 0.18, 0.004), paint(LEAVES[1][k % 4], { rough: 1 }), [c.x - 19 + fallen() * 36, 0.035, c.z - 9 + fallen() * 18], [0, fallen() * 6, 0]);
+    }
     const flag = () => paint(L.color, { rough: 0.7 });
     const floor = (x0, z0, x1, z1) => {
       const s = addSurface(x0, z0, x1, z1, H);
@@ -74,7 +91,9 @@ export function ropeCourse(ctx) {
       }
       for (let k = 0; k < 6; k++) {
         const a = (k / 6) * Math.PI * 2 + i * 0.7, d = k ? 1.3 : 0;
-        put(still, ball(1.15 + r() * 0.55, 12, 10), paint(['#2f7a3c', '#3f9447', '#54a04e', '#6db35a'][Math.floor(r() * 4)], { rough: 1 }), [x + Math.cos(a) * d, top + r() * 1.1 - 0.2, tz + Math.sin(a) * d]);
+        const size = 1.15 + r() * 0.55, shade = Math.floor(r() * 4), y = top + r() * 1.1 - 0.2;
+        put(still, ball(size, 12, 10), paint(LEAVES[season][shade], { rough: 1 }), [x + Math.cos(a) * d, y, tz + Math.sin(a) * d]);
+        if (season === 2) put(still, ball(size * 0.82, 10, 8), snow(), [x + Math.cos(a) * d, y + size * 0.66, tz + Math.sin(a) * d], null, [1, 0.5, 1]);
       }
       next.push({ x, z: tz, r: 0.5 });
       // La plateforme : des planches, une ceinture et deux jambes de force contre le tronc.
@@ -85,8 +104,26 @@ export function ropeCourse(ctx) {
         beam(still, [x + s * 0.85, H - 0.25, z + out * 1], [x, Math.max(0.4, H - 1.7), tz], 0.08, bark(), 7);
       }
       floor(x - HALF, z - HALF, x + HALF, z + HALF);
+      if (season === 2) put(still, box(HALF * 2 - 0.16, 0.03, HALF * 2 - 0.16, 0.01), snow(), [x, H + 0.012, z]);
+      if (season === 3) put(still, ball(0.17, 10, 8), glow('#ffcf5a', 1.6, 3), [x + HALF - 0.16, H + 1.42, z - out * (HALF - 0.16)]);
       // Des garde-fous du côté du vide, là où ne part aucun passage.
-      rail(x - HALF, z + out * HALF, x + HALF, z + out * HALF);
+      const cabin = cabins && (i === 2 || i === 5);
+      if (cabin) {
+        // Une cabane sur la plateforme, avec sa trappe et son toboggan jusqu'au sol.
+        rail(x - HALF, z + out * HALF, x + 0.4, z + out * HALF);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(still, box(0.14, 2.5, 0.14, 0.02), bark(), [x + sx * (HALF - 0.1), H + 1.25, z + sz * (HALF - 0.1)]);
+        put(still, new THREE.ConeGeometry(2.15, 1.25, 4), paint('#c0453a', { rough: 0.9 }), [x, H + 3.1, z], [0, Math.PI / 4, 0]);
+        for (let k = 0; k < 4; k++) put(still, box(0.5, 0.95, 0.08, 0.02), plank(k), [x - 0.95 + k * 0.42, H + 0.55, z + out * (HALF - 0.06)]);
+        put(still, box(0.55, 0.45, 0.05, 0.01), glow('#ffdf8a', season === 3 ? 1.4 : 0.4, 2.4), [x - 0.6, H + 1.75, z + out * (HALF - 0.04)]);
+        const from = [x + 0.86, H, z + out * HALF], to = [x + 0.86, 0.12, z + out * (HALF + H * 1.5)];
+        const pipe = paint('#ffc531', { rough: 0.35, metal: 0.2 });
+        for (const side of [-0.42, 0.42]) beam(still, [from[0] + side, from[1] + 0.2, from[2]], [to[0] + side, to[1] + 0.3, to[2]], 0.09, paint('#e2475f', { rough: 0.5 }), 8);
+        for (let k = 0; k < 14; k++) {
+          const u = (k + 0.5) / 14, step = Math.hypot(H, H * 1.5) / 14 + 0.06;
+          put(still, box(0.84, 0.05, step, 0.01), pipe, [from[0], from[1] + (to[1] - from[1]) * u, from[2] + (to[2] - from[2]) * u], [out * Math.atan2(H, H * 1.5), 0, 0]);
+        }
+        slides.push({ x: from[0], z, out, from: new THREE.Vector3(...from), to: new THREE.Vector3(...to) });
+      } else rail(x - HALF, z + out * HALF, x + HALF, z + out * HALF);
       if (i === 3) rail(x + HALF, z - HALF, x + HALF, z + HALF);
       if (i === 4) rail(x + HALF, z - HALF, x + HALF, z + HALF);
       // Un fanion par plateforme, numéroté par sa couleur de difficulté.
@@ -115,9 +152,13 @@ export function ropeCourse(ctx) {
           rail(x0, z0, x1, z1);
         }
       };
+      // Ce qui bouge quand on secoue : le tablier du passage, à part des garde-fous.
+      const deck = group(all);
+      swings.push({ group: deck, ax, az, bx, bz });
       const planks = (d0, d1, width) => {
         const n = Math.max(1, Math.round((d1 - d0) / 0.42));
-        for (let k = 0; k < n; k++) slab(still, d0 + ((k + 0.5) * (d1 - d0)) / n, H - 0.07, (d1 - d0) / n - 0.06, width, 0.12, plank(k + i));
+        for (let k = 0; k < n; k++) slab(deck, d0 + ((k + 0.5) * (d1 - d0)) / n, H - 0.07, (d1 - d0) / n - 0.06, width, 0.12, plank(k + i));
+        if (season === 2) slab(deck, (d0 + d1) / 2, H + 0.004, d1 - d0, width * 0.7, 0.015, snow());
       };
       // Les passages suspendus pendent à une poutre de bois, portée par deux portiques.
       if (kind === 'rondins' || kind === 'mobile') {
@@ -139,8 +180,8 @@ export function ropeCourse(ctx) {
         piece(-0.05, len + 0.05, width);
         if (kind === 'pont') planks(0, len, width);
         else {
-          for (let k = 0; k <= Math.round(len / 0.35); k++) slab(still, Math.min(len, k * 0.35), H - 0.05, 0.05, width, 0.05, rope());
-          for (let k = -3; k <= 3; k++) slab(still, len / 2, H - 0.05, len, 0.05, 0.05, rope(), k * 0.29);
+          for (let k = 0; k <= Math.round(len / 0.35); k++) slab(deck, Math.min(len, k * 0.35), H - 0.05, 0.05, width, 0.05, rope());
+          for (let k = -3; k <= 3; k++) slab(deck, len / 2, H - 0.05, len, 0.05, 0.05, rope(), k * 0.29);
         }
         guard(width);
       } else if (kind === 'trous') {
@@ -159,7 +200,7 @@ export function ropeCourse(ctx) {
           // Deux rondins côte à côte, pendus à la corde d'assurance.
           for (const s of [-0.3, 0.3]) {
             const [x0, z0] = at(d0, off + s), [x1, z1] = at(d0 + size, off + s);
-            beam(still, [x0, H - 0.24, z0], [x1, H - 0.24, z1], 0.26, bark(), 10);
+            beam(deck, [x0, H - 0.24, z0], [x1, H - 0.24, z1], 0.26, bark(), 10);
           }
           for (const d of [d0 + 0.1, d0 + size - 0.1]) for (const s of [-0.55, 0.55]) {
             const [x0, z0] = at(d, off + s), [x1, z1] = at(d, 0);
@@ -169,8 +210,8 @@ export function ropeCourse(ctx) {
       } else if (kind === 'poutre') {
         piece(-0.05, len + 0.05, a);
         const [x0, z0] = at(0), [x1, z1] = at(len);
-        beam(still, [x0, H - a / 2, z0], [x1, H - a / 2, z1], a / 2, bark(), 12);
-        for (let k = 1; k < 6; k++) slab(still, (len * k) / 6, H - 0.01, 0.06, a * 0.7, 0.04, flag());
+        beam(deck, [x0, H - a / 2, z0], [x1, H - a / 2, z1], a / 2, bark(), 12);
+        for (let k = 1; k < 6; k++) slab(deck, (len * k) / 6, H - 0.01, 0.06, a * 0.7, 0.04, flag());
       } else if (kind === 'mobile') {
         // a : l'écart entre les plateformes ; b : l'ampleur du balancement.
         const size = 1.5, n = Math.max(1, Math.floor((len - a) / (size + a))), gap = (len - n * size) / (n + 1);
@@ -212,8 +253,9 @@ export function ropeCourse(ctx) {
     put(still, box(0.1, 0.5, 0.9), glow(L.color, 0.8, 2.2), [lx - HALF + 0.05, H + 2.3, lz]);
 
     bakeByArea(still, 60);
+    for (const s of swings) bakeByArea(s.group, 60);
     applyStyle(all);
-    now = { H, L, movers, start, end };
+    now = { H, L, movers, start, end, swings, slides };
     if (walk) swapSolids(walk, solids, next);
     else ctx.solids.push(...next);
     solids = next;
@@ -235,9 +277,194 @@ export function ropeCourse(ctx) {
   });
   ctx.points.branches = { x: FOOT - 1.5, z: P[0][1] };
 
+  // Le parcours, vu comme une ligne : où en est-on, et quel point est à telle distance ?
+  const lengths = P.slice(1).map((b, i) => Math.hypot(b[0] - P[i][0], b[1] - P[i][1]));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  const pointAt = (s) => {
+    for (let i = 0; i < lengths.length; i++) {
+      if (s <= lengths[i] || i === lengths.length - 1) {
+        const k = Math.max(0, Math.min(1, s / lengths[i]));
+        return { x: P[i][0] + (P[i + 1][0] - P[i][0]) * k, z: P[i][1] + (P[i + 1][1] - P[i][1]) * k, i };
+      }
+      s -= lengths[i];
+    }
+  };
+  const along = (p) => {
+    let best = 0, near = Infinity, done = 0;
+    lengths.forEach((len, i) => {
+      const [ax, az] = P[i], [bx, bz] = P[i + 1];
+      const k = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / (len * len)));
+      const d = Math.hypot(p.x - ax - (bx - ax) * k, p.z - az - (bz - az) * k);
+      if (d < near) (near = d), (best = done + k * len);
+      done += len;
+    });
+    return best;
+  };
+  const toStart = (walk) => {
+    walk.stance = null;
+    walk.pos.set(P[0][0] - 0.4, now.H, P[0][1]);
+    walk.vel.set(0, 0, 0);
+    walk.speed = walk.vy = 0;
+    walk.facing = Math.PI / 2;
+    walk.camYaw = -Math.PI / 2;
+    walk.camPitch = 0.34;
+    runs.delete(walk);
+  };
+  const atEnd = (p) => Math.abs(p.y - now.H) < 0.25 && Math.abs(p.x - P[7][0]) < HALF && Math.abs(p.z - P[7][1]) < HALF;
+  const fallen = (run, p) => {
+    if (p.y > now.H - 0.4) run.down = false;
+    else if (!run.down && p.y < now.H - 1.3) return (run.down = true);
+    return false;
+  };
+
+  const defis = [
+    {
+      id: 'ecroule', name: 'La passerelle qui s’écroule', kind: 'monde', verb: 'Sauter', low: true,
+      rule: 'Les planches tombent derrière vous. Atteignez la dernière plateforme avant qu’elles ne vous rattrapent.',
+      result: (run) => `Temps : ${seconds(run.score)}`,
+      start(run) {
+        toStart(run.p.walk);
+        run.front = -7;
+        run.clock = 0;
+        run.fallen = [];
+        run.drop1 = 0;
+        const edge = new THREE.Group();
+        for (let k = -2; k <= 2; k++) bit(edge, new THREE.BoxGeometry(0.22, 0.22, 0.22), '#ff3a2a', 0, 0, k * 0.4, 1.4);
+        run.edge = edge;
+        run.add(edge);
+      },
+      action(run) { run.p.padJump = true; },
+      update(run, dt) {
+        const p = run.p.walk.pos, H = now.H;
+        run.clock += dt;
+        run.front += dt * (1.15 + Math.min(0.9, run.clock * 0.035));
+        const at = pointAt(Math.max(0, run.front)), ahead = pointAt(Math.max(0, run.front) + 0.5);
+        run.edge.visible = run.front > 0;
+        run.edge.position.set(at.x, H + 0.15, at.z);
+        run.edge.rotation.y = Math.atan2(ahead.x - at.x, ahead.z - at.z) - Math.PI / 2;
+        if (run.front > 0 && (run.drop1 -= dt) < 0) {
+          run.drop1 = 0.16;
+          const plankMesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 1.3), new THREE.MeshStandardMaterial({ color: '#a06c3a', roughness: 0.9 }));
+          plankMesh.position.set(at.x, H, at.z);
+          plankMesh.rotation.y = run.edge.rotation.y;
+          run.add(plankMesh, { fall: 0 });
+          sound.click(0.35);
+        }
+        for (const t of [...run.things]) {
+          if (t.fall === undefined) continue;
+          t.fall += dt * 14;
+          t.mesh.position.y -= t.fall * dt;
+          t.mesh.rotation.x += dt * 5;
+          if (t.mesh.position.y < 0) run.drop(t);
+        }
+        const s = along(p);
+        run.status(`${Math.round((s / total) * 100)} %`, seconds(run.clock));
+        if (atEnd(p)) {
+          run.score = Math.round(run.clock * 10) / 10;
+          run.end(true, 'Vous avez distancé l’éboulement !');
+        } else if (run.front > 0 && s < run.front - 0.3 && p.y > H - 1) run.end(false, 'La passerelle vous a rattrapé');
+      },
+    },
+    collect({
+      id: 'pommes', name: 'La cueillette des pommes de pin', time: 75, reach: 0.95,
+      rule: 'Dix pommes de pin dorment sur le parcours. Cueillez-les toutes avant la fin du temps.',
+      what: 'Pommes de pin',
+      start: (run) => toStart(run.p.walk),
+      spots: () => Array.from({ length: 10 }, (_, i) => {
+        const q = pointAt(2.6 + (i / 10) * (total - 2.4));
+        return { x: q.x, y: now.H + 0.75, z: q.z };
+      }),
+      make: () => beacon('#ffb52e', (g) => {
+        bit(g, new THREE.SphereGeometry(0.2, 9, 7), '#a2662c', 0, 0, 0, 0.5).scale.y = 1.45;
+        for (let k = 0; k < 8; k++) bit(g, new THREE.ConeGeometry(0.075, 0.13, 4), '#c8863c', Math.cos(k * 0.8) * 0.15, (k % 4) * 0.11 - 0.17, Math.sin(k * 0.8) * 0.15, 0.5).rotation.z = -Math.cos(k * 0.8);
+      }),
+    }),
+    {
+      id: 'vent', name: 'Le grand vent', kind: 'monde', verb: 'Sauter', low: true,
+      rule: 'Traversez malgré les rafales. Quand le vent souffle, arrêtez-vous pour vous cramponner. Trois chutes au plus.',
+      result: (run) => `Temps : ${seconds(run.score)}`,
+      start(run) {
+        toStart(run.p.walk);
+        run.lives = 3;
+        run.clock = 0;
+        run.wait = 3;
+        run.gust = 0;
+        run.cue = document.createElement('p');
+        run.cue.className = 'consigne';
+        run.cue.hidden = true;
+        run.stage.append(run.cue);
+      },
+      action(run) { run.p.padJump = true; },
+      update(run, dt) {
+        const walk = run.p.walk, p = walk.pos;
+        run.clock += dt;
+        if (run.gust <= 0 && (run.wait -= dt) <= 0) {
+          run.gust = 2.3;
+          run.side = Math.random() < 0.5 ? -1 : 1;
+          run.cue.textContent = 'Rafale ! Cramponnez-vous';
+          run.cue.hidden = false;
+          sound.hiss(2.3, { freq: 500, q: 0.7, gain: 0.3, to: 1300 });
+        }
+        if (run.gust > 0) {
+          run.gust -= dt;
+          // La première seconde prévient ; ensuite le vent pousse en travers du passage.
+          if (run.gust < 1.5) {
+            const q = pointAt(along(p)), across = q.i === 3 ? { x: 1, z: 0 } : { x: 0, z: 1 };
+            const push = (Math.hypot(walk.vel.x, walk.vel.z) < 0.6 ? 0.12 : 1.9) * run.side * dt;
+            if (p.y > now.H - 0.4) (p.x += across.x * push), (p.z += across.z * push);
+          }
+          for (let k = 0; k < 3; k++) air.emit(tmp.set(p.x + (Math.random() - 0.5) * 5, p.y + Math.random() * 2, p.z - run.side * 3), new THREE.Vector3(0, 0, run.side * 9), '#ffffff', 0.7);
+          if (run.gust <= 0) (run.cue.hidden = true), (run.wait = 2 + Math.random() * 2.5);
+        }
+        if (fallen(run, p)) {
+          run.lives--;
+          run.flash();
+        }
+        run.status(`${Math.round((along(p) / total) * 100)} %`, seconds(run.clock));
+        if (run.lives <= 0) run.end(false, 'Trois chutes');
+        else if (atEnd(p)) {
+          run.score = Math.round(run.clock * 10) / 10;
+          run.end(true, 'Vous avez traversé la tempête !');
+        }
+      },
+    },
+  ];
+
+  const settings = (walk) => [
+    { id: 'saison', title: 'Saison', names: SEASONS, at: season, set: (i) => { season = i; build(walk); } },
+    { id: 'cabanes', title: 'Cabanes', names: ['sans', 'avec toboggan'], at: cabins, set: (i) => { cabins = i; build(walk); } },
+  ];
+  const gestes = {
+    up: {
+      label: 'Secouer la passerelle',
+      run: (p) => {
+        shaking = 2.4;
+        sound.tone(140, 0.7, { type: 'sawtooth', gain: 0.1, to: 90 });
+        sound.voice('youhou');
+        if (p.walk.onGround) p.walk.vy = 3.4;
+      },
+    },
+    down: { label: 'S’accroupir', run: (p) => squat(p.walk, 2) },
+  };
+  ctx.zones.push((p) => {
+    const at = p.walk.pos;
+    if (!onFoot(p) || p.walk.stance || Math.abs(at.x - c.x + 1) > 23 || Math.abs(at.z - c.z) > 11) return null;
+    return { place: { id: 'branches', name: 'L’Accrobranche', settings: settings(p.walk), defis, gestes } };
+  });
+  ctx.dark.push((guest) => (season === 3 && guest && !guest.riding && Math.abs(guest.walk.pos.x - c.x) < 24 && Math.abs(guest.walk.pos.z - c.z) < 14 ? 0.72 : 0));
+
   ctx.updaters.push((dt, time) => {
-    const { H, L, movers, start, end } = now;
+    const { H, L, movers, start, end, swings, slides } = now;
     const walkers = ctx.walkers();
+    air.update(dt);
+    // La passerelle secouée ondule, puis se calme.
+    shaking = Math.max(0, shaking - dt);
+    swings.forEach((s, i) => (s.group.position.y = Math.sin(time * 15 + i * 2) * 0.13 * Math.min(1, shaking)));
+    // Feuilles mortes ou flocons, quand quelqu'un est dans les parages.
+    if ((season === 1 || season === 2) && walkers.some(({ walk }) => Math.abs(walk.pos.x - c.x) < 34 && Math.abs(walk.pos.z - c.z) < 24) && Math.random() < dt * 26) {
+      tmp.set(c.x - 18 + Math.random() * 34, H + 4 + Math.random() * 3, c.z - 8 + Math.random() * 16);
+      air.emit(tmp, new THREE.Vector3((Math.random() - 0.5) * 0.8, -0.7, (Math.random() - 0.5) * 0.8), season === 2 ? '#ffffff' : LEAVES[1][Math.floor(Math.random() * 4)], 7);
+    }
     // Les plateformes qui se balancent, avec ceux qui sont dessus.
     for (const m of movers) {
       const off = Math.sin(time * 1.5 + m.phase) * m.amp, delta = off - m.off;
@@ -257,6 +484,24 @@ export function ropeCourse(ctx) {
     }
     for (const { walk, guest } of walkers) {
       const p = walk.pos;
+      // La trappe d'une cabane : on part sur le toboggan.
+      const slide = !walk.stance && Math.abs(p.y - H) < 0.3 && slides.find((s) => Math.abs(p.x - s.x) < 0.45 && s.out * (p.z - s.z) > HALF - 0.28 && s.out * (p.z - s.z) < HALF + 0.9);
+      if (slide) {
+        const { from, to, out } = slide;
+        let t = 0;
+        walk.stance = {
+          kind: 'zip',
+          drive(step, input, w) {
+            t = Math.min(1, t + step / (0.7 + H * 0.2));
+            w.pos.lerpVectors(from, to, t * t);
+            w.facing = out > 0 ? 0 : Math.PI;
+            if (t >= 1) { w.stance = null; w.pos.y = 0; }
+          },
+        };
+        sound.voice('youhou');
+        runs.delete(walk);
+        continue;
+      }
       // En tyrolienne, le parcours est fini.
       if (walk.stance || p.x < FOOT - 4 || p.x > c.x + 18 || Math.abs(p.z - c.z) > 11) { runs.delete(walk); continue; }
       const deck = Math.abs(p.y - H) < 0.2 ? P.findIndex(([x, z]) => Math.abs(p.x - x) < HALF && Math.abs(p.z - z) < HALF) : -1;
@@ -497,7 +742,12 @@ function dress(still, route, x, H, front, r) {
   }
 }
 
+const WEATHERS = ['soleil', 'pluie glissante', 'neige', 'nuit à la frontale'];
+const ROPES = [{ name: 'sable et rouge', color: '#f4e3b0', glove: '#e2475f' }, { name: 'bleu', color: '#3f7fd8', glove: '#1c9fc4' }, { name: 'rose', color: '#ff7ab8', glove: '#b0489f' }, { name: 'vert fluo', color: '#8dff6a', glove: '#2fae5f' }];
+const ropeTop = new THREE.Vector3(), ropeEnd = new THREE.Vector3(), ropeDir = new THREE.Vector3(), upAxis = new THREE.Vector3(0, 1, 0);
+
 export function climbingWalls(ctx) {
+  let weather = 0, rope = 0;
   const c = FETE.escalade, front = c.z + 0.9;
   const still = group(ctx.still);
   const star = new THREE.OctahedronGeometry(0.24);
@@ -533,8 +783,13 @@ export function climbingWalls(ctx) {
       mark.rotation.y = Math.PI;
       ctx.root.add(mark);
     }
-    // La corde d'assurance et le tapis de réception.
-    beam(still, [x - 0.7, H, front - 0.3], [x - 0.9, 0.3, front - 1], 0.025, paint('#f4e3b0'), 5);
+    // La corde d'assurance (elle suit le grimpeur), les gants et le tapis de réception.
+    const rope = put(group(ctx.moving), cyl(0.028, 0.028, 1, 5), paint(ROPES[0].color), [x, 0, front]);
+    const gloves = [-1, 1].map(() => {
+      const m = put(group(ctx.moving), ball(0.13, 8, 6), paint(ROPES[0].glove), [x, 0, front]);
+      m.visible = false;
+      return m;
+    });
     put(still, box(3.3, 0.3, 2.4, 0.1), paint(route.color, { rough: 0.9 }), [x, 0.15, front - 1.2]);
     addSurface(x - 1.65, front - 2.4, x + 1.65, front, 0.3);
     const plate = board(`${route.name} · ${H} m`, route.color, 2.6, 0.66);
@@ -555,7 +810,7 @@ export function climbingWalls(ctx) {
       const m = put(moving, star, glow('#ffd23a', 1.2, 2.8), [x - 1.1 + r() * 2.2, ((k + 1) / 5) * (H - 1) + 1.2, front - 0.35]);
       return m;
     });
-    return { route, x, H, rocks, stars, bell, ringing: 0, wait: 1, who: null };
+    return { route, x, H, rocks, stars, bell, rope, gloves, ringing: 0, wait: 1, who: null };
   });
   ctx.solids.push({ x: c.x, z: front + 0.45, hw: 5.2, hd: 0.45, tall: 20 });
   banner(ctx, c.x + 7.2, c.z - 0.6, 'Escalade', '#ff7a45', -Math.PI / 2, 3.6);
@@ -565,9 +820,8 @@ export function climbingWalls(ctx) {
     walk.stance = null;
     walk.camDist = 9.5;
   };
-  for (const tower of towers) {
-    const { route, x, H } = tower;
-    spot(ctx, x, front - 2, `Grimper : ${route.name.toLowerCase()} (${H} m)`, 'Grimper', (guest) => {
+  const mount = (tower, guest) => {
+      const { route, x, H } = tower;
       const walk = guest.walk;
       if (walk.stance || tower.who) return;
       tower.stars.forEach((s) => (s.visible = true));
@@ -578,6 +832,14 @@ export function climbingWalls(ctx) {
         drive(dt, input, w) {
           this.time += dt;
           this.shake = Math.max(0, this.shake - dt * 3);
+          this.hug = Math.max(0, (this.hug ?? 0) - dt);
+          this.cool = Math.max(0, (this.cool ?? 0) - dt);
+          // S'élancer : un bond vers la prise d'au-dessus.
+          if (this.leap > 0 && !this.down) {
+            const step = Math.min(this.leap, 7 * dt);
+            this.leap -= step;
+            this.y = Math.min(H - 1.7, this.y + step);
+          }
           if (input.jump && !this.down) this.down = 0.01;
           if (this.down) {
             this.down += dt;
@@ -586,7 +848,9 @@ export function climbingWalls(ctx) {
           } else {
             const up = Math.max(-1, Math.min(1, input.my)), side = Math.max(-1, Math.min(1, input.mx));
             const before = this.y;
-            this.y = Math.max(0, this.y + up * (up > 0 ? 2.4 : 3) * dt);
+            // Sous la neige on monte moins vite ; sous la pluie on glisse dès qu'on s'arrête.
+            this.y = Math.max(0, this.y + up * (up > 0 ? (weather === 2 ? 1.9 : 2.4) : 3) * dt);
+            if (weather === 1 && up <= 0.1 && this.leap <= 0 && this.y > 0.2) this.y = Math.max(0, this.y - 0.45 * dt);
             this.x = Math.max(x - 1.2, Math.min(x + 1.2, this.x - side * 2.6 * dt));
             if (Math.floor(before * 2) !== Math.floor(this.y * 2)) sound.click(0.45);
             if (this.y >= H - 1.7) {
@@ -600,7 +864,7 @@ export function climbingWalls(ctx) {
               ctx.open('wall', guest, { time: Math.round(this.time * 10) / 10, route: route.name, n: route.prize + this.got * 3, stars: this.got, hard: route === ROUTES[2] });
             }
           }
-          w.pos.set(this.x + Math.sin(this.shake * 30) * 0.08 * this.shake, this.y, front - 0.45);
+          w.pos.set(this.x + Math.sin(this.shake * 30) * 0.08 * this.shake, this.y, front - 0.45 + (this.hug > 0 ? 0.22 : 0));
           w.facing = 0;
           // La vue reste face au mur, un peu en retrait, pour voir venir les rochers.
           if (w.dragged <= 0) {
@@ -611,18 +875,211 @@ export function climbingWalls(ctx) {
           if (this.down && this.y <= 0) leave(w);
         },
       };
+      climb.leap = 0;
       walk.stance = climb;
       tower.who = walk;
       sound.click(1);
       ctx.open('toast', guest, 'Haut : grimper. Gauche et droite : éviter les rochers. A : redescendre.');
-    }, 1.2);
+  };
+  for (const tower of towers) {
+    const { route, x, H } = tower;
+    spot(ctx, x, front - 2, `Grimper : ${route.name.toLowerCase()} (${H} m)`, 'Grimper', (guest) => mount(tower, guest), 1.2);
   }
 
+  // ---------- Les défis du mur ----------
+  const climbOf = (walk) => (walk.stance?.kind === 'climb' ? walk.stance : null);
+  const towerOf = (walk) => towers.find((t) => t.who === walk) ?? towers.reduce((a, b) => (Math.abs(b.x - walk.pos.x) < Math.abs(a.x - walk.pos.x) ? b : a));
+  const begin = (run) => {
+    const walk = run.p.walk, tower = towerOf(walk);
+    const now = climbOf(walk);
+    if (now) Object.assign(now, { y: 0, down: 0, top: false, time: 0, leap: 0 });
+    else {
+      tower.who = null;
+      walk.stance = null;
+      mount(tower, run.p.guest);
+    }
+    run.tower = tower;
+  };
+  const leap = (walk) => {
+    const climb = climbOf(walk);
+    if (!climb || climb.down || climb.cool > 0) return;
+    climb.cool = 1.8;
+    climb.leap = 1.6;
+    sound.voice('hop');
+  };
+  const rival = new Visitor(group(ctx.moving), { scale: 1.05, wear: { top: '#ff8a2a', pants: '#2b2748', cap: '#ffd23f' } });
+  rival.group.visible = false;
+
+  const defis = [
+    {
+      id: 'grimpeur', name: 'La course contre Sacha', kind: 'monde', verb: 'S’élancer', low: true,
+      rule: 'Atteignez la cloche avant Sacha, qui grimpe à côté. Montez avec le stick, et élancez-vous pour gagner du terrain.',
+      result: (run) => `Temps : ${seconds(run.score)}`,
+      start(run) {
+        begin(run);
+        const i = towers.indexOf(run.tower), other = towers[i === 1 ? 0 : 1];
+        run.rival = { x: other.x, y: 0, top: other.H - 1.7 };
+        run.goal = run.tower.H - 1.7;
+        run.wait = 2;
+        run.clock = 0;
+        rival.group.visible = true;
+        rival.group.position.set(other.x, 0.3, front - 0.45);
+        rival.group.rotation.y = 0;
+      },
+      action(run) { leap(run.p.walk); },
+      update(run, dt) {
+        const climb = climbOf(run.p.walk);
+        if (!climb) return run.end(false, 'Vous avez quitté la paroi');
+        if (run.wait > 0) {
+          run.wait -= dt;
+          run.status(run.wait > 0.7 ? 'Prêts…' : 'Partez !', `${Math.round(run.goal)} m`);
+          return;
+        }
+        run.clock += dt;
+        const r = run.rival, pause = Math.sin(run.clock * 1.3) < -0.75;
+        r.y += pause ? 0 : 2.1 * dt * (r.top / run.goal); // le même temps de montée, quelle que soit sa tour
+        rival.group.position.y = Math.min(r.top, r.y);
+        const swing = pause ? 0 : Math.sin(run.clock * 8) * 0.9;
+        rival.arms.forEach((arm, i) => arm.rotation.set(-2.4 + (i ? swing : -swing) * 0.6, 0, 0));
+        rival.legs.forEach((leg, i) => leg.rotation.set((i ? swing : -swing) * 0.5, 0, 0));
+        run.status(`Vous ${Math.round(climb.y)} m · Sacha ${Math.round(Math.min(r.top, r.y))} m`, seconds(run.clock));
+        if (climb.y >= run.goal - 0.05) {
+          run.score = Math.round(run.clock * 10) / 10;
+          run.end(true, 'Vous sonnez la cloche en premier !');
+        } else if (r.y >= r.top) run.end(false, 'Sacha a sonné la cloche');
+      },
+      stop() { rival.group.visible = false; },
+    },
+    {
+      id: 'effritent', name: 'Les prises qui s’effritent', kind: 'monde', verb: 'S’élancer', low: true,
+      rule: 'Ne restez jamais au même endroit : la prise cède. Atteignez le sommet avec trois chutes au plus.',
+      result: (run) => `Temps : ${seconds(run.score)}`,
+      start(run) {
+        begin(run);
+        run.lives = 3;
+        run.clock = 0;
+        run.still = 0;
+        run.mark = 0;
+      },
+      action(run) { leap(run.p.walk); },
+      update(run, dt) {
+        const climb = climbOf(run.p.walk);
+        if (!climb) return run.end(false, 'Vous avez quitté la paroi');
+        run.clock += dt;
+        if (climb.y > 0.9 && Math.abs(climb.y - run.mark) < 0.5) run.still += dt;
+        else (run.still = 0), (run.mark = climb.y);
+        // La prise tremble avant de céder.
+        if (run.still > 1) climb.shake = Math.max(climb.shake, 0.5);
+        if (run.still > 1.7) {
+          run.still = 0;
+          climb.y = Math.max(0, climb.y - 2.4);
+          run.mark = climb.y;
+          run.lives--;
+          run.flash();
+          sound.voice('aie');
+          for (let k = 0; k < 14; k++) air.emit(tmp.set(climb.x + Math.random() - 0.5, climb.y + 2.4, front - 0.6), new THREE.Vector3(Math.random() - 0.5, Math.random(), -0.5), '#8d8079', 1.2);
+        }
+        run.status(`${Math.round(climb.y)} / ${Math.round(run.tower.H - 1.7)} m`, seconds(run.clock));
+        if (run.lives <= 0) run.end(false, 'La paroi a eu raison de vous');
+        else if (climb.y >= run.tower.H - 1.75) {
+          run.score = Math.round(run.clock * 10) / 10;
+          run.end(true, 'Sommet atteint !');
+        }
+      },
+    },
+    {
+      id: 'cristaux', name: 'Les cristaux de nuit', kind: 'monde', verb: 'S’élancer',
+      rule: 'La nuit tombe sur la paroi. Décrochez huit cristaux lumineux en une minute.',
+      result: (run) => `Cristaux : ${run.score} / 8`,
+      start(run) {
+        run.before = weather;
+        weather = 3;
+        begin(run);
+        run.left = 60;
+        const top = run.tower.H - 1.6;
+        for (let i = 0; i < 8; i++) {
+          const gem = beacon(['#7ee7ff', '#ff8ac4', '#b28bff', '#8dff9a'][i % 4], (g) => bit(g, new THREE.OctahedronGeometry(0.2, 0), ['#7ee7ff', '#ff8ac4', '#b28bff', '#8dff9a'][i % 4], 0, 0, 0, 1.4).scale.y = 1.5, false);
+          gem.position.set(run.tower.x + [-0.9, 0.8, -0.3, 1.05, -1.05, 0.3, -0.7, 0.9][i], 1.9 + ((i + 0.4) / 8) * (top - 1), front - 0.45);
+          run.add(gem, { gem: true });
+        }
+      },
+      action(run) { leap(run.p.walk); },
+      update(run, dt) {
+        const climb = climbOf(run.p.walk);
+        if (!climb) return run.end(run.score >= 5, 'Vous avez quitté la paroi');
+        run.left -= dt;
+        for (const t of [...run.things]) {
+          if (!t.gem) continue;
+          t.mesh.rotation.y += dt * 2.4;
+          if (Math.abs(t.mesh.position.x - climb.x) < 0.65 && Math.abs(t.mesh.position.y - (climb.y + 1.3)) < 0.85) {
+            run.drop(t);
+            run.score++;
+            sound.note(8 + run.score, 0.16);
+          }
+        }
+        run.status(`${run.score} / 8`, `${Math.ceil(run.left)} s`);
+        if (run.score >= 8) run.end(true, 'Tous les cristaux sont à vous !');
+        else if (run.left <= 0) run.end(run.score >= 5, 'Temps écoulé');
+      },
+      stop(run) { weather = run.before; },
+    },
+  ];
+
+  const settings = () => [
+    { id: 'meteo', title: 'Météo', names: WEATHERS, at: weather, set: (i) => { weather = i; } },
+    { id: 'corde', title: 'Corde et gants', names: ROPES.map((r) => r.name), at: rope, set: (i) => { rope = i; dressRopes(); } },
+  ];
+  const dressRopes = () => {
+    for (const tower of towers) {
+      const pairs = [[tower.rope, ROPES[rope].color], ...tower.gloves.map((g) => [g, ROPES[rope].glove])];
+      for (const [mesh, color] of pairs) {
+        mesh.userData.pair = paint(color);
+        mesh.material = mesh.userData.pair[settingsOf.style];
+      }
+    }
+  };
+  ctx.zones.push((p) => {
+    const at = p.walk.pos, climb = climbOf(p.walk);
+    if (!onFoot(p) || (p.walk.stance && !climb) || Math.abs(at.x - c.x) > 7 || at.z < front - 7 || at.z > front + 1) return null;
+    const gestes = climb ? { up: { label: 'S’élancer', run: () => leap(p.walk) }, down: { label: 'Se plaquer', run: () => { if (climbOf(p.walk)) (climbOf(p.walk).hug = 1.6), sound.click(0.6); } } } : {};
+    return { place: { id: 'escalade', name: 'Le mur d’escalade', settings: settings(), defis, gestes } };
+  });
+  ctx.dark.push((guest) => (weather === 3 && guest && !guest.riding && Math.abs(guest.walk.pos.x - c.x) < 14 && guest.walk.pos.z > front - 14 && guest.walk.pos.z < front + 2 ? 0.75 : 0));
+  // La frontale, pour voir les prises la nuit.
+  const headlamp = new THREE.PointLight('#fff1c8', 0, 9, 1.3);
+  ctx.root.add(headlamp);
+
+  const air = new Particles(ctx.moving, { capacity: 500, size: 0.13, gravity: 1.6, drag: 0.5, floor: 0 });
   ctx.updaters.push((dt, time) => {
+    air.update(dt);
+    // Pluie ou neige devant la paroi, tant qu'il y a du monde.
+    if ((weather === 1 || weather === 2) && ctx.walkers().some(({ walk }) => Math.abs(walk.pos.x - c.x) < 25 && Math.abs(walk.pos.z - front) < 25)) {
+      for (let k = 0; k < (weather === 1 ? 6 : 2); k++) {
+        tmp.set(c.x - 8 + Math.random() * 16, 14 + Math.random() * 8, front - 6 + Math.random() * 6);
+        air.emit(tmp, new THREE.Vector3(0, weather === 1 ? -12 : -1.4, 0), weather === 1 ? '#9fd4ff' : '#ffffff', weather === 1 ? 1.4 : 8);
+      }
+    }
+    headlamp.intensity = 0;
     for (const tower of towers) {
       const climb = tower.who?.stance?.kind === 'climb' ? tower.who.stance : null;
       if (!climb) tower.who = null;
       const { route, x, H, rocks, stars } = tower;
+      // La corde va de la poulie au grimpeur, ou pend jusqu'au tapis.
+      ropeTop.set(x - 0.7, H, front - 0.3);
+      if (climb) ropeEnd.set(climb.x - 0.12, climb.y + 1.15, front - 0.42);
+      else ropeEnd.set(x - 0.9, 0.3, front - 1);
+      ropeDir.subVectors(ropeEnd, ropeTop);
+      tower.rope.scale.y = ropeDir.length();
+      tower.rope.position.copy(ropeTop).addScaledVector(ropeDir, 0.5);
+      tower.rope.quaternion.setFromUnitVectors(upAxis, ropeDir.normalize());
+      tower.gloves.forEach((g, i) => {
+        g.visible = Boolean(climb);
+        if (climb) g.position.set(climb.x + (i ? 0.34 : -0.34), climb.y + 1.62 + Math.sin(climb.y * 4 + i * Math.PI) * 0.18, front - 0.24);
+      });
+      if (climb && weather === 3) {
+        headlamp.intensity = 9;
+        headlamp.position.set(climb.x, climb.y + 2.2, front - 1.4);
+      }
       tower.ringing = Math.max(0, tower.ringing - dt * 0.45);
       tower.bell.rotation.z = Math.sin(time * 11) * 0.7 * tower.ringing;
       for (const s of stars) {
@@ -656,7 +1113,7 @@ export function climbingWalls(ctx) {
         k.y -= route.fall * dt;
         k.m.position.set(k.x, k.y, front - 0.45);
         k.m.rotation.set(k.t * 5, k.t * 3, 0);
-        if (climb && !climb.down && Math.abs(k.x - climb.x) < 0.55 && Math.abs(k.y - (climb.y + 1.3)) < 0.6) {
+        if (climb && !climb.down && !(climb.hug > 0) && Math.abs(k.x - climb.x) < 0.55 && Math.abs(k.y - (climb.y + 1.3)) < 0.6) {
           climb.y = Math.max(0, climb.y - 2.2);
           climb.shake = 1;
           sound.voice('aie');

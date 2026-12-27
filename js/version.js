@@ -1,8 +1,11 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '4.6';
+export const VERSION = '4.7';
 export const DATE = '27 décembre 2026';
 
 export const NEWS = [
+  ['Neuf lieux à personnaliser', 'Accrobranche, escalade, trampolines, maison hantée, ferme, château de sable, mini-golf, parc des pistes et bateaux : réglages à gauche, défi à droite.'],
+  ['Vingt-sept nouveaux défis', 'Passerelle qui s’écroule, course d’escalade, volley géant, pêche record et bien d’autres, chacun avec son record.'],
+  ['Des nuits vraiment noires', 'La pénombre de la maison hantée, du train fantôme et des réglages de nuit s’installe enfin complètement.'],
   ['Trois défis par manège', 'La flèche de droite ouvre le menu « Défi » : élimination, réflexes, précision, courses et mémoire, chacun avec son record.'],
   ['Une croix propre à chaque attraction', 'Gauche : personnaliser, avec RB et LB pour choisir. Haut et bas : deux gestes qui n’appartiennent qu’à ce lieu.'],
   ['Des étages aux autos tamponneuses', 'Jusqu’à trois pistes en verre, reliées par des rampes ou des toboggans, avec une taille au choix.'],

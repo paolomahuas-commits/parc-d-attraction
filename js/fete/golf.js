@@ -1,6 +1,9 @@
 // Le mini-golf de la plage : six trous à obstacles. Le manche oriente le coup, A lance la jauge de
 // force, A de nouveau frappe. La balle roule, rebondit, passe sous le moulin ou dans le looping.
-import { THREE, rng } from '../core.js';
+import { THREE, rng, applyStyle, settings as look } from '../core.js';
+import { bake } from '../park/kit.js';
+import { Particles } from '../effects.js';
+import { onFoot, bit } from './epreuves.js';
 import { FETE } from '../layout.js';
 import { paint, box, cyl, ball, cone, ring, put, group, beam, spot, patch, disc, banner, board, gold, white, dark, wood, glow, COLORS } from './outils.js';
 import { sound } from '../audio.js';
@@ -320,8 +323,9 @@ export function miniGolf(ctx) {
       swing: 0,
       ready: false,
       drive: (dt, input, w) => {
-        const press = input.jump && !game.was;
+        const press = (input.jump && !game.was) || game.tap;
         game.was = input.jump;
+        game.tap = false;
         if (game.phase === 'aim' || game.phase === 'power') {
           if (game.phase === 'aim' && Math.abs(input.mx) > 0.15) {
             const turn = -input.mx * Math.abs(input.mx) * 1.5 * dt;
@@ -354,18 +358,237 @@ export function miniGolf(ctx) {
     const [x, z] = world(h, h.tee[0], h.tee[1]);
     if (i) spot(ctx, x, z, `Jouer à partir du trou ${i + 1}`, 'Jouer', (guest) => start(guest.walk, guest, i), 0.7);
   });
+  // ---------- La balle, sa traînée, le décor et la nuit ----------
+  const BALLS = [{ name: 'blanche', color: '#ffffff' }, { name: 'rouge', color: '#ff4a5a' }, { name: 'bleue', color: '#3f9fff' }, { name: 'verte', color: '#4ae07a' }];
+  let tint = 0, trail = 0, theme = 0, night = 0;
+  const sparks = new Particles(ctx.moving, { capacity: 160, size: 0.14, additive: true, gravity: 0, drag: 2 });
+  const paintBall = (i) => {
+    tint = i;
+    kits.forEach((kit, k) => {
+      for (const mesh of [kit.ball, kit.head]) {
+        mesh.userData.pair = paint(i ? BALLS[i].color : k ? '#ffd23f' : '#ffffff', { rough: 0.3 });
+        mesh.material = mesh.userData.pair[look.style];
+      }
+    });
+  };
+  // Entre les pistes : un couloir au milieu et deux allées, où loger le décor.
+  const GAPS = [[0, -9], [0, 0], [0, 9], [-9, 4.5], [-3, 4.5], [3, -4.5], [9, -4.5], [-9, -4.5], [9, 4.5], [0, 4.5], [0, -4.5]];
+  const sceneries = [null, null, null, null];
+  const scenery = (i) => {
+    const g = group(ctx.root);
+    GAPS.forEach(([dx, dz], k) => {
+      const at = group(g, c.x + dx, 0, c.z + dz);
+      if (i === 1) {
+        if (k % 3 === 0) {
+          put(at, cyl(0.07, 0.09, 3.2, 8), wood(), [0, 1.6, 0]);
+          put(at, box(0.05, 0.75, 1.1, 0.01), dark(), [0, 2.75, 0.55]);
+          put(at, ball(0.14, 8, 6), white(), [0.05, 2.8, 0.55]);
+        } else if (k % 3 === 1) {
+          for (const [ox, oz] of [[-0.2, 0.1], [0.28, -0.15]]) {
+            put(at, cyl(0.3, 0.27, 0.7, 12), wood(), [ox, 0.36, oz]);
+            put(at, ring(0.3, 0.03, 16), dark(), [ox, 0.55, oz]);
+          }
+        } else {
+          put(at, box(0.8, 0.45, 0.5, 0.06), wood(), [0, 0.23, 0]);
+          put(at, box(0.82, 0.16, 0.52, 0.07), gold(), [0, 0.52, 0]);
+          for (let n = 0; n < 8; n++) put(at, cyl(0.09, 0.09, 0.03, 10), gold(), [Math.cos(n) * 0.5, 0.04, Math.sin(n * 2) * 0.45]);
+        }
+      } else if (i === 2) {
+        if (k % 2) {
+          put(at, ball(0.42 + (k % 3) * 0.12, 16, 12), glow(['#e8a23a', '#6fc7ff', '#e2475f', '#b28bff'][k % 4], 0.5, 1.2), [0, 1.9 + (k % 3) * 0.4, 0]);
+          put(at, ring(0.8 + (k % 3) * 0.15, 0.04, 30), glow('#ffe9b0', 0.6, 1.4), [0, 1.9 + (k % 3) * 0.4, 0], [0.4, 0.3, 0]);
+          put(at, cyl(0.02, 0.02, 1.8, 6), dark(), [0, 0.9, 0]);
+        } else {
+          put(at, cyl(0.3, 0.3, 1.1, 14), white(), [0, 0.95, 0]);
+          put(at, cone(0.3, 0.55, 14), paint('#e2475f'), [0, 1.77, 0]);
+          put(at, ball(0.13, 10, 8), glow('#8fe0ff', 1, 2), [0, 1.15, 0.29]);
+          for (let n = 0; n < 3; n++) put(at, box(0.07, 0.55, 0.34, 0.02), paint('#e2475f'), [Math.cos(n * 2.09) * 0.34, 0.35, Math.sin(n * 2.09) * 0.34], [0, -n * 2.09, 0]);
+        }
+      } else {
+        if (k % 2) {
+          put(at, cyl(0.06, 0.06, 1.9, 8), white(), [0, 0.95, 0]);
+          for (let n = 0; n < 4; n++) put(at, ring(0.52 - n * 0.14, 0.07, 28).rotateX(Math.PI / 2), paint(n % 2 ? '#ffffff' : ['#e2475f', '#ff8fd0', '#8b4fc4'][k % 3]), [0, 2.1, 0]);
+        } else {
+          for (let n = 0; n < 9; n++) put(at, cyl(0.11, 0.11, 0.2, 10), paint(n % 2 ? '#ffffff' : '#e2475f'), [0, 0.1 + n * 0.19, 0]);
+          for (let n = 1; n < 6; n++) put(at, ball(0.11, 8, 6), paint(n % 2 ? '#ffffff' : '#e2475f'), [0, 1.75 + Math.sin(n * 0.52) * 0.36, (1 - Math.cos(n * 0.52)) * 0.36]);
+          for (let n = 0; n < 5; n++) put(at, ball(0.16, 8, 6), paint(['#ffd23a', '#2fbf6a', '#3f7fd8'][n % 3]), [Math.cos(n * 1.3) * 0.42, 0.13, Math.sin(n * 1.3) * 0.42], null, [1, 0.8, 1]);
+        }
+      }
+    });
+    bake(g);
+    applyStyle(g);
+    return g;
+  };
+  const setTheme = (i) => {
+    theme = i;
+    if (i && !sceneries[i]) sceneries[i] = scenery(i);
+    sceneries.forEach((g, k) => g && (g.visible = k === i));
+  };
+  // La nuit, les bordures et les godets s'allument.
+  let lamps = null;
+  const setNight = (i) => {
+    night = i;
+    if (i && !lamps) {
+      lamps = group(ctx.root);
+      holes.forEach((h, n) => {
+        const g = group(lamps, h.x, 0, h.z, h.turn > 0 ? 0 : Math.PI);
+        const line = glow(['#4affd2', '#ff6ad5', '#ffd23a', '#6fb4ff', '#8dff6a', '#ff9a3a'][n], 1.4, 2.6);
+        for (const [u1, v1, u2, v2] of border) put(g, box(Math.hypot(u2 - u1, v2 - v1), 0.04, 0.06, 0.01), line, [(u1 + u2) / 2, 0.28, (v1 + v2) / 2], [0, -Math.atan2(v2 - v1, u2 - u1), 0]);
+        const top = hillAt(h, h.cup[0], h.cup[1]);
+        put(g, ring(0.26, 0.035, 24), line, [h.cup[0], top + 0.1, h.cup[1]]);
+        put(g, ball(0.09, 8, 6), line, [h.cup[0] + 0.2, top + 1.42, h.cup[1]]);
+      });
+      bake(lamps);
+      applyStyle(lamps);
+    }
+    if (lamps) lamps.visible = Boolean(i);
+  };
+  const near = (at) => Math.abs(at.x - c.x) < c.w / 2 + 3.5 && Math.abs(at.z - c.z) < c.d / 2 + 1.5;
+  ctx.dark.push((guest) => (night && guest && !guest.riding && near(guest.walk.pos) ? 0.7 : 0));
+
+  // ---------- Lire la piste ----------
+  const overview = (walk) => {
+    const high = walk.indoor?.dist > 6;
+    walk.indoor = high ? { dist: 4.8, pitch: 0.92, by: 'golf' } : { dist: 11.5, pitch: 1.28, by: 'golf' };
+    sound.click(1);
+  };
+  const read = (game) => {
+    if (game.phase !== 'aim') return;
+    autoAim(game);
+    face(game, true);
+    const h = holes[game.index], far = Math.hypot(h.cup[0] - game.u, h.cup[1] - game.v);
+    const advice = h.hill ? 'Le godet est en haut : frappez fort.' : h.mill ? 'Frappez quand les ailes libèrent le tunnel.' : h.loop ? 'Il faut de l’élan pour le looping.' : h.pipes ? 'Visez un tuyau.' : 'Piste plate : dosez la force.';
+    say(game.guest, `Godet à ${far.toFixed(1).replace('.', ',')} m. ${advice}`);
+  };
+
+  // ---------- Les défis du club ----------
+  const tee = (run, index) => {
+    const walk = run.p.walk;
+    quit(walk);
+    walk.stance = null;
+    start(walk, run.p.guest, index);
+    run.game = games.get(walk);
+    if (!run.game) run.end(false, 'Les deux parties sont prises');
+    return run.game;
+  };
+  const tap = (run) => { if (run.game) run.game.tap = true; };
+  const leave = (run) => quit(run.p.walk);
+  const COINS = [[[-1.8, 0], [0.4, 0.15], [2.5, -0.15]], [[-0.6, -1.8], [3.9, -0.6], [0, 1.8]], [[-2.2, 0], [0, 0], [2.3, 0.4]]];
+  const defis = [
+    {
+      id: 'duel', name: 'Le duel des trois trous', kind: 'monde', verb: 'Frapper', low: true,
+      rule: 'Trois trous contre Sacha. Faites au plus autant de coups que Sacha pour gagner.',
+      result: (run) => `Vous ${run.score} coups, Sacha ${run.rival}`,
+      start(run) {
+        run.scores = HOLES.slice(0, 3).map((h) => h.par + Math.floor(Math.random() * 2));
+        run.rival = run.scores.reduce((a, b) => a + b, 0);
+        tee(run, 0);
+      },
+      action: tap,
+      update(run) {
+        const game = run.game;
+        if (!game || games.get(run.p.walk) !== game) return run.end(false, 'Partie abandonnée');
+        const mine = game.card.reduce((a, b) => a + b, 0) + (game.phase === 'done' ? 0 : game.strokes);
+        run.status(`Trou ${Math.min(3, game.card.length + (game.phase === 'done' ? 0 : 1))} / 3`, `Vous ${mine} · Sacha ${run.scores.slice(0, game.card.length).reduce((a, b) => a + b, 0)}`);
+        if (game.card.length >= 3) {
+          run.score = game.card.reduce((a, b) => a + b, 0);
+          run.end(run.score <= run.rival, run.score <= run.rival ? 'Vous battez Sacha !' : 'Sacha l’emporte');
+        }
+      },
+      stop: leave,
+    },
+    {
+      id: 'pieces', name: 'La chasse aux pièces', kind: 'monde', verb: 'Frapper',
+      rule: 'Faites rouler la balle sur les pièces d’or, pendant trois trous. Cinq pièces au moins pour gagner.',
+      result: (run) => `Pièces : ${run.score} / 9`,
+      start(run) {
+        COINS.forEach((list, i) => {
+          for (const [u, v] of list) {
+            const [x, z] = world(holes[i], u, v);
+            const coin = new THREE.Group();
+            bit(coin, new THREE.CylinderGeometry(0.17, 0.17, 0.05, 18).rotateX(Math.PI / 2), '#ffd23f', 0, 0, 0, 0.9);
+            coin.position.set(x, 0.33 + hillAt(holes[i], u, v), z);
+            run.add(coin, { coin: true });
+          }
+        });
+        tee(run, 0);
+      },
+      action: tap,
+      update(run, dt) {
+        const game = run.game;
+        if (!game || games.get(run.p.walk) !== game) return run.end(false, 'Partie abandonnée');
+        const at = game.kit.ball.position;
+        for (const t of [...run.things]) {
+          if (!t.coin) continue;
+          t.mesh.rotation.y += dt * 3;
+          if (game.phase === 'roll' && Math.hypot(t.mesh.position.x - at.x, t.mesh.position.z - at.z) < 0.42) {
+            run.drop(t);
+            run.score++;
+            sound.note(8 + run.score, 0.14);
+          }
+        }
+        run.status(`${run.score} / 9 pièces`, `Trou ${Math.min(3, game.card.length + (game.phase === 'done' ? 0 : 1))} / 3`);
+        if (game.card.length >= 3 || run.score >= 9) run.end(run.score >= 5, run.score >= 5 ? 'Belle récolte !' : 'Peu de pièces cette fois');
+      },
+      stop: leave,
+    },
+    {
+      id: 'un', name: 'Le trou en un coup', kind: 'monde', verb: 'Frapper', low: true,
+      rule: 'Cinq balles, un seul coup chacune, sur la piste des champignons. Une seule doit tomber.',
+      result: (run) => `Réussi à la balle ${run.score}`,
+      start(run) {
+        run.tries = 1;
+        tee(run, 0);
+      },
+      action: tap,
+      update(run) {
+        const game = run.game;
+        if (!game || games.get(run.p.walk) !== game) return run.end(false, 'Partie abandonnée');
+        run.status(`Balle ${run.tries} / 5`, 'Un seul coup');
+        if (game.phase === 'done' && game.card[game.card.length - 1] === 1) {
+          run.score = run.tries;
+          return run.end(true, 'Trou en un !');
+        }
+        // La balle s'est arrêtée à côté : on en pose une autre au départ.
+        if (game.strokes >= 1 && (game.phase === 'aim' || game.phase === 'done')) {
+          if (run.tries >= 5) return run.end(false, 'Cinq balles, pas de trou en un');
+          run.tries++;
+          game.card.length = 0;
+          setTee(game, 0);
+          face(game, true);
+        }
+      },
+      stop: leave,
+    },
+  ];
+  const settings = () => [
+    { id: 'balle', title: 'Balle', names: BALLS.map((b) => b.name), at: tint, set: (i) => paintBall(i) },
+    { id: 'trainee', title: 'Traînée', names: ['sans', 'étincelles'], at: trail, set: (i) => { trail = i; } },
+    { id: 'decor', title: 'Obstacles', names: ['aucun', 'pirates', 'espace', 'bonbons'], at: theme, set: (i) => setTheme(i) },
+    { id: 'nuit', title: 'Heure', names: ['jour', 'nuit'], at: night, set: (i) => setNight(i) },
+  ];
   ctx.zones.push((p) => {
     const game = games.get(p.walk);
-    if (!game) return null;
+    if (!game && (!onFoot(p) || p.walk.stance || !near(p.walk.pos))) return null;
+    const place = { id: 'golf', name: 'Le mini-golf', settings: settings(), defis };
+    if (!game) return { place };
     return {
-      up: { label: 'Viser le trou', run: () => { if (game.phase === 'aim') { autoAim(game); face(game, true); } } },
-      down: { label: 'Quitter', run: () => quit(p.walk, 'Vous posez le club.') },
+      place,
+      up: { label: 'Vue d’ensemble', run: () => overview(p.walk) },
+      down: { label: 'Lire la pente', run: () => read(game) },
+      y: { label: 'Quitter', run: () => quit(p.walk, 'Vous posez le club.') },
     };
   });
 
   const grip = new THREE.Vector3(), tip = new THREE.Vector3();
   ctx.updaters.push((dt, time) => {
     for (const h of holes) if (h.blade) h.blade.rotation.x = time * 1.05;
+    sparks.update(dt);
+    if (trail) {
+      for (const game of games.values()) {
+        if (game.phase === 'roll' || game.phase === 'loop') sparks.emit(game.kit.ball.position, new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.2, (Math.random() - 0.5) * 0.3), BALLS[tint || 0].color, 0.6);
+      }
+    }
     for (const [walk, game] of games) {
       if (walk.stance !== game.stance) {
         quit(walk);

@@ -533,7 +533,7 @@ export class Defis {
       p, host, def, kind, root, scene: this.scene, time: 0, score: 0, lives: null, things: [], over: null,
       stage: root.querySelector('.scene'), sight: root.querySelector('.viseur'),
       add: (mesh, data) => {
-        this.scene.add(mesh);
+        (host.scene?.() ?? this.scene).add(mesh);
         run.things.push({ mesh, ...data });
       },
       drop: (thing) => {

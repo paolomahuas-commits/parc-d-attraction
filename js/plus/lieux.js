@@ -1,5 +1,6 @@
 // Le lieu que l'on explore à pied : la maison hantée (55). Le palais des glaces est dans fete/dedales.js.
-import { THREE, mat } from '../core.js';
+import { THREE, mat, applyStyle } from '../core.js';
+import { onFoot, collect, beacon, bit, squat, seconds } from '../fete/epreuves.js';
 import { sound } from '../audio.js';
 import { PLUS } from '../layout.js';
 import { glow, ball, cone, ring, beam } from '../park/kit.js';
@@ -222,9 +223,249 @@ function manoir(ctx) {
   const lantern = new THREE.PointLight('#ffb070', 0, 9, 1.4);
   ctx.root.add(lantern);
 
+  // ----- L'ambiance, la frayeur, la lampe et la cachette -----
+  let theme = 0, level = 1, lamp = false, hidden = 0, calm = false, hunting = false;
+  const LAMPS = ['#ffb070', '#7fd6ff', '#ff6a6a'];
+  const themes = [null, null, null], tops = [null, null, null];
+  const dress = (i) => {
+    const g = group(ctx.root), t = group(ctx.root);
+    if (i === 1) {
+      // Le vaisseau fantôme : barre à roue, tonneaux, hublots, voiles en lambeaux et mât.
+      const wheel = group(g, c.x - 0.16, 1.8, c.z, -Math.PI / 2);
+      put(wheel, ring(0.75, 0.07, 28).rotateX(Math.PI / 2), wood(), [0, 0, 0]);
+      for (let k = 0; k < 8; k++) put(wheel, box(0.08, 1.8, 0.06, 0.02), wood(), [0, 0, 0], [0, 0, (k * Math.PI) / 8]);
+      for (const [x, z] of [[x0 + 0.55, c.z - 1], [x0 + 1.2, c.z - 0.6], [x1 - 0.6, c.z + 6.4], [x1 - 0.6, c.z + 0.8], [c.x + 0.6, c.z - 6.9]]) {
+        put(g, cyl(0.38, 0.34, 0.9, 14), wood(), [x, 0.5, z]);
+        for (const y of [0.2, 0.8]) put(g, ring(0.38, 0.035, 18), dark(), [x, y, z]);
+      }
+      for (const [x, z, ry] of [[x0 + 0.2, c.z - 1.6, Math.PI / 2], [c.x + 4.6, c.z - 7.4, 0], [c.x - 1.6, c.z + 7.4, Math.PI], [x1 - 0.2, c.z + 5.6, -Math.PI / 2]]) {
+        const hole = group(g, x, 1.9, z, ry);
+        put(hole, ball(0.42, 18, 12), glow('#3fd8ff', 0.9, 2), [0, 0, 0], null, [1, 1, 0.12]);
+        put(hole, ring(0.46, 0.09, 24).rotateX(Math.PI / 2), gold(), [0, 0, 0.05]);
+      }
+      for (const [dx, dz, ry] of [[-3.8, -3.8, 0.4], [3.8, 3.4, -0.6], [-3.6, 3.4, 1.2]]) {
+        const sail = group(g, c.x + dx, 3, c.z + dz, ry);
+        put(sail, box(2.4, 0.06, 0.08), wood(), [0, 0, 0]);
+        for (let k = 0; k < 6; k++) put(sail, box(0.38, 0.5 + ((k * 7) % 5) * 0.14, 0.02, 0.005), paint('#c9d2cf', { rough: 1 }), [-1 + k * 0.4, -0.3 - ((k * 7) % 5) * 0.07, 0]);
+      }
+      put(t, cyl(0.18, 0.22, 6, 10), wood(), [c.x, H + 5.6, c.z]);
+      put(t, box(0.1, 0.1, 5), wood(), [c.x, H + 7, c.z]);
+      put(t, box(0.04, 2.2, 4.4, 0.01), paint('#22222c', { rough: 1 }), [c.x, H + 5.8, c.z]);
+      d.skull(t, c.x + 0.12, H + 5.8, c.z, 3, '#8fe8ff').rotation.y = Math.PI / 2;
+    } else {
+      // Le château du vampire : tapis rouge, étendards, chandeliers et tour aux chauves-souris.
+      put(g, box(14.6, 0.02, 1.1, 0.005), paint('#8a1024', { rough: 1 }), [c.x, 0.085, c.z + 3.2]);
+      put(g, box(1.1, 0.02, 7, 0.005), paint('#8a1024', { rough: 1 }), [c.x + 3.4, 0.085, c.z - 0.6]);
+      for (const [x, z, ry] of [[x0 + 0.2, c.z - 1.4, Math.PI / 2], [x0 + 0.2, c.z + 3.6, Math.PI / 2], [c.x + 1.2, c.z - 7.4, 0], [c.x + 5.6, c.z - 7.4, 0], [c.x - 5.4, c.z + 7.4, Math.PI], [x1 - 0.2, c.z - 6, -Math.PI / 2], [x1 - 0.2, c.z + 2.2, -Math.PI / 2]]) {
+        const flagAt = group(g, x, 2.1, z, ry);
+        put(flagAt, box(0.9, 0.07, 0.07), gold(), [0, 0.68, 0.02]);
+        put(flagAt, box(0.74, 1.3, 0.04, 0.01), paint('#a3142a', { rough: 1 }), [0, 0, 0.02]);
+        put(flagAt, cone(0.37, 0.4, 3), paint('#a3142a', { rough: 1 }), [0, -0.82, 0.02], [Math.PI, 0, 0], [1, 1, 0.08]);
+        d.skull(flagAt, 0, 0.1, 0.08, 0.6, '#ff3a2a');
+      }
+      for (const [x, z] of [[c.x - 0.7, c.z + 4], [c.x + 0.7, c.z + 4], [c.x + 2.4, c.z - 0.2], [x1 - 0.6, c.z + 2.4]]) {
+        put(g, cyl(0.05, 0.16, 1.5, 8), gold(), [x, 0.75, z]);
+        put(g, ring(0.24, 0.025, 14), gold(), [x, 1.45, z]);
+        for (let k = 0; k < 3; k++) put(g, ball(0.06, 8, 6), glow('#ff8a5a', 2, 3), [x + Math.cos(k * 2.1) * 0.24, 1.6, z + Math.sin(k * 2.1) * 0.24]);
+      }
+      put(t, cyl(1.5, 1.7, 4.4, 12), paint('#5a2233', { rough: 0.95 }), [c.x, H + 4.6, c.z]);
+      put(t, cone(2.1, 3.4, 12), paint('#1a0d18', { rough: 0.9 }), [c.x, H + 8.5, c.z]);
+      put(t, box(0.6, 0.9, 0.12), glow('#ff3a2a', 1.2, 2.6), [c.x + 1.6, H + 5.2, c.z], [0, Math.PI / 2, 0]);
+      for (let k = 0; k < 9; k++) {
+        const a = k * 1.4, at = [c.x + Math.cos(a) * (3 + (k % 3)), H + 7 + (k % 4) * 0.8, c.z + Math.sin(a) * (3 + (k % 3))];
+        for (const side of [-1, 1]) put(t, box(0.6, 0.04, 0.28, 0.01), dark(), [at[0] + side * 0.3, at[1], at[2]], [0, -a, side * 0.35]);
+        put(t, ball(0.12, 6, 5), dark(), at);
+      }
+    }
+    bake(g);
+    bake(t);
+    applyStyle(g);
+    applyStyle(t);
+    themes[i] = g;
+    tops[i] = t;
+  };
+  const setTheme = (i) => {
+    theme = i;
+    if (i && !themes[i]) dress(i);
+    themes.forEach((g, k) => g && (g.visible = k === i));
+  };
+
+  // ----- Les défis de la maison -----
+  const enter = (run, x, z, facing) => {
+    const walk = run.p.walk;
+    walk.stance = null;
+    walk.pos.set(x, 0, z);
+    walk.vel.set(0, 0, 0);
+    walk.speed = walk.vy = 0;
+    walk.facing = facing;
+    walk.camYaw = facing + Math.PI;
+    walk.camPitch = 0.7;
+    calm = true;
+  };
+  const SPOTS = [[-5.6, -4.6], [-1.6, -5.6], [1.2, -6.2], [6.4, -1.4], [5.8, 2.2], [2.2, 6.4], [-2.6, 5.6], [-6.2, 1.4], [-4.4, 1.6], [-3.6, -1.6], [6.5, -6.3], [2.6, 2]];
+  const defis = [
+    {
+      id: 'soleil', name: 'Un, deux, trois, soleil', kind: 'monde', verb: 'Sauter', low: true,
+      rule: 'Avancez vers l’armure quand elle tourne le dos, et figez-vous quand elle regarde. Touchez-la, en trois vies.',
+      result: (run) => `Temps : ${seconds(run.score)}`,
+      start(run) {
+        run.from = { x: c.x + 6.4, z: c.z + 3 };
+        enter(run, run.from.x, run.from.z, -Math.PI / 2);
+        run.lives = 3;
+        run.clock = 0;
+        run.phase = 'dos';
+        run.wait = 2.2;
+        run.last = { ...run.from };
+        const statue = creature(new THREE.Group(), 'armure', d);
+        statue.g.position.set(x0 + 1.1, 0, c.z + 3);
+        statue.g.rotation.y = -Math.PI / 2;
+        statue.g.scale.setScalar(1.15);
+        applyStyle(statue.g);
+        run.add(statue.g);
+        run.statue = statue;
+        run.cue = document.createElement('p');
+        run.cue.className = 'consigne';
+        run.cue.textContent = 'Elle tourne le dos : avancez';
+        run.stage.append(run.cue);
+      },
+      action(run) { run.p.padJump = true; },
+      update(run, dt) {
+        const walk = run.p.walk, at = walk.pos, s = run.statue;
+        run.clock += dt;
+        // On avance à pas de loup : la vitesse est bridée.
+        const moved = Math.hypot(at.x - run.last.x, at.z - run.last.z), most = 1.7 * dt;
+        if (moved > most && moved < 3) {
+          at.x = run.last.x + ((at.x - run.last.x) * most) / moved;
+          at.z = run.last.z + ((at.z - run.last.z) * most) / moved;
+        }
+        if ((run.wait -= dt) <= 0) {
+          if (run.phase === 'dos') (run.phase = 'tourne'), (run.wait = 0.75), (run.cue.textContent = 'Attention…'), sound.tone(130, 0.7, { type: 'square', gain: 0.1, to: 70 });
+          else if (run.phase === 'tourne') (run.phase = 'regarde'), (run.wait = 1.4 + Math.random() * 1.3), (run.cue.textContent = 'Elle regarde : figez-vous !');
+          else (run.phase = 'dos'), (run.wait = 1.6 + Math.random() * 1.8), (run.cue.textContent = 'Elle tourne le dos : avancez');
+        }
+        const want = run.phase === 'dos' ? -Math.PI / 2 : Math.PI / 2;
+        s.g.rotation.y += (want - s.g.rotation.y) * Math.min(1, dt * (run.phase === 'dos' ? 4 : 5));
+        s.pose(run.phase === 'regarde' ? 0.35 : 0, run.clock);
+        if (run.phase === 'regarde' && moved > 0.35 * dt + 0.001) {
+          run.lives--;
+          run.flash();
+          flash();
+          sound.tone(90, 0.8, { type: 'sawtooth', gain: 0.14, to: 50 });
+          enter(run, run.from.x, run.from.z, -Math.PI / 2);
+          (run.phase = 'dos'), (run.wait = 1.8), (run.cue.textContent = 'Vu ! Retour au départ');
+          if (run.lives <= 0) return run.end(false, 'L’armure vous a vu trois fois');
+        }
+        run.last.x = at.x;
+        run.last.z = at.z;
+        run.status(`${Math.max(0, Math.round(at.x - x0 - 2.3))} m`, seconds(run.clock));
+        if (Math.hypot(at.x - x0 - 1.1, at.z - c.z - 3) < 1.3) {
+          run.score = Math.round(run.clock * 10) / 10;
+          run.end(true, 'Touchée ! Elle n’a rien vu venir');
+        }
+      },
+      stop() { calm = false; },
+    },
+    {
+      id: 'bougies', name: 'Les bougies du fantôme', kind: 'monde', verb: 'Sauter', low: true,
+      rule: 'Rallumez les huit bougies en passant près d’elles. Le fantôme les souffle : allumez-les toutes en même temps.',
+      result: (run) => `Temps : ${seconds(run.score)}`,
+      start(run) {
+        enter(run, x1 - 1.6, c.z, -Math.PI / 2);
+        hunting = true;
+        run.clock = 0;
+        run.pause = 5;
+        ghost.g.position.set(c.x, 0.1, c.z);
+        run.candles = SPOTS.slice(0, 8).map(([dx, dz]) => {
+          const g = new THREE.Group();
+          bit(g, new THREE.CylinderGeometry(0.09, 0.1, 0.62, 10), '#efe6d2', 0, 0.31, 0, 0.3);
+          bit(g, new THREE.TorusGeometry(0.34, 0.03, 6, 24).rotateX(Math.PI / 2), '#8dff9a', 0, 0.07, 0, 0.5);
+          const flame = bit(g, new THREE.ConeGeometry(0.09, 0.26, 8), '#ffb43a', 0, 0.78, 0, 1.8);
+          flame.visible = false;
+          g.position.set(c.x + dx, 0.05, c.z + dz);
+          run.add(g);
+          return { flame, x: c.x + dx, z: c.z + dz, lit: false };
+        });
+      },
+      action(run) { run.p.padJump = true; },
+      update(run, dt) {
+        const at = run.p.walk.pos;
+        run.clock += dt;
+        for (const k of run.candles) {
+          if (!k.lit && Math.hypot(at.x - k.x, at.z - k.z) < 0.95) {
+            k.lit = true;
+            sound.note(7 + run.candles.filter((o) => o.lit).length, 0.16);
+          }
+          k.flame.visible = k.lit;
+          k.flame.scale.y = 1 + Math.sin(run.clock * 14 + k.x) * 0.18;
+        }
+        // Le fantôme va souffler la bougie allumée la plus proche de lui, loin de vous.
+        run.pause -= dt;
+        const prey = run.candles.filter((k) => k.lit && Math.hypot(at.x - k.x, at.z - k.z) > 2).sort((a, b) => Math.hypot(a.x - ghost.g.position.x, a.z - ghost.g.position.z) - Math.hypot(b.x - ghost.g.position.x, b.z - ghost.g.position.z))[0];
+        if (prey && run.pause <= 0) {
+          const dx = prey.x - ghost.g.position.x, dz = prey.z - ghost.g.position.z, far = Math.hypot(dx, dz);
+          if (far < 0.4) {
+            prey.lit = false;
+            run.pause = 3.2;
+            sound.hiss(0.5, { freq: 1400, q: 0.8, gain: 0.3, to: 300 });
+          } else {
+            ghost.g.position.x += (dx / far) * 1.5 * dt;
+            ghost.g.position.z += (dz / far) * 1.5 * dt;
+            ghost.g.rotation.y = Math.atan2(dx, dz);
+          }
+        }
+        ghost.pose(0.7, run.clock);
+        const lit = run.candles.filter((k) => k.lit).length;
+        run.status(`${lit} / 8 allumées`, `${Math.max(0, Math.ceil(100 - run.clock))} s`);
+        if (lit === 8) {
+          run.score = Math.round(run.clock * 10) / 10;
+          run.end(true, 'La maison est illuminée !');
+        } else if (run.clock >= 100) run.end(false, 'Le fantôme a le dernier mot');
+      },
+      stop() { calm = hunting = false; },
+    },
+    collect({
+      id: 'maudits', name: 'Les cinq objets maudits', time: 75, reach: 0.95, what: 'Objets maudits',
+      rule: 'Cinq objets maudits sont invisibles de loin. Fouillez la maison : ils n’apparaissent que tout près.',
+      start: (run) => enter(run, x1 - 1.6, c.z, -Math.PI / 2),
+      spots: () => [...SPOTS].sort(() => Math.random() - 0.5).slice(0, 5).map(([dx, dz]) => ({ x: c.x + dx, y: 0.75, z: c.z + dz })),
+      make: (i) => beacon('#b06aff', (g) => {
+        if (i === 0) bit(g, new THREE.SphereGeometry(0.22, 12, 10), '#e8e0d0', 0, 0, 0, 0.6);
+        else if (i === 1) bit(g, new THREE.TorusGeometry(0.19, 0.06, 8, 22), '#ff4a6a', 0, 0, 0, 1);
+        else if (i === 2) bit(g, new THREE.OctahedronGeometry(0.24, 0), '#b06aff', 0, 0, 0, 1.3);
+        else if (i === 3) bit(g, new THREE.BoxGeometry(0.34, 0.42, 0.09), '#4aff9a', 0, 0, 0, 0.7);
+        else bit(g, new THREE.ConeGeometry(0.17, 0.42, 6), '#ffb43a', 0, 0, 0, 1);
+      }, false),
+      update: (run) => {
+        const at = run.p.walk.pos;
+        for (const t of run.things) t.mesh.visible = Math.hypot(t.mesh.position.x - at.x, t.mesh.position.z - at.z) < 2.6;
+      },
+      stop: () => { calm = false; },
+    }),
+  ];
+  const settings = () => [
+    { id: 'ambiance', title: 'Ambiance', names: ['manoir', 'vaisseau fantôme', 'château du vampire'], at: theme, set: (i) => setTheme(i) },
+    { id: 'frayeur', title: 'Frayeur', names: ['douce', 'normale', 'forte'], at: level, set: (i) => { level = i; } },
+  ];
+  const gestes = {
+    up: { label: 'Lampe', run: () => { lamp = !lamp; sound.click(1); } },
+    down: {
+      label: 'Se cacher',
+      run: (p) => {
+        squat(p.walk, 3.5);
+        hidden = 3.5;
+        sound.hiss(0.3, { freq: 500, gain: 0.12 });
+      },
+    },
+  };
+  ctx.zones.push((p) => {
+    const at = p.walk.pos;
+    if (!onFoot(p) || at.x < x0 - 0.5 || at.x > x1 + 4.5 || at.z < z0 - 0.5 || at.z > z1 + 0.5) return null;
+    return { place: { id: 'manoir', name: 'La maison hantée', settings: settings(), defis, gestes } };
+  });
+
   let flicker = 0, creak = 0, note = 0, open = 0, room = '', inside = false, bolt = 5, beat = 0;
   const inBox = (p) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1;
-  ctx.dark.push((guest) => (guest && !guest.riding && inBox(guest.walk.pos) ? 0.94 : 0));
+  ctx.dark.push((guest) => (guest && !guest.riding && inBox(guest.walk.pos) ? (lamp ? 0.74 : 0.94) : 0));
   const thunder = () => {
     ctx.storm.k = 1;
     sound.hiss(2.2, { freq: 160, q: 0.4, gain: 0.55, to: 40 });
@@ -248,7 +489,11 @@ function manoir(ctx) {
         bolt = 6;
       }
     }
-    lantern.intensity = p ? 6 + Math.sin(time * 11) * 0.7 + Math.random() * 0.5 : 0;
+    hidden = Math.max(0, hidden - dt);
+    lantern.color.set(LAMPS[theme]);
+    lantern.distance = lamp ? 18 : 9;
+    lantern.intensity = p ? (lamp ? 17 : 6) + Math.sin(time * 11) * 0.7 + Math.random() * 0.5 : 0;
+    if (tops[theme]) tops[theme].visible = !here.length;
     if (p) lantern.position.set(p.x + 0.9, 2.6, p.z + 0.7);
     flock.update(dt, time);
     chandelier.rotation.z = Math.sin(time * 1.3) * 0.12;
@@ -258,9 +503,11 @@ function manoir(ctx) {
     mists.forEach((m, i) => (m.rotation.y = time * 0.08 * (i % 2 ? 1 : -1)));
     chair.position.x = c.x - 4 + THREE.MathUtils.smoothstep(Math.sin(time * 0.5), 0.6, 0.95) * 1.4;
     // Le fantôme fait sa ronde d'une pièce à l'autre.
-    ghost.g.position.set(c.x + Math.sin(time * 0.33) * 5.4, 0.1, c.z + Math.sin(time * 0.66) * 4.6);
-    ghost.g.rotation.y = Math.atan2(Math.cos(time * 0.33), Math.cos(time * 0.66) * 1.6);
-    ghost.pose(0.5, time);
+    if (!hunting) {
+      ghost.g.position.set(c.x + Math.sin(time * 0.33) * 5.4, 0.1, c.z + Math.sin(time * 0.66) * 4.6);
+      ghost.g.rotation.y = Math.atan2(Math.cos(time * 0.33), Math.cos(time * 0.66) * 1.6);
+      ghost.pose(0.5, time);
+    }
     // Il approche : le cœur cogne.
     beat -= dt;
     if (p && beat < 0 && Math.hypot(p.x - ghost.g.position.x, p.z - ghost.g.position.z) < 4) {
@@ -269,21 +516,25 @@ function manoir(ctx) {
       setTimeout(() => sound.tone(55, 0.13, { type: 'sine', gain: 0.22, to: 36 }), 170);
     }
     // L'orage.
-    if (p && (bolt -= dt) < 0) {
-      bolt = 7 + Math.random() * 8;
+    if (p && level > 0 && (bolt -= dt) < 0) {
+      bolt = (level === 2 ? 3.5 : 7) + Math.random() * 8;
       thunder();
     }
     moon.toon.emissiveIntensity = moon.real.emissiveIntensity = 0.7 + ctx.storm.k * 2.4;
     for (const sc of scares) {
       sc.age += dt;
-      const near = p && Math.hypot(p.x - sc.x, p.z - sc.z) < sc.r;
+      const near = p && !calm && !(hidden > 0) && Math.hypot(p.x - sc.x, p.z - sc.z) < sc.r;
       if (near && sc.armed) {
         sc.armed = false;
         sc.age = 0;
-        sc.cry();
-        flash();
         ctx.events.say(who, sc.say);
-        for (const w of here) ctx.events.fright(w.guest);
+        if (level === 0) sound.note(4, 0.12);
+        else {
+          sc.cry();
+          flash();
+          if (level === 2) thunder();
+          for (const w of here) ctx.events.fright(w.guest);
+        }
       }
       // Elle se remet en embuscade quand on s'est éloigné.
       if (!sc.armed) {
@@ -295,7 +546,8 @@ function manoir(ctx) {
       sc.it.g.visible = !sc.hide || k > 0.01;
       if (sc.lid) sc.lid.rotation.y = -1.9 * k;
       if (k > 0.01 && p && sc.hide && sc.lunge) sc.it.g.rotation.y = Math.atan2(p.x - sc.x, p.z - sc.z);
-      const forward = (sc.lunge ?? 0) * k;
+      const forward = (sc.lunge ?? 0) * k * [0.35, 1, 1.6][level];
+      sc.it.g.scale.setScalar((sc.scale ?? 1) * (level === 2 ? 1 + 0.22 * k : 1));
       sc.it.g.position.x = sc.x + Math.sin(sc.it.g.rotation.y) * forward;
       sc.it.g.position.z = sc.z + Math.cos(sc.it.g.rotation.y) * forward;
       sc.it.pose(k, time);

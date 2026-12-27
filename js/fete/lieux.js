@@ -16,6 +16,7 @@ import { ropeCourse, climbingWalls } from './aventures.js';
 import { trampolinePark } from './jouer.js';
 import { ballPool } from './balles.js';
 import { swimming } from './nage.js';
+import { stepSquats } from './epreuves.js';
 import { sandPlay } from './sable.js';
 import { farm } from './ferme.js';
 import { miniGolf } from './golf.js';
@@ -728,6 +729,8 @@ export function buildFete(park, world, effects) {
     // Le jeu branche ici ce qui se passe quand on agit dans un lieu.
     handler: null,
     open: (what, guest, data) => ctx.handler?.(what, guest, data),
+    dark: [], // les lieux où la nuit tombe, pour certains réglages
+    gloom: (guest) => ctx.dark.reduce((k, dark) => Math.max(k, dark(guest)), 0),
     walkers: () => park.guests.filter((g) => !g.riding && !g.walk.course).map((guest) => ({ walk: guest.walk, guest })),
   };
   entrance(ctx);
@@ -764,6 +767,7 @@ export function buildFete(park, world, effects) {
   bakeByArea(ctx.still);
   ctx.update = (dt, time) => {
     ctx.keepers.forEach((v, i) => poses.wave(v, i % 3 ? 0 : time * 0.3));
+    stepSquats(dt);
     for (const run of ctx.updaters) run(dt, time);
   };
   ctx.prepareView = (viewer) => { for (const view of ctx.views) view(viewer); };

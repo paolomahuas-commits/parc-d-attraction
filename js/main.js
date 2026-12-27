@@ -8,6 +8,8 @@ import { Voyages, RIDES, durationOf } from './rides/index.js';
 import { rideCanvas } from './rides/art.js';
 import { Hub } from './hub.js';
 import { Courses } from './park/courses.js';
+import { pistesPlace } from './envie/pistes-lieu.js';
+import { boatPlace } from './boats/lieu.js';
 import { TRAVELS, pitchOf } from './vehicles.js';
 import { createEnvie } from './envie/index.js';
 import { Focus } from './focus.js';
@@ -192,6 +194,7 @@ function recall(key) {
 
 let travelBars = null; // vitesse, caméra et choix du parcours
 let boatPlay = null; // la barre et les actions à bord d'une barque
+let boatLieu = null; // ce que la croix propose à bord
 function press(groupId, value) {
   for (const b of document.querySelectorAll(`#${groupId} button`)) b.setAttribute('aria-pressed', String(b.dataset.value === value));
   travelBars?.refresh();
@@ -1328,7 +1331,10 @@ function playerPad(p, dt) {
     return;
   }
 
-  if (on('b')) return goBack();
+  if (on('b')) {
+    if (mode === 'balade' && croix.back(p)) return;
+    return goBack();
+  }
 
   if (mode === 'stands') {
     if (on('view')) return void plus.view(p);
@@ -1383,16 +1389,16 @@ function playerPad(p, dt) {
   // Y pour choisir le parcours, X pour les options. La croix ne change jamais de parcours.
   if (on('rt')) stepChoice(boat ? 'boat-speed' : 'ride-speed', 1);
   if (on('lt')) stepChoice(boat ? 'boat-speed' : 'ride-speed', -1);
-  if (bumper) stepView(bumper, p);
+  // Le choix de la barque ouvert : LB et RB le changent au lieu de changer de vue.
+  const choosingBoat = boat && croix.panels.has(p);
+  if (bumper) choosingBoat ? croix.bumper(p, bumper) : stepView(bumper, p);
   if (on('y')) return travelBars.choose(mode);
   if (on('x')) return travelBars.options(mode);
   if (boat) {
-    boatPlay.steer(lx);
-    if (on('a')) boatPlay.catch(p);
-    if (on('up')) boatPlay.bell(p);
-    if (on('left')) boatPlay.feed(p);
-    if (on('down')) boatPlay.cast(p);
-    if (on('right')) boatPlay.snap(p);
+    const way = ['up', 'down', 'left', 'right'].find(on) || (croix.freezes(p) ? stickDir : '');
+    if (way) croix.press(p, way);
+    if (on('a')) croix.defis.state(p) ? croix.confirm(p) : boatPlay.catch(p);
+    if (!croix.freezes(p)) boatPlay.steer(lx);
   } else {
     if (on('a')) plus.catch(p);
     if (on('right')) envie.escales.shoot();
@@ -1533,7 +1539,7 @@ window.addEventListener('keydown', (raw) => {
     else if (show.director.model) setModel(false);
     else if (wardrobe.open) wardrobe.toggle(false);
     else if (meet) cancelMeet();
-    else if (app.mode === 'walk' && croix.back(players[0])) return;
+    else if ((app.mode === 'walk' || app.mode === 'balade') && croix.back(players[0])) return;
     else if (fullElement()) toggleBig();
     else if (me.riding) me.leave();
     else goBack();
@@ -1570,6 +1576,21 @@ window.addEventListener('keydown', (raw) => {
     const digit = ['1', '2', '3'].indexOf(e.key);
     if (slot >= 0 || digit >= 0) deckPress(Math.max(slot, digit));
   }
+  // Un défi ou un choix ouvert en barque prend les flèches et la validation.
+  if (app.mode === 'balade' && (croix.defis.state(players[0]) || croix.panels.has(players[0]))) {
+    const way = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.code];
+    if (way && (croix.freezes(players[0]) || croix.panels.has(players[0]))) {
+      e.preventDefault();
+      keys.delete(e.code);
+      return void croix.press(players[0], way);
+    }
+    if (croix.defis.state(players[0]) && (e.code === 'Space' || e.code === 'Enter')) {
+      e.preventDefault();
+      keys.delete(e.code);
+      return void (e.repeat || croix.confirm(players[0]));
+    }
+    if (croix.panels.has(players[0]) && (e.code === 'BracketLeft' || e.code === 'BracketRight')) return void croix.bumper(players[0], e.code === 'BracketLeft' ? -1 : 1);
+  }
   if ((app.mode === 'coaster' || app.mode === 'balade') && !e.repeat) {
     const boat = app.mode === 'balade';
     const speed = e.code === 'ArrowUp' ? 1 : e.code === 'ArrowDown' ? -1 : 0;
@@ -1585,7 +1606,7 @@ window.addEventListener('keydown', (raw) => {
     if (!boat && e.code === 'Digit4') envie.escales.shoot();
     if (e.code === 'KeyO') travelBars.options(app.mode);
     if (e.code === 'Space') { e.preventDefault(); (boat ? boatPlay : plus).catch(players[0]); }
-    const act = boat && { Digit1: 'bell', Digit2: 'feed', Digit3: 'cast', Digit4: 'snap' }[e.code];
+    const act = boat && { Digit1: 'greet', Digit2: 'customise', Digit3: 'dabble', Digit4: 'challenge' }[e.code];
     if (act) boatPlay[act](players[0]);
   }
   if (app.mode === 'domino' && !e.repeat) {
@@ -1904,10 +1925,12 @@ plus = createLiaison({
   snap: () => (camState.snap = cam2.snap = true),
 });
 // La croix selon l'endroit : défi, chasse et photo sur les manèges, soins aux animaux à la ferme.
+// Le parc des pistes a ses réglages, ses gestes et ses défis, comme les autres lieux.
+const pistesLieu = pistesPlace({ scene, courses, travels: myTravels, pistes: () => envie.pistes, players });
 const croix = new Croix({
   scene, toast, store, recall, effects,
   rectOf: (p) => (views.length > 1 ? views.find((v) => v.p === p)?.rect : null) ?? { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight },
-  zone: (p) => park.fete.zones.reduce((found, zone) => found ?? zone(p), null),
+  zone: (p) => (app.mode === 'balade' ? boatLieu?.zone() ?? null : [...park.fete.zones, ...park.plus.ctx.zones, pistesLieu.zone].reduce((found, zone) => found ?? zone(p), null)),
 });
 // Pendant un défi sur un manège, le bouton A du personnage joue l'épreuve.
 const playerOf = (guest) => players.find((p) => p.guest === guest);
@@ -1953,7 +1976,10 @@ boatPlay = new Aboard({
   reward: (n, text) => fete.reward(n, text),
   photo: () => (fete.photo.want = true),
   fished: (name, color) => envie?.escales.fished(name, color),
+  gesture: (p, way) => croix.press(p, way),
 });
+// La barque a ses réglages, ses gestes et ses défis, comme les lieux à pied.
+boatLieu = boatPlace({ app, aboard: () => boatPlay, photo: () => boatPlay.snap(), wave: (p) => (p.n === 1 ? rider : rider2).wave() });
 travelBars = new TravelBars({
   step: (group, side) => stepChoice(group, side),
   view: (side) => stepView(side),
@@ -2440,7 +2466,9 @@ function walkStep(dt) {
     v: (p.pad?.held.has('up') || (p.n === 1 && keys.has('KeyI')) ? 1 : 0) - (p.pad?.held.has('down') || (p.n === 1 && keys.has('KeyU')) ? 1 : 0),
   })));
   if (app.mode === 'walk') showDeck();
-  croix.update(dt, camera, players, app.mode === 'walk' && !settingsOpen() && !plus.busy && !fete?.busy);
+  croix.update(dt, camera, players, (app.mode === 'walk' || app.mode === 'balade') && !settingsOpen() && !plus.busy && !fete?.busy);
+  pistesLieu.update(dt);
+  boatLieu?.update(time, dt);
   for (const p of players) {
     const door = hub.update(time, p.walk, app.mode === 'walk' && !p.guest.riding);
     if (door !== null) enter(p, { mode: 'coaster', door });
@@ -2941,8 +2969,9 @@ function drawView(v, i) {
   const halo = 0.14 + app.dusk * 0.3 - (app.night ?? 0) * 0.14; // les bouquets restent nets
   // Dans les maisons qui font peur, le jour s'éteint pour celui qui y est, et les éclairs le rallument.
   const dark = app.mode === 'walk' ? park.gloom(v.p?.guest ?? park.guests[0]) : 0;
-  v.gloom = (v.gloom ?? 0) + (dark - (v.gloom ?? 0)) * 0.14;
-  const lit = v.gloom > 0.02 ? atmosphere.darken(v.gloom * (1 - 0.7 * park.lightning)) : null;
+  // La pénombre est gardée par la caméra : les vues, elles, sont refaites à chaque image.
+  const gloom = (v.cam.gloom = (v.cam.gloom ?? 0) + (dark - (v.cam.gloom ?? 0)) * 0.14);
+  const lit = gloom > 0.02 ? atmosphere.darken(gloom * (1 - 0.7 * park.lightning)) : null;
   // Il ne neige pas à l'intérieur.
   const flakes = ensemble?.saisons.points, falling = flakes?.visible;
   if (lit && flakes) flakes.visible = false;

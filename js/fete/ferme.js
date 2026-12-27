@@ -1,6 +1,8 @@
 // La ferme : trente-deux animaux de dix-sept espèces, chacun dans son enclos, qui vivent leur vie.
 // Près de l'un d'eux, la croix sert à le nourrir, le caresser, faire ce qu'il sait faire et l'appeler.
-import { THREE, rng } from '../core.js';
+import { THREE, rng, applyStyle } from '../core.js';
+import { Particles } from '../effects.js';
+import { collect, beacon, bit } from './epreuves.js';
 import { FETE } from '../layout.js';
 import { bake } from '../park/kit.js';
 import { Horse } from '../horse.js';
@@ -517,7 +519,7 @@ export function farm(ctx) {
     walk.stance = { kind: 'carry', wide: clamp(a.spec.r * 0.55, 0.09, 0.2) };
     state(walk).carry = { a, stance: walk.stance };
     sound.animal(a.kind);
-    say(guest, `Vous prenez ${a.spec.name} dans les bras. Croix à droite pour reposer.`);
+    say(guest, `Vous prenez ${a.spec.name} dans les bras. Croix vers le bas pour reposer.`);
   };
   const release = (walk, guest) => {
     const held = state(walk).carry;
@@ -793,29 +795,187 @@ export function farm(ctx) {
     }
   };
 
-  // La croix : les quatre gestes pour l'animal le plus proche.
+  // ---------- La parure des bêtes et la saison de la ferme ----------
+  let outfit = 0, season = 0;
+  const dressUp = (i) => {
+    outfit = i;
+    for (const a of animals) {
+      a.deco?.removeFromParent();
+      a.deco = null;
+      const head = a.parts.head ?? a.parts.horse?.neck;
+      if (!i || !head || a.kind === 'poussin') continue;
+      a.g.updateWorldMatrix(true, true);
+      const bounds = new THREE.Box3().setFromObject(head);
+      const mid = bounds.getCenter(new THREE.Vector3()), size = bounds.getSize(new THREE.Vector3());
+      const wide = clamp(Math.min(size.x, size.z), 0.12, 0.42), ahead = new THREE.Vector3(Math.sin(a.heading), 0, Math.cos(a.heading));
+      const at = mid.clone();
+      if (i === 2) at.y = bounds.max.y - 0.02;
+      else at.addScaledVector(ahead, wide * 0.55).y -= size.y * (i === 1 ? 0.22 : 0.42);
+      const deco = group(head);
+      head.worldToLocal(at);
+      deco.position.copy(at);
+      deco.scale.setScalar(1 / head.getWorldScale(new THREE.Vector3()).x);
+      if (i === 1) {
+        const red = paint('#e2475f', { rough: 0.6 });
+        put(deco, ball(wide * 0.16, 8, 6), red, [0, 0, 0]);
+        for (const side of [-1, 1]) put(deco, cone(wide * 0.3, wide * 0.55, 8), red, [side * wide * 0.32, 0, 0], [0, 0, (side * Math.PI) / 2]);
+      } else if (i === 2) {
+        put(deco, cyl(wide * 0.75, wide * 0.75, 0.025, 16), straw(), [0, 0, 0]);
+        put(deco, cyl(wide * 0.36, wide * 0.44, wide * 0.45, 14), straw(), [0, wide * 0.23, 0]);
+        put(deco, cyl(wide * 0.45, wide * 0.45, wide * 0.1, 14), paint('#e2475f'), [0, wide * 0.08, 0]);
+      } else {
+        put(deco, cyl(wide * 0.14, wide * 0.3, wide * 0.42, 12), gold(), [0, -wide * 0.2, 0]);
+        put(deco, ball(wide * 0.09, 8, 6), dark(), [0, -wide * 0.44, 0]);
+      }
+      applyStyle(deco);
+      a.deco = deco;
+    }
+  };
+  const sceneries = [null, null, null];
+  const sceneryOf = (i) => {
+    const g = group(ctx.root), r = rng(911 + i);
+    if (i === 1) {
+      const leaf = ['#c8621f', '#e08a2a', '#b5432a', '#e8b53a'];
+      for (let k = 0; k < 420; k++) put(g, box(0.22, 0.015, 0.16, 0.004), paint(leaf[k % 4], { rough: 1 }), [c.x - 17 + r() * 34, 0.04, c.z - 19 + r() * 38], [0, r() * 6, 0]);
+      for (const [dx, dz] of [[-15, 2.4], [-10, -2.5], [-2, 2.6], [4, -2.6], [12, 2.5], [16.5, -1.5], [-16, -18], [15, 19]]) {
+        put(g, ball(0.42, 14, 10), orange(), [c.x + dx, 0.3, c.z + dz], null, [1.1, 0.75, 1.1]);
+        put(g, cyl(0.05, 0.07, 0.2, 6), wood(), [c.x + dx, 0.66, c.z + dz]);
+        put(g, ball(0.22, 10, 8), orange(), [c.x + dx + 0.55, 0.17, c.z + dz + 0.2], null, [1.1, 0.75, 1.1]);
+      }
+    } else {
+      const snow = paint('#f4f8fc', { rough: 0.95 });
+      put(g, box(36, 0.02, 40, 0.005), paint('#e9eef5', { rough: 1 }), [c.x, 0.03, c.z]);
+      for (let k = 0; k < 60; k++) put(g, ball(0.4 + r() * 0.5, 10, 8), snow, [c.x - 17 + r() * 34, 0.02, c.z - 19 + r() * 38], null, [1.3, 0.22, 1.1]);
+      const sx = c.x - 6, sz = c.z + 1.8;
+      for (const [y, rad] of [[0.45, 0.5], [1.15, 0.36], [1.68, 0.26]]) put(g, ball(rad, 16, 12), snow, [sx, y, sz]);
+      put(g, cone(0.06, 0.34, 8), orange(), [sx, 1.68, sz + 0.34], [Math.PI / 2, 0, 0]);
+      for (const e of [-0.09, 0.09]) put(g, ball(0.035), dark(), [sx + e, 1.76, sz + 0.23]);
+      put(g, cyl(0.17, 0.2, 0.32, 12), paint('#e2475f'), [sx, 2.02, sz]);
+    }
+    bake(g);
+    applyStyle(g);
+    return g;
+  };
+  const seasonTo = (i) => {
+    season = i;
+    if (i && !sceneries[i]) sceneries[i] = sceneryOf(i);
+    sceneries.forEach((g, k) => g && (g.visible = k === i));
+  };
+  const air = new Particles(ctx.moving, { capacity: 260, size: 0.2, gravity: 0.35, drag: 1.2, floor: 0 });
+
+  // ---------- Les défis de la ferme ----------
+  const EGGS = [[-14, 1.6], [-9, -2.1], [-4, 2.2], [2, -1.5], [9, 2.1], [15, -2.2], [-13, 8], [-12, 15], [-3, 9], [2, 15], [8, 7], [13, 7], [-3, -9], [1, -12], [9, -9], [14, -13], [-10, -1], [6, 0.4]];
+  const defis = [
+    {
+      id: 'moutons', name: 'Rentrez les moutons', kind: 'monde', verb: 'Sauter', low: true,
+      rule: 'Cinq moutons se promènent dans l’allée. Ils vous fuient : poussez-les tous dans le cercle doré.',
+      result: (run) => `Temps : ${run.score.toFixed(1).replace('.', ',')} s`,
+      start(run) {
+        const walk = run.p.walk;
+        walk.stance = null;
+        walk.pos.set(c.x + 13, 0, c.z);
+        walk.vel.set(0, 0, 0);
+        walk.facing = -Math.PI / 2;
+        walk.camYaw = Math.PI / 2;
+        walk.camPitch = 0.5;
+        run.clock = 0;
+        run.goal = { x: c.x - 11.5, z: c.z };
+        const ring = bit(new THREE.Group(), new THREE.TorusGeometry(2.4, 0.12, 8, 48).rotateX(Math.PI / 2), '#ffd23f', run.goal.x, 0.12, run.goal.z, 1);
+        run.add(ring);
+        for (let i = 0; i < 5; i++) {
+          const g = new THREE.Group();
+          const parts = model('mouton', g);
+          applyStyle(g);
+          g.position.set(c.x - 1 + i * 2.2, 0, c.z + ((i * 1.7) % 3) - 1.5);
+          run.add(g, { sheep: true, parts, heading: i, gait: 0, home: false });
+        }
+      },
+      action(run) { run.p.padJump = true; },
+      update(run, dt) {
+        const p = run.p.walk.pos;
+        run.clock += dt;
+        let home = 0;
+        for (const t of run.things) {
+          if (!t.sheep) continue;
+          const at = t.mesh.position;
+          const dp = Math.hypot(at.x - p.x, at.z - p.z), dg = Math.hypot(at.x - run.goal.x, at.z - run.goal.z);
+          let vx = 0, vz = 0;
+          if (!t.home && dg < 2.3) (t.home = true), sound.animal('mouton'), sound.note(9, 0.14);
+          if (t.home) {
+            home++;
+            if (dg > 1.6) (vx = (run.goal.x - at.x) / dg), (vz = (run.goal.z - at.z) / dg);
+          } else if (dp < 4.2) {
+            // Il s'enfuit à l'opposé, d'autant plus vite que vous êtes près.
+            const k = (1.3 + (4.2 - dp) * 0.65) / (dp || 1);
+            vx = (at.x - p.x) * k;
+            vz = (at.z - p.z) * k;
+          } else {
+            vx = Math.sin(t.heading + run.clock * 0.4) * 0.25;
+            vz = Math.cos(t.heading * 2 + run.clock * 0.3) * 0.25;
+          }
+          at.x = clamp(at.x + vx * dt, c.x - 15, c.x + 14);
+          at.z = clamp(at.z + vz * dt, c.z - 2.6, c.z + 2.6);
+          const pace = Math.hypot(vx, vz);
+          if (pace > 0.1) t.mesh.rotation.y = Math.atan2(vx, vz);
+          t.gait += dt * pace * 5;
+          t.parts.legs.forEach((leg, i) => (leg.rotation.x = Math.sin(t.gait) * 0.55 * Math.min(1, pace) * [1, -1, -1, 1][i]));
+        }
+        run.status(`${home} / 5 rentrés`, `${run.clock.toFixed(1).replace('.', ',')} s`);
+        if (home >= 5) {
+          run.score = Math.round(run.clock * 10) / 10;
+          run.end(true, 'Tout le troupeau est rentré !');
+        } else if (run.clock > 90) run.end(false, 'Les moutons ont gagné');
+      },
+    },
+    {
+      id: 'traite', name: 'La traite en rythme', kind: 'jauge', goal: 6, unit: 'Seaux de lait',
+      rule: 'Appuyez quand le repère est dans le vert : chaque bon geste remplit un seau. Trois ratés et la vache s’en va.',
+      result: (run) => `Seaux de lait : ${run.score}`,
+    },
+    collect({
+      id: 'oeufs', name: 'La chasse aux œufs', time: 90, reach: 1.05,
+      rule: 'Dix œufs sont cachés dans la ferme. Trouvez-les tous avant la fin du temps.',
+      what: 'Œufs',
+      spots: () => [...EGGS].sort(() => Math.random() - 0.5).slice(0, 10).map(([dx, dz]) => ({ x: c.x + dx, y: 0.3, z: c.z + dz })),
+      make: (i) => beacon(['#fff6e0', '#ffd23f', '#8fe0ff', '#ff9ac4'][i % 4], (g) => (bit(g, new THREE.SphereGeometry(0.2, 12, 10), ['#fff6e0', '#ffd23f', '#8fe0ff', '#ff9ac4'][i % 4], 0, 0, 0, 0.45).scale.y = 1.35)),
+    }),
+  ];
+  const settings = () => [
+    { id: 'parure', title: 'Parure des animaux', names: ['aucune', 'ruban', 'chapeau', 'cloche'], at: outfit, set: (i) => dressUp(i) },
+    { id: 'saison', title: 'Saison', names: ['été', 'automne', 'hiver'], at: season, set: (i) => seasonTo(i) },
+  ];
+
+  // La croix : haut pour caresser puis soigner, bas pour appeler, Y pour nourrir.
   const clock = { t: 0 };
   ctx.zones.push((p) => {
     const walk = p.walk, s = state(walk), guest = p.guest;
     const act = (label, run) => ({ label, run });
-    if (s.ride) return { up: act('Caresser', () => pet(s.ride.a, walk, guest)), down: act('Descendre', () => dismount(walk, guest)) };
+    const outside = walk.pos.y > 1.6 || walk.pos.x < x0 - 1 || walk.pos.x > x1 + 1 || walk.pos.z < z0 - 1 || walk.pos.z > z1 + 1;
+    // Le lieu ne dépend pas de la hauteur : on peut sauter sans interrompre un défi.
+    const within = walk.pos.x > x0 - 1 && walk.pos.x < x1 + 1 && walk.pos.z > z0 - 1 && walk.pos.z < z1 + 1;
+    const place = walk.hero.id === 'walk' && !guest.riding && within ? { id: 'ferme', name: 'La ferme', settings: settings(), defis } : undefined;
+    if (s.ride) return { place, up: act('Caresser', () => pet(s.ride.a, walk, guest)), down: act('Descendre', () => dismount(walk, guest)) };
     if (s.carry) {
       const a = s.carry.a;
-      return { left: act('Nourrir', () => say(guest, `Reposez d’abord ${a.spec.name} pour lui donner à manger.`)), up: act('Caresser', () => pet(a, walk, guest)), right: act('Reposer', () => release(walk, guest)) };
+      return { place, up: act('Caresser', () => pet(a, walk, guest)), down: act('Reposer', () => release(walk, guest)), y: act('Nourrir', () => say(guest, `Reposez d’abord ${a.spec.name} pour lui donner à manger.`)) };
     }
-    if (walk.pos.y > 1 || walk.pos.x < x0 - 1 || walk.pos.x > x1 + 1 || walk.pos.z < z0 - 1 || walk.pos.z > z1 + 1) return null;
+    if (outside || walk.pos.y > 1) return place ? { place } : null;
     let best = null, near = 1.9;
     for (const a of animals) {
       if (a.holder || a.rider) continue;
       const d = Math.hypot(a.x - walk.pos.x, a.z - walk.pos.z) - a.spec.r;
       if (d < near) (near = d), (best = a);
     }
-    if (!best) return null;
+    if (!best) return place ? { place } : null;
+    // Une caresse d'abord ; dans les secondes qui suivent, le même bouton fait ce que l'animal sait faire.
+    const again = clock.t - (best.petted ?? -99) < 8;
     return {
-      left: act('Nourrir', () => feed(best, walk, guest, clock.t)),
-      up: act('Caresser', () => pet(best, walk, guest)),
-      right: act(best.spec.act, () => special(best, walk, guest, clock.t)),
+      place,
+      up: again
+        ? act(best.spec.act, () => { best.petted = -99; special(best, walk, guest, clock.t); })
+        : act('Caresser', () => { pet(best, walk, guest); best.petted = clock.t; }),
       down: act(best.follow > 0 ? 'Laisser' : 'Appeler', () => call(best, walk, guest)),
+      y: act('Nourrir', () => feed(best, walk, guest, clock.t)),
     };
   });
 
@@ -823,6 +983,10 @@ export function farm(ctx) {
   ctx.updaters.push((dt, time) => {
     clock.t = time;
     const walkers = [...ctx.walkers()];
+    air.update(dt);
+    if (season && walkers.some(({ walk }) => Math.abs(walk.pos.x - c.x) < 30 && Math.abs(walk.pos.z - c.z) < 30) && Math.random() < dt * 24) {
+      air.emit(new THREE.Vector3(c.x - 17 + Math.random() * 34, 5 + Math.random() * 3, c.z - 19 + Math.random() * 38), new THREE.Vector3((Math.random() - 0.5) * 0.7, -0.7, (Math.random() - 0.5) * 0.7), season === 2 ? '#ffffff' : ['#c8621f', '#e8b53a'][Math.floor(Math.random() * 2)], 7);
+    }
     // Porter ou monter s'arrête tout seul si l'on a changé de moyen de transport ou de lieu.
     for (const [walk, s] of who) {
       if (s.carry && walk.stance !== s.carry.stance) release(walk);
@@ -833,7 +997,7 @@ export function farm(ctx) {
     for (const { walk, guest } of walkers) {
       if (welcomed.has(walk) || walk.pos.x < x0 || walk.pos.x > x1 || walk.pos.z < z0 || walk.pos.z > z1) continue;
       welcomed.add(walk);
-      say(guest, 'Bienvenue à la ferme. Approchez d’un animal : la croix le nourrit, le caresse et bien plus.');
+      say(guest, 'Bienvenue à la ferme. Près d’un animal : haut le caresse puis le soigne, bas l’appelle, Y le nourrit.');
     }
     for (const a of animals) {
       a.happy = Math.max(0, a.happy - dt);

@@ -113,8 +113,8 @@ export class Aboard {
       return d;
     };
     const button = (act, key, label, cls = '') => `<button type="button" class="${cls}" data-act="${act}"><b class="key" data-key="${key}"></b><span>${label}</span></button>`;
-    const cross = make('cluster boat-cross', button('bell', 'bell', 'Cloche', 'up') + button('feed', 'ducks', 'Canards', 'left') + button('snap', 'snap', 'Photo', 'right') + button('cast', 'fish', 'Pêche', 'down'));
-    const helm = make('boat-helm', `<button type="button" data-turn="-1" aria-label="Barre à gauche">‹ <span>Barre</span></button>${button('catch', 'grab', 'Attraper', 'grab')}<button type="button" data-turn="1" aria-label="Barre à droite"><span>Barre</span> ›</button>`);
+    const cross = make('cluster boat-cross', button('greet', 'bell', 'Saluer', 'up') + button('customise', 'ducks', 'Personnaliser', 'left') + button('challenge', 'snap', 'Défi', 'right') + button('dabble', 'fish', 'Main dans l’eau', 'down'));
+    const helm = make('boat-helm', `<button type="button" data-turn="-1" aria-label="Barre à gauche">‹ <span>Barre</span></button>${button('catch', 'grab', 'Attraper ou pêcher', 'grab')}<button type="button" data-turn="1" aria-label="Barre à droite"><span>Barre</span> ›</button>`);
     this.readout = make('boat-count', '');
     this.readout.setAttribute('aria-live', 'polite');
     for (const box of [cross, helm]) {
@@ -174,6 +174,12 @@ export class Aboard {
 
   steer(x) { this.input += x; }
 
+  // La croix à bord : saluer sonne la cloche, la main dans l'eau attire les canards.
+  greet(p = this.api.players[0]) { this.api.gesture?.(p, 'up'); }
+  dabble(p = this.api.players[0]) { this.api.gesture?.(p, 'down'); }
+  customise(p = this.api.players[0]) { this.api.gesture?.(p, 'left'); }
+  challenge(p = this.api.players[0]) { this.api.gesture?.(p, 'right'); }
+
   update(dt, time) {
     if (!this.boat) return;
     if (this.on !== this.sail) this.enter();
@@ -227,7 +233,7 @@ export class Aboard {
     this.drop(l, 60 + Math.random() * 45);
   }
 
-  // Le bouton A : la prise au bout de la ligne, sinon la lanterne à portée de main.
+  // Le bouton A : la prise au bout de la ligne, sinon la lanterne à portée de main, sinon on pêche.
   catch(p = this.api.players[0]) {
     if (!this.boat || this.on !== this.sail) return;
     if (this.fishing?.bite) return this.land(p);
@@ -236,7 +242,7 @@ export class Aboard {
       return d > -3 && d < 6 && Math.abs(l.off - this.off) < 2.8;
     });
     if (near) this.collect(near, p);
-    else this.api.toast('Approchez-vous d’une lanterne en tenant la barre, puis attrapez-la.');
+    else this.cast(p);
   }
 
   bell(p = this.api.players[0]) {

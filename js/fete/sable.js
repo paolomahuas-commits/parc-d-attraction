@@ -5,10 +5,14 @@ import { FETE } from '../layout.js';
 import { bake } from '../park/kit.js';
 import { paint, box, cyl, ball, cone, ring, put, group, beam, glow, gold, white, dark, COLORS } from './outils.js';
 import { swapSolids } from './dedales.js';
+import { bit } from './epreuves.js';
 import { sound } from '../audio.js';
 
 const tmp = new THREE.Vector3(), fling = new THREE.Vector3();
-const wet = () => paint('#d9b877', { rough: 1 }), pale = () => paint('#ecd29a', { rough: 1 }), deep = () => paint('#b8925a', { rough: 1 });
+// Les couleurs de sable au choix : humide, sec et ombre.
+const SANDS = [{ name: 'doré', tones: ['#d9b877', '#ecd29a', '#b8925a'] }, { name: 'blanc', tones: ['#e4ddcb', '#f7f3e8', '#c4bba4'] }, { name: 'noir', tones: ['#4a4550', '#6a6470', '#322e38'] }, { name: 'rose', tones: ['#e59aa4', '#f7bfc4', '#bf7280'] }];
+let sand = 0;
+const wet = () => paint(SANDS[sand].tones[0], { rough: 1 }), pale = () => paint(SANDS[sand].tones[1], { rough: 1 }), deep = () => paint(SANDS[sand].tones[2], { rough: 1 });
 
 const flag = (g, x, y, z, color = '#e2475f') => {
   put(g, cyl(0.015, 0.015, 0.5, 5), dark(), [x, y + 0.25, z]);
@@ -151,7 +155,7 @@ export function sandPlay(ctx) {
     ctx.open('sand', p.guest, { name: s.name, total: pieces.length });
   };
 
-  const dig = (p) => {
+  const dig = (p, quiet) => {
     const at = aim(p.walk, 1.15);
     if (!onSand(at)) return ctx.open('toast', p.guest, 'Ici, la mer rebouche tout. Reculez un peu.');
     let hole = holes.find((h) => Math.hypot(h.x - at.x, h.z - at.z) < h.size + 0.3);
@@ -172,6 +176,7 @@ export function sandPlay(ctx) {
     sandBurst(hole.x, hole.z, 14);
     p.walk.hero.perform?.(1);
     // De temps en temps, la pelle tombe sur quelque chose.
+    if (quiet) return;
     if (hole.depth > 1 && Math.random() < 0.3) ctx.open('reward', p.guest, { n: 3, text: ['Un coquillage nacré !', 'Une vieille pièce d’or !', 'Un crabe tout surpris !', 'Une bouteille avec un message !'][Math.floor(Math.random() * 4)] });
     else ctx.open('toast', p.guest, hole.depth < 4 ? 'Un coup de pelle. Creusez encore au même endroit.' : 'Quel trou ! On ne peut pas aller plus profond.');
   };
@@ -206,20 +211,176 @@ export function sandPlay(ctx) {
       mound,
     };
     sandBurst(x, z, 30);
-    ctx.open('toast', p.guest, 'Plus que la tête qui dépasse. A ou croix vers le bas pour sortir.');
+    ctx.open('toast', p.guest, 'Plus que la tête qui dépasse. A ou Y pour sortir.');
+  };
+
+  // ---------- Les défis du sable ----------
+  const drop = (piece) => {
+    root.remove(piece.g);
+    const i = pieces.indexOf(piece);
+    if (i >= 0) pieces.splice(i, 1);
+  };
+  const inFront = (walk, k) => aim(walk, Math.max(1.1, SHAPES[k].r + 0.75));
+  const defis = [
+    {
+      id: 'maree', name: 'La marée montante', kind: 'monde', verb: 'Bâtir',
+      rule: 'La mer monte. Bâtissez huit ouvrages au sec avant qu’elle ne recouvre la plage. Marchez, puis bâtissez.',
+      result: (run) => `Ouvrages au sec : ${run.score}`,
+      start(run) {
+        run.clock = 0;
+        const walk = run.p.walk;
+        // La mer est à l'est : elle avance vers l'ouest.
+        run.from = Math.max(c.x + 7.4, walk.pos.x + 9);
+        const water = new THREE.Mesh(new THREE.PlaneGeometry(30, 34).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#3fc4e0', roughness: 0.15, transparent: true, opacity: 0.72 }));
+        water.position.set(run.from + 15, 0.11, walk.pos.z);
+        const foam = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.09, 34), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#cfeeff', emissiveIntensity: 0.4 }));
+        run.add(water, { water: true });
+        run.add(foam, { foam: true });
+        run.made = [];
+        run.wet = 0;
+      },
+      action(run) {
+        const at = inFront(run.p.walk, shape);
+        if (at.x > run.edge - 0.3) return run.flash();
+        const last = pieces[pieces.length - 1];
+        build(run.p);
+        if (pieces[pieces.length - 1] !== last && !SHAPES[shape].ground) {
+          run.made.push(pieces[pieces.length - 1]);
+          shape = (shape + 1) % 8;
+        }
+      },
+      update(run, dt) {
+        run.clock += dt;
+        run.edge = run.from - run.clock * 0.27;
+        for (const t of run.things) {
+          if (t.water) t.mesh.position.x = run.edge + 15;
+          if (t.foam) t.mesh.position.x = run.edge + Math.sin(run.clock * 3) * 0.2;
+        }
+        for (const piece of [...run.made]) {
+          if (piece.x + piece.r * 0.5 < run.edge) continue;
+          run.made.splice(run.made.indexOf(piece), 1);
+          sandBurst(piece.x, piece.z, 30, 0.4);
+          drop(piece);
+          run.wet++;
+          collide(run.p.walk);
+        }
+        run.score = run.made.length;
+        run.status(`${run.score} / 8 au sec`, `${Math.max(0, Math.ceil(40 - run.clock))} s`);
+        if (run.score >= 8) run.end(true, 'Votre royaume tient bon !');
+        else if (run.clock >= 40) run.end(run.score >= 6, 'La marée est haute');
+      },
+    },
+    {
+      id: 'commande', name: 'La commande du roi', kind: 'monde', verb: 'Bâtir', low: true,
+      rule: 'Le roi commande cinq ouvrages. Choisissez la bonne forme avec gauche et droite, puis posez-la avec la flèche haut.',
+      result: (run) => `Temps : ${run.score.toFixed(1).replace('.', ',')} s`,
+      start(run) {
+        run.clock = 0;
+        run.done = 0;
+        run.lives = 3;
+        const pool = [0, 1, 2, 4, 5, 6, 7];
+        run.order = Array.from({ length: 5 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+        run.cue = document.createElement('p');
+        run.cue.className = 'consigne';
+        run.stage.append(run.cue);
+      },
+      dir(run, way) {
+        const n = 8;
+        if (way === 'left' || way === 'right') {
+          shape = (shape + (way === 'right' ? 1 : -1) + n) % n;
+          return sound.click(1);
+        }
+        if (way !== 'up') return;
+        if (shape !== run.order[run.done]) {
+          run.lives--;
+          run.flash();
+          sound.boing();
+          if (run.lives <= 0) run.end(false, 'Le roi est très fâché');
+          return;
+        }
+        const walk = run.p.walk;
+        // Chaque ouvrage sa place : on se tourne d'un cinquième de tour après chacun.
+        const last = pieces[pieces.length - 1];
+        build(run.p);
+        walk.facing += 1.25;
+        if (pieces[pieces.length - 1] === last) return;
+        if (++run.done >= run.order.length) {
+          run.score = Math.round(run.clock * 10) / 10;
+          run.end(true, 'Le roi est enchanté !');
+        }
+      },
+      action(run) { this.dir(run, 'up'); },
+      update(run, dt) {
+        run.clock += dt;
+        run.cue.textContent = `Le roi veut : ${SHAPES[run.order[Math.min(run.done, run.order.length - 1)]].name}. Vous tenez : ${SHAPES[shape].name}`;
+        run.status(`${run.done} / 5`, `${run.clock.toFixed(1).replace('.', ',')} s`);
+      },
+    },
+    {
+      id: 'tresor', name: 'Le trésor enfoui', kind: 'monde', verb: 'Creuser',
+      rule: 'Trois coffres dorment sous le sable. Creusez : on vous dira si vous chauffez. Trois trésors avant la fin.',
+      result: (run) => `Trésors : ${run.score} / 3`,
+      start(run) {
+        run.left = 90;
+        run.cue = document.createElement('p');
+        run.cue.className = 'consigne';
+        run.cue.textContent = 'Creusez pour chercher';
+        run.stage.append(run.cue);
+        run.hide = () => {
+          const p = run.p.walk.pos;
+          for (let i = 0; i < 30; i++) {
+            const a = Math.random() * Math.PI * 2, d = 4 + Math.random() * 7;
+            run.spot = { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d };
+            if (onSand(run.spot)) return;
+          }
+          run.spot = { x: p.x, z: p.z };
+        };
+        run.hide();
+      },
+      action(run) {
+        const at = aim(run.p.walk, 1.15);
+        dig(run.p, true);
+        const d = Math.hypot(at.x - run.spot.x, at.z - run.spot.z);
+        if (d < 1.4) {
+          run.score++;
+          const chest = new THREE.Group();
+          bit(chest, new THREE.BoxGeometry(0.7, 0.45, 0.45), '#8a5a2a', 0, 0.25, 0, 0.3);
+          bit(chest, new THREE.BoxGeometry(0.74, 0.1, 0.49), '#ffd23f', 0, 0.5, 0, 0.9);
+          chest.position.set(at.x, 0.05, at.z);
+          run.add(chest);
+          ctx.effects.confetti.burst(tmp.set(at.x, 1, at.z), 90, 4, 0.5, '#ffd23f', 2);
+          sound.cheer();
+          run.cue.textContent = run.score < 3 ? 'Trouvé ! Un autre coffre est enterré' : 'Les trois trésors !';
+          if (run.score >= 3) return run.end(true, 'Vous êtes riche !');
+          run.hide();
+        } else {
+          run.cue.textContent = d < 3 ? 'Brûlant !' : d < 5 ? 'Chaud' : d < 8 ? 'Tiède' : 'Froid';
+          sound.note(Math.max(2, 14 - Math.round(d)), 0.14);
+        }
+      },
+      update(run, dt) {
+        run.left -= dt;
+        run.status(`${run.score} / 3`, `${Math.ceil(run.left)} s`);
+        if (run.left <= 0) run.end(run.score >= 2, 'Temps écoulé');
+      },
+    },
+  ];
+  const settings = () => [
+    { id: 'forme', title: 'Forme', names: SHAPES.map((s) => s.name), at: shape, set: (i) => { shape = i; } },
+    { id: 'sable', title: 'Sable', names: SANDS.map((s) => s.name), at: sand, set: (i) => { sand = i; } },
+  ];
+  const gestes = {
+    up: { label: 'Bâtir', run: (p) => build(p) },
+    down: { label: 'Creuser', run: (p) => dig(p) },
   };
 
   ctx.zones.push((p) => {
     const walk = p.walk;
     if (walk.hero.id !== 'walk' || p.guest.riding || walk.pos.y > 1.6 || !onSand(walk.pos)) return null;
-    if (walk.stance?.kind === 'buried') return { down: { label: 'Sortir du sable', run: () => bury(p) } };
+    const place = { id: 'sable', name: 'Le sable de la plage', settings: settings(), defis, gestes };
+    if (walk.stance?.kind === 'buried') return { y: { label: 'Sortir du sable', run: () => bury(p) } };
     if (walk.stance) return null;
-    return {
-      left: { label: SHAPES[shape].name, run: () => { shape = (shape + 1) % SHAPES.length; sound.click(1); ctx.open('toast', p.guest, `Forme choisie : ${SHAPES[shape].name}. Croix vers le haut pour la poser.`); } },
-      up: { label: 'Bâtir', run: () => build(p) },
-      right: { label: 'Creuser', run: () => dig(p) },
-      down: { label: 'S’ensevelir', run: () => bury(p) },
-    };
+    return { place, y: { label: 'S’ensevelir', run: () => bury(p) } };
   });
 
   ctx.updaters.push((dt) => {

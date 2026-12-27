@@ -134,7 +134,9 @@ export class Croix {
   placeHost(p, place) {
     return {
       id: place.id, name: place.name, list: place.defis,
-      extras: [{ label: 'Photo souvenir', run: () => p.guest.photo() }],
+      extras: [{ label: 'Photo souvenir', run: () => (place.photo ? place.photo() : p.guest.photo()) }, ...(place.extras ?? [])],
+      // Les lieux qui ont leur propre décor (les rivières) y font apparaître les objets du défi.
+      scene: place.scene,
       valid: () => this.here(p)?.id === place.id,
       enter: () => place.enter?.(p),
       exit: () => place.exit?.(p),
