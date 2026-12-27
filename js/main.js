@@ -645,6 +645,21 @@ function setCoasterView(view) {
   if (voyages.world) voyages.world.orbit = 0;
 }
 
+// Pendant un grand voyage, RT (ou la flèche du haut) maintenu pousse le train tant qu'on appuie.
+const TURBO_AFTER = 0.3;
+const turbo = { k: 0, key: 0 };
+const ridePace = () => app.rideSpeed + 2 * turbo.k;
+function turboStep(dt) {
+  if (app.mode !== 'coaster') return void (turbo.k = turbo.key = 0);
+  if (turbo.key) turbo.key += dt;
+  const want = !settingsOpen() && (turbo.key > TURBO_AFTER || players.some((p) => p.rtTime > TURBO_AFTER && p.pad.held.has('rt')));
+  if (!want && !turbo.k) return;
+  if (want && !turbo.k) sound.hiss(0.7, { freq: 1500, gain: 0.3 });
+  turbo.k = want ? Math.min(1, turbo.k + dt * 3) : Math.max(0, turbo.k - dt * 2);
+  voyages.setSpeed(ridePace());
+  $('speed').parentElement.classList.toggle('turbo', turbo.k > 0.2);
+}
+
 function setRideSpeed(speed) {
   app.rideSpeed = Number(speed) || 1;
   voyages.setSpeed(app.rideSpeed);
@@ -1427,7 +1442,15 @@ function playerPad(p, dt) {
   }
   // Les mêmes boutons en voyage et en barque : gâchettes pour la vitesse, tranches pour la caméra,
   // Y pour choisir le parcours, X pour les options. La croix ne change jamais de parcours.
-  if (on('rt')) stepChoice(boat ? 'boat-speed' : 'ride-speed', 1);
+  if (boat) {
+    if (on('rt')) stepChoice('boat-speed', 1);
+  } else if (on('rt')) p.rtTime = 1e-6;
+  else if (p.rtTime && gamepad.held.has('rt')) p.rtTime += dt;
+  else if (p.rtTime) {
+    // Relâché tout de suite : on monte d'un cran. Maintenu, c'était le turbo.
+    if (p.rtTime < TURBO_AFTER) stepChoice('ride-speed', 1);
+    p.rtTime = 0;
+  }
   if (on('lt')) stepChoice(boat ? 'boat-speed' : 'ride-speed', -1);
   // Le choix de la barque ouvert : LB et RB le changent au lieu de changer de vue.
   const choosingBoat = boat && croix.panels.has(p);
@@ -1642,7 +1665,8 @@ window.addEventListener('keydown', (raw) => {
     const speed = e.code === 'ArrowUp' ? 1 : e.code === 'ArrowDown' ? -1 : 0;
     if (speed) {
       e.preventDefault();
-      stepChoice(boat ? 'boat-speed' : 'ride-speed', speed);
+      if (speed > 0 && !boat) turbo.key = 1e-6; // bref : un cran ; maintenu : turbo
+      else stepChoice(boat ? 'boat-speed' : 'ride-speed', speed);
     }
     if (!boat && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) stepView(e.code === 'ArrowLeft' ? -1 : 1);
     if (boat && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) e.preventDefault();
@@ -1690,9 +1714,16 @@ window.addEventListener('keydown', (raw) => {
   }
   keys.add(e.code);
 });
-window.addEventListener('keyup', (e) => keys.delete(confort?.code(e.code) ?? e.code));
+window.addEventListener('keyup', (e) => {
+  const code = confort?.code(e.code) ?? e.code;
+  keys.delete(code);
+  if (code !== 'ArrowUp' || !turbo.key) return;
+  if (turbo.key < TURBO_AFTER && app.mode === 'coaster') stepChoice('ride-speed', 1);
+  turbo.key = 0;
+});
 window.addEventListener('blur', () => {
   keys.clear();
+  turbo.key = 0;
   runHeld = touchJump = standHeld = false;
   releaseStick();
 });
@@ -2517,7 +2548,7 @@ function aimCamera(v, i, dt) {
   const dizzy = app.mode === 'walk' && !reducedMotion ? Math.min(1, (v.p ?? players[0]).walk.dizzySpin) : 0;
   if (dizzy > 0) camera.rotateZ(Math.sin(time * 2.7) * 0.075 * dizzy);
   // La pesanteur et les turbos se sentent dans l'image, à bord seulement.
-  const kick = onboard && !reducedMotion ? plus.voyage.feel(camera, camState.up) : 0;
+  const kick = (onboard && !reducedMotion ? plus.voyage.feel(camera, camState.up) : 0) + (app.mode === 'coaster' && !reducedMotion ? turbo.k * 9 : 0);
   const zoomed = camState.fov * (1 + (app.mode === 'walk' || app.mode === 'menu' ? 0 : eyes.zoom)) + kick;
   const fov = camera.aspect < 1 ? Math.min(92, zoomed * 1.22) : zoomed;
   if (Math.abs(camera.fov - fov) > 0.01) {
@@ -2797,6 +2828,7 @@ function update(dt) {
     if (app.mode !== 'balade') boatPlay.leave();
     if (riding) {
       if (!app.loading) {
+        turboStep(dt);
         voyages.update(dt, time, app.dusk);
         const steer = players[0].pad.lx + (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
         plus.voyageStep(dt, time, THREE.MathUtils.clamp(steer, -1, 1));
@@ -2906,7 +2938,7 @@ function rideFrame(dt) {
     yellRest = 7;
     sound.voice(Math.random() < 0.5 ? 'youhou' : 'cri', pitchOf(players[0].walk.hero.rider.look));
   }
-  $('speed').textContent = String(Math.round(w.speed * 3.6 * app.rideSpeed));
+  $('speed').textContent = String(Math.round(w.speed * 3.6 * ridePace()));
   $('height').textContent = String(Math.max(0, Math.round(Math.abs(y))));
   $('height-label').textContent = y < -0.5 ? 'm de profondeur' : 'm de haut';
   $('ride-clock').textContent = clockText(Math.min(w.elapsed, w.duration) / app.rideSpeed);
@@ -2923,10 +2955,10 @@ function rideFrame(dt) {
   $('ride-zone').classList.toggle('show', zoneTimer > 0 && Boolean(app.zone));
   const underwater = w.def.id === 'ocean' && y < -1;
   const aboardNow = players.some((p) => viewOf(p) === 'bord');
-  sound.wind(app.coasterView === 'panorama' || underwater ? 0 : w.speed * app.rideSpeed * (aboardNow ? 1 : 0.5));
+  sound.wind(app.coasterView === 'panorama' || underwater ? 0 : w.speed * ridePace() * (aboardNow ? 1 : 0.5));
   if (padActive) {
     rumbleTimer -= dt;
-    const k = Math.max(0, (w.speed - 12) / 16);
+    const k = Math.max(turbo.k * 0.7, (w.speed - 12) / 16, 0);
     if (rumbleTimer <= 0 && k > 0) {
       rumbleTimer = 0.12;
       for (const p of players) if (viewOf(p) === 'bord') p.pad.rumble(Math.min(0.5, k * 0.4), Math.min(0.35, k * 0.25), 140);

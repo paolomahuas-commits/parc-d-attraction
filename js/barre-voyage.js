@@ -26,7 +26,7 @@ export class TravelBars {
     this.bars = {};
     for (const [mode, kind] of Object.entries(KINDS)) {
       const bar = el(`<div class="row travel-bar" role="group" aria-label="Commandes du trajet">
-        ${stepper('speed', 'Vitesse', 'slower', 'faster')}
+        ${stepper('speed', mode === 'coaster' ? 'Vitesse · maintenir : turbo' : 'Vitesse', 'slower', 'faster')}
         ${stepper('view', 'Caméra', 'camprev', 'camnext')}
         <button type="button" class="chip" data-act="choose">${key('choose')} <span>${kind.chooser}</span></button>
         <button type="button" class="chip" data-act="options">${key('options')} <span>Options</span></button>
