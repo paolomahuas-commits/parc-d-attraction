@@ -1,31 +1,18 @@
-// Le mini-golf de la plage : six trous à obstacles. Le manche oriente le coup, A lance la jauge de
-// force, A de nouveau frappe. La balle roule, rebondit, passe sous le moulin ou dans le looping.
+// Le mini-golf de la plage : quatre parcours de six trous, trois difficultés. Le manche oriente le
+// coup, A lance la jauge de force, A de nouveau frappe. La balle roule, rebondit, évite les pièges.
 import { THREE, rng, applyStyle, settings as look } from '../core.js';
 import { bake } from '../park/kit.js';
 import { Particles } from '../effects.js';
 import { onFoot, bit } from './epreuves.js';
 import { FETE } from '../layout.js';
-import { paint, box, cyl, ball, cone, ring, put, group, beam, spot, patch, disc, banner, board, gold, white, dark, wood, glow, COLORS } from './outils.js';
+import { paint, box, cyl, ball, cone, ring, put, group, spot, patch, banner, gold, white, dark, wood, glow, COLORS } from './outils.js';
+import { swapSolids } from './dedales.js';
 import { sound } from '../audio.js';
+import { R, MOST, LEVELS, KINDS, CLUBS, COURSES, holesFor, hillAt, moverAt, millTurn, roll, resting, inSand, aimAt } from './golf-parcours.js';
+import { buildCourse, lampsFor } from './golf-decor.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const clamp = THREE.MathUtils.clamp;
-const R = 0.11, HALF_U = 5, HALF_V = 3.4, MOST = 8;
 const UP = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3();
-
-// Les six trous, dans leur propre repère : « u » le long de la piste, « v » en travers.
-const border = [[-HALF_U, -HALF_V, HALF_U, -HALF_V], [HALF_U, -HALF_V, HALF_U, HALF_V], [HALF_U, HALF_V, -HALF_U, HALF_V], [-HALF_U, HALF_V, -HALF_U, -HALF_V]];
-export const HOLES = [
-  { name: 'Les champignons', par: 2, tee: [-4.2, 0], cup: [3.8, 0], walls: [], bumps: [[-0.8, 0.55, 0.45], [1.2, -0.75, 0.45], [1.5, 1.7, 0.4]] },
-  { name: 'Le demi-tour', par: 3, tee: [-4.2, -1.8], cup: [-3.6, 1.8], walls: [[-5, -0.14, 2.4, -0.14], [2.4, -0.14, 2.4, 0.14], [2.4, 0.14, -5, 0.14], [3.4, -3.4, 5, -1.8], [5, 1.8, 3.4, 3.4]], bumps: [] },
-  { name: 'Le moulin', par: 3, tee: [-4.2, 0], cup: [3.8, 0.8], walls: [[-0.6, -3.4, -0.6, -0.42], [-0.6, -0.42, 0.6, -0.42], [0.6, -0.42, 0.6, -3.4], [-0.6, 3.4, -0.6, 0.42], [-0.6, 0.42, 0.6, 0.42], [0.6, 0.42, 0.6, 3.4]], bumps: [], mill: true },
-  { name: 'Le volcan', par: 3, tee: [-4.2, 0], cup: [2.6, 0], walls: [], bumps: [[-0.6, -2, 0.35], [-0.6, 2, 0.35]], hill: { u: 2.6, v: 0, r: 2.3, h: 0.42, flat: 0.42 } },
-  { name: 'Les tuyaux', par: 3, tee: [-4.2, 0], cup: [3.8, 0.5], walls: [[0, -3.4, 0, 3.4]], bumps: [], pipes: [
-    { in: [-0.34, -1.7], out: [0.5, -1.7], to: [0.9, 0.42], color: '#3f7fd8' },
-    { in: [-0.34, 1.7], out: [-4.4, 2.5], to: [0.8, -0.3], color: '#e2475f' },
-  ] },
-  { name: 'Le grand looping', par: 3, tee: [-4.2, 0], cup: [3.8, 0], walls: [[-1.6, -3.4, -0.7, -0.36], [-0.7, -0.36, 0.7, -0.36], [0.7, -0.36, 1.6, -3.4], [-1.6, 3.4, -0.7, 0.36], [-0.7, 0.36, 0.7, 0.36], [0.7, 0.36, 1.6, 3.4]], bumps: [], loop: true },
-];
 
 export function miniGolf(ctx) {
   const c = FETE.golf;
@@ -33,97 +20,36 @@ export function miniGolf(ctx) {
   patch(ctx, c.x, c.z, c.w, c.d, paint('#c9b58c', { rough: 1 }), 0.02);
   // Deux colonnes de trois trous, en serpentin : le départ du suivant est tout près du trou précédent.
   const places = [[-5.8, 9, 1], [5.8, 9, 1], [5.8, 0, -1], [-5.8, 0, -1], [-5.8, -9, 1], [5.8, -9, 1]];
-  const holes = HOLES.map((h, i) => {
-    const [dx, dz, turn] = places[i];
-    return { ...h, x: c.x + dx, z: c.z + dz, turn, blade: null };
-  });
+  let course = 0, level = 1, night = 0, holes = null, shown = null, solids = [];
+  const made = new Map();
   const world = (h, u, v) => [h.x + u * h.turn, h.z + v * h.turn];
-  const hillAt = (h, u, v) => {
-    const k = h.hill;
-    if (!k) return 0;
-    const d = Math.hypot(u - k.u, v - k.v);
-    return d >= k.r ? 0 : k.h * Math.min(1, (k.r - d) / (k.r - k.flat));
+  // Montre le parcours et la difficulté choisis ; on le construit la première fois.
+  const show = (walk) => {
+    const key = `${course}-${level}`;
+    let built = made.get(key);
+    if (!built) {
+      const list = holesFor(course, level).map((h, i) => {
+        const [dx, dz, turn] = places[i];
+        return { ...h, x: c.x + dx, z: c.z + dz, turn, hole: LEVELS[level].cup };
+      });
+      built = { ...buildCourse(ctx, list, course), list };
+      made.set(key, built);
+    }
+    if (shown && shown !== built) {
+      shown.still.visible = shown.live.visible = false;
+      if (shown.lamps) shown.lamps.visible = false;
+    }
+    shown = built;
+    holes = built.list;
+    built.still.visible = built.live.visible = true;
+    if (night && !built.lamps) built.lamps = lampsFor(ctx, holes);
+    if (built.lamps) built.lamps.visible = Boolean(night);
+    if (walk) swapSolids(walk, solids, built.solids);
+    else ctx.solids.push(...built.solids);
+    solids = built.solids;
   };
+  show(null);
 
-  // ---------- Le décor ----------
-  holes.forEach((h, i) => {
-    const g = group(ctx.still, h.x, 0, h.z, h.turn > 0 ? 0 : Math.PI);
-    const felt = paint('#3f9d52', { rough: 1 }), curb = paint('#a0673a', { rough: 0.8 });
-    put(g, box(HALF_U * 2, 0.06, HALF_V * 2, 0.01), felt, [0, 0.04, 0]);
-    for (const [u1, v1, u2, v2] of [...border, ...h.walls]) {
-      const len = Math.hypot(u2 - u1, v2 - v1);
-      put(g, box(len + 0.16, 0.24, 0.16, 0.04), curb, [(u1 + u2) / 2, 0.14, (v1 + v2) / 2], [0, -Math.atan2(v2 - v1, u2 - u1), 0]);
-    }
-    // Le tapis de départ, le godet et son fanion numéroté.
-    put(g, box(0.7, 0.02, 1, 0.01), dark(), [h.tee[0], 0.08, h.tee[1]]);
-    const top = hillAt(h, h.cup[0], h.cup[1]);
-    put(g, cyl(0.19, 0.19, 0.02, 20), paint('#0d1a12', { rough: 1 }), [h.cup[0], top + 0.082, h.cup[1]]);
-    put(g, ring(0.2, 0.022, 24), white(), [h.cup[0], top + 0.095, h.cup[1]]);
-    put(g, cyl(0.022, 0.022, 1.3, 6), white(), [h.cup[0] + 0.2, top + 0.7, h.cup[1]]);
-    put(g, box(0.5, 0.3, 0.02, 0.005), paint(COLORS[i % 6]), [h.cup[0] + 0.47, top + 1.2, h.cup[1]]);
-    for (let k = 0; k <= i; k++) put(g, ball(0.028, 6, 5), white(), [h.cup[0] + 0.3 + (k % 3) * 0.14, top + 1.26 - Math.floor(k / 3) * 0.13, h.cup[1] + 0.022]);
-    for (const [u, v, rad] of h.bumps) {
-      put(g, cyl(rad * 0.45, rad * 0.6, 0.5, 12), paint('#f2ead8'), [u, 0.3, v]);
-      put(g, ball(rad, 16, 10), paint('#d8453f', { rough: 0.6 }), [u, 0.55, v], null, [1, 0.55, 1]);
-      for (let k = 0; k < 6; k++) put(g, ball(rad * 0.13, 6, 5), white(), [u + Math.cos(k * 1.047) * rad * 0.62, 0.72, v + Math.sin(k * 1.047) * rad * 0.62], null, [1, 0.4, 1]);
-    }
-    if (h.hill) {
-      const k = h.hill;
-      put(g, cyl(k.flat, k.r, k.h, 36, 1), paint('#8a5a3a', { rough: 1 }), [k.u, k.h / 2 + 0.06, k.v]);
-      put(g, ring(k.flat + 0.06, 0.06, 28), paint('#ff7a2e', { glow: [0.5, 1.6] }), [k.u, k.h + 0.06, k.v]);
-      for (let n = 0; n < 7; n++) put(g, box(0.09, 0.03, k.r - k.flat, 0.012), paint('#ff7a2e', { glow: [0.4, 1.2] }), [k.u + Math.sin(n * 0.9) * (k.r + k.flat) / 2, k.h / 2 + 0.08, k.v + Math.cos(n * 0.9) * (k.r + k.flat) / 2], [Math.atan2(k.h, k.r - k.flat), n * 0.9, 0, 'YXZ']);
-    }
-    if (h.mill) {
-      for (const side of [-1, 1]) put(g, box(1.3, 1.5, 0.75, 0.05), paint('#f2ead8'), [0, 0.75, side * 0.85]);
-      put(g, box(1.3, 1.1, 2.5, 0.05), paint('#f2ead8'), [0, 1.7, 0]);
-      put(g, cone(1.5, 1, 4), paint('#c0453a'), [0, 2.75, 0], [0, Math.PI / 4, 0]);
-      for (const z of [-0.85, 0.85]) put(g, box(0.05, 0.4, 0.3, 0.01), dark(), [-0.68, 1.75, z]);
-      // Les ailes, du côté du départ : une pale passe devant le tunnel à chaque quart de tour.
-      const [x, z] = world(h, -0.78, 0);
-      const wheel = group(ctx.moving, x, 1.72, z);
-      for (let n = 0; n < 4; n++) {
-        const arm = group(wheel);
-        arm.rotation.x = (n * Math.PI) / 2;
-        put(arm, box(0.06, 1.55, 0.09, 0.02), wood(), [0, -0.78, 0]);
-        put(arm, box(0.03, 0.95, 0.34, 0.01), white(), [0, -1.05, 0.16]);
-      }
-      put(wheel, ball(0.16, 10, 8), gold(), [-0.04 * h.turn, 0, 0]);
-      h.blade = wheel;
-      for (const side of [-1, 1]) {
-        const [sx, sz] = world(h, 0, side * 1.1);
-        ctx.solids.push({ x: sx, z: sz, hw: 0.7, hd: 0.65, tall: 2.8 });
-      }
-    }
-    for (const p of h.pipes ?? []) {
-      const tint = paint(p.color, { rough: 0.4, metal: 0.3 });
-      for (const [u, v] of [p.in, p.out]) {
-        put(g, ring(0.3, 0.09, 20), tint, [u, 0.36, v], [0, 0, Math.PI / 2]);
-        put(g, new THREE.CircleGeometry(0.28, 20), paint('#111111', { side: THREE.DoubleSide }), [u, 0.36, v], [0, Math.PI / 2, 0]);
-      }
-      // Le tuyau passe par-dessus la piste.
-      const path = new THREE.CatmullRomCurve3([new THREE.Vector3(p.in[0] + 0.05, 0.36, p.in[1]), new THREE.Vector3((p.in[0] + p.out[0]) / 2, 1.5, (p.in[1] + p.out[1]) / 2), new THREE.Vector3(p.out[0] - 0.05, 0.36, p.out[1])]);
-      put(g, new THREE.TubeGeometry(path, 24, 0.16, 10), tint, [0, 0, 0]);
-    }
-    if (h.loop) {
-      const red = paint('#e2475f', { rough: 0.4 });
-      for (const v of [-0.3, 0.3]) put(g, ring(0.95, 0.07, 40), red, [0, 1.02, v], [Math.PI / 2, 0, 0]);
-      for (let n = 0; n < 16; n++) {
-        const a = (n / 16) * Math.PI * 2;
-        put(g, box(0.22, 0.04, 0.62, 0.01), paint('#ffc531', { rough: 0.5 }), [Math.sin(a) * 0.95, 1.02 - Math.cos(a) * 0.95, 0], [0, 0, a]);
-      }
-      for (const u of [-1.05, 1.05]) for (const v of [-0.36, 0.36]) put(g, cyl(0.05, 0.05, 1.1, 8), white(), [u, 0.55, v]);
-    }
-    // Le panneau du trou.
-    const plate = board(`${i + 1}. ${h.name}`, '#2f6b45', 2.6, 0.55);
-    const [px, pz] = world(h, -3.2, -HALF_V - 0.45);
-    plate.position.set(px, 0.75, pz);
-    plate.rotation.y = h.turn > 0 ? Math.PI : 0;
-    ctx.root.add(plate);
-    const back = plate.clone();
-    back.rotation.y += Math.PI;
-    ctx.root.add(back);
-    for (const side of [-1, 1]) put(ctx.still, cyl(0.04, 0.04, 0.6, 6), wood(), [px + side, 0.3, pz]);
-  });
   // Autour : des palmiers, des rochers et le comptoir des clubs.
   for (let i = 0; i < 22; i++) {
     const x = c.x + (i % 2 ? 1 : -1) * (c.w / 2 - 0.4 - r() * 0.3), z = c.z - c.d / 2 + 1 + (i >> 1) * (c.d - 2) / 10;
@@ -144,19 +70,28 @@ export function miniGolf(ctx) {
 
   // ---------- La partie ----------
   const games = new Map();
+  let length = 0, departure = 0, kind = 0, club = 1;
+  const COUNTS = [6, 3];
+  const orderFrom = (first, count) => Array.from({ length: count }, (_, k) => (first + k) % 6);
   const makeKit = (color) => {
     const root = group(ctx.moving);
     const b = put(root, ball(R, 12, 10), paint(color, { rough: 0.3 }), [0, 0, 0]);
-    const club = group(root);
-    put(club, cyl(0.018, 0.018, 1, 6), paint('#d5dae4', { rough: 0.2, metal: 0.85 }), [0, 0, 0]);
+    // La balle rebondissante porte une bande blanche.
+    const band = group(b);
+    put(band, ring(R * 1.01, R * 0.2, 16), white(), [0, 0, 0]);
+    band.visible = false;
+    const shaft = group(root);
+    put(shaft, cyl(0.018, 0.018, 1, 6), paint('#d5dae4', { rough: 0.2, metal: 0.85 }), [0, 0, 0]);
     const head = put(root, box(0.14, 0.09, 0.2, 0.02), paint(color), [0, 0, 0]);
     const dots = Array.from({ length: 12 }, (_, i) => put(root, ball(0.05, 8, 6), glow(i < 5 ? '#7dffb0' : i < 9 ? '#ffd23f' : '#ff5c5c', 1, 2), [0, 0, 0]));
     root.visible = false;
-    return { root, ball: b, club, head, dots, free: true };
+    return { root, ball: b, band, club: shaft, head, dots, free: true };
   };
   const kits = [makeKit('#ffffff'), makeKit('#ffd23f')];
+  // Un record par parcours et par difficulté.
+  const recordKey = () => (course === 0 && level === 1 ? 'parc.golf' : `parc.golf.${course}.${level}`);
   const record = () => {
-    try { return Number(localStorage.getItem('parc.golf')) || 0; } catch { return 0; }
+    try { return Number(localStorage.getItem(recordKey())) || 0; } catch { return 0; }
   };
   const say = (guest, text) => ctx.open('toast', guest, text);
 
@@ -166,17 +101,8 @@ export function miniGolf(ctx) {
     autoAim(game);
     face(game, true);
   };
-  // Vers où viser : le godet, ou le passage qui y mène.
-  const target = (game) => {
-    const h = holes[game.index];
-    if (game.index === 1 && game.v < 0) return game.u < 2.6 ? [3.9, -1.9] : [3.9, 1.9];
-    if (game.index === 1 && game.u > 2.4) return [1.5, 1.8];
-    if (h.pipes && game.u < 0) return h.pipes[0].in;
-    if ((h.mill || h.loop) && game.u < -0.7) return [-0.6, 0];
-    return h.cup;
-  };
   const autoAim = (game) => {
-    const h = holes[game.index], [tu, tv] = target(game);
+    const h = holes[game.index], [tu, tv] = aimAt(h, game);
     const [x, z] = world(h, game.u, game.v), [tx, tz] = world(h, tu, tv);
     game.aim = Math.atan2(tx - x, tz - z);
   };
@@ -200,22 +126,27 @@ export function miniGolf(ctx) {
     if (message) say(game.guest, message);
   };
   const finish = (game) => {
-    const total = game.card.reduce((a, b) => a + b, 0), par = HOLES.slice(game.first).reduce((a, h) => a + h.par, 0);
-    const full = game.first === 0, best = record();
+    const total = game.card.reduce((a, b) => a + b, 0), par = game.pars.reduce((a, b) => a + b, 0);
+    const full = game.card.length === 6 && !game.mixed, best = record();
     let text = `Parcours terminé : ${total} coups pour un par de ${par}.`;
     if (full && (!best || total < best)) {
-      try { localStorage.setItem('parc.golf', String(total)); } catch { /* sans mémoire, tant pis */ }
+      try { localStorage.setItem(recordKey(), String(total)); } catch { /* sans mémoire, tant pis */ }
       text += ' C’est votre record.';
     } else if (full) text += ` Votre record est de ${best} coups.`;
     const { guest, walk } = game;
     quit(walk);
-    ctx.open('reward', guest, { n: full ? (total <= par ? 35 : 20) : 5, text });
+    const prize = full ? (total <= par ? 35 : 20) + (level === 2 ? 10 : 0) : total <= par ? 10 : 5;
+    ctx.open('reward', guest, { n: prize, text });
+  };
+  const done = (game, strokes) => {
+    game.card.push(strokes);
+    game.pars.push(holes[game.index].par);
+    game.phase = 'done';
   };
   const sink = (game) => {
     const h = holes[game.index];
-    game.phase = 'done';
+    done(game, game.strokes);
     game.timer = 2.2;
-    game.card.push(game.strokes);
     sound.click(0.5);
     sound.note(12, 0.2);
     const total = game.card.reduce((a, b) => a + b, 0);
@@ -225,7 +156,9 @@ export function miniGolf(ctx) {
     } else say(game.guest, `Trou ${game.index + 1} : ${game.strokes} coups, par ${h.par}. Total : ${total}.`);
   };
   const strike = (game) => {
-    const h = holes[game.index], speed = 1.4 + game.power * 7.8;
+    const h = holes[game.index], C = CLUBS[club];
+    // Du sable, la balle part moins vite.
+    const speed = (C.base + game.power * C.reach) * (inSand(h, game) ? 0.75 : 1);
     // La direction du monde ramenée dans le repère du trou.
     game.du = Math.sin(game.aim) * speed * h.turn;
     game.dv = Math.cos(game.aim) * speed * h.turn;
@@ -235,89 +168,37 @@ export function miniGolf(ctx) {
     game.timer = 0;
     sound.click(1.3);
   };
-
-  // Un pas de roulement : la pente, le frottement, puis les rebords, les champignons et le godet.
-  const hit = (game, nx, nz, depth, bounce) => {
-    game.u += nx * depth;
-    game.v += nz * depth;
-    const into = game.du * nx + game.dv * nz;
-    if (into >= 0) return;
-    game.du -= (1 + bounce) * into * nx;
-    game.dv -= (1 + bounce) * into * nz;
-    if (-into > 0.8) sound.click(0.7);
+  const full8 = (game) => {
+    done(game, MOST);
+    game.timer = 1.6;
+    say(game.guest, `Huit coups : on ramasse la balle et l’on passe à la suite.`);
   };
-  const millShut = (h) => {
-    const a = ((h.blade.rotation.x % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2);
-    return a < 0.3 || a > Math.PI / 2 - 0.3;
-  };
-  const step = (game, dt) => {
-    const h = holes[game.index];
-    if (h.hill) {
-      const k = h.hill, du = game.u - k.u, dv = game.v - k.v, d = Math.hypot(du, dv);
-      if (d > k.flat && d < k.r) {
-        game.du += (du / d) * 2.1 * dt;
-        game.dv += (dv / d) * 2.1 * dt;
-      }
-    }
-    const speed = Math.hypot(game.du, game.dv);
-    if (speed > 0) {
-      const next = Math.max(0, speed - (0.75 * speed + 0.4) * dt);
-      game.du *= next / speed;
-      game.dv *= next / speed;
-    }
-    const before = game.u;
-    game.u += game.du * dt;
-    game.v += game.dv * dt;
-    const walls = h.mill && millShut(h) ? [...border, ...h.walls, [-0.6, -0.42, -0.6, 0.42]] : [...border, ...h.walls];
-    for (const [u1, v1, u2, v2] of walls) {
-      const eu = u2 - u1, ev = v2 - v1, k = clamp(((game.u - u1) * eu + (game.v - v1) * ev) / (eu * eu + ev * ev), 0, 1);
-      const du = game.u - u1 - eu * k, dv = game.v - v1 - ev * k, d = Math.hypot(du, dv), min = R + 0.08;
-      if (d < min && d > 1e-5) hit(game, du / d, dv / d, min - d, 0.72);
-    }
-    for (const [bu, bv, rad] of h.bumps) {
-      const du = game.u - bu, dv = game.v - bv, d = Math.hypot(du, dv), min = R + rad * 0.62;
-      if (d < min && d > 1e-5) hit(game, du / d, dv / d, min - d, 1.05);
-    }
-    for (const p of h.pipes ?? []) {
-      if (Math.hypot(game.u - p.in[0], game.v - p.in[1]) > 0.34) continue;
-      const s = Math.max(1.6, Math.hypot(game.du, game.dv) * 0.7), n = Math.hypot(...p.to);
-      [game.u, game.v] = p.out;
-      game.du = (p.to[0] / n) * s;
-      game.dv = (p.to[1] / n) * s;
-      sound.note(6, 0.12);
-    }
-    if (h.loop && before < -0.7 && game.u >= -0.7 && Math.abs(game.v) < 0.36) {
-      if (game.du >= 3.4) {
-        game.phase = 'loop';
-        game.timer = 0;
-        game.entry = game.du;
-        sound.note(10, 0.2);
-      } else {
-        game.du = -Math.max(0.8, game.du * 0.6);
-        say(game.guest, 'Pas assez d’élan pour le looping.');
-      }
-    }
-    const [cu, cv] = h.cup, d = Math.hypot(game.u - cu, game.v - cv), now = Math.hypot(game.du, game.dv);
-    if (d < 0.2) {
-      if (now < 3.6) return sink(game);
-      // Trop vite : la balle saute le godet en déviant.
-      game.du += (game.v - cv) * 1.5;
-      game.dv -= (game.u - cu) * 1.5;
-    } else if (d < 0.45 && now < 1.6) {
-      // Le bord du godet l'aspire un peu.
-      game.du += ((cu - game.u) / d) * 2.6 * dt;
-      game.dv += ((cv - game.v) / d) * 2.6 * dt;
-    }
+  // La balle est à l'eau, ou dans un trou noir : elle revient d'où elle est partie.
+  const splash = new THREE.Vector3(), fly = new THREE.Vector3();
+  const lost = (game, how) => {
+    const h = holes[game.index], [x, z] = world(h, game.u, game.v), penalty = LEVELS[level].penalty;
+    const color = how === 'noir' ? '#b06aff' : course === 3 ? '#8a5a3a' : '#bfe9ff';
+    for (let i = 0; i < 22; i++) ctx.effects?.spray.emit(splash.set(x, 0.2, z), fly.set((Math.random() - 0.5) * 2, 0.8 + Math.random() * 2, (Math.random() - 0.5) * 2), color, 0.16);
+    sound.hiss(0.35, { freq: how === 'noir' ? 400 : 1400, gain: 0.22 });
+    game.strokes += penalty;
+    [game.u, game.v] = game.safe;
+    game.du = game.dv = 0;
     game.y = hillAt(h, game.u, game.v);
+    if (game.strokes >= MOST) return full8(game);
+    const what = how === 'noir' ? 'Avalée par le trou noir !' : course === 3 ? 'Plouf, dans le chocolat !' : 'Plouf, à l’eau !';
+    say(game.guest, `${what} ${penalty ? 'Un coup de pénalité.' : 'La balle revient.'}`);
+    game.phase = 'aim';
+    autoAim(game);
+    face(game, true);
   };
 
-  const start = (walk, guest, index) => {
+  const start = (walk, guest, first, count = COUNTS[length]) => {
     if (games.has(walk)) return;
     const kit = kits.find((k) => k.free);
     if (!kit) return say(guest, 'Deux parties sont déjà en cours.');
     kit.free = false;
     kit.root.visible = true;
-    const game = { walk, guest, kit, card: [], first: index, was: true };
+    const game = { walk, guest, kit, card: [], pars: [], order: orderFrom(first, count), mixed: false, was: true };
     const stance = {
       kind: 'golf',
       swing: 0,
@@ -328,7 +209,7 @@ export function miniGolf(ctx) {
         game.tap = false;
         if (game.phase === 'aim' || game.phase === 'power') {
           if (game.phase === 'aim' && Math.abs(input.mx) > 0.15) {
-            const turn = -input.mx * Math.abs(input.mx) * 1.5 * dt;
+            const turn = -input.mx * Math.abs(input.mx) * CLUBS[club].turn * dt;
             game.aim = wrap(game.aim + turn);
             w.camYaw = wrap(w.camYaw + turn);
           }
@@ -337,7 +218,7 @@ export function miniGolf(ctx) {
             game.timer = 0;
           } else if (game.phase === 'power') {
             game.timer += dt;
-            game.power = 0.5 - 0.5 * Math.cos(game.timer * 3.4);
+            game.power = 0.5 - 0.5 * Math.cos(game.timer * CLUBS[club].beat);
             if (press) strike(game);
           }
           face(game, false);
@@ -350,27 +231,34 @@ export function miniGolf(ctx) {
     walk.stance = stance;
     // La caméra regarde d'en haut : ni arbre ni panneau entre elle et la balle.
     walk.indoor = { dist: 4.8, pitch: 0.92, by: 'golf' };
-    setTee(game, index);
+    setTee(game, first);
     say(guest, 'Manche : viser. A : lancer la jauge, puis A de nouveau pour frapper.');
   };
-  spot(ctx, desk.x - 1.3, desk.z, 'Jouer au mini-golf', 'Jouer', (guest) => start(guest.walk, guest, 0), 1.6);
+  spot(ctx, desk.x - 1.3, desk.z, 'Jouer au mini-golf', 'Jouer', (guest) => start(guest.walk, guest, departure), 1.6);
   holes.forEach((h, i) => {
     const [x, z] = world(h, h.tee[0], h.tee[1]);
     if (i) spot(ctx, x, z, `Jouer à partir du trou ${i + 1}`, 'Jouer', (guest) => start(guest.walk, guest, i), 0.7);
   });
   // ---------- La balle, sa traînée, le décor et la nuit ----------
-  const BALLS = [{ name: 'blanche', color: '#ffffff' }, { name: 'rouge', color: '#ff4a5a' }, { name: 'bleue', color: '#3f9fff' }, { name: 'verte', color: '#4ae07a' }];
-  let tint = 0, trail = 0, theme = 0, night = 0;
+  const BALLS = [
+    { name: 'blanche', color: '#ffffff' }, { name: 'rouge', color: '#ff4a5a' }, { name: 'bleue', color: '#3f9fff' }, { name: 'verte', color: '#4ae07a' },
+    { name: 'jaune', color: '#ffe04a' }, { name: 'rose', color: '#ff8fd0' }, { name: 'violette', color: '#a66cff' }, { name: 'orange', color: '#ff9a3a' },
+    { name: 'dorée', color: '#d9a81e' }, { name: 'multicolore', color: null },
+  ];
+  let tint = 0, trail = 0, theme = 0;
   const sparks = new Particles(ctx.moving, { capacity: 160, size: 0.14, additive: true, gravity: 0, drag: 2 });
-  const paintBall = (i) => {
-    tint = i;
-    kits.forEach((kit, k) => {
-      for (const mesh of [kit.ball, kit.head]) {
-        mesh.userData.pair = paint(i ? BALLS[i].color : k ? '#ffd23f' : '#ffffff', { rough: 0.3 });
-        mesh.material = mesh.userData.pair[look.style];
-      }
-    });
-  };
+  const tintNow = (k, time = 0) => BALLS[tint].color ?? COLORS[Math.floor(time * 4 + k) % 6];
+  // La couleur de la balle et du club ; la balle lourde brille comme du métal.
+  const dress = (time) => kits.forEach((kit, k) => {
+    const color = tint ? tintNow(k, time) : k ? '#ffd23f' : '#ffffff';
+    const finish = kind === 1 || BALLS[tint].name === 'dorée' ? { rough: 0.18, metal: 0.85 } : { rough: 0.3 };
+    for (const mesh of [kit.ball, kit.head]) {
+      mesh.userData.pair = paint(color, finish);
+      mesh.material = mesh.userData.pair[look.style];
+    }
+    kit.band.visible = kind === 2;
+    kit.head.scale.setScalar([0.75, 1, 1.4][club]);
+  });
   // Entre les pistes : un couloir au milieu et deux allées, où loger le décor.
   const GAPS = [[0, -9], [0, 0], [0, 9], [-9, 4.5], [-3, 4.5], [3, -4.5], [9, -4.5], [-9, -4.5], [9, 4.5], [0, 4.5], [0, -4.5]];
   const sceneries = [null, null, null, null];
@@ -425,23 +313,10 @@ export function miniGolf(ctx) {
     sceneries.forEach((g, k) => g && (g.visible = k === i));
   };
   // La nuit, les bordures et les godets s'allument.
-  let lamps = null;
   const setNight = (i) => {
     night = i;
-    if (i && !lamps) {
-      lamps = group(ctx.root);
-      holes.forEach((h, n) => {
-        const g = group(lamps, h.x, 0, h.z, h.turn > 0 ? 0 : Math.PI);
-        const line = glow(['#4affd2', '#ff6ad5', '#ffd23a', '#6fb4ff', '#8dff6a', '#ff9a3a'][n], 1.4, 2.6);
-        for (const [u1, v1, u2, v2] of border) put(g, box(Math.hypot(u2 - u1, v2 - v1), 0.04, 0.06, 0.01), line, [(u1 + u2) / 2, 0.28, (v1 + v2) / 2], [0, -Math.atan2(v2 - v1, u2 - u1), 0]);
-        const top = hillAt(h, h.cup[0], h.cup[1]);
-        put(g, ring(0.26, 0.035, 24), line, [h.cup[0], top + 0.1, h.cup[1]]);
-        put(g, ball(0.09, 8, 6), line, [h.cup[0] + 0.2, top + 1.42, h.cup[1]]);
-      });
-      bake(lamps);
-      applyStyle(lamps);
-    }
-    if (lamps) lamps.visible = Boolean(i);
+    if (i && !shown.lamps) shown.lamps = lampsFor(ctx, holes);
+    if (shown.lamps) shown.lamps.visible = Boolean(i);
   };
   const near = (at) => Math.abs(at.x - c.x) < c.w / 2 + 3.5 && Math.abs(at.z - c.z) < c.d / 2 + 1.5;
   ctx.dark.push((guest) => (night && guest && !guest.riding && near(guest.walk.pos) ? 0.7 : 0));
@@ -452,13 +327,25 @@ export function miniGolf(ctx) {
     walk.indoor = high ? { dist: 4.8, pitch: 0.92, by: 'golf' } : { dist: 11.5, pitch: 1.28, by: 'golf' };
     sound.click(1);
   };
+  const advice = (h) => {
+    if (h.hill) return 'Le godet est en haut : frappez fort.';
+    if (h.mill) return 'Frappez quand les ailes libèrent le tunnel.';
+    if (h.loop) return 'Il faut de l’élan pour le looping.';
+    if (h.swirl.length) return 'Le tourbillon emporte la balle : dosez.';
+    if (h.noir.length) return 'Contournez le trou noir.';
+    if (h.pipes.length) return h.pipes[0].portal ? 'Prenez le bon portail.' : h.pipes[0].cannon ? 'Visez le canon.' : 'Visez un tuyau.';
+    if (h.water.length) return course === 3 ? 'Gare au chocolat.' : 'Gare à l’eau.';
+    if (h.sand.length) return 'Le sable freine la balle.';
+    if (h.boost.length) return 'Les flèches au sol accélèrent la balle.';
+    if (h.movers.length) return 'Attendez que la voie soit libre.';
+    return 'Piste plate : dosez la force.';
+  };
   const read = (game) => {
     if (game.phase !== 'aim') return;
     autoAim(game);
     face(game, true);
     const h = holes[game.index], far = Math.hypot(h.cup[0] - game.u, h.cup[1] - game.v);
-    const advice = h.hill ? 'Le godet est en haut : frappez fort.' : h.mill ? 'Frappez quand les ailes libèrent le tunnel.' : h.loop ? 'Il faut de l’élan pour le looping.' : h.pipes ? 'Visez un tuyau.' : 'Piste plate : dosez la force.';
-    say(game.guest, `Godet à ${far.toFixed(1).replace('.', ',')} m. ${advice}`);
+    say(game.guest, `Godet à ${far.toFixed(1).replace('.', ',')} m. ${advice(h)}`);
   };
 
   // ---------- Les défis du club ----------
@@ -466,7 +353,7 @@ export function miniGolf(ctx) {
     const walk = run.p.walk;
     quit(walk);
     walk.stance = null;
-    start(walk, run.p.guest, index);
+    start(walk, run.p.guest, index, 6);
     run.game = games.get(walk);
     if (!run.game) run.end(false, 'Les deux parties sont prises');
     return run.game;
@@ -474,13 +361,26 @@ export function miniGolf(ctx) {
   const tap = (run) => { if (run.game) run.game.tap = true; };
   const leave = (run) => quit(run.p.walk);
   const COINS = [[[-1.8, 0], [0.4, 0.15], [2.5, -0.15]], [[-0.6, -1.8], [3.9, -0.6], [0, 1.8]], [[-2.2, 0], [0, 0], [2.3, 0.4]]];
+  // Sur les autres parcours, les pièces suivent le chemin du trou.
+  const coinsFor = (i) => {
+    if (course === 0) return COINS[i];
+    const h = holes[i], line = [h.tee, ...h.path, h.cup];
+    const parts = line.slice(1).map((p, k) => Math.hypot(p[0] - line[k][0], p[1] - line[k][1]));
+    const total = parts.reduce((a, b) => a + b, 0);
+    return [0.3, 0.55, 0.8].map((share) => {
+      let d = share * total, k = 0;
+      while (d > parts[k] && k < parts.length - 1) d -= parts[k++];
+      const t = d / parts[k];
+      return [line[k][0] + (line[k + 1][0] - line[k][0]) * t, line[k][1] + (line[k + 1][1] - line[k][1]) * t];
+    });
+  };
   const defis = [
     {
       id: 'duel', name: 'Le duel des trois trous', kind: 'monde', verb: 'Frapper', low: true,
       rule: 'Trois trous contre Sacha. Faites au plus autant de coups que Sacha pour gagner.',
       result: (run) => `Vous ${run.score} coups, Sacha ${run.rival}`,
       start(run) {
-        run.scores = HOLES.slice(0, 3).map((h) => h.par + Math.floor(Math.random() * 2));
+        run.scores = holes.slice(0, 3).map((h) => h.par + Math.floor(Math.random() * 2));
         run.rival = run.scores.reduce((a, b) => a + b, 0);
         tee(run, 0);
       },
@@ -502,15 +402,15 @@ export function miniGolf(ctx) {
       rule: 'Faites rouler la balle sur les pièces d’or, pendant trois trous. Cinq pièces au moins pour gagner.',
       result: (run) => `Pièces : ${run.score} / 9`,
       start(run) {
-        COINS.forEach((list, i) => {
-          for (const [u, v] of list) {
+        for (let i = 0; i < 3; i++) {
+          for (const [u, v] of coinsFor(i)) {
             const [x, z] = world(holes[i], u, v);
             const coin = new THREE.Group();
             bit(coin, new THREE.CylinderGeometry(0.17, 0.17, 0.05, 18).rotateX(Math.PI / 2), '#ffd23f', 0, 0, 0, 0.9);
             coin.position.set(x, 0.33 + hillAt(holes[i], u, v), z);
             run.add(coin, { coin: true });
           }
-        });
+        }
         tee(run, 0);
       },
       action: tap,
@@ -534,7 +434,7 @@ export function miniGolf(ctx) {
     },
     {
       id: 'un', name: 'Le trou en un coup', kind: 'monde', verb: 'Frapper', low: true,
-      rule: 'Cinq balles, un seul coup chacune, sur la piste des champignons. Une seule doit tomber.',
+      rule: 'Cinq balles, un seul coup chacune, sur le premier trou du parcours. Une seule doit tomber.',
       result: (run) => `Réussi à la balle ${run.score}`,
       start(run) {
         run.tries = 1;
@@ -553,18 +453,52 @@ export function miniGolf(ctx) {
         if (game.strokes >= 1 && (game.phase === 'aim' || game.phase === 'done')) {
           if (run.tries >= 5) return run.end(false, 'Cinq balles, pas de trou en un');
           run.tries++;
-          game.card.length = 0;
+          game.card.length = game.pars.length = 0;
           setTee(game, 0);
-          face(game, true);
         }
       },
       stop: leave,
     },
   ];
+
+  // ---------- Les choix ----------
+  // Le parcours ou la difficulté changent : chaque partie en cours reprend son trou au départ.
+  const change = (walk) => {
+    show(walk);
+    for (const game of games.values()) {
+      game.mixed ||= game.card.length > 0;
+      setTee(game, game.index);
+    }
+  };
   const settings = () => [
-    { id: 'balle', title: 'Balle', names: BALLS.map((b) => b.name), at: tint, set: (i) => paintBall(i) },
+    { id: 'parcours', title: 'Parcours', names: COURSES.map((x) => x.name), at: course, set: (i, p) => { course = i; setTheme(i); change(p?.walk); } },
+    { id: 'niveau', title: 'Difficulté', names: LEVELS.map((x) => x.name), at: level, set: (i, p) => { level = i; change(p?.walk); } },
+    {
+      id: 'longueur', title: 'Longueur', names: ['six trous', 'trois trous'], at: length,
+      set: (i, p) => {
+        length = i;
+        const game = games.get(p?.walk);
+        if (!game) return;
+        game.order = orderFrom(game.order[0], COUNTS[i]);
+        if (game.card.length >= game.order.length) finish(game);
+      },
+    },
+    {
+      id: 'depart', title: 'Départ', names: ['trou 1', 'trou 2', 'trou 3', 'trou 4', 'trou 5', 'trou 6'], at: departure,
+      set: (i, p) => {
+        departure = i;
+        const game = games.get(p?.walk);
+        if (!game) return;
+        Object.assign(game, { order: orderFrom(i, COUNTS[length]), mixed: false });
+        game.card.length = game.pars.length = 0;
+        setTee(game, i);
+      },
+    },
+    { id: 'type', title: 'Balle', names: KINDS.map((x) => x.name), at: kind, set: (i) => { kind = i; dress(0); } },
+    { id: 'club', title: 'Club', names: CLUBS.map((x) => x.name), at: club, set: (i) => { club = i; dress(0); } },
+    { id: 'balle', title: 'Couleur', names: BALLS.map((b) => b.name), at: tint, set: (i) => { tint = i; dress(0); } },
     { id: 'trainee', title: 'Traînée', names: ['sans', 'étincelles'], at: trail, set: (i) => { trail = i; } },
-    { id: 'decor', title: 'Obstacles', names: ['aucun', 'pirates', 'espace', 'bonbons'], at: theme, set: (i) => setTheme(i) },
+    { id: 'decor', title: 'Décor', names: ['aucun', 'pirates', 'espace', 'bonbons'], at: theme, set: (i) => setTheme(i) },
     { id: 'nuit', title: 'Heure', names: ['jour', 'nuit'], at: night, set: (i) => setNight(i) },
   ];
   ctx.zones.push((p) => {
@@ -580,13 +514,20 @@ export function miniGolf(ctx) {
     };
   });
 
-  const grip = new THREE.Vector3(), tip = new THREE.Vector3();
+  const grip = new THREE.Vector3(), tip = new THREE.Vector3(), puff = new THREE.Vector3();
   ctx.updaters.push((dt, time) => {
-    for (const h of holes) if (h.blade) h.blade.rotation.x = time * 1.05;
+    // Les ailes, les obstacles mobiles et les tourbillons du parcours affiché.
+    for (const blade of shown.blades) blade.mesh.rotation.x = millTurn(blade.hole, time);
+    for (const m of shown.movers) {
+      const at = moverAt(m.data, time);
+      m.mesh.position.set(at.u, 0.07 + m.data.r + hillAt(m.hole, at.u, at.v), at.v);
+    }
+    for (const eddy of shown.eddies) eddy.rotation.y = -time * 1.2;
     sparks.update(dt);
+    if (games.size && !BALLS[tint].color) dress(time);
     if (trail) {
       for (const game of games.values()) {
-        if (game.phase === 'roll' || game.phase === 'loop') sparks.emit(game.kit.ball.position, new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.2, (Math.random() - 0.5) * 0.3), BALLS[tint || 0].color, 0.6);
+        if (game.phase === 'roll' || game.phase === 'loop') sparks.emit(game.kit.ball.position, puff.set((Math.random() - 0.5) * 0.3, 0.2, (Math.random() - 0.5) * 0.3), tintNow(0, time), 0.6);
       }
     }
     for (const [walk, game] of games) {
@@ -598,22 +539,33 @@ export function miniGolf(ctx) {
       let { y } = game;
       if (game.phase === 'roll') {
         const n = Math.ceil(dt / (1 / 240));
-        for (let i = 0; i < n && game.phase === 'roll'; i++) step(game, dt / n);
-        y = game.y;
-        game.timer += dt;
-        const slow = Math.hypot(game.du, game.dv) < 0.07;
-        // Sur les flancs du volcan, la balle ne s'arrête pas : elle redescend.
-        const slope = h.hill && (() => { const d = Math.hypot(game.u - h.hill.u, game.v - h.hill.v); return d > h.hill.flat && d < h.hill.r; })();
-        if (game.phase === 'roll' && ((slow && !slope) || game.timer > 12)) {
-          if (game.strokes >= MOST) {
-            game.card.push(MOST);
-            game.phase = 'done';
-            game.timer = 1.6;
-            say(game.guest, `Huit coups : on ramasse la balle et l’on passe à la suite.`);
-          } else {
-            game.phase = 'aim';
-            autoAim(game);
-            face(game, true);
+        for (let i = 0; i < n && game.phase === 'roll'; i++) {
+          const event = roll(h, game, dt / n, time - dt + ((i + 1) * dt) / n, level, kind);
+          if (game.knock) {
+            game.knock = false;
+            sound.click(0.7);
+          }
+          if (event === 'sunk') sink(game);
+          else if (event === 'eau' || event === 'noir') lost(game, event);
+          else if (event === 'pipe') sound.note(6, 0.12);
+          else if (event === 'elan') say(game.guest, 'Pas assez d’élan pour le looping.');
+          else if (event === 'loop') {
+            game.phase = 'loop';
+            game.timer = 0;
+            game.entry = game.du;
+            sound.note(10, 0.2);
+          }
+        }
+        if (game.phase === 'roll' || game.phase === 'done') y = game.y = hillAt(h, game.u, game.v);
+        if (game.phase === 'roll') {
+          game.timer += dt;
+          if (resting(h, game) || game.timer > 12) {
+            if (game.strokes >= MOST) full8(game);
+            else {
+              game.phase = 'aim';
+              autoAim(game);
+              face(game, true);
+            }
           }
         }
       } else if (game.phase === 'loop') {
@@ -633,16 +585,16 @@ export function miniGolf(ctx) {
       } else if (game.phase === 'done') {
         game.timer -= dt;
         if (game.timer <= 0) {
-          if (game.index + 1 >= holes.length) {
+          if (game.card.length >= game.order.length) {
             finish(game);
             continue;
           }
-          setTee(game, game.index + 1);
+          setTee(game, game.order[game.card.length]);
           say(game.guest, `Trou ${game.index + 1} : ${holes[game.index].name}. Par ${holes[game.index].par}.`);
         }
       }
       // Le club, la jauge et la balle.
-      const [x, z] = world(h, game.u, game.v);
+      const [x, z] = world(holes[game.index], game.u, game.v);
       kit.ball.visible = game.phase !== 'done';
       kit.ball.position.set(x, 0.07 + R + y, z);
       const want = game.phase === 'power' ? -game.power : game.phase === 'aim' ? 0 : game.phase === 'roll' && game.timer < 0.5 ? game.power : 0;
@@ -662,7 +614,7 @@ export function miniGolf(ctx) {
         kit.head.rotation.y = side;
       }
       const showAim = game.phase === 'aim' || game.phase === 'power';
-      const lit = game.phase === 'power' ? Math.ceil(game.power * 12) : 6;
+      const lit = game.phase === 'power' ? Math.ceil(game.power * 12) : club === 0 ? 9 : 6;
       kit.dots.forEach((dot, i) => {
         dot.visible = showAim && i < lit;
         const d = 0.3 + i * 0.22;

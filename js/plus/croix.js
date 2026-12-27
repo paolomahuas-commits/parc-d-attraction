@@ -287,6 +287,9 @@ export class Croix {
       if (title.textContent !== item.title) title.textContent = item.title;
       if (value.textContent !== now) value.textContent = now;
     });
+    // Quand la liste dépasse, la ligne choisie reste en vue.
+    const row = list.children[panel.at];
+    if (row) list.scrollTop = Math.min(row.offsetTop, Math.max(list.scrollTop, row.offsetTop + row.offsetHeight - list.clientHeight));
   }
 
   shut(p) {

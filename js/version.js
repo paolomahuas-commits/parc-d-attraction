@@ -1,8 +1,10 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '4.7';
+export const VERSION = '4.8';
 export const DATE = '27 décembre 2026';
 
 export const NEWS = [
+  ['Quatre parcours de mini-golf', 'Classique, pirates, espace et bonbons : vingt-quatre trous, trois difficultés, des parties de trois ou six trous, des balles et des clubs au choix.'],
+  ['Des châteaux de sable entiers', 'Médiéval, oriental, conte de fées ou pirate, en trois tailles, avec décorations et décor autour.'],
   ['Neuf lieux à personnaliser', 'Accrobranche, escalade, trampolines, maison hantée, ferme, château de sable, mini-golf, parc des pistes et bateaux : réglages à gauche, défi à droite.'],
   ['Vingt-sept nouveaux défis', 'Passerelle qui s’écroule, course d’escalade, volley géant, pêche record et bien d’autres, chacun avec son record.'],
   ['Des nuits vraiment noires', 'La pénombre de la maison hantée, du train fantôme et des réglages de nuit s’installe enfin complètement.'],
