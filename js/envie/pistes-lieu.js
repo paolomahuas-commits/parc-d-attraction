@@ -90,6 +90,15 @@ export function pistesPlace(game) {
         run.jumps = 0;
         run.from = null;
         run.ground = true;
+        // La voiturette ne saute pas : on l'échange le temps du défi.
+        const walk = run.p.walk;
+        run.parked = walk.hero.id === 'auto';
+        if (run.parked) walk.wear('walk'), helmet(walk, look(walk).helmet);
+      },
+      stop(run) {
+        const walk = run.p.walk;
+        if (run.parked && walk.onGround) walk.wear('auto'), helmet(walk, look(walk).helmet);
+        run.parked = false;
       },
       action(run) { run.p.padJump = true; },
       update(run) {
