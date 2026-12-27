@@ -2,6 +2,7 @@
 import { THREE, RoundedBoxGeometry, mat, mesh, instanced, setInstance, rng, signTexture } from './core.js';
 import { SPAWN, ACTIVITIES, LAGOON, CAROUSEL, WORLD_RADIUS, PASSERELLE, inBeach, ROCHER, waterAt, MER } from './layout.js';
 import { surfaceAt, trampolines } from './fete/sols.js';
+import { fence, inPlaine } from './park/plaine.js';
 import { sound } from './audio.js';
 import { Dominoes } from './dominoes.js';
 import { PLAZA_DOMINOES } from './shows.js';
@@ -749,7 +750,11 @@ export class Walk {
     if (bumped && !onFoot && this.falls && active && pace > (this.level === 'expert' ? 6.5 : 9.5) && travel.id !== 'auto' && !travel.fly) this.crash(true, 'Aïe ! Freinez avant l’obstacle.');
     const far = Math.hypot(this.pos.x, this.pos.z);
     if (this.course) this.course.keepInside(this.pos);
-    else if (far > WORLD_RADIUS) {
+    else if (inPlaine(this.pos)) {
+      // La plaine des géants a sa propre barrière.
+      const dx = this.pos.x - fence.x, dz = this.pos.z - fence.z, d = Math.hypot(dx, dz);
+      if (d > fence.r) (this.pos.x = fence.x + (dx / d) * fence.r), (this.pos.z = fence.z + (dz / d) * fence.r);
+    } else if (far > WORLD_RADIUS) {
       // La mer dépasse le bord du parc : le nageur peut aller jusqu'au large.
       if (this.pos.x > MER.x0 + 4 && Math.abs(this.pos.z - MER.z) < MER.half + 1) {
         this.pos.x = Math.min(this.pos.x, MER.x1 - 0.8);
@@ -1339,7 +1344,7 @@ export class Walk {
     if (this.posing) return this.portrait(out);
     if (this.firstPerson) return this.eyes(out);
     // Sur les pistes et en vol, la vue suit entièrement la hauteur.
-    const course = this.course, whole = course || this.hero.travel.fly;
+    const course = this.course, whole = course || this.hero.travel.fly || inPlaine(this.pos);
     const y = whole ? this.pos.y : Math.min(this.pos.y, 9);
     // Dans une maison, on regarde d'en haut, sans les murs devant l'objectif.
     const indoor = this.indoor;

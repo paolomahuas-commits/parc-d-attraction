@@ -1,22 +1,30 @@
 // La mer de balles : taille et fond au choix, un plongeoir ou une passerelle à toboggan, des
 // visiteurs avec qui la partager, deux gestes et trois défis.
 import { THREE, mat, applyStyle, instanced, setInstance } from '../core.js';
-import { FETE } from '../layout.js';
+import { FETE, PLAINE } from '../layout.js';
+import { occupy, fence, inPlaine } from '../park/plaine.js';
+import { paintedBalls, stageFor } from './balles-jeux.js';
 import { bakeByArea } from '../park/kit.js';
 import { Visitor } from '../park/crowd.js';
-import { paint, box, cyl, ball, put, group, beam, glow, gold, wood, banner, COLORS } from './outils.js';
+import { paint, cyl, ball, ring, put, group, banner, COLORS } from './outils.js';
 import { addSurface, removeSurface } from './sols.js';
 import { swapSolids } from './dedales.js';
 import { sound } from '../audio.js';
 
-const onFoot = (p) => p.walk.hero.id === 'walk' && !p.guest.riding && (!p.walk.stance || p.walk.stance.kind === 'balls');
+const onFoot = (p) => p.walk.hero.id === 'walk' && !p.guest.riding && (!p.walk.stance || ['balls', 'zip'].includes(p.walk.stance.kind));
 
-const SIZES = [5, 10, 20]; // en mètres de large
-const DEPTHS = [{ name: 'aux chevilles', said: 'jusqu’aux chevilles', h: 0.45, drag: 0.8 }, { name: 'à la taille', said: 'jusqu’à la taille', h: 0.95, drag: 2.2 }, { name: 'aux épaules', said: 'jusqu’aux épaules', h: 1.4, drag: 3.6 }];
-const FLOORS = ['aucun', 'plongeoir', 'passerelle et toboggan'];
+const SIZES = [5, 10, 20, 50, 100, 200]; // en mètres de large
+// « h » : le fond, en mètres. Au-delà de la taille humaine, on flotte avec la tête à la surface.
+const DEPTHS = [
+  { name: 'aux chevilles', said: 'jusqu’aux chevilles', h: 0.45, drag: 0.8 }, { name: 'à la taille', said: 'jusqu’à la taille', h: 0.95, drag: 2.2 },
+  { name: 'aux épaules', said: 'jusqu’aux épaules', h: 1.4, drag: 3.6 },
+  ...[5, 20, 50, 100, 200].map((h) => ({ name: `${h} m`, said: `sur ${h} mètres de fond`, h, drag: 3 })),
+];
+const FLOORS = ['aucun', 'plongeoir', 'passerelle et toboggan', 'tour à sauter', 'toboggan en spirale', 'pont de singe', 'filet à grimper', 'tyrolienne', 'canon à balles', 'cabane perchée'];
 const CROWDS = [0, 3, 8];
 const R_BALL = 0.25, MOST = 6200;
-const BOARD = 3, BRIDGE = 2.4;
+const BOARD = 3;
+const NEAR = 15; // dans les très grandes mers, les vraies balles entourent le promeneur ; le reste est peint
 
 export function ballPool(ctx) {
   const c = FETE.balles;
@@ -28,6 +36,13 @@ export function ballPool(ctx) {
   let size = 1, depth = 1, floor = 0, crowd = 1, items = [], solids = [], surfaces = [], awake = 0;
   const hidden = new Map(); // les promeneurs enfouis, et les balles qui les recouvrent
   const radius = () => SIZES[size] / 2;
+  // Plus de 20 mètres de large ou un fond géant : la mer part dans la plaine des géants.
+  const far = () => SIZES[size] > 20 || DEPTHS[depth].h > 2;
+  const local = () => Math.min(DEPTHS[depth].h, 1.4); // ce que l'on a de balles autour de soi
+  const at = { x: c.x, z: c.z }; // le centre du moment
+  const focus = { x: c.x, z: c.z };
+  let base = 0; // la hauteur où l'on marche quand le fond est très profond
+  let jeux = null, exit = null, away = 0;
 
   // Huit visiteurs au plus, créés une fois pour toutes.
   const mates = Array.from({ length: 8 }, () => {
@@ -37,48 +52,63 @@ export function ballPool(ctx) {
   });
   const gather = () => {
     mates.forEach((m, i) => {
-      const a = i * 2.4, r = Math.sqrt((i + 0.6) / 8) * (radius() - 0.7);
-      m.x = c.x + Math.cos(a) * r;
-      m.z = c.z + Math.sin(a) * r;
+      const a = i * 2.4, r = Math.sqrt((i + 0.6) / 8) * (Math.min(radius(), NEAR) - 0.7);
+      m.x = at.x + Math.cos(a) * r;
+      m.z = at.z + Math.sin(a) * r;
       m.goal = null;
       m.v.group.visible = i < CROWDS[crowd];
     });
   };
 
-  const build = (walk) => {
-    const R = radius(), deep = DEPTHS[depth];
-    all.clear();
-    const still = group(all), next = [];
-    put(still, cyl(R + 0.5, R + 0.5, 0.06, 48), paint('#7d5fc4', { rough: 0.9 }), [c.x, 0.04, c.z]);
-    // Le rebord : des boudins matelassés, ouverts côté nord.
-    const rim = R + 0.42, count = Math.round((Math.PI * 2 * rim) / 0.86), gap = 1.15 / rim, tall = deep.h + 0.35;
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2;
-      if (Math.abs(Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2))) < gap) continue;
-      const x = c.x + Math.cos(a) * rim, z = c.z + Math.sin(a) * rim, tint = paint(COLORS[i % 6], { rough: 0.5 });
-      put(still, cyl(0.45, 0.45, tall, 12), tint, [x, tall / 2, z]);
-      put(still, ball(0.45, 12, 6), tint, [x, tall, z], null, [1, 0.35, 1]);
-      next.push({ x, z, r: 0.45, h: tall });
-    }
-    bakeByArea(still, 60);
-    applyStyle(still);
-
-    // Des balles posées au hasard, comme on les jette : serrées en surface, plus rares au fond.
-    const area = Math.PI * R * R;
-    const layers = deep.h < 0.6 ? [[deep.h - 0.2, 6], [R_BALL, 5]] : [[deep.h - 0.24, 7], [deep.h - 0.55, 5], [R_BALL, 5]];
+  // Des balles posées au hasard, comme on les jette : serrées en surface, plus rares au fond. Dans
+  // une très grande mer, seulement autour du promeneur.
+  const scatter = () => {
+    const R = radius(), h = local(), wide = Math.min(R, NEAR), big = R > NEAR;
+    const layers = big ? [[h - 0.24, 5], [h - 0.55, 4]] : h < 0.6 ? [[h - 0.2, 6], [R_BALL, 5]] : [[h - 0.24, 7], [h - 0.55, 5], [R_BALL, 5]];
+    const area = Math.PI * wide * wide;
     items = [];
     for (const [n, [y, density]] of layers.entries()) {
       // La couche du fond ne bouge jamais : on ne voit donc pas le sol sous les pas.
       const still = n === layers.length - 1;
-      for (let i = 0; i < area * density && items.length < MOST; i++) {
-        const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * (R - R_BALL * 0.9);
-        const hx = c.x + Math.cos(a) * d, hz = c.z + Math.sin(a) * d;
-        const rest = Math.max(R_BALL, y + (Math.random() - 0.5) * 0.14);
+      for (let i = 0, made = 0; i < area * density * 1.4 && made < area * density && items.length < MOST; i++) {
+        const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * (wide - R_BALL * 0.9);
+        const hx = focus.x + Math.cos(a) * d, hz = focus.z + Math.sin(a) * d;
+        if (big && Math.hypot(hx - at.x, hz - at.z) > R - R_BALL * 0.9) continue;
+        const rest = base + Math.max(R_BALL, y + (Math.random() - 0.5) * 0.14);
         items.push({ hx, hz, x: hx, z: hz, y: rest, rest, vx: 0, vy: 0, vz: 0, still });
+        made++;
       }
     }
     pool.count = items.length;
     awake = 0.1;
+  };
+
+  const build = (walk) => {
+    const R = radius(), h = local(), giant = far(), tall = h + 0.35;
+    base = DEPTHS[depth].h - h;
+    at.x = focus.x = giant ? PLAINE.x : c.x;
+    at.z = focus.z = giant ? PLAINE.z + 160 : c.z; // à l'écart du centre, où grandissent les manèges
+    occupy('balles', giant, ctx.moving);
+    // Très profonde : on reste sur le ponton. Sinon, toute la plaine est à soi.
+    Object.assign(fence, giant && base ? { x: at.x, z: at.z, r: R + 8.5 } : { x: PLAINE.x, z: PLAINE.z, r: PLAINE.r });
+    all.clear();
+    const still = group(all), next = [];
+    if (!giant) {
+      put(still, cyl(R + 0.5, R + 0.5, 0.06, 48), paint('#7d5fc4', { rough: 0.9 }), [at.x, 0.04, at.z]);
+      // Le rebord : des boudins matelassés, ouverts côté nord.
+      const rim = R + 0.42, count = Math.round((Math.PI * 2 * rim) / 0.86), gap = 1.15 / rim;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        if (Math.abs(Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2))) < gap) continue;
+        const x = at.x + Math.cos(a) * rim, z = at.z + Math.sin(a) * rim, tint = paint(COLORS[i % 6], { rough: 0.5 });
+        put(still, cyl(0.45, 0.45, tall, 12), tint, [x, tall / 2, z]);
+        put(still, ball(0.45, 12, 6), tint, [x, tall, z], null, [1, 0.35, 1]);
+        next.push({ x, z, r: 0.45, h: tall });
+      }
+      bakeByArea(still, 60);
+    } else paintedBalls(still, { x: at.x, z: at.z, R, base, h, big: R > NEAR });
+    applyStyle(still);
+    scatter();
     ctx.points.balles = { x: c.x, z: c.z - R - 1.4 };
     if (walk) swapSolids(walk, solids, next);
     else ctx.solids.push(...next);
@@ -87,54 +117,16 @@ export function ballPool(ctx) {
     gather();
   };
 
-  // Le plongeoir, ou la passerelle et son toboggan : on y monte à pied.
+  // L'équipement : on y monte à pied.
   const buildStage = () => {
-    const R = radius(), deep = DEPTHS[depth];
     stage.clear();
+    stage.position.set(0, base, 0);
     for (const s of surfaces) removeSurface(s);
     surfaces = [];
-    if (!floor) return;
-    const steps = (x0, z0, x1, z1, top, width) => {
-      const n = Math.round(top / 0.22);
-      for (let k = 0; k < n; k++) {
-        const u = (k + 0.5) / n;
-        const along = Math.abs(x1 - x0) > Math.abs(z1 - z0);
-        put(stage, box(along ? 0.36 : width, 0.1, along ? width : 0.36, 0.02), wood(), [x0 + (x1 - x0) * u, top * u - 0.02, z0 + (z1 - z0) * u]);
-      }
-      for (const s of [-width / 2 - 0.05, width / 2 + 0.05]) {
-        const dx = Math.abs(z1 - z0) > Math.abs(x1 - x0) ? s : 0, dz = dx ? 0 : s;
-        beam(stage, [x0 + dx, 0.9, z0 + dz], [x1 + dx, top + 0.9, z1 + dz], 0.05, gold(), 6);
-        for (let k = 0; k <= 4; k++) beam(stage, [x0 + dx + ((x1 - x0) * k) / 4, (top * k) / 4, z0 + dz + ((z1 - z0) * k) / 4], [x0 + dx + ((x1 - x0) * k) / 4, (top * k) / 4 + 0.95, z0 + dz + ((z1 - z0) * k) / 4], 0.035, paint('#e2475f'), 6);
-      }
-    };
-    if (floor === 1) {
-      const foot = c.z + R + 4.4, head = c.z + R - 0.2, tip = c.z + R - 2.2;
-      steps(c.x, foot, c.x, head, BOARD, 1.3);
-      surfaces.push(addSurface(c.x - 0.65, head, c.x + 0.65, foot, (x, z) => ((foot - z) / (foot - head)) * BOARD));
-      put(stage, box(1.4, 0.14, head - tip, 0.04), paint('#3f7fd8', { rough: 0.3 }), [c.x, BOARD - 0.07, (head + tip) / 2]);
-      put(stage, box(1.2, 0.04, 0.3), paint('#ffd23f'), [c.x, BOARD + 0.02, tip + 0.2]);
-      surfaces.push(addSurface(c.x - 0.7, tip, c.x + 0.7, head, BOARD));
-      for (const s of [-0.62, 0.62]) beam(stage, [c.x + s, 0, head + 0.2], [c.x + s, BOARD - 0.1, head + 0.2], 0.09, gold(), 8);
-    } else {
-      // La passerelle part de l'est : de l'autre côté, le labyrinthe prendrait l'escalier.
-      const from = c.x + R + 4, head = c.x + R + 0.2, mid = c.x, end = c.x - Math.min(3.6, R - 0.3);
-      steps(from, c.z, head, c.z, BRIDGE, 1.4);
-      surfaces.push(addSurface(head, c.z - 0.7, from, c.z + 0.7, (x) => ((from - x) / (from - head)) * BRIDGE));
-      put(stage, box(head - mid, 0.14, 1.5, 0.04), wood(), [(head + mid) / 2, BRIDGE - 0.07, c.z]);
-      surfaces.push(addSurface(mid, c.z - 0.75, head, c.z + 0.75, BRIDGE));
-      for (const s of [-0.74, 0.74]) {
-        beam(stage, [mid, BRIDGE + 0.85, c.z + s], [head, BRIDGE + 0.85, c.z + s], 0.05, gold(), 6);
-        for (let x = mid; x <= head + 0.01; x += Math.max(1, (head - mid) / 5)) beam(stage, [x, BRIDGE, c.z + s], [x, BRIDGE + 0.85, c.z + s], 0.035, paint('#e2475f'), 6);
-        beam(stage, [mid, 0, c.z + s], [mid, BRIDGE, c.z + s], 0.09, gold(), 8);
-      }
-      // Le toboggan, tout lisse, qui finit sous les balles.
-      const drop = BRIDGE - (deep.h - 0.2), len = Math.hypot(mid - end, drop);
-      const chute = put(stage, box(len, 0.1, 1.3, 0.04), paint('#ff5d97', { rough: 0.15, metal: 0.2 }), [(mid + end) / 2, BRIDGE - drop / 2 - 0.05, c.z]);
-      chute.rotation.z = Math.atan2(drop, mid - end);
-      for (const s of [-0.66, 0.66]) beam(stage, [mid, BRIDGE + 0.25, c.z + s], [end, deep.h + 0.05, c.z + s], 0.09, paint('#ffd23f', { rough: 0.25 }), 8);
-      surfaces.push(addSurface(end, c.z - 0.65, mid, c.z + 0.65, (x) => BRIDGE - ((mid - x) / (mid - end)) * drop));
-      surfaces.chute = { from: mid, to: end };
-    }
+    const surface = (x0, z0, x1, z1, h) => surfaces.push(addSurface(x0, z0, x1, z1, typeof h === 'function' ? (x, z) => base + h(x, z) : base + h));
+    // Au fond des mers profondes, le plancher est à la hauteur du ponton.
+    if (base) surface(at.x - radius() - 9, at.z - radius() - 9, at.x + radius() + 9, at.z + radius() + 9, (x, z) => (Math.hypot(x - at.x, z - at.z) <= radius() + 9 ? 0 : -base));
+    jeux = stageFor(FLOORS[floor], { stage, surface, x: at.x, z: at.z, R: radius(), h: local(), base });
     applyStyle(stage);
   };
 
@@ -150,6 +142,35 @@ export function ballPool(ctx) {
   write();
   banner(ctx, c.x, c.z - SIZES[2] / 2 - 2.4, 'La Mer de Balles', '#3f7fd8', 0, 5);
 
+  // Dans la plaine des géants, un rond doré ramène à la fête.
+  const wayBack = (on) => {
+    if (!on) {
+      if (!exit) return;
+      exit.mark.removeFromParent();
+      ctx.park.spots.splice(ctx.park.spots.indexOf(exit), 1);
+      exit = null;
+      return;
+    }
+    wayBack(false);
+    const R = radius(), x = at.x + 3, z = at.z - (base ? R + 4 : Math.min(R + 3, 14));
+    exit = { kind: 'use', verb: 'Rentrer', label: 'Rentrer à la fête foraine', x, z, r: 1.6, use: (guest) => (shrink(), remake([...ctx.walkers()].find((w) => w.guest === guest), 'De retour à la fête.')) };
+    ctx.park.spots.push(exit);
+    exit.mark = put(ctx.park.group, ring(1.3, 0.09, 40), mat('#ffc531', { glow: [0.9, 2] }), [x, base + 0.1, z]);
+  };
+  // La mer reprend une taille qui tient dans la fête.
+  const shrink = () => {
+    size = Math.min(size, 1);
+    depth = Math.min(depth, 2);
+    settings[0].at = size;
+    settings[1].at = depth;
+  };
+  const moveTo = (walk, x, y, z) => {
+    walk.pos.set(x, y, z);
+    walk.vel.set(0, 0, 0);
+    walk.vy = 0;
+    walk.stance = null;
+  };
+
   // ---------- Les gestes ----------
   const near = (p, reach, many) => items.filter((b) => !b.still && (b.x - p.x) ** 2 + (b.z - p.z) ** 2 < reach * reach).sort((a, b) => b.y - a.y).slice(0, many);
   const throwFrom = (p, facing, many) => {
@@ -157,7 +178,7 @@ export function ballPool(ctx) {
       const a = facing + (Math.random() - 0.5) * 0.7, v = 4 + Math.random() * 4;
       b.x = p.x + Math.sin(a) * 0.5;
       b.z = p.z + Math.cos(a) * 0.5;
-      b.y = Math.max(b.y, DEPTHS[depth].h + 0.6);
+      b.y = Math.max(b.y, base + local() + 0.6);
       b.vx = Math.sin(a) * v;
       b.vz = Math.cos(a) * v;
       b.vy = 3.5 + Math.random() * 3;
@@ -166,10 +187,10 @@ export function ballPool(ctx) {
   };
   // Trois couronnes de balles autour du cou, de la plus serrée à la plus large.
   const nestFor = (walk) => {
-    const d2 = (b) => (b.x - walk.pos.x) ** 2 + (b.z - walk.pos.z) ** 2, top = DEPTHS[depth].h;
+    const d2 = (b) => (b.x - walk.pos.x) ** 2 + (b.z - walk.pos.z) ** 2, top = base + local();
     const free = items.filter((b) => !b.still && !b.nest && d2(b) < 6).sort((a, b) => d2(a) - d2(b));
     const spots = [[0.27, 9, 0], [0.55, 14, -0.1], [0.86, 20, -0.2], [0.42, 9, -0.34], [0.7, 14, -0.42]]
-      .flatMap(([r, n, off]) => Array.from({ length: n }, (_, i) => ({ dx: Math.cos((i / n) * 6.283 + r * 9) * r, dz: Math.sin((i / n) * 6.283 + r * 9) * r, y: Math.max(R_BALL, top + off - 0.08) })));
+      .flatMap(([r, n, off]) => Array.from({ length: n }, (_, i) => ({ dx: Math.cos((i / n) * 6.283 + r * 9) * r, dz: Math.sin((i / n) * 6.283 + r * 9) * r, y: Math.max(base + R_BALL, top + off - 0.08) })));
     const balls = spots.slice(0, free.length).map((spot, i) => ((free[i].nest = true), { b: free[i], ...spot }));
     return { balls, items };
   };
@@ -183,27 +204,27 @@ export function ballPool(ctx) {
     const walk = p.walk;
     if (walk.stance?.kind === 'balls') return void (walk.stance.out = true);
     // On plonge là où il y a des balles, pas contre le rebord.
-    const R = radius(), d = Math.hypot(walk.pos.x - c.x, walk.pos.z - c.z), k = d > R - 0.9 ? (R - 0.9) / d : 1;
-    const x = c.x + (walk.pos.x - c.x) * k, z = c.z + (walk.pos.z - c.z) * k;
+    const R = radius(), d = Math.hypot(walk.pos.x - at.x, walk.pos.z - at.z), k = d > R - 0.9 ? (R - 0.9) / d : 1;
+    const x = at.x + (walk.pos.x - at.x) * k, z = at.z + (walk.pos.z - at.z) * k;
     const splash = () => {
       for (const b of near(walk.pos, 2.2, 40)) {
         if (b.nest) continue;
-        b.y = Math.max(b.y, DEPTHS[depth].h);
+        b.y = Math.max(b.y, base + local());
         b.vy = 2 + Math.random() * 3;
       }
       awake = 4;
       sound.hiss(0.9, { freq: 900, q: 0.7, gain: 0.3, to: 250 });
     };
     walk.stance = {
-      kind: 'balls', deep: DEPTHS[depth].h,
+      kind: 'balls', deep: local(),
       drive(dt, input, w) {
         this.t = (this.t ?? 0) + dt;
-        w.pos.set(x, 0, z);
+        w.pos.set(x, base, z);
         w.vel.set(0, 0, 0);
         if (this.t > 0.5 && (input.jump || this.out || Math.hypot(input.mx, input.my) > 0.6)) (w.stance = null, splash());
       },
     };
-    walk.pos.set(x, 0, z);
+    walk.pos.set(x, base, z);
     splash();
     hidden.set(walk, nestFor(walk));
     ctx.open('toast', p.guest, 'Vous voilà enfoui : bougez pour ressortir.');
@@ -222,22 +243,33 @@ export function ballPool(ctx) {
   // ---------- Les réglages ----------
   const say = (p, text) => ctx.open('toast', p.guest, text);
   const remake = (p, text) => {
+    // Qui est dans la mer la suit, là où elle va.
+    const inside = [...ctx.walkers()].filter(({ walk }) => walk === p.walk || Math.hypot(walk.pos.x - at.x, walk.pos.z - at.z) < radius() + 10);
+    const was = at.x !== c.x, deepBefore = base; // là où la mer se trouvait encore
     build(p.walk);
     write();
-    say(p, text);
+    wayBack(far());
+    if (far() || was) {
+      inside.forEach(({ walk }, i) => (far() ? moveTo(walk, at.x + i * 1.4, base, at.z - Math.min(radius() * 0.4, 3)) : moveTo(walk, c.x + i * 1.4, 0, c.z - radius() - 1.6)));
+      ctx.open('snap', p.guest);
+    } else if (deepBefore !== base) inside.forEach(({ walk }) => (walk.pos.y = base));
+    say(p, far() && !was ? `${text} Vous voilà dans la plaine des géants : le rond doré vous ramène.` : text);
   };
+  const SAID = ['Plus d’étage.', 'Montez par l’escalier du fond et sautez !', 'Traversez la passerelle et glissez dans les balles.', 'Six mètres : montez et sautez de tout là-haut.',
+    'Montez par l’est et descendez en tournant.', 'Traversez le pont de singe jusqu’au milieu.', 'Grimpez au filet, puis sautez.', 'Montez par l’est : au bout, on s’envole sur le câble.',
+    'Mettez-vous dans le rond doré derrière le canon : feu !', 'Montez à la cabane et plongez dans les balles.'];
   const settings = [
     { id: 'taille', title: 'Taille', names: SIZES.map((s) => `${s} m`), at: size, set: (i, p) => ((size = i), remake(p, `La mer de balles fait ${SIZES[i]} mètres de large.`)) },
     { id: 'fond', title: 'Profondeur', names: DEPTHS.map((d) => d.name), at: depth, set: (i, p) => ((depth = i), remake(p, `Des balles ${DEPTHS[i].said} !`)) },
-    { id: 'etage', title: 'Étage', names: FLOORS, at: floor, set: (i, p) => ((floor = i), remake(p, i === 1 ? 'Montez par l’escalier du fond et sautez !' : i ? 'Traversez la passerelle et glissez dans les balles.' : 'Plus d’étage.')) },
+    { id: 'etage', title: 'Étage', names: FLOORS, at: floor, set: (i, p) => ((floor = i), remake(p, SAID[i])) },
     { id: 'monde', title: 'Compagnie', names: ['seul', '3 visiteurs', '8 visiteurs'], at: crowd, set: (i, p) => ((crowd = i), gather(), say(p, i ? 'Des visiteurs vous rejoignent.' : 'La mer est à vous seul.')) },
   ];
 
   // ---------- Les défis ----------
-  const R2 = () => Math.max(1, radius() - 0.7);
+  const R2 = () => Math.max(1, Math.min(radius(), NEAR) - 0.7);
   const spot = () => {
     const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * R2();
-    return { x: c.x + Math.cos(a) * d, z: c.z + Math.sin(a) * d };
+    return { x: at.x + Math.cos(a) * d, z: at.z + Math.sin(a) * d };
   };
   const defis = [
     {
@@ -247,16 +279,16 @@ export function ballPool(ctx) {
       start(run) {
         run.left = 60;
         for (let i = 0; i < 5; i++) {
-          const at = spot();
+          const cache = spot();
           const gem = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ffb52e', emissiveIntensity: 1.4, metalness: 0.6, roughness: 0.2 }));
-          gem.position.set(at.x, DEPTHS[depth].h - 0.12, at.z);
+          gem.position.set(cache.x, base + local() - 0.12, cache.z);
           run.add(gem, { seed: i });
         }
       },
       update(run, dt) {
         const p = run.p.walk.pos;
         for (const thing of [...run.things]) {
-          thing.mesh.position.y = DEPTHS[depth].h - 0.1 + Math.sin(run.time * 2 + thing.seed) * 0.08;
+          thing.mesh.position.y = base + local() - 0.1 + Math.sin(run.time * 2 + thing.seed) * 0.08;
           if ((thing.mesh.position.x - p.x) ** 2 + (thing.mesh.position.z - p.z) ** 2 > 0.8) continue;
           run.drop(thing);
           run.score++;
@@ -291,10 +323,10 @@ export function ballPool(ctx) {
           const m = mates[Math.floor(Math.random() * CROWDS[crowd])];
           m.toss = 0.5;
           const shot = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), new THREE.MeshStandardMaterial({ color: '#ff2f55', emissive: '#ff2f55', emissiveIntensity: 0.6 }));
-          const from = new THREE.Vector3(m.x, 1.7, m.z), flight = 1.1;
+          const from = new THREE.Vector3(m.x, base + 1.7, m.z), flight = 1.1;
           shot.position.copy(from);
           // La balle vise l'endroit où vous êtes au moment du lancer.
-          run.add(shot, { t: 0, flight, from, to: new THREE.Vector3(p.x, 0.9, p.z) });
+          run.add(shot, { t: 0, flight, from, to: new THREE.Vector3(p.x, p.y + 0.9, p.z) });
         }
         for (const thing of [...run.things]) {
           thing.t += dt;
@@ -334,19 +366,19 @@ export function ballPool(ctx) {
       },
       action(run) {
         const walk = run.p.walk;
-        if (!run.high || walk.pos.y > BOARD - 0.15 || run.figures >= 3) return;
+        if (!run.high || walk.pos.y > base + BOARD - 0.15 || run.figures >= 3) return;
         run.figures++;
         walk.perform(run.figures % 2);
         sound.note(10 + run.figures * 3, 0.14);
       },
       update(run) {
         const walk = run.p.walk, p = walk.pos;
-        if (p.y > BOARD - 0.2 && Math.abs(p.x - c.x) < 0.8) run.high = true;
-        const inside = Math.hypot(p.x - c.x, p.z - c.z) < radius();
-        if (run.high && p.y <= 0.15) {
+        if (p.y > base + BOARD - 0.2 && Math.abs(p.x - at.x) < 0.8) run.high = true;
+        const inside = Math.hypot(p.x - at.x, p.z - at.z) < radius();
+        if (run.high && p.y <= base + 0.15) {
           run.high = false;
           if (inside) {
-            const centred = Math.max(0, 1 - Math.hypot(p.x - c.x, p.z - c.z) / radius());
+            const centred = Math.max(0, 1 - Math.hypot(p.x - at.x, p.z - at.z) / radius());
             const note = Math.min(10, Math.round(5 + run.figures * 1.5 + centred * 2));
             run.notes.push(note);
             run.score += note;
@@ -367,36 +399,49 @@ export function ballPool(ctx) {
 
   const place = { id: 'balles', name: 'La mer de balles', settings, defis, gestes };
   ctx.zones.push((p) => {
-    const at = p.walk.pos, R = radius();
-    // La zone englobe le plongeoir et la passerelle.
-    const inside = Math.hypot(at.x - c.x, at.z - c.z) <= R + 2.2 || (floor === 1 && Math.abs(at.x - c.x) < 1 && at.z > c.z && at.z < c.z + R + 4.6) || (floor === 2 && Math.abs(at.z - c.z) < 1 && at.x > c.x && at.x < c.x + R + 4.4);
+    const q = p.walk.pos, R = radius(), box_ = jeux?.area;
+    // La zone englobe la mer, son ponton et l'équipement.
+    const inside = Math.hypot(q.x - at.x, q.z - at.z) <= R + (base ? 9 : 2.2) || (box_ && q.x > box_.x0 && q.x < box_.x1 && q.z > box_.z0 && q.z < box_.z1);
     if (!onFoot(p) || !inside) return null;
     return { place };
   });
 
   const air = new WeakMap();
   ctx.updaters.push((dt, time) => {
-    const R = radius(), deep = DEPTHS[depth], pushers = [];
+    // Plus personne dans la plaine (parti par le plan, par exemple) : la mer revient à la fête.
+    if (far()) {
+      const someone = [...ctx.walkers()].find(Boolean);
+      away = [...ctx.walkers()].some(({ walk, guest }) => guest.riding || inPlaine(walk.pos)) ? 0 : away + dt;
+      if (away > 3 && someone) {
+        shrink();
+        build(someone.walk);
+        write();
+        wayBack(false);
+      }
+    }
+    const R = radius(), deep = DEPTHS[depth], h = local(), pushers = [];
     for (const { walk, guest } of ctx.walkers()) {
-      const p = walk.pos;
-      // La glissade : la pente emporte.
-      const chute = surfaces.chute;
-      if (floor === 2 && chute && Math.abs(p.z - c.z) < 0.7 && p.x < chute.from && p.x > chute.to && p.y > deep.h - 0.1) {
-        walk.vel.x -= 11 * dt;
-        walk.facing = -Math.PI / 2;
+      const p = walk.pos, y = p.y - base;
+      jeux?.update(dt, walk, guest, ctx);
+      // La très grande mer suit le promeneur.
+      if (R > NEAR && Math.hypot(p.x - at.x, p.z - at.z) < R && Math.hypot(p.x - focus.x, p.z - focus.z) > 6) {
+        focus.x = p.x;
+        focus.z = p.z;
+        scatter();
+        write();
       }
       if (walk.stance?.kind === 'balls') {
-        walk.stance.deep = deep.h;
+        walk.stance.deep = h;
         continue; // enfoui : on ne repousse pas les balles
       }
-      if (Math.hypot(p.x - c.x, p.z - c.z) > R || p.y > deep.h + 0.4) {
-        if (p.y > deep.h + 0.4) air.set(walk, Math.max(air.get(walk) || 0, p.y));
+      if (walk.stance?.kind === 'zip' || Math.hypot(p.x - at.x, p.z - at.z) > R || y > h + 0.4) {
+        if (y > h + 0.4) air.set(walk, Math.max(air.get(walk) || 0, y));
         continue;
       }
       walk.vel.multiplyScalar(Math.exp(-deep.drag * dt)); // on s'enfonce : on avance moins vite
       const pace = Math.hypot(walk.vel.x, walk.vel.z);
       // Retomber de haut fait jaillir les balles.
-      const fell = air.get(walk) && p.y <= 0.15 ? air.get(walk) : 0;
+      const fell = air.get(walk) && y <= 0.15 ? air.get(walk) : 0;
       if (fell) {
         air.set(walk, 0);
         sound.hiss(0.6, { freq: 1800, q: 0.7, gain: 0.35, to: 500 });
@@ -424,7 +469,7 @@ export function ballPool(ctx) {
         if (pushers.length) throwFrom(m, m.v.group.rotation.y, 4);
       }
       m.toss = Math.max(0, m.toss - dt);
-      m.v.group.position.set(m.x, Math.abs(Math.sin(time * 3 + i)) * 0.07, m.z);
+      m.v.group.position.set(m.x, base + Math.abs(Math.sin(time * 3 + i)) * 0.07, m.z);
       const up = m.toss > 0 ? 2.6 : 0.5 + Math.sin(time * 2 + i * 1.7) * 0.3;
       m.v.arms[0].rotation.set(-0.4, 0, -up);
       m.v.arms[1].rotation.set(-0.4, 0, up);
@@ -483,8 +528,8 @@ export function ballPool(ctx) {
       b.vz *= drag;
       // Chaque balle finit par revenir à sa place : la mer ne se vide jamais.
       if (b.y <= rest + 0.02) (b.x += (b.hx - b.x) * home), (b.z += (b.hz - b.z) * home);
-      const ox = b.x - c.x, oz = b.z - c.z, o = Math.hypot(ox, oz);
-      if (o > limit) (b.x = c.x + (ox / o) * limit), (b.z = c.z + (oz / o) * limit), (b.vx *= -0.4), (b.vz *= -0.4);
+      const ox = b.x - at.x, oz = b.z - at.z, o = Math.hypot(ox, oz);
+      if (o > limit) (b.x = at.x + (ox / o) * limit), (b.z = at.z + (oz / o) * limit), (b.vx *= -0.4), (b.vz *= -0.4);
     }
     write();
   });

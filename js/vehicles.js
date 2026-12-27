@@ -352,6 +352,14 @@ export function stance(h, s) {
       h.foot(i, side * 0.31, 0.54 + p.bounce, 0.14, 0.8);
       h.hold(i, side * 0.07, 1.25 + p.bounce, 0.36);
     }
+  } else if (p.kind === 'zip' && p.sit) {
+    // Assis dans le toboggan, les mains en l'air.
+    h.posture(0.34, -0.25, -0.1);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * 0.13, 0.1, 0.72);
+      h.hand(i, side * 0.46, 1.3 + Math.sin(t * 6 + i * 2) * 0.08, 0.1);
+    }
   } else if (p.kind === 'zip') {
     // Suspendu à la poulie, les jambes ramenées devant.
     h.posture(HIP, 0, 0.1);

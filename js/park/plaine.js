@@ -5,10 +5,10 @@ import { PLAINE } from '../layout.js';
 import { paint, cyl, cone, ball, box, put, group, bake } from './kit.js';
 
 // « fence » : jusqu'où l'on peut y marcher (la mer de balles géante le resserre à son bord).
-export const fence = { r: PLAINE.r };
-export const inPlaine = (p) => Math.hypot(p.x - PLAINE.x, p.z - PLAINE.z) < PLAINE.r + 80;
-
+export const fence = { x: PLAINE.x, z: PLAINE.z, r: PLAINE.r };
 const users = new Set();
+// Vide, la plaine n'existe pas : une position restée là-bas est ramenée dans le parc.
+export const inPlaine = (p) => users.size > 0 && Math.hypot(p.x - PLAINE.x, p.z - PLAINE.z) < PLAINE.r + 80;
 let root = null;
 
 // Un pré, des cercles de distance, quatre mâts rayés de 50, 100, 150 et 200 mètres, et tout petits au

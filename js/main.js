@@ -30,6 +30,7 @@ import { Wardrobe } from './wardrobe.js';
 import { sound } from './audio.js';
 import { music } from './music.js';
 import { WHEELS, LAGOON, TOWER, OCTOPUS, COASTER, SKATE, FETE, ILE } from './layout.js';
+import { inPlaine } from './park/plaine.js';
 import { Arena } from './arena.js';
 import { SHOWS } from './shows.js';
 import { DomPanel } from './dompanel.js';
@@ -3211,7 +3212,7 @@ function saveSpot() {
   const data = { mode };
   if (mode === 'walk') {
     // Sur un manège, en pleine figure ou en excursion, on garde la dernière place sûre.
-    if (me.riding || walk.stance || walk.hero.fall || walk.tether || walk.mate || fete.cine.kind || (walk.course && walk.course !== courses)) return;
+    if (me.riding || walk.stance || walk.hero.fall || walk.tether || walk.mate || fete.cine.kind || inPlaine(walk.pos) || (walk.course && walk.course !== courses)) return;
     const round = (v) => Math.round(v * 100) / 100;
     data.walk = { x: round(walk.pos.x), y: round(walk.pos.y), z: round(walk.pos.z), facing: round(walk.facing), yaw: round(walk.camYaw), pitch: round(walk.camPitch), travel: walk.ashore ?? walk.hero.id, course: walk.course === courses };
   } else if (mode === 'coaster') {
