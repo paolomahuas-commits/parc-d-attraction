@@ -1,6 +1,7 @@
 // La baignade : palmes, masque et bouée, un grand plongeon, la nage sous l'eau et trois défis.
 import { THREE } from '../core.js';
-import { waterAt } from '../layout.js';
+import { waterAt, MER } from '../layout.js';
+import { waveSettings } from './vagues.js';
 import { Visitor } from '../park/crowd.js';
 import { paint, box, cyl, ball, ring, put, group } from './outils.js';
 import { sound } from '../audio.js';
@@ -85,6 +86,8 @@ export function swimming(ctx) {
   };
 
   const settings = (walk) => [
+    // À la mer, on règle d'abord la houle ; le lagon, lui, reste calme.
+    ...(walk.pos.x > MER.x0 - 0.5 ? waveSettings(ctx, walk) : []),
     { id: 'palmes', title: 'Palmes', names: FINS, at: look(walk).fins, set: (i, p) => { look(p.walk).fins = i; ctx.open('toast', p.guest, i ? 'Palmes aux pieds : vous filez.' : 'Sans palmes.'); } },
     { id: 'masque', title: 'Masque', names: MASK, at: look(walk).mask, set: (i, p) => { look(p.walk).mask = i; ctx.open('toast', p.guest, i ? 'Masque et tuba enfilés.' : 'Masque retiré.'); } },
     { id: 'bouee', title: 'Bouée', names: BUOYS, at: look(walk).buoy, set: (i, p) => { look(p.walk).buoy = i; ctx.open('toast', p.guest, i ? 'Bouée enfilée : vous flottez tranquillement.' : 'Sans bouée.'); } },
@@ -319,7 +322,7 @@ export function swimming(ctx) {
       if (sunk || ripples.has(walk)) {
         const ripple = rippleFor(walk), pulse = (time * 0.9) % 1;
         ripple.visible = sunk;
-        ripple.position.set(walk.pos.x, 0.13, walk.pos.z);
+        ripple.position.set(walk.pos.x, 0.13 + (walk.stance?.wave ?? 0), walk.pos.z);
         ripple.scale.setScalar(0.6 + pulse);
         ripple.material.opacity = 0.85 * (1 - pulse);
       }

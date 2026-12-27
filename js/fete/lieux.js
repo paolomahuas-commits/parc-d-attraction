@@ -21,6 +21,7 @@ import { sandPlay } from './sable.js';
 import { farm } from './ferme.js';
 import { miniGolf } from './golf.js';
 import { CARTES, compose } from './comptoir.js';
+import { bigWaves, waveDesk } from './vagues.js';
 
 const tmp = new THREE.Vector3();
 const flat = (texture, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
@@ -236,6 +237,43 @@ function foamTexture(r) {
   return t;
 }
 
+// Une cage de water-polo, ouverte vers le milieu du terrain ; « back » : le côté du filet.
+function polocage(ctx, x, z, back, team) {
+  const W = 1.9, H = 1.45, D = 1.05, zb = z + back * D;
+  const stripes = (from, to, n) => {
+    const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
+    for (let i = 0; i < n; i++) {
+      const p = a.clone().lerp(b, i / n), q = a.clone().lerp(b, (i + 1) / n);
+      beam(ctx.still, p.toArray(), q.toArray(), 0.1, paint(i % 2 ? '#fff7ef' : team, { rough: 0.3 }), 10);
+    }
+  };
+  for (const s of [-1, 1]) {
+    const px = x + s * W;
+    // Un long flotteur sous chaque côté, arrondi aux deux bouts.
+    put(ctx.still, cyl(0.26, 0.26, D + 0.3, 16), paint(team, { rough: 0.25 }), [px, 0.1, z + back * D / 2], [Math.PI / 2, 0, 0]);
+    for (const end of [z - back * 0.15, zb + back * 0.15]) put(ctx.still, new THREE.SphereGeometry(0.26, 14, 10), paint('#ffd23f', { rough: 0.3 }), [px, 0.1, end]);
+    stripes([px, 0.25, z], [px, H, z], 6);
+    beam(ctx.still, [px, H, z], [px, 0.3, zb], 0.05, white(), 8);
+    put(ctx.still, new THREE.SphereGeometry(0.16, 14, 10), gold(), [px, H + 0.02, z]);
+    // Un fanion au sommet.
+    put(ctx.still, cyl(0.02, 0.02, 0.6, 6), white(), [px, H + 0.45, z]);
+    put(ctx.still, cone(0.16, 0.4, 3), paint(team), [px + s * 0.2, H + 0.62, z], [0, 0, s * -Math.PI / 2], [1, 1, 0.15]);
+  }
+  stripes([x - W, H, z], [x + W, H, z], 10);
+  beam(ctx.still, [x - W, 0.3, zb], [x + W, 0.3, zb], 0.05, white(), 8);
+  // Le filet : des mailles en losanges tendues sur le dos, puis deux joues.
+  const points = [];
+  const face = (at, nu, nv) => {
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const u = i / nu, v = j / nv, du = 1 / nu, dv = 1 / nv;
+      points.push(at(u + du / 2, v), at(u + du, v + dv / 2), at(u + du, v + dv / 2), at(u + du / 2, v + dv), at(u + du / 2, v + dv), at(u, v + dv / 2), at(u, v + dv / 2), at(u + du / 2, v));
+    }
+  };
+  face((u, v) => new THREE.Vector3(x - W + u * 2 * W, H - v * (H - 0.3), z + back * v * D), 16, 8);
+  for (const s of [-1, 1]) face((u, v) => new THREE.Vector3(x + s * W, H + (0.3 - H) * u * (1 - v) - v * (H - 0.3), z + back * u * D * (1 - v)), 5, 6);
+  ctx.root.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 })));
+}
+
 // La mer : des vagues qui roulent vers le sable, des nageurs, des bouées, des ballons et un water-polo.
 function seaLife(ctx, c) {
   const x0 = MER.x0, things = [], tmpA = new THREE.Vector3(), up = new THREE.Vector3(0, 2.4, 0);
@@ -282,16 +320,8 @@ function seaLife(ctx, c) {
   }
   // Le water-polo : deux cages flottantes et le ballon jaune.
   const px = x0 + 7, south = c.z + 16, north = c.z + 38, score = [0, 0];
-  for (const [z, back] of [[south, -1], [north, 1]]) {
-    for (const s of [-1, 1]) {
-      put(ctx.still, cyl(0.09, 0.09, 1.5, 10), white(), [px + s * 1.9, 0.6, z]);
-      put(ctx.still, new THREE.SphereGeometry(0.34, 12, 8), paint('#e2475f'), [px + s * 1.9, 0.08, z]);
-      put(ctx.still, cyl(0.06, 0.06, 1.1, 8), white(), [px + s * 1.9, 0.55, z + back * 0.55], [back * 0.7, 0, 0]);
-    }
-    put(ctx.still, cyl(0.09, 0.09, 3.9, 10), white(), [px, 1.35, z], [0, 0, Math.PI / 2]);
-    for (let k = -1.6; k <= 1.61; k += 0.4) put(ctx.still, box(0.025, 1.2, 0.025), white(), [px + k, 0.72, z + back * 0.5], [back * 0.45, 0, 0]);
-    for (let y = 0.25; y <= 1.21; y += 0.32) put(ctx.still, box(3.6, 0.025, 0.025), white(), [px, y, z + back * (0.8 - y * 0.45)]);
-  }
+  // Chaque équipe a sa cage : flotteurs, poteaux à bandes, cadre arrière, filet en losanges et fanions.
+  for (const [z, back, team] of [[south, -1, '#2b6fd6'], [north, 1, '#e2475f']]) polocage(ctx, px, z, back, team);
   const polo = group(ctx.moving, px, 0.34, (south + north) / 2);
   put(polo, new THREE.SphereGeometry(0.42, 18, 14), paint('#ffd23f', { rough: 0.35 }), [0, 0, 0]);
   for (const rot of [[0, 0, 0], [Math.PI / 2, 0, 0]]) put(polo, new THREE.TorusGeometry(0.42, 0.018, 6, 36), dark(), [0, 0, 0], rot);
@@ -369,6 +399,8 @@ function beach(ctx) {
   // Les passants restent sur le sable ; les promeneurs entrent dans la mer.
   for (let z = z0; z <= z1; z += 1.4) ctx.solids.push({ x: c.x + 7.4, z, r: 0.75, shore: true });
   seaLife(ctx, c);
+  bigWaves(ctx);
+  waveDesk(ctx, c.x - 0.4, c.z - 6);
   const foam = put(ctx.moving, box(0.5, 0.04, 82), white(), [c.x + 7, 0.07, c.z]);
   ctx.updaters.push((dt, time) => (foam.position.x = c.x + 6.6 + Math.sin(time * 1.3) * 0.5));
   for (let i = 0; i < 9; i++) {

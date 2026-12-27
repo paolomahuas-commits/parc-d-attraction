@@ -1,6 +1,6 @@
 // La promenade : un petit explorateur et des activités satisfaisantes à déclencher.
 import { THREE, RoundedBoxGeometry, mat, mesh, instanced, setInstance, rng, signTexture } from './core.js';
-import { SPAWN, ACTIVITIES, LAGOON, CAROUSEL, WORLD_RADIUS, PASSERELLE, inBeach, ROCHER, waterAt } from './layout.js';
+import { SPAWN, ACTIVITIES, LAGOON, CAROUSEL, WORLD_RADIUS, PASSERELLE, inBeach, ROCHER, waterAt, MER } from './layout.js';
 import { surfaceAt, trampolines } from './fete/sols.js';
 import { sound } from './audio.js';
 import { Dominoes } from './dominoes.js';
@@ -742,7 +742,13 @@ export class Walk {
     if (bumped && !onFoot && this.falls && active && pace > (this.level === 'expert' ? 6.5 : 9.5) && travel.id !== 'auto' && !travel.fly) this.crash(true, 'Aïe ! Freinez avant l’obstacle.');
     const far = Math.hypot(this.pos.x, this.pos.z);
     if (this.course) this.course.keepInside(this.pos);
-    else if (far > WORLD_RADIUS) { this.pos.x *= WORLD_RADIUS / far; this.pos.z *= WORLD_RADIUS / far; }
+    else if (far > WORLD_RADIUS) {
+      // La mer dépasse le bord du parc : le nageur peut aller jusqu'au large.
+      if (this.pos.x > MER.x0 + 4 && Math.abs(this.pos.z - MER.z) < MER.half + 1) {
+        this.pos.x = Math.min(this.pos.x, MER.x1 - 0.8);
+        this.pos.z = clamp(this.pos.z, MER.z - MER.half + 0.5, MER.z + MER.half - 0.5);
+      } else { this.pos.x *= WORLD_RADIUS / far; this.pos.z *= WORLD_RADIUS / far; }
+    }
 
     // Saut, gravité, trampoline.
     // Une toile haute ne compte que si l'on est déjà à sa hauteur : sinon, on passe dessous.

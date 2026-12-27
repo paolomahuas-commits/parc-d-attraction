@@ -236,6 +236,8 @@ function swimPose(h, s) {
   if (p.roll !== undefined) s.move.ry += p.roll * Math.PI * 2;
   p.sunk = (p.sunk ?? 0) + ((p.under > 0 ? 1 : 0) - (p.sunk ?? 0)) * Math.min(1, s.dt * 5);
   s.move.dy -= p.sunk * 0.6;
+  // La houle du large porte le nageur.
+  s.move.dy += p.wave ?? 0;
   // Une vague passe : elle soulève un instant.
   if (p.bob > 0) {
     s.move.dy += Math.sin(p.bob * Math.PI) * 0.34;
