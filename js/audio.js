@@ -1,5 +1,5 @@
 // Tous les sons sont fabriqués par le navigateur : aucun fichier audio.
-import { voix, klaxon, sifflet, foule } from './sons.js';
+import { voix, klaxon, sifflet, foule, cri } from './sons.js';
 
 const PENTA = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
 
@@ -262,6 +262,11 @@ class Sound {
   whistle(kind = 'train', gain = 1) {
     if (!this.ctx || this.muted) return;
     this.action(() => this.play(this.sample(`sifflet:${kind}:1`, (sr) => sifflet(sr, kind, 1)), { gain: 0.26 * gain, rate: this.vary(0.02) }));
+  }
+  // Le cri d'un animal de la ferme, calculé une fois puis rejoué un peu plus haut ou plus bas.
+  animal(kind, gain = 1) {
+    if (!this.ctx || this.muted) return;
+    this.action(() => this.play(this.sample(`bete:${kind}:1`, (sr) => cri(sr, kind, 1)), { gain: 0.24 * gain, rate: this.vary(0.06) }));
   }
   // La fusée qui monte : un sifflement discret, qui reste avec les bruitages.
   rocket() { const v = this.vary(); this.tone(600 * v, 0.6 * this.vary(), { to: 1700 * v, gain: 0.04 }); }

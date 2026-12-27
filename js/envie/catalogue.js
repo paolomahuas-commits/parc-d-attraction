@@ -184,7 +184,7 @@ export const SERVICES = [
   { id: 'ballon', who: 'Lila', at: [6, 22], ask: 'Mon ballon s’est envolé vers les arches, près de la grande allée !', item: 'le ballon rouge', from: [-4, -26], thanks: 'Mon ballon ! Merci.' },
   { id: 'doudou', who: 'Tom', at: [-18, 10], ask: 'J’ai perdu mon ours près du kiosque fleuri.', item: 'l’ours en peluche', from: [-30, 24], thanks: 'Il m’avait manqué. Merci !' },
   { id: 'photo', who: 'La famille Morel', at: [16, 18], ask: 'Pourriez-vous nous prendre en photo tous ensemble ?', item: null, thanks: 'Elle ira au-dessus de la cheminée !' },
-  { id: 'clés', who: 'M. Bernard', at: [-28, -18], ask: 'Mes clés ont dû tomber près du mini-golf de la plage.', item: 'un trousseau de clés', from: [40, -40], thanks: 'Sans vous, je dormais dehors.' },
+  { id: 'clés', who: 'M. Bernard', at: [-28, -18], ask: 'Mes clés ont dû tomber près du mini-golf de la plage.', item: 'un trousseau de clés', from: [164, 62.5], thanks: 'Sans vous, je dormais dehors.' },
   { id: 'chapeau', who: 'Mme Rose', at: [30, 6], ask: 'Un coup de vent a emporté mon chapeau vers le carrousel.', item: 'le chapeau à fleurs', from: [20, 48], thanks: 'Il me va toujours aussi bien, n’est-ce pas ?' },
 ];
 

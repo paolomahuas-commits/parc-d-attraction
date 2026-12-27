@@ -14,7 +14,7 @@ import { Plus } from '../plus/index.js';
 import { buildFete } from '../fete/lieux.js';
 import { buildExcursions } from '../fete/excursions.js';
 import { FOODS, makeFood } from '../fete/gourmandises.js';
-import { FERRIS, CAROUSEL, LAGOON, WHEELS, ICE_CREAM, ACTIVITIES, ATTRACTIONS, TOWER, OCTOPUS, COASTER, SKATE, THEMES, nearCycle } from '../layout.js';
+import { FERRIS, CAROUSEL, LAGOON, WHEELS, ICE_CREAM, ACTIVITIES, ATTRACTIONS, TOWER, OCTOPUS, COASTER, SKATE, THEMES, nearCycle, FETE } from '../layout.js';
 import { paint, ball, cyl, put, ring } from './kit.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -114,7 +114,7 @@ export class Park {
     this.room = room; // pour ce qui s'installe plus tard : terrasses, quilles, poubelles
     // Le décor d'abord : les scènes s'installent ensuite dans la place qui reste.
     // Le terrain de chaque thème lui est réservé : ni fleurs ni bancs au hasard par-dessus.
-    const themed = (x, z, r) => Object.values(THEMES).some((t) => (t.w ? Math.abs(x - t.x) < t.w / 2 + r && Math.abs(z - t.z) < t.d / 2 + r : Math.hypot(x - t.x, z - t.z) < t.r + r - 1));
+    const themed = (x, z, r) => [...Object.values(THEMES), FETE.ferme, FETE.golf].some((t) => (t.w ? Math.abs(x - t.x) < t.w / 2 + r && Math.abs(z - t.z) < t.d / 2 + r : Math.hypot(x - t.x, z - t.z) < t.r + r - 1));
     const roomDecor = (x, z, r) => free(x, z, r) && off(legs, x, z, r + 0.6) && !themed(x, z, r);
     this.decor = buildDecor(this.group, world, roomDecor, walk.solids);
     this.folk = new Folk(this.group, zones, room, walk.solids, walk.grid);

@@ -378,21 +378,8 @@ class Fete {
       return this.reward(event === 'tresor' ? 90 : 30, 'Un trésor !');
     }
     if (what === 'splash') { sound.splash(); this.saw('grotte'); return this.game.toast('Splash ! Vous avez traversé la cascade.'); }
-    if (what === 'animal') {
-      const cries = { chevre: [520, 430], mouton: [300, 260], cochon: [190, 150], poule: [700, 920], ane: [330, 190], vache: [150, 110] };
-      const [a, b] = cries[data] ?? [400, 330];
-      sound.tone(a, 0.45, { type: 'sawtooth', gain: 0.07, to: b });
-      return this.once(`animal-${data}`) ? this.reward(3, 'Une caresse qui fait plaisir.') : null;
-    }
-    if (what === 'care') {
-      const { kind } = data;
-      const who = { vache: 'la vache', mouton: 'le mouton', poule: 'la poule' }[kind] ?? 'l’animal';
-      if (data.what === 'pet' || data.what === 'call') this.handle('animal', guest, kind);
-      else if (data.what === 'food') sound.hiss(0.25, { freq: 2200, gain: 0.14 });
-      else sound.hiss(0.6, { freq: 4200, gain: 0.12 });
-      const text = { food: `Vous donnez à manger à ${who}.`, brush: `Vous brossez ${who}.`, pet: `Vous caressez ${who}.`, call: `Vous appelez ${who}.` }[data.what];
-      return this.game.toast(text);
-    }
+    // Une caresse : le cri est déjà lancé par la ferme ; la première par espèce rapporte trois jetons.
+    if (what === 'animal') return this.once(`animal-${data}`) ? this.reward(3, 'Une caresse qui fait plaisir.') : null;
     if (what === 'polo') {
       sound.cheer();
       this.game.confetti.burst(tmp.set(pos.x, 1.6, pos.z), 40, 4, 0.5);

@@ -40,7 +40,7 @@ export const GENRES = [
   { id: 'manege', name: 'Manèges', one: 'Manège', color: '#d9338a', icon: 'carrousel', ids: [] },
   { id: 'sensation', name: 'Sensations', one: 'Sensations', color: '#d94a1c', icon: 'huit', ids: ['toboggan', 'pirate', 'chute', 'pieuvre', 'mine', 'grand', 'faucon', 'atelier', 'tyrolienne', 'elastique', 'catapulte', 'soufflerie', 'fantome', 'manoir'] },
   { id: 'eau', name: 'Jeux d’eau', one: 'Jeu d’eau', color: '#1577c8', icon: 'eau', ids: ['rafting', 'aquagliss', 'plage'] },
-  { id: 'jeu', name: 'Jeux et défis', one: 'Jeu et défi', color: '#a86f00', icon: 'cible', ids: ['pistes', 'skate', 'branches', 'labyrinthe', 'balles', 'escalade', 'trampolines', 'arcade', 'cibles'] },
+  { id: 'jeu', name: 'Jeux et défis', one: 'Jeu et défi', color: '#a86f00', icon: 'cible', ids: ['pistes', 'skate', 'branches', 'labyrinthe', 'balles', 'escalade', 'trampolines', 'arcade', 'cibles', 'golf'] },
   { id: 'visite', name: 'Visites et boutiques', one: 'Visite', color: '#1f8454', icon: 'maison', ids: ['voyages', 'merveilles', 'glaces', 'ticket', 'boutique', 'station', 'ferme', 'travaux', 'marche', 'concert'] },
 ];
 const genreOf = (p) => GENRES.find((g) => g.id === p.genre) ?? (p.icon === 'stand' ? GENRES[3] : GENRES.find((g) => g.ids.includes(p.id)) ?? GENRES[0]);

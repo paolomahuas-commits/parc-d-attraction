@@ -394,7 +394,7 @@ function showDeck() {
     ? [me.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', `Vitesse : ${me.speedName}`, ride.rest ? 'Se lever' : 'Descendre', me.actName]
     : walk.mate ? [...walk.hero.actions.map((a) => a.name), 'Descendre', 'Prendre le volant']
       : swimming ? [...SWIMS.map((s) => s.name), spot ? spot.verb ?? VERBS[spot.kind] : DIVE]
-        : [...(walk.trampolining ? cross?.tricks ?? walk.hero.actions.map((a) => a.name) : walk.hero.actions.map((a) => a.name)), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? 'Lâcher la main' : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
+        : [...(walk.trampolining ? cross?.tricks ?? walk.hero.actions.map((a) => a.name) : walk.hero.actions.map((a) => a.name)), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? 'Lâcher la main' : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.stance?.kind === 'pony' ? 'Descendre' : walk.stance?.kind === 'golf' ? (walk.stance.ready ? 'Frapper' : 'Jauge') : walk.stance?.kind === 'buried' ? 'Sortir' : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
   const run = ride ? 'Plus vite' : cross?.rt ? cross.rt.label : swimming ? 'Nager vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
   // La croix vers le haut : la hauteur sur un manège, sinon les boutons du haut à la manette, le ciel au clavier.
   const above = cross?.up?.label ?? (me.heightName ? `Hauteur\u00a0: ${me.heightName.replaceAll(' ', '\u00a0')}` : padActive ? 'Haut de l’écran' : walk.lookingUp ? 'Baisser' : 'Ciel');

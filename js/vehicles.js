@@ -256,6 +256,24 @@ function stance(h, s) {
     s.move.rx = -1.5;
     s.move.py = 0;
     s.move.dy = 0.1;
+  } else if (p.kind === 'golf') {
+    // Au mini-golf : penché sur la balle, le club tenu à deux mains.
+    const sw = p.swing;
+    h.posture(HIP - 0.07, -0.03, 0.34, sw * 0.5);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * 0.2, 0.02, 0.04);
+      h.hand(i, sw * 0.4 + side * 0.03, 0.86 + Math.abs(sw) * 0.42, 0.3);
+    }
+    h.neck.rotation.x += 0.3 - Math.abs(sw) * 0.15;
+  } else if (p.kind === 'pony') {
+    // À califourchon sur le poney de la ferme, les mains sur les rênes.
+    h.posture(1.11 + p.bounce, -0.05, 0.07);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * 0.31, 0.54 + p.bounce, 0.14, 0.8);
+      h.hold(i, side * 0.07, 1.25 + p.bounce, 0.36);
+    }
   } else if (p.kind === 'zip') {
     // Suspendu à la poulie, les jambes ramenées devant.
     h.posture(HIP, 0, 0.1);

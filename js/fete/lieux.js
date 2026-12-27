@@ -15,6 +15,8 @@ import { maze, icePalace } from './dedales.js';
 import { ropeCourse, climbingWalls } from './aventures.js';
 import { ballPool, trampolinePark } from './jouer.js';
 import { sandPlay } from './sable.js';
+import { farm } from './ferme.js';
+import { miniGolf } from './golf.js';
 
 const tmp = new THREE.Vector3();
 const flat = (texture, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
@@ -212,125 +214,6 @@ function grotto(ctx) {
   ctx.views.push((viewer) => (roof.visible = !(viewer && Math.hypot(viewer.walk.pos.x - c.x, viewer.walk.pos.z - c.z) < 10)));
 }
 
-// ---------- 133. La ferme ----------
-function animal(ctx, kind, x, z, ry) {
-  const g = group(ctx.moving, x, 0, z, ry);
-  const body = group(g);
-  if (kind === 'mouton') {
-    put(body, ball(0.55, 12, 10), paint('#f4f1ea', { rough: 1 }), [0, 0.72, 0], null, [0.95, 0.85, 1.25]);
-    for (let i = 0; i < 9; i++) put(body, ball(0.2, 8, 6), paint('#f4f1ea', { rough: 1 }), [Math.cos(i * 2.1) * 0.35, 0.95 + Math.sin(i * 3.7) * 0.12, Math.sin(i * 1.3) * 0.5]);
-  } else if (kind === 'vache') {
-    put(body, box(0.85, 0.75, 1.5, 0.3), paint('#f4f1ea'), [0, 1, 0]);
-    for (const [px, py, pz] of [[0.42, 1.1, 0.2], [-0.42, 0.95, -0.3], [0.2, 1.37, -0.4]]) put(body, ball(0.24, 8, 6), dark(), [px, py, pz], null, [0.3, 1, 1.2]);
-  } else put(body, ball(0.24, 10, 8), paint('#fff7ef'), [0, 0.36, 0], null, [0.9, 0.9, 1.3]);
-  const tall = kind === 'vache' ? 0.62 : kind === 'mouton' ? 0.42 : 0.2;
-  if (kind !== 'poule') for (const sx of [-0.28, 0.28]) for (const sz of [-0.45, 0.45]) put(body, cyl(0.08, 0.07, tall, 7), dark(), [sx, tall / 2, sz]);
-  else for (const sx of [-0.09, 0.09]) put(body, cyl(0.02, 0.02, tall, 5), paint('#ffb52e'), [sx, tall / 2, 0]);
-  const head = group(body, 0, kind === 'vache' ? 1.35 : kind === 'mouton' ? 0.98 : 0.58, kind === 'vache' ? 0.88 : kind === 'mouton' ? 0.7 : 0.27);
-  if (kind === 'vache') {
-    put(head, box(0.45, 0.42, 0.55, 0.15), paint('#f4f1ea'), [0, 0, 0]);
-    put(head, box(0.4, 0.22, 0.2, 0.08), paint('#ffb0c8'), [0, -0.1, 0.32]);
-    for (const s of [-0.24, 0.24]) put(head, cone(0.06, 0.24, 7), paint('#e8d8b0'), [s, 0.3, 0]);
-  } else if (kind === 'mouton') put(head, ball(0.24, 10, 8), dark(), [0, 0, 0], null, [0.8, 1, 1.1]);
-  else {
-    put(head, ball(0.13, 10, 8), paint('#fff7ef'), [0, 0, 0]);
-    put(head, cone(0.05, 0.12, 6), paint('#ffb52e'), [0, -0.01, 0.15], [Math.PI / 2, 0, 0]);
-    put(head, ball(0.05), paint('#e2475f'), [0, 0.13, 0]);
-  }
-  const eye = kind === 'vache' ? [0.13, 0.08, 0.29] : kind === 'mouton' ? [0.1, 0.05, 0.24] : [0.06, 0.03, 0.11];
-  for (const s of [-1, 1]) put(head, ball(0.035), paint('#111111'), [s * eye[0], eye[1], eye[2]]);
-  return { g, body, head, kind, home: { x, z }, phase: (x * 7 + z * 3) % 6.28, happy: 0 };
-}
-
-function farm(ctx) {
-  const c = FETE.ferme, x0 = c.x - 14, x1 = c.x + 14, z0 = c.z - 15, z1 = c.z + 15;
-  patch(ctx, c.x, c.z, 28, 30, paint('#8a6a44', { rough: 1 }), 0.02);
-  railing(ctx, x0, z0, x1, z0); railing(ctx, x0, z1, x1, z1); railing(ctx, x0, z0, x0, z1);
-  railing(ctx, x1, z0, x1, c.z - 3); railing(ctx, x1, c.z + 3, x1, z1);
-  // La grange.
-  const bx = x0 + 6, bz = z0 + 6;
-  put(ctx.still, box(8, 4, 7), paint('#c0453a', { rough: 0.85 }), [bx, 2, bz]);
-  for (const side of [-1, 1]) put(ctx.still, box(5, 0.25, 7.6), paint('#5a4a52', { rough: 0.9 }), [bx + side * 2.1, 5.1, bz], [0, 0, -side * 0.52]);
-  put(ctx.still, box(2.6, 2.8, 0.15), paint('#f4e6c8'), [bx, 1.4, bz + 3.55]);
-  for (const a of [0.75, -0.75]) put(ctx.still, box(0.18, 3.6, 0.06), paint('#c0453a'), [bx, 1.4, bz + 3.66], [0, 0, a]);
-  ctx.solids.push({ x: bx, z: bz, hw: 4.1, hd: 3.6, tall: 6 });
-  for (let i = 0; i < 6; i++) put(ctx.still, cyl(0.6, 0.6, 1, 16), paint('#e3c25a', { rough: 1 }), [x1 - 3 - (i % 3) * 1.35, 0.6 + Math.floor(i / 3) * 1.05, z0 + 2.2], [Math.PI / 2, 0, 0]);
-  ctx.solids.push({ x: x1 - 4.4, z: z0 + 2.2, hw: 2.2, hd: 0.8 });
-  const animals = [
-    animal(ctx, 'vache', c.x - 6, c.z + 6, 0.8), animal(ctx, 'vache', c.x - 9, c.z + 10, -1.2),
-    animal(ctx, 'mouton', c.x + 2, c.z + 8, 2.2), animal(ctx, 'mouton', c.x + 6, c.z + 4, -0.4), animal(ctx, 'mouton', c.x + 4, c.z + 11, 1.3),
-    ...Array.from({ length: 6 }, (_, i) => animal(ctx, 'poule', c.x + 1 + (i % 3) * 2, c.z - 5 + Math.floor(i / 3) * 2, i)),
-  ];
-  const solidOf = animals.map((a) => ({ x: a.home.x, z: a.home.z, r: a.kind === 'vache' ? 0.85 : a.kind === 'mouton' ? 0.6 : 0.25, h: 1.2 }));
-  ctx.solids.push(...solidOf);
-  // La croix, près d'un animal : lui donner à manger, le caresser, le brosser ou l'appeler.
-  const food = new THREE.Group(), sparks = new THREE.Group();
-  for (let i = 0; i < 14; i++) put(food, ball(0.07 + (i % 3) * 0.02, 6, 5), paint(i % 2 ? '#e3c25a' : '#9ab04a', { rough: 1 }), [Math.cos(i * 2.4) * 0.22 * ((i % 4) / 3), 0.06 + (i % 3) * 0.04, Math.sin(i * 2.4) * 0.22 * ((i % 4) / 3)]);
-  for (let i = 0; i < 9; i++) put(sparks, ball(0.05, 6, 5), paint('#fff6b0', { glow: [0.9, 1.6] }), [Math.cos(i * 0.7) * 0.6, (i % 3) * 0.3, Math.sin(i * 0.7) * 0.6]);
-  food.visible = sparks.visible = false;
-  ctx.moving.add(food, sparks);
-  const care = (a, guest, what) => {
-    if (what === 'food') {
-      const reach = a.kind === 'vache' ? 1.25 : a.kind === 'mouton' ? 0.95 : 0.45;
-      food.position.set(a.g.position.x + Math.sin(a.g.rotation.y) * reach, 0.04, a.g.position.z + Math.cos(a.g.rotation.y) * reach);
-      food.scale.setScalar(a.kind === 'poule' ? 0.6 : 1);
-      food.visible = true;
-      a.eating = 3.5;
-    } else if (what === 'brush') {
-      sparks.position.set(a.g.position.x, a.kind === 'vache' ? 0.9 : a.kind === 'mouton' ? 0.6 : 0.25, a.g.position.z);
-      sparks.visible = true;
-      a.brushed = 2.6;
-    } else if (what === 'call') {
-      const p = guest.walk.pos;
-      a.turnTo = Math.atan2(p.x - a.g.position.x, p.z - a.g.position.z);
-      a.happy = 0.8;
-    } else a.happy = 1.6;
-    ctx.open('care', guest, { what, kind: a.kind });
-  };
-  ctx.zones.push((p) => {
-    let best = null, near = 3.1;
-    for (const a of animals) {
-      const d = Math.hypot(a.home.x - p.walk.pos.x, a.home.z - p.walk.pos.z) - (a.kind === 'vache' ? 0.8 : 0);
-      if (d < near) (near = d), (best = a);
-    }
-    if (!best || p.walk.pos.y > 1) return null;
-    const act = (label, what) => ({ label, run: () => care(best, p.guest, what) });
-    return { left: act('Nourrir', 'food'), up: act('Caresser', 'pet'), right: act('Brosser', 'brush'), down: act('Appeler', 'call') };
-  });
-  ctx.updaters.push((dt, time) => {
-    let eating = false, brushing = false;
-    for (const a of animals) {
-      a.happy = Math.max(0, a.happy - dt);
-      a.eating = Math.max(0, (a.eating ?? 0) - dt);
-      a.brushed = Math.max(0, (a.brushed ?? 0) - dt);
-      eating ||= a.eating > 0;
-      brushing ||= a.brushed > 0;
-      const t = time + a.phase;
-      a.head.rotation.x = a.eating ? 0.85 + Math.sin(time * 9) * 0.12 : a.happy ? -0.3 : Math.max(0, Math.sin(t * 0.55)) * (a.kind === 'poule' ? Math.abs(Math.sin(t * 6)) * 0.9 : 0.55);
-      a.body.position.y = a.happy ? Math.abs(Math.sin(a.happy * 9)) * 0.22 : 0;
-      a.body.rotation.z = a.brushed ? Math.sin(a.brushed * 11) * 0.09 : 0;
-      if (a.turnTo !== undefined) {
-        const gap = Math.atan2(Math.sin(a.turnTo - a.g.rotation.y), Math.cos(a.turnTo - a.g.rotation.y));
-        a.g.rotation.y += gap * Math.min(1, dt * 4);
-        if (Math.abs(gap) < 0.02) delete a.turnTo;
-      }
-    }
-    food.visible = eating;
-    sparks.visible = brushing;
-    if (brushing) (sparks.rotation.y += dt * 2.5), sparks.children.forEach((s, i) => (s.position.y = ((time * 0.6 + i * 0.23) % 1) * 0.9));
-  });
-  for (const a of [animals[0], animals[2], animals[5]]) {
-    const name = a.kind === 'vache' ? 'la vache' : a.kind === 'mouton' ? 'le mouton' : 'la poule';
-    spot(ctx, a.home.x + 1.5, a.home.z + 0.6, `Caresser ${name}`, 'Caresser', (guest) => { a.happy = 1.6; ctx.open('animal', guest, a.kind); }, 1.1);
-  }
-  banner2(ctx, x1 + 1.2, c.z + 5.5, 'La Ferme', '#8a5a2a', Math.PI / 2);
-  const farmer = actor(ctx.moving, x1 - 2.5, c.z - 4.5, Math.PI / 2);
-  ctx.updaters.push((dt, time) => poses.wave(farmer, time * 0.35));
-  ctx.solids.push({ x: x1 - 2.5, z: c.z - 4.5, r: 0.4 });
-  ctx.points.ferme = { x: x1 + 3, z: c.z };
-}
-
-// Une crête d'écume : des milliers de bulles serrées du côté du rivage, qui s'effilochent au large.
 function foamTexture(r) {
   const c = document.createElement('canvas');
   c.width = 64;
@@ -816,7 +699,7 @@ export const MEDAILLONS = ['grotte', 'ferme', 'plage', 'ile', 'labyrinthe', 'bra
 function medals(ctx) {
   const lab = FETE.labyrinthe;
   const at = {
-    grotte: [FETE.grotte.x - 1, 0, FETE.grotte.z - 5.6], ferme: [FETE.ferme.x - 3, 0, FETE.ferme.z + 0.5], plage: [FETE.plage.x - 8, 0, FETE.plage.z + 34],
+    grotte: [FETE.grotte.x - 1, 0, FETE.grotte.z - 5.6], ferme: [FETE.ferme.x + 7, 0, FETE.ferme.z + 4.2], plage: [FETE.plage.x - 8, 0, FETE.plage.z + 34],
     ile: [ILE.x - 1.5, 0, ILE.z + 4.6], labyrinthe: [lab.x + 9, 0, lab.z - 15.8], branches: [FETE.branches.x, 0, FETE.branches.z + 0.3], arcade: [FETE.arcade.x + 6, 0, FETE.arcade.z + 3],
   };
   ctx.medals = {};
@@ -847,6 +730,7 @@ export function buildFete(park, world, effects) {
   island(ctx);
   grotto(ctx);
   farm(ctx);
+  miniGolf(ctx);
   beach(ctx);
   sandPlay(ctx);
   market(ctx);

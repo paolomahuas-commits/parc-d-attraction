@@ -103,9 +103,10 @@ export function quartierAt(x, z) {
 export const FETE = {
   entree: { x: -9.5, z: 74, r: 10 },
   grotte: { x: -172, z: -62, r: 13 },
-  ferme: { x: -173, z: -4, w: 28, d: 30 },
+  ferme: { x: -173, z: -4, w: 36, d: 40 },
   plage: { x: 178, z: 10, w: 30, d: 82 },
   marche: { x: 78, z: -74, w: 28, d: 18 },
+  golf: { x: 164, z: 67, w: 24, d: 28 },
   boutique: { x: 10, z: 79, w: 10, d: 9 },
   station: { x: -27, z: 80, w: 8, d: 6 },
   branches: { x: 60, z: 168, w: 34, d: 20 },

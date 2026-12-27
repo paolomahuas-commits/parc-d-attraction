@@ -68,7 +68,7 @@ export function createLiaison(game) {
   // Les lieux des propositions 101 à 150. La grotte et l'île restent secrètes : elles n'y figurent pas.
   const NEW = [
     ['ticket', 'Le guichet de l’entrée', 'etoile', 'glisse'], ['boutique', 'La boutique de souvenirs', 'ballon', 'glisse'], ['station', 'Le petit train des excursions', 'huit', 'glisse'],
-    ['ferme', 'La ferme', 'maison', 'portes'], ['travaux', 'Le chantier', 'vent', 'portes'], ['plage', 'La plage', 'eau', 'plage'], ['marche', 'Le Marché Gourmand', 'tasse', 'lagon'],
+    ['ferme', 'La ferme', 'maison', 'portes'], ['travaux', 'Le chantier', 'vent', 'portes'], ['plage', 'La plage', 'eau', 'plage'], ['marche', 'Le Marché Gourmand', 'tasse', 'lagon'], ['golf', 'Le mini-golf', 'cible', 'plage'],
     ['branches', 'L’accrobranche', 'saut', 'farwest'], ['labyrinthe', 'Le labyrinthe végétal', 'cible', 'farwest'], ['balles', 'La piscine à balles', 'ballon', 'farwest'],
     ['escalade', 'Le mur d’escalade', 'tour', 'glisse'], ['trampolines', 'Les trampolines', 'saut', 'circuit'], ['concert', 'La Scène des Lucioles', 'etoile', 'circuit'], ['arcade', 'La salle d’arcade', 'cible', 'frissons'],
   ];

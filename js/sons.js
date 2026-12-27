@@ -183,6 +183,71 @@ export function voix(sr, kind, pitch = 1, seed = 1) {
   return speak(sr, word(f), { ...o, breath: 0.07, vibrato: kind === 'youhou' || kind === 'wouhou' ? 0.035 : 0.012, open: shout ? 0.42 : 0.56, effort: shout ? 1.1 : 0.35 });
 }
 
+// ---------- Les animaux de la ferme ----------
+// La même source que pour les voix, avec une gorge plus longue ou plus courte et un autre rythme.
+const trill = (f, from, to, rate, vowel, { depth = 0.035, soft = 0.55 } = {}) => {
+  // Un bêlement : la voix et la hauteur battent « rate » fois par seconde.
+  const keys = [[0, f * 0.9, 0, 0.2, vowel]];
+  for (let t = from, n = 0; t < to; t += 0.5 / rate, n++) keys.push([t, f * (1 + (n % 2 ? -depth : depth)), n % 2 ? soft : 1, 0.07, vowel]);
+  keys.push([to + 0.09, f * 0.85, 0, 0.05, vowel]);
+  return keys;
+};
+// Des sons brefs et séparés : grognements, caquets, aboiements.
+const bursts = (list) => {
+  const keys = [[0, list[0][1], 0, 0, list[0][4] ?? 'a']];
+  for (const [at, f, length, air = 0.1, vowel = 'a', drop = 0.85] of list) {
+    keys.push([at, f * 0.92, 0, air, vowel], [at + length * 0.25, f, 1, air * 0.6, vowel], [at + length * 0.7, f * ((1 + drop) / 2), 0.8, air * 0.5, vowel], [at + length, f * drop, 0, air * 0.3, vowel]);
+  }
+  return keys;
+};
+// Un pépiement : des sifflets très courts qui montent.
+function chirp(sr, count, seed) {
+  const r = hazard(seed), out = new Float32Array(Math.ceil(sr * (count * 0.17 + 0.1)));
+  for (let n = 0; n < count; n++) {
+    const start = Math.round((n * 0.17 + r() * 0.03) * sr), length = Math.round(0.085 * sr), base = 3100 + r() * 700;
+    let phase = 0;
+    for (let i = 0; i < length && start + i < out.length; i++) {
+      const x = i / length;
+      phase += (base * (1 + 0.45 * Math.sin(x * Math.PI))) / sr;
+      out[start + i] += Math.sin(TAU * phase) * Math.sin(x * Math.PI) ** 2;
+    }
+  }
+  return out;
+}
+
+export function cri(sr, kind, seed = 1) {
+  const voice = (keys, o) => speak(sr, keys, { seed, ...o });
+  if (kind === 'poussin') return finish(sr, chirp(sr, 4, seed), 0.55);
+  if (kind === 'lapin') return finish(sr, chirp(sr, 2, seed + 7), 0.22);
+  if (kind === 'vache' || kind === 'veau') {
+    const k = kind === 'veau' ? 1.75 : 1, t = kind === 'veau' ? 0.6 : 1;
+    return voice([[0, 92 * k, 0, 0.2, 'u'], [0.14 * t, 104 * k, 0.8, 0.1, 'u'], [0.55 * t, 138 * k, 1, 0.07, 'o'], [1.15 * t, 130 * k, 1, 0.07, 'o'], [1.55 * t, 102 * k, 0.6, 0.14, 'u'], [1.75 * t, 90 * k, 0, 0.08, 'u']],
+      { tract: kind === 'veau' ? 0.82 : 0.6, rough: 0.14, breath: 0.1, vibrato: 0.015, open: 0.55 });
+  }
+  if (kind === 'mouton') return voice(trill(300, 0.05, 1, 9, 'e'), { tract: 0.9, breath: 0.14, rough: 0.2 });
+  if (kind === 'agneau') return voice(trill(540, 0.04, 0.6, 10, 'e'), { tract: 1.15, breath: 0.12 });
+  if (kind === 'chevre') return voice(trill(420, 0.04, 0.85, 13, 'a', { depth: 0.06, soft: 0.35 }), { tract: 1, breath: 0.16, rough: 0.3 });
+  if (kind === 'cochon') return voice(bursts([[0.02, 108, 0.17, 0.6, 'o'], [0.24, 122, 0.14, 0.6, 'u'], [0.45, 98, 0.26, 0.7, 'o']]), { tract: 0.7, rough: 0.85, breath: 0.35, jitter: 0.06, open: 0.45 });
+  if (kind === 'porcelet') return voice(bursts([[0.02, 760, 0.2, 0.3, 'i', 1.2], [0.3, 840, 0.26, 0.3, 'i', 0.75]]), { tract: 1.25, rough: 0.5, breath: 0.2, effort: 0.6 });
+  if (kind === 'cheval' || kind === 'poney') {
+    // Le hennissement : la voix part très haut, tremble de plus en plus large et retombe.
+    const k = kind === 'poney' ? 1.25 : 1, keys = [[0, 620 * k, 0, 0.5, 'i']];
+    for (let t = 0.05, n = 0; t < 1.25; t += 0.052, n++) {
+      const f = (900 - 420 * (t / 1.25)) * k * (1 + (n % 2 ? -1 : 1) * (0.03 + 0.11 * (t / 1.25)));
+      keys.push([t, f, t > 1.05 ? 0.55 : 1, 0.2, t < 0.7 ? 'i' : 'e']);
+    }
+    keys.push([1.34, 300 * k, 0, 0.1, 'e'], [1.42, 110, 0, 0.9, 'u'], [1.66, 100, 0, 0, 'u']);
+    return voice(keys, { tract: 0.85, breath: 0.2, rough: 0.25, open: 0.45, effort: 0.5 });
+  }
+  if (kind === 'ane') return voice(bursts([[0.02, 540, 0.34, 0.4, 'i', 1.1], [0.42, 215, 0.55, 0.3, 'a', 0.8], [1.08, 560, 0.32, 0.4, 'i', 1.1], [1.46, 200, 0.7, 0.3, 'a', 0.7]]), { tract: 0.8, rough: 0.45, breath: 0.2, effort: 0.7, open: 0.42 });
+  if (kind === 'poule') return voice(bursts([[0.02, 430, 0.07, 0.3, 'o'], [0.16, 450, 0.07, 0.3, 'o'], [0.3, 440, 0.07, 0.3, 'o'], [0.46, 660, 0.28, 0.2, 'a', 0.72]]), { tract: 1.35, rough: 0.35, breath: 0.15 });
+  if (kind === 'coq') return voice([...bursts([[0.02, 520, 0.11, 0.2, 'o'], [0.19, 590, 0.11, 0.2, 'o'], [0.36, 790, 0.2, 0.2, 'i', 1.05]]), [0.6, 760, 0, 0.2, 'oo'], [0.66, 840, 1, 0.1, 'oo'], [1.15, 870, 1, 0.1, 'oo'], [1.55, 560, 0.5, 0.2, 'o'], [1.68, 480, 0, 0.1, 'o']], { tract: 1.2, rough: 0.3, breath: 0.12, effort: 0.8, open: 0.42 });
+  if (kind === 'canard') return voice(bursts([[0.02, 340, 0.19, 0.25, 'a', 0.75], [0.27, 320, 0.17, 0.25, 'a', 0.75], [0.49, 300, 0.21, 0.25, 'a', 0.7]]), { tract: 1.12, rough: 0.55, breath: 0.1, open: 0.35 });
+  if (kind === 'chien') return voice(bursts([[0.02, 340, 0.17, 0.45, 'a', 0.6], [0.3, 360, 0.19, 0.45, 'a', 0.55]]), { tract: 0.95, rough: 0.55, breath: 0.3, effort: 0.6, jitter: 0.03 });
+  // Le chat : « mi-a-ou ».
+  return voice([[0, 520, 0, 0, 'i'], [0.08, 610, 0.8, 0.03, 'i'], [0.3, 800, 1, 0.02, 'a'], [0.55, 720, 0.95, 0.02, 'a'], [0.8, 520, 0.6, 0.05, 'u'], [0.92, 470, 0, 0.03, 'u']], { tract: 1.25, vibrato: 0.02, breath: 0.06 });
+}
+
 // ---------- Les klaxons, sonnettes et trompes ----------
 // Une anche ou une lame qui vibre : une onde riche, écrêtée, puis la caisse qui résonne.
 function reed(sr, notes, seconds, { body = 2400, q = 1.4, drive = 2.6, attack = 0.012, release = 0.04, bend = 0, seed = 1 } = {}) {
