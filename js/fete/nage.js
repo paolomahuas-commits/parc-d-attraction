@@ -94,7 +94,7 @@ export function swimming(ctx) {
   ];
 
   const gestes = {
-    up: { label: 'Grand plongeon', run: (p) => p.walk.leap() },
+    up: { label: 'Plonger', run: (p) => p.walk.dive() },
     down: { label: 'Sous l’eau', run: (p) => p.walk.goUnder() },
   };
 

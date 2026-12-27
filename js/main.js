@@ -24,13 +24,14 @@ import { scope } from './profil.js';
 import { Confort, comfort } from './confort.js';
 import { Guide } from './guide.js';
 import { Carnet } from './carnet.js';
-import { Walk, TOTAL_STARS, SWIMS, DIVE } from './promenade.js';
+import { Walk, TOTAL_STARS, SWIMS, LEAP } from './promenade.js';
 import { Confetti, Particles, Fireworks, Petals } from './effects.js';
 import { Wardrobe } from './wardrobe.js';
 import { sound } from './audio.js';
 import { music } from './music.js';
 import { WHEELS, LAGOON, TOWER, OCTOPUS, COASTER, SKATE, FETE, ILE } from './layout.js';
 import { inPlaine } from './park/plaine.js';
+import { Water } from './fx/eau.js';
 import { Arena } from './arena.js';
 import { SHOWS } from './shows.js';
 import { DomPanel } from './dompanel.js';
@@ -70,7 +71,8 @@ const confetti = new Confetti(scene, 8000);
 const spray = new Particles(scene, { capacity: 1600, size: 0.55, opacity: 0.8, gravity: 11, drag: 0.5, floor: 0 });
 const fireworks = new Fireworks(scene, () => sound.boom(), () => sound.rocket(), 12000);
 const petals = new Petals(scene, isTouch ? 260 : 520);
-const effects = { confetti, spray };
+const water = new Water(scene);
+const effects = { confetti, spray, water };
 
 // Les panneaux sont dessinés avec la police du jeu : on lui laisse le temps d'arriver.
 await Promise.race([document.fonts.load('700 40px Figtree'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
@@ -409,7 +411,7 @@ function showDeck() {
     : ride
     ? [me.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', `Vitesse : ${me.speedName}`, ride.rest ? 'Se lever' : croix.verb(players[0]) ? 'Arrêter' : 'Descendre', me.actName]
     : walk.mate ? [...walk.hero.actions.map((a) => a.name), 'Descendre', 'Prendre le volant']
-      : swimming ? [...WATER_ACTS, spot ? spot.verb ?? VERBS[spot.kind] : DIVE]
+      : swimming ? [...WATER_ACTS, spot ? spot.verb ?? VERBS[spot.kind] : LEAP]
         : [...(walk.trampolining ? cross?.tricks ?? walk.hero.actions.map((a) => a.name) : walk.hero.actions.map((a) => a.name)), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? (walk.tether.shoulders ? 'Descendre' : 'Lâcher la main') : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.stance?.kind === 'pony' ? 'Descendre' : walk.stance?.kind === 'golf' ? (walk.stance.ready ? 'Frapper' : 'Jauge') : walk.stance?.kind === 'transat' ? 'Se lever' : walk.stance?.kind === 'buried' || walk.stance?.kind === 'balls' ? 'Sortir' : walk.stance?.kind === 'vendor' ? walk.stance.a : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
   const run = ride ? 'Plus vite' : cross?.rt ? cross.rt.label : swimming ? 'Nager vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
   if (!ride && !walk.mate && cross?.y) labels[0] = cross.y.label;
@@ -2051,7 +2053,7 @@ park.defiAct = (guest) => Boolean(playerOf(guest)) && croix.confirm(playerOf(gue
 park.croix = croix;
 fete = createFete({
   app, park, players, scene, camera, renderer, world, hub, courses, show, walk, focus, wardrobe, stands, arena, plus, toast, store, recall,
-  confetti, spray, fireworks, canvas: renderer.domElement, rides: RIDES, rivers: RIVERS,
+  confetti, spray, water, effects, fireworks, canvas: renderer.domElement, rides: RIDES, rivers: RIVERS,
   setMode: (mode) => setMode(mode), putAt, beside, closeSettings: () => closeSettings(), settingsOpen: () => settingsOpen(),
   padActive: () => padActive, actionName: () => keyName('a'), snap: () => (camState.snap = cam2.snap = true),
   wait: (ms, fn) => setTimeout(fn, ms),
@@ -2726,7 +2728,7 @@ function card(p) {
       : w.stance?.kind === 'swim'
         ? [
           ...WATER_ACTS.map((name, i) => chip('yxb'[i], name, 'yxb'[i])),
-          chip('a', w.stance.hit ? 'Remonter !' : spot ? spot.verb ?? VERBS[spot.kind] : DIVE, 'a'),
+          chip('a', w.stance.hit ? 'Remonter !' : spot ? spot.verb ?? VERBS[spot.kind] : LEAP, 'a'),
           chip('rt', 'Nager vite'),
           chip('rb', strokeName(w)),
         ]
@@ -2870,6 +2872,7 @@ function update(dt) {
       walkStep(dt);
       confetti.update(dt);
       spray.update(dt);
+    water.update(dt);
       fireworks.update(dt);
       updateCamera(dt);
 

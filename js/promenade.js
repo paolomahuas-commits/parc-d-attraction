@@ -51,7 +51,7 @@ const WALKER = { walker: true };
 
 // Dans l'eau, les quatre boutons ont leur propre rôle : trois nages et le plongeon.
 export const SWIMS = [{ id: 'crawl', name: 'Crawl', walk: 2.4, run: 3.8 }, { id: 'dos', name: 'Dos crawlé', walk: 2, run: 3.1 }, { id: 'brasse', name: 'Brasse', walk: 1.7, run: 2.6 }];
-export const DIVE = 'Plonger';
+export const LEAP = 'Sauter';
 const DIVE_TIME = 1.5;
 
 // Un promeneur. Le premier porte aussi les activités de la place (dalles, ballons, étoiles…) ;
@@ -636,7 +636,7 @@ export class Walk {
       mx = my = 0;
     } else if (swimming) {
       if (act !== null) this.waterTrick(act);
-      if (jump) this.dive();
+      if (jump) this.leap();
       // Faire la planche : on se laisse porter ; on repart dès que l'on pousse le manche.
       if (this.stance.float && Math.hypot(mx, my) > 0.5) this.stance.float = false;
       if (this.stance.float) mx = my = 0;
@@ -1035,7 +1035,7 @@ export class Walk {
 
   splash(size) {
     sound.splash();
-    for (let i = 0; i < 1 + size * 3; i++) this.effects.spray.emit(tmp.set(this.pos.x + rand(-0.5, 0.5), 0.3, this.pos.z + rand(-0.5, 0.5)), drift.set(rand(-1, 1), 2 + size * 2, rand(-1, 1)), '#cdf4ff', 0.3 + size * 0.2);
+    this.effects.water.splash(this.pos.x, this.pos.y + 0.08 + (this.stance?.wave ?? 0), this.pos.z, size);
   }
 
   // LB et RB dans l'eau : on passe d'une nage à l'autre.
@@ -1096,14 +1096,15 @@ export class Walk {
     if (s.splashing > 0) {
       s.splashing -= dt;
       const sin = Math.sin(this.facing), cos = Math.cos(this.facing);
-      for (let i = 0; i < 4; i++) {
-        this.effects.spray.emit(tmp.set(this.pos.x + sin * 0.6 + rand(-0.3, 0.3), 0.2, this.pos.z + cos * 0.6 + rand(-0.3, 0.3)), drift.set(sin * rand(2, 4.5) + rand(-0.8, 0.8), rand(1.5, 3.6), cos * rand(2, 4.5) + rand(-0.8, 0.8)), '#cdf4ff', 0.3);
+      for (let i = 0; i < 7; i++) {
+        this.effects.water.emit(tmp.set(this.pos.x + sin * 0.6 + rand(-0.3, 0.3), 0.2, this.pos.z + cos * 0.6 + rand(-0.3, 0.3)), drift.set(sin * rand(2, 4.5) + rand(-0.8, 0.8), rand(1.5, 3.6), cos * rand(2, 4.5) + rand(-0.8, 0.8)), '#cdf4ff', 0.45);
       }
+      if (Math.random() < dt * 8) this.effects.water.ring(this.pos.x + sin * rand(1, 2.6), this.pos.y + 0.08, this.pos.z + cos * rand(1, 2.6), 0.1, 0.8, 0.7);
       if (Math.random() < dt * 9) sound.hiss(0.15, { freq: 1600, q: 0.8, gain: 0.18, to: 600 });
     }
     if (s.under > 0) {
       s.under -= dt;
-      if (Math.random() < dt * 14) this.effects.spray.emit(tmp.set(this.pos.x + rand(-0.4, 0.4), 0.1, this.pos.z + rand(-0.4, 0.4)), drift.set(0, rand(0.3, 0.9), 0), '#ffffff', 0.14);
+      if (Math.random() < dt * 4) this.effects.water.ring(this.pos.x + rand(-0.4, 0.4), this.pos.y + 0.08 + (s.wave ?? 0), this.pos.z + rand(-0.4, 0.4), 0.05, 0.5, 0.9); // les bulles qui crèvent
       if (s.under <= 0) this.splash(0.8);
     }
   }

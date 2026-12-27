@@ -133,7 +133,7 @@ export function bigWaves(ctx) {
   // La crête renverse le nageur : il se débat, remonte en appuyant sur A, puis reprend son souffle.
   const knock = (walk, guest, s) => {
     Object.assign(s, { dive: undefined, leap: undefined, float: false, under: 0, splashing: 0, hit: { t: 0, taps: 0, need: walk.level === 'enfant' ? 2 : 4 } });
-    for (let i = 0; i < 26; i++) ctx.effects.spray.emit?.(tmp.set(walk.pos.x + (Math.random() - 0.5) * 2.4, (s.wave ?? 0) + 0.4, walk.pos.z + (Math.random() - 0.5) * 2.4), up, '#eefcff', 0.9);
+    for (let i = 0; i < 26; i++) ctx.effects.water.emit(tmp.set(walk.pos.x + (Math.random() - 0.5) * 2.4, (s.wave ?? 0) + 0.4, walk.pos.z + (Math.random() - 0.5) * 2.4), up, '#eefcff', 0.9);
     sound.splash();
     sound.hiss(1.4, { freq: 600, q: 0.6, gain: 0.35, to: 180 });
     ctx.open('toast', guest, 'La vague vous emporte ! Appuyez vite sur A pour remonter.');
@@ -144,7 +144,7 @@ export function bigWaves(ctx) {
     // La vague pousse vers la plage, de moins en moins fort.
     walk.pos.x -= Math.max(0, 4.5 - hit.t * 2.4) * dt;
     walk.vel.set(0, 0, 0);
-    if (Math.random() < dt * 16) ctx.effects.spray.emit?.(tmp.set(walk.pos.x + (Math.random() - 0.5), (s.wave ?? 0) + 0.15, walk.pos.z + (Math.random() - 0.5)), up, '#ffffff', 0.25);
+    if (Math.random() < dt * 16) ctx.effects.water.emit(tmp.set(walk.pos.x + (Math.random() - 0.5), (s.wave ?? 0) + 0.15, walk.pos.z + (Math.random() - 0.5)), up, '#ffffff', 0.25);
     if ((hit.t > 1.4 && hit.taps >= hit.need) || hit.t > 6) {
       delete s.hit;
       s.tired = 5;
@@ -165,7 +165,7 @@ export function bigWaves(ctx) {
       sound.note(3, 0.2);
       if (!taught.has(walk)) {
         taught.add(walk);
-        ctx.open('toast', guest, 'Grosse vague ! A : plonger dessous. Croix vers le haut : sauter par-dessus. Ou filez vers la plage.');
+        ctx.open('toast', guest, 'Grosse vague ! A : sauter par-dessus. Croix vers le haut : plonger dessous. Ou filez vers la plage.');
       } else guest.tell('Grosse vague !');
     }
     if (c.rising && y < c.last && c.last > BIG) c.due = 0.3;
@@ -194,7 +194,7 @@ export function bigWaves(ctx) {
       const s = walk.stance;
       if (!s && walk.hero.id === 'walk' && Math.abs(walk.pos.z - MER.z) < MER.half && walk.pos.x < MER.x0 + 1 && walk.pos.x > shore(walk.pos.z)) {
         // Les pieds dans l'eau montée sur le sable.
-        if (Math.hypot(walk.vel.x, walk.vel.z) > 0.6 && Math.random() < dt * 8) ctx.effects.spray.emit?.(tmp.set(walk.pos.x, 0.15, walk.pos.z), up, '#dff6ff', 0.18);
+        if (Math.hypot(walk.vel.x, walk.vel.z) > 0.6 && Math.random() < dt * 8) ctx.effects.water.emit(tmp.set(walk.pos.x, 0.15, walk.pos.z), up, '#dff6ff', 0.18);
       }
       if (s?.kind !== 'swim') continue;
       const y = waveHeight(walk.pos.x, walk.pos.z);
@@ -205,7 +205,7 @@ export function bigWaves(ctx) {
       const wait = (rumble.get(walk) ?? 0) - dt;
       if (wait <= 0 && sea.now > 1.2 && y > sea.now * 0.8) {
         rumble.set(walk, 2.5);
-        for (let i = 0; i < 5; i++) ctx.effects.spray.emit?.(tmp.set(walk.pos.x + (Math.random() - 0.5) * 2, y + 0.3, walk.pos.z + (Math.random() - 0.5) * 2), up, '#eefcff', 0.7);
+        for (let i = 0; i < 5; i++) ctx.effects.water.emit(tmp.set(walk.pos.x + (Math.random() - 0.5) * 2, y + 0.3, walk.pos.z + (Math.random() - 0.5) * 2), up, '#eefcff', 0.7);
         sound.hiss(0.7, { freq: 700, q: 0.6, gain: 0.22, to: 260 });
       } else rumble.set(walk, wait);
     }
