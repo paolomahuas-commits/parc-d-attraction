@@ -1,8 +1,13 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '5.0';
+export const VERSION = '5.1';
 export const DATE = '27 décembre 2026';
 
 export const NEWS = [
+  ['Une mer où l’on entre à pied', 'La plage et la mer sont plus grandes, l’eau devient de plus en plus profonde et le personnage y réagit.'],
+  ['Volley et concours de sable', 'Un match de volley, un château à défendre contre trois grosses vagues et un concours noté par des jurés.'],
+  ['Cinq choix partout', 'Chaque réglage des manèges, des lieux, des stands et des dominos propose au moins cinq choix.'],
+  ['Des gourmandises à composer', 'Pop-corn, fraises au chocolat, pommes d’amour et les autres : la recette, la quantité et le nombre de personnes.'],
+  ['A pour sauter dans l’eau', 'A saute, la croix vers le haut plonge, et l’eau éclabousse comme de la vraie.'],
   ['De 5 à 200 mètres', 'Manèges et mer de balles changent vraiment de taille. Les plus grands vous emmènent dans la plaine des géants.'],
   ['Des étages bien remplis', 'Neuf équipements dans la mer de balles, et huit sortes d’objets sur les étages du carrousel et des autos tamponneuses.'],
   ['Des vagues qui renversent', 'Aux grosses vagues, plongez, sautez ou fuyez. Renversé, appuyez vite sur A ; et l’eau monte sur le sable.'],
