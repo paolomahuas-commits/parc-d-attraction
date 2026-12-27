@@ -46,7 +46,7 @@ export function cue(run, text) {
 }
 
 // Prend la main sur le personnage : son double s'installe sur la monture, et la caméra la suit.
-export function mount(ctx, run, thing, { pose = 'stand', seat = [0, 0.1, 0], turn = 0, cam = [7, 0.34] } = {}) {
+export function mount(ctx, run, thing, { pose = 'stand', seat = [0, 0.1, 0], turn = 0, cam = [7, 0.34], swing = 0 } = {}) {
   const p = run.p, walk = p.walk;
   ctx.moving.add(thing);
   const rider = new Passenger();
@@ -71,7 +71,8 @@ export function mount(ctx, run, thing, { pose = 'stand', seat = [0, 0.1, 0], tur
       walk.vel.set(0, 0, 0);
       walk.vy = 0;
       walk.facing = heading;
-      walk.camYaw = heading + Math.PI;
+      // « swing » : on regarde de trois quarts ou de profil.
+      walk.camYaw = heading + Math.PI + swing;
       rider.update(time);
     },
     release(at) {

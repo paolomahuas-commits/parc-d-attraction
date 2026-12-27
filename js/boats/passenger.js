@@ -111,10 +111,28 @@ export class Passenger {
     h.blink(time, 0);
   }
 
+  // Debout sur ses pieds : au repos, ou en patinant une jambe après l'autre.
+  upright(time) {
+    const h = this.body, skate = this.pose === 'patin';
+    this.gait = (this.gait ?? 0) + (skate ? (this.speed ?? 0) * 0.02 : 0);
+    const w = skate ? Math.sin(this.gait * 2.4) : 0;
+    h.posture(0.9 - (skate ? 0.08 : 0), 0, skate ? 0.18 : 0, 0, w * 0.1);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1, out = Math.max(0, w * s);
+      h.foot(i, s * (0.13 + out * 0.3), 0.04 + out * 0.08, -out * 0.3, 0.1 + out * 0.5);
+      if (skate) h.hand(i, s * (0.55 + out * 0.15), 1.05, 0.1 - w * s * 0.2);
+      else h.hand(i, s * 0.28, 0.78, 0.04);
+    }
+    if (time < (this.armsUp ?? 0)) for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * 0.4, 1.75, 0.05);
+    h.neck.rotation.set(0, 0, 0);
+    h.blink(time, 0);
+    this.gesture(time);
+  }
+
   // Sur les skis et la planche : genoux pliés, en boule pour filer, ou couché sur l'air.
   sliding(time) {
     const h = this.body, pose = this.pose, tuck = pose === 'tuck', fly = pose === 'vol', surf = pose === 'surf';
-    h.posture(tuck ? 0.55 : fly ? 0.84 : 0.74, tuck ? 0.1 : 0.02, tuck ? 0.75 : fly ? 0.3 : surf ? 0.12 : 0.3, 0, 0);
+    h.posture(tuck ? 0.55 : fly ? 0.84 : 0.74, tuck ? 0.1 : 0.02, tuck ? 0.75 : fly ? 0.85 : surf ? 0.12 : 0.3, 0, 0);
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1;
       h.foot(i, s * (surf ? 0.3 : 0.16), 0.05, 0.03, surf ? 0.35 : 0.05);
@@ -153,6 +171,7 @@ export class Passenger {
     const shake = time < (this.laughing ?? 0) ? Math.sin(time * 14) * 0.07 : 0;
     if (pose === 'stand') return this.standing(time);
     if (pose === 'ski' || pose === 'surf' || pose === 'tuck' || pose === 'vol') return this.sliding(time);
+    if (pose === 'idle' || pose === 'patin') return this.upright(time);
     h.posture(slide ? 0.42 : low ? 0.615 : bench ? 0.68 : 0.5, low ? 0.08 : 0, (slide ? -0.35 : pose === 'straddle' ? 0.08 : -0.06) + shake, 0, 0);
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1;
