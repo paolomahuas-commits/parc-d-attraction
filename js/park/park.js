@@ -365,8 +365,10 @@ export class Guest {
   act() {
     if (this.riding && this.park.plus.experience.press(this)) return;
     if (this.waiting) this.base.waiting = false; // tant pis, on part sans attendre
-    else if (this.riding?.act) sound.action(() => this.riding.act(this.rider, this));
-    else this.rider.wave();
+    else if (this.riding?.act) {
+      sound.throat = this.walk.hero?.pitch ?? 1; // les cris ont la voix du personnage
+      sound.action(() => this.riding.act(this.rider, this));
+    } else this.rider.wave();
   }
 
   // LB / RB : la taille du manège, l'allure de la monture, la couleur des lumières…

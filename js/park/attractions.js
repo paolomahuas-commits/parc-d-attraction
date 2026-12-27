@@ -315,7 +315,7 @@ export function buildAttractions(parent, world, effects) {
         };
       },
       actName: 'Lever les bras',
-      act(rider) { rider.cheer(); sound.tone(600, 0.6, { type: 'triangle', gain: 0.08, to: 950 }); },
+      act(rider) { rider.cheer(); sound.voice('wouhou'); },
       size: { title: 'Hauteur', names: HEIGHTS.map((h) => `${h} m`), at: 1 },
     };
     // La croix vers le haut passe à la hauteur suivante.
@@ -413,7 +413,7 @@ export function buildAttractions(parent, world, effects) {
         };
       },
       actName: 'Tourbillon',
-      act(rider) { extra = 9; rider.cheer(); sound.boing(); },
+      act(rider) { extra = 9; rider.cheer(); sound.voice('youpi'); },
       tip: 'Manche à gauche ou à droite : vous faites tourner votre tasse.',
       size: { title: 'Ma tasse', names: ['petite', 'normale', 'géante'], at: 1 },
     };
@@ -698,7 +698,7 @@ export function buildAttractions(parent, world, effects) {
       leave: first.leave,
       second: () => ({ seat: other.seat, size: other.size, board: other.board, leave: other.leave, get done() { return other.done; } }),
       actName: 'Youhou !',
-      act(rider, park) { park.tell('Youhou !'); sound.tone(500, 0.6, { type: 'triangle', gain: 0.1, to: 1100 }); },
+      act(rider, park) { park.tell('Youhou !'); sound.voice('youhou'); },
       size: first.size,
     };
     ride.lift = {
@@ -781,7 +781,7 @@ export function buildAttractions(parent, world, effects) {
       places: 10, placeName: 'Auto',
       cars, // pour les étincelles au bout des perches
       actName: 'Klaxonner',
-      act() { honk = 2.5; sound.tone(392, 0.35, { type: 'square', gain: 0.08 }); sound.tone(311, 0.35, { type: 'square', gain: 0.08 }); },
+      act() { honk = 2.5; sound.horn('poire'); },
       size: { title: 'Mon auto', names: ['petite', 'normale', 'grande', 'géante'], at: 1 },
       board() {
         hits = 0;

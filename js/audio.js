@@ -1,4 +1,6 @@
 // Tous les sons sont fabriqués par le navigateur : aucun fichier audio.
+import { voix, klaxon, sifflet, foule } from './sons.js';
+
 const PENTA = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
 
 class Sound {
@@ -12,6 +14,8 @@ class Sound {
     this.actionLevel = 1; // klaxons, sifflets, cloches, cheval
     this.ducked = 1; // moins de 1 le temps d'une phrase parlée
     this.onDuck = () => {};
+    this.samples = new Map(); // les voix et les klaxons déjà calculés
+    this.throat = 1; // la hauteur de voix de la personne qui agit
   }
   // 263. L'oreille : où elle est, et de quel côté est la droite.
   listen(x, z, rx, rz) { this.ear = { x, z, rx, rz }; }
@@ -106,6 +110,43 @@ class Sound {
     this.windGain.gain.value = 0;
     src.connect(this.windFilter).connect(this.windGain).connect(this.fx);
     src.start();
+    this.prepare();
+  }
+  // Un son calculé une fois, puis gardé.
+  sample(key, make) {
+    let buffer = this.samples.get(key);
+    if (!buffer) {
+      const data = make(this.ctx.sampleRate);
+      buffer = this.ctx.createBuffer(1, data.length, this.ctx.sampleRate);
+      buffer.copyToChannel(data, 0);
+      this.samples.set(key, buffer);
+    }
+    return buffer;
+  }
+  play(buffer, { gain = 0.5, rate = 1, delay = 0 } = {}) {
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    s.buffer = buffer;
+    s.playbackRate.value = rate;
+    g.gain.value = gain;
+    s.connect(g).connect(this.out ?? this.bus ?? this.fx);
+    s.start(this.ctx.currentTime + delay);
+  }
+  // Les sons les plus courants sont calculés un à un, au calme, pour ne pas freiner le jeu ensuite.
+  prepare() {
+    const todo = [
+      () => this.sample('voix:salut:0:1', (sr) => voix(sr, 'salut', 1, 1)),
+      () => this.sample('voix:hop:0:1', (sr) => voix(sr, 'hop', 1, 1)),
+      () => this.sample('voix:youpi:0:1', (sr) => voix(sr, 'youpi', 1, 1)),
+      () => this.sample('klaxon:auto:1', (sr) => klaxon(sr, 'auto', 1)),
+      () => this.sample('klaxon:sonnette:1', (sr) => klaxon(sr, 'sonnette', 1)),
+      () => this.sample('sifflet:train:1', (sr) => sifflet(sr, 'train', 1)),
+      () => this.sample('foule:1', (sr) => foule(sr, 1)),
+    ];
+    const step = () => {
+      todo.shift()?.();
+      if (todo.length) setTimeout(step, 350);
+    };
+    setTimeout(step, 1200);
   }
   setMuted(m) {
     this.muted = m;
@@ -156,34 +197,31 @@ class Sound {
     s.start(t, Math.random());
     s.stop(t + dur + 0.05);
   }
-  // Les exclamations du personnage : une petite voix synthétique, plus ou moins aiguë.
-  voice(kind, pitch = 1, delay = 0) {
+  // Les exclamations : une voix calculée, plus ou moins aiguë. « crowd » : on entend quelqu'un d'autre.
+  voice(kind, pitch = this.throat, delay = 0, gain = 1) {
     if (!this.ctx || this.muted) return;
-    pitch *= this.vary(0.07);
-    const syllable = (from, to, dur, at, gain = 0.2) => {
-      const t = this.ctx.currentTime + delay + at;
-      const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
-      o.type = 'sawtooth';
-      o.frequency.setValueAtTime(from * pitch, t);
-      o.frequency.exponentialRampToValueAtTime(to * pitch, t + dur);
-      f.type = 'bandpass';
-      f.frequency.setValueAtTime(820 * Math.sqrt(pitch), t);
-      f.frequency.linearRampToValueAtTime(1150 * Math.sqrt(pitch), t + dur);
-      f.Q.value = 3.2;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(f).connect(g).connect(this.out ?? this.bus ?? this.fx);
-      o.start(t);
-      o.stop(t + dur + 0.05);
-    };
-    if (kind === 'hop') syllable(240, 390, 0.14, 0, 0.14);
-    else if (kind === 'aie') syllable(470, 180, 0.42, 0);
-    else if (kind === 'youpi') (syllable(300, 420, 0.13, 0), syllable(430, 640, 0.28, 0.15));
-    else if (kind === 'oh') syllable(300, 470, 0.34, 0);
-    else if (kind === 'rire') for (let i = 0; i < 4; i++) syllable(390 - i * 22, 330 - i * 22, 0.11, i * 0.15, 0.17);
-    else if (kind === 'peur') (syllable(430, 760, 0.25, 0), syllable(760, 520, 0.55, 0.24));
-    else if (kind === 'salut') (syllable(330, 400, 0.14, 0, 0.14), syllable(380, 300, 0.2, 0.16, 0.14));
+    // La hauteur est rangée par paliers ; le reste se règle à la lecture.
+    const step = Math.round(Math.log2(pitch) * 4), base = 2 ** (step / 4);
+    const takes = kind === 'cri' || kind === 'peur' || kind === 'rire' ? 3 : kind === 'youhou' || kind === 'wouhou' ? 2 : 1;
+    const take = 1 + Math.floor(Math.random() * takes);
+    const buffer = this.sample(`voix:${kind}:${step}:${take}`, (sr) => voix(sr, kind, base, take));
+    const level = { cri: 0.42, peur: 0.34, salut: 0.45, hop: 0.3, aie: 0.45, rire: 0.45 }[kind] ?? 0.42;
+    this.play(buffer, { gain: level * gain, rate: (pitch / base) * this.vary(0.04), delay });
+  }
+  // Les klaxons : « auto » (voiture), « poire » (pouet), « corne » (trompe grave), « sonnette » (vélo).
+  horn(kind = 'auto', gain = 1) {
+    if (!this.ctx || this.muted) return;
+    this.play(this.sample(`klaxon:${kind}:1`, (sr) => klaxon(sr, kind, 1)), { gain: 0.3 * gain, rate: this.vary(0.025) });
+  }
+  // La grande descente : tout le wagon crie, chacun avec sa voix. « sure » : on est certain que ça tombe.
+  thrill(slope, speed, sure = false) {
+    if (!this.ctx || this.muted || (!sure && (slope > -0.42 || speed < 7))) return;
+    const now = this.ctx.currentTime;
+    if (now - (this.screamed ?? -99) < 7) return;
+    this.screamed = now;
+    this.voice('cri', this.throat, 0, 0.85);
+    this.voice('cri', 0.8 + Math.random() * 0.25, 0.14, 0.5);
+    this.voice(Math.random() < 0.5 ? 'youhou' : 'wouhou', 1.2 + Math.random() * 0.4, 0.55, 0.6);
   }
   note(i, gain = 0.22) {
     const f = PENTA[((i % PENTA.length) + PENTA.length) % PENTA.length];
@@ -220,7 +258,11 @@ class Sound {
     this.hiss(1.4, { freq: 700, to: 80, type: 'lowpass', gain: 0.55 });
     this.hiss(0.8, { freq: 5000, q: 0.8, gain: 0.08 });
   }
-  whistle() { this.action(() => { const v = this.vary(); this.tone(600 * v, 0.6 * this.vary(), { to: 1700 * v, gain: 0.1 }); }); }
+  // Les sifflets : « train » (à vapeur), « arbitre » (à roulette), « bouche » (deux notes sifflées).
+  whistle(kind = 'train', gain = 1) {
+    if (!this.ctx || this.muted) return;
+    this.action(() => this.play(this.sample(`sifflet:${kind}:1`, (sr) => sifflet(sr, kind, 1)), { gain: 0.26 * gain, rate: this.vary(0.02) }));
+  }
   // La fusée qui monte : un sifflement discret, qui reste avec les bruitages.
   rocket() { const v = this.vary(); this.tone(600 * v, 0.6 * this.vary(), { to: 1700 * v, gain: 0.04 }); }
   // Rugissement : grave, long et rocailleux.
@@ -234,10 +276,15 @@ class Sound {
   }
   trainWhistle() {
     this.cue('Sifflet du petit train');
-    this.action(() => { for (const [delay, dur] of [[0, 0.5], [0.65, 1.2]]) for (const f of [466, 587, 698]) this.tone(f, dur, { type: 'triangle', gain: 0.08, delay }); });
+    this.whistle('train');
   }
   splash() { this.cue('Plouf'); this.feel(0.7, 0.7, 450); this.hiss(0.9, { freq: 2400, to: 300, type: 'lowpass', gain: 0.4 }); }
-  cheer() { this.cue('Applaudissements'); this.feel(0.4, 0.7, 350); [0, 4, 7, 10].forEach((n, k) => this.note(n, 0.12 - k * 0.01)); }
+  cheer() {
+    this.cue('Applaudissements');
+    this.feel(0.4, 0.7, 350);
+    if (!this.ctx || this.muted) return;
+    this.play(this.sample('foule:1', (sr) => foule(sr, 1)), { gain: 0.5, rate: this.vary(0.05) });
+  }
   // Petite boîte à musique générative pour la balade.
   music(dt) {
     this.musicTimer -= dt;

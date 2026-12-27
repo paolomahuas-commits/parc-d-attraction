@@ -3,6 +3,7 @@ export const VERSION = '4.5';
 export const DATE = '27 décembre 2026';
 
 export const NEWS = [
+  ['De vraies exclamations', 'Cris, « youhou », rires, klaxons, sifflets et applaudissements ont été entièrement refaits.'],
   ['Une croix qui sert', 'À la ferme : nourrir, brosser, caresser, appeler. Sur les manèges : un défi de ballons, un canard doré à trouver et la photo.'],
   ['Un plan plus clair', 'Les lieux sont rangés par genre et par couleur. À la manette, on vise un lieu, puis « Montrer le chemin ».'],
   ['Plus rien à traverser', 'Téléphérique, tyrolienne, Rapides, Aquagliss, train fantôme et autos tamponneuses : les passages sont dégagés.'],

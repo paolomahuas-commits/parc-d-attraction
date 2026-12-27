@@ -23,12 +23,12 @@ const VOICES = {
   // Les chocs et les klaxons.
   autos: (g) => {
     sound.tone(any(130, 180), 0.2, { type: 'triangle', gain: 0.2 * g, to: any(300, 420) });
-    if (Math.random() < 0.4) for (const f of [392, 311]) sound.tone(f * any(0.97, 1.03), 0.25, { type: 'square', gain: 0.035 * g, delay: 0.3 });
+    if (Math.random() < 0.3) sound.horn(Math.random() < 0.6 ? 'poire' : 'auto', 0.35 * g);
   },
   // La montée, la chute, les cris.
   frissons: (g) => {
     sound.hiss(0.8, { freq: 500, to: 160, q: 1, gain: 0.22 * g });
-    for (let k = 0; k < 3; k++) sound.tone(any(620, 900), any(0.4, 0.7), { type: 'sine', gain: 0.03 * g, to: any(980, 1350), delay: 0.2 + k * any(0.05, 0.14) });
+    for (let k = 0; k < 2; k++) sound.voice('cri', any(0.8, 1.6), 0.2 + k * any(0.1, 0.3), 0.4 * g);
   },
   // Les rails qui claquent.
   rails: (g) => {

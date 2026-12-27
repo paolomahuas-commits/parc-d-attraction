@@ -59,8 +59,8 @@ export function moveSound(id) {
 }
 
 function playMove(id) {
-  if (id === 'bell') for (const delay of [0, 0.14, 0.42, 0.56]) sound.tone(2100, 0.2, { type: 'triangle', gain: 0.1, delay });
-  else if (id === 'horn') for (const delay of [0, 0.34]) for (const f of [392, 494]) sound.tone(f, 0.26, { type: 'square', gain: 0.07, delay });
+  if (id === 'bell') sound.horn('sonnette');
+  else if (id === 'horn') sound.horn('auto');
   else if (id === 'rear') {
     sound.tone(1150, 0.35, { type: 'sawtooth', gain: 0.07, to: 800 });
     for (let i = 0; i < 6; i++) sound.tone(900 - i * 90, 0.13, { type: 'sawtooth', gain: 0.06, to: 600 - i * 70, delay: 0.3 + i * 0.1 });

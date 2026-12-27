@@ -2684,7 +2684,7 @@ function rideFrame(dt) {
   yellRest -= dt;
   if (plus.voyage.air > 0.45 && yellRest <= 0) {
     yellRest = 7;
-    sound.voice(Math.random() < 0.5 ? 'youpi' : 'peur', pitchOf(players[0].walk.hero.rider.look));
+    sound.voice(Math.random() < 0.5 ? 'youhou' : 'cri', pitchOf(players[0].walk.hero.rider.look));
   }
   $('speed').textContent = String(Math.round(w.speed * 3.6 * app.rideSpeed));
   $('height').textContent = String(Math.max(0, Math.round(Math.abs(y))));

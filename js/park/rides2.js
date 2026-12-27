@@ -130,7 +130,7 @@ export function buildRides2(parent, effects) {
           rehide() { riders[1].visible = false; },
         };
       },
-      act(rider) { rider.cheer(); sound.tone(620, 0.7, { type: 'triangle', gain: 0.09, to: 900 }); },
+      act(rider) { rider.cheer(); sound.voice('ouais'); },
     };
     ride.lift = {
       climb: 0,
@@ -167,7 +167,7 @@ export function buildRides2(parent, effects) {
         if (clock <= 0) {
           phase = 'drop';
           v = 0;
-          if (mine) sound.tone(900, 1.4, { type: 'sawtooth', gain: 0.05, to: 160 });
+          if (mine) (sound.hiss(1.4, { freq: 1800, to: 250, q: 0.8, gain: 0.3 }), sound.thrill(-1, 30, true));
         }
       } else {
         // Chute libre, puis les freins sur le dernier quart.
@@ -456,7 +456,7 @@ export function buildRides2(parent, effects) {
           rehide() { train[0].riders.visible = false; },
         };
       },
-      act(rider) { rider.cheer(); sound.tone(520, 0.8, { type: 'triangle', gain: 0.09, to: 1000 }); },
+      act(rider) { rider.cheer(); sound.voice('youhou'); },
     };
     rides.push(ride);
     solids.push({ x, z: z + 1, hw: 37.5, hd: 17 }, { x: x - 6, z: z - 16.4, hw: 12.4, hd: 1.5 });
@@ -483,6 +483,8 @@ export function buildRides2(parent, effects) {
         }
       }
       for (let n = 0; n < train.length; n++) place(n);
+      // La pente, deux mètres devant : dans les grandes descentes, on crie.
+      if (mine && pause <= 0) sound.thrill((frames[Math.floor((((s + 2) % length) / length) * SAMPLES) % SAMPLES].p.y - at.y) / 2, speed);
     });
     raise(ride, from, { x, z: z - 1, w: 78, d: 40, color: '#8a5a30' });
     signpost(root, still, x - 0.5, z - 20.6, 'La mine d’or', '#8a5a30', Math.PI);

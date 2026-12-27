@@ -2263,6 +2263,8 @@ export const DICTIONNAIRE = {
   "Les lieux sont rangés par genre et par couleur. À la manette, on vise un lieu, puis « Montrer le chemin ».": ["Places are sorted by kind and colour. With the gamepad, aim at a place, then “Show the way”.", "Los lugares se ordenan por tipo y color. Con el mando, apunte a un lugar y luego «Mostrar el camino».", "الأماكن مرتبة حسب النوع واللون. بذراع التحكم صوّب على مكان ثم «أرني الطريق»."],
   "Plus rien à traverser": ["Nothing to pass through", "Nada que atravesar", "لا شيء تخترقه"],
   "Téléphérique, tyrolienne, Rapides, Aquagliss, train fantôme et autos tamponneuses : les passages sont dégagés.": ["Cable car, zip line, rapids, water slide, ghost train and bumper cars: the way is clear.", "Teleférico, tirolina, rápidos, tobogán, tren fantasma y autos de choque: el paso está libre.", "التلفريك والانزلاق المعلق والمنحدرات المائية والزلاقة وقطار الأشباح والسيارات المتصادمة: الطريق خالٍ."],
+  "De vraies exclamations": ["Real shouts", "Exclamaciones de verdad", "صيحات حقيقية"],
+  "Cris, « youhou », rires, klaxons, sifflets et applaudissements ont été entièrement refaits.": ["Screams, “woo-hoo”, laughs, horns, whistles and applause have been completely redone.", "Gritos, «yuju», risas, bocinas, silbatos y aplausos se han rehecho por completo.", "أُعيد صنع الصراخ والهتاف والضحك وأبواق السيارات والصفارات والتصفيق بالكامل."],
 };
 
 // Les phrases à trous : $1 et $2 reprennent les parties variables, traduites à leur tour.

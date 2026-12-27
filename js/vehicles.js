@@ -876,6 +876,7 @@ export class Traveller {
 
   // Klaxon ou hennissement au moment du saut.
   say(kind, delay = 0) { sound.voice(kind, pitchOf(this.rider.look), delay); }
+  get pitch() { return pitchOf(this.rider.look); }
 
   hail() {
     if (this.id === 'walk') this.say('hop');

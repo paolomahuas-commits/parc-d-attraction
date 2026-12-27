@@ -202,7 +202,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     },
     second() { return { seat, board() {}, leave() {} }; },
     leave() {},
-    act(rider) { rider.cheer(); sound.tone(560, 0.5, { type: 'triangle', gain: 0.09, to: 980 }); },
+    act(rider) { rider.cheer(); sound.voice('wouhou'); },
   };
   place();
   park.allRides.push(luge);

@@ -122,7 +122,7 @@ export function trackRide(ctx, o) {
       o.leave?.();
     },
     second() { return secondSeat(head.g, ...head.seat2, head.mate, head.facing2 ?? head.facing ?? 0); },
-    act: o.act ?? ((rider) => { rider.cheer(); sound.tone(520, 0.8, { type: 'triangle', gain: 0.09, to: 1000 }); }),
+    act: o.act ?? ((rider) => { rider.cheer(); sound.voice('youhou'); }),
     // Les voitures le long de la voie.
     put(time = 0) {
       const t = tracks[way];
@@ -175,6 +175,7 @@ export function trackRide(ctx, o) {
     if (!closed && !mine && s >= tracks[way].length && pause <= 0) (s = 0), (pause = 1.5);
     ride.speed = v * rate;
     ride.put(time);
+    if (mine && pause <= 0) sound.thrill(f.t.y, ride.speed);
   });
   ride.put();
   ctx.rides.push(ride);
@@ -492,7 +493,7 @@ function aquagliss(ctx) {
       for (let i = 0; i < 3; i++) ctx.effects.confetti.burst(tmp.set(b.x, 0.6 + i * 0.5, b.z), 70, 6, 0.5, i % 2 ? '#ffffff' : '#9fe0ff', 4);
       if (mine) sound.hiss(1, { freq: 1000, q: 0.6, gain: 0.45, to: 300 });
     },
-    act(rider) { rider.cheer(); sound.tone(640, 0.9, { type: 'triangle', gain: 0.09, to: 300 }); },
+    act(rider) { rider.cheer(); sound.voice('cri'); },
   });
 }
 

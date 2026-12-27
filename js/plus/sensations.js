@@ -148,7 +148,7 @@ function elastique(ctx) {
     second() { return { seat: mate, board() {}, leave() {}, rehide() {} }; },
     act() {
       const self = this.base ?? this;
-      if (state === 'wait' && !self.waiting) (state = 'fall'), (t = 0), (v = 1.2), sound.tone(900, 1.6, { type: 'sawtooth', gain: 0.05, to: 180 });
+      if (state === 'wait' && !self.waiting) (state = 'fall'), (t = 0), (v = 1.2), sound.hiss(1.6, { freq: 1800, to: 250, q: 0.8, gain: 0.3 }), sound.thrill(-1, 30, true);
     },
     // Le fil de l'histoire, pour le compteur et la photo.
     hud: () => (state === 'wait' ? 'Prêt ? Appuyez sur le bouton pour sauter.' : state === 'fall' ? 'Saut !' : ''),
@@ -236,8 +236,8 @@ function catapulte(ctx) {
       state = 'fly';
       t = 0;
       rate = 7;
-      sound.tone(120, 1.4, { type: 'sawtooth', gain: 0.1, to: 900 });
       sound.hiss(1.4, { freq: 400, q: 0.7, gain: 0.4, to: 2400 });
+      sound.thrill(1, 30, true);
     },
     hud: () => (state === 'wait' ? 'Appuyez pour lâcher la catapulte.' : ''),
   });
@@ -442,7 +442,7 @@ function chenille(ctx) {
     seat, distance: 9, noSpeed: false, roll: 0.6, centre: { x, z }, swing: 0.3, starts: true, actName: 'Crier', speed: 0,
     board() { t = 0; speed = 0.2; return 0; },
     second() { return secondSeat(cars[0].g, 0.36, 0.27, -0.38, cars[0].mate); },
-    act(rider) { rider.cheer(); sound.tone(440, 0.9, { type: 'triangle', gain: 0.09, to: 880 }); },
+    act(rider) { rider.cheer(); sound.voice('cri'); },
   });
   ctx.updaters.push((dt, time, on) => {
     const mine = on.has(ride);
@@ -585,7 +585,7 @@ function karts(ctx) {
         rehide() { pal.pilot.visible = false; },
       };
     },
-    act() { sound.tone(392, 0.35, { type: 'square', gain: 0.1 }); sound.tone(494, 0.35, { type: 'square', gain: 0.08 }); },
+    act() { sound.horn('auto'); },
     hud() {
       if (phase === 'count') return `Départ dans ${Math.ceil(clock)}. Manche vers l’avant pour accélérer.`;
       if (phase === 'finished') return board3;

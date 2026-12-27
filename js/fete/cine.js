@@ -253,7 +253,7 @@ export class Cine {
       if (time > 12.5) b.g.position.y += (time - 12.5) ** 2 * 2.2;
     };
     at(0);
-    sound.whistle();
+    sound.whistle('bouche');
     this.play({
       kind: 'arrivee', music: 'feerie', tapStops: true, help: t('Appuyez pour passer'),
       pose: (out, dt, c) => {
