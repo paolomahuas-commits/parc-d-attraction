@@ -146,33 +146,38 @@ export class Pistes {
       this.envie.touch();
       this.envie.record(`Nouveau record sur ${name} : ${clock(time)} !`);
     } else this.envie.announce(`${name} : ${clock(time)}. Votre record reste ${clock(best)}.`);
-    if (this.race && !this.race.over && this.race.walk === p.walk) this.arrive();
+    if (this.race && !this.race.over && this.race.walks.includes(p.walk)) this.arrive(p.walk);
   }
 
   // ---------- 166. Les courses ----------
-  start(index) {
-    const { players, travelTo, setMode, app, toast } = this.envie.game;
+  // « racers » : les joueurs au départ ; le joueur 1 seul, sauf pour un défi à deux.
+  start(index, racers = [this.envie.game.players[0]]) {
+    const { travelTo, setMode, app, toast } = this.envie.game;
     const track = this.tracks[index];
     this.envie.close();
     if (app.mode !== 'walk') setMode('walk');
-    const me = players[0], w = me.walk;
-    if (me.guest.riding || w.mate) return toast('Descendez d’abord du manège.');
+    if (racers.some((p) => p.guest.riding || p.walk.mate)) return toast('Descendez d’abord du manège.');
     this.stop();
-    if (!w.course) travelTo(true);
+    if (!racers[0].walk.course) travelTo(true);
     const n = track.samples.length, q = track.samples[n - 4];
-    w.pos.set(q.x, track.height(q.s), q.z);
-    w.vel.set(0, 0, 0);
-    w.speed = w.vy = 0;
-    w.facing = Math.atan2(q.tx, q.tz);
-    w.camYaw = w.facing + Math.PI;
+    const facing = Math.atan2(q.tx, q.tz), y = track.height(q.s);
+    // À deux, on part côte à côte.
+    const at = racers.map((p, k) => {
+      const w = p.walk, side = racers.length > 1 ? (k ? 1.1 : -1.1) : 0;
+      w.pos.set(q.x - q.tz * side, y, q.z + q.tx * side);
+      w.vel.set(0, 0, 0);
+      w.speed = w.vy = 0;
+      w.facing = facing;
+      w.camYaw = facing + Math.PI;
+      this.laps.set(w, { track, i: n - 4, u: (n - 4) / n, running: false, stage: 0, t: 0, path: [], tick: 0 });
+      return { walk: w, x: w.pos.x, y, z: w.pos.z };
+    });
     this.envie.game.snap();
-    const state = { track, i: n - 4, u: (n - 4) / n, running: false, stage: 0, t: 0, path: [], tick: 0 };
-    this.laps.set(w, state);
     const skill = this.data.raceSkill ?? 1;
     this.race = {
-      walk: w, track, at: { x: q.x, y: w.pos.y, z: q.z, f: w.facing }, wait: 3.6, t: 0, count: 4,
+      walks: at.map((a) => a.walk), at, places: new Map(), track, wait: 3.6, t: 0, count: 4,
       rivals: RACERS.map(([name, pace, color], i) => {
-        const body = actor(this.envie.game.scene, q.x, q.z, w.facing, 1.05);
+        const body = actor(this.envie.game.scene, q.x, q.z, facing, 1.05);
         const board = mesh(new THREE.BoxGeometry(0.5, 0.08, 1), paint(color), { parent: body.group, pos: [0, 0.06, 0] });
         board.castShadow = false;
         return { name, pace: pace * skill * (0.94 + Math.random() * 0.12), body, d: -1.5 - i * 0.6, lane: (i - 1) * 1.5, done: null };
@@ -187,9 +192,10 @@ export class Pistes {
     this.race = null;
   }
 
-  arrive() {
+  arrive(walk) {
     const race = this.race;
-    const rank = 1 + race.rivals.filter((r) => r.done !== null && r.done < race.t).length;
+    if (race.places.has(walk)) return;
+    const rank = 1 + race.places.size + race.rivals.filter((r) => r.done !== null && r.done < race.t).length;
     const skill = this.data.raceSkill ?? 1;
     // 188. La vitesse des rivaux suit votre niveau.
     this.data.raceSkill = Math.max(0.7, Math.min(1.3, skill + (rank === 1 ? 0.07 : -0.06)));
@@ -198,8 +204,9 @@ export class Pistes {
       sound.cheer();
       this.envie.add('courses');
       this.envie.record(`Victoire sur ${race.track.def.name} !`);
-    } else this.envie.announce(`Arrivée : ${rank}e sur ${race.rivals.length + 1}. Ils seront un peu moins rapides la prochaine fois.`, true);
-    race.place = rank;
+    } else this.envie.announce(`Arrivée : ${rank}e sur ${race.rivals.length + race.walks.length}. Ils seront un peu moins rapides la prochaine fois.`, true);
+    race.places.set(walk, { rank, t: race.t });
+    if (race.places.size < race.walks.length) return;
     race.over = true;
     this.envie.game.wait(2500, () => { if (this.race === race) this.stop(); });
   }
@@ -207,8 +214,8 @@ export class Pistes {
   stepRace(dt, time) {
     const race = this.race;
     if (!race) return null;
-    const w = race.walk, { track } = race;
-    if (!w.course) return void this.stop();
+    const w = race.walks[0], { track } = race;
+    if (!race.walks.some((o) => o.course)) return void this.stop();
     if (race.wait > 0) {
       race.wait -= dt;
       const count = Math.ceil(race.wait - 0.6);
@@ -220,9 +227,11 @@ export class Pistes {
       }
       // Personne ne part avant le signal.
       if (race.wait > 0.6) {
-        w.pos.set(race.at.x, race.at.y, race.at.z);
-        w.vel.set(0, 0, 0);
-        w.speed = 0;
+        for (const a of race.at) {
+          a.walk.pos.set(a.x, a.y, a.z);
+          a.walk.vel.set(0, 0, 0);
+          a.walk.speed = 0;
+        }
       }
     } else if (!race.over) race.t += dt;
     const top = w.hero.travel.id === 'walk' ? w.hero.travel.sprint : w.hero.travel.top * 1.15;
@@ -240,7 +249,7 @@ export class Pistes {
     }
     const state = this.laps.get(w);
     const mine = state?.track === track ? (state.running ? (state.stage === 3 && state.u < 0.5 ? 1 : state.u) : 0) * track.length : 0;
-    return race.place ?? 1 + race.rivals.filter((r) => r.d > mine).length;
+    return race.places.get(w)?.rank ?? 1 + race.rivals.filter((r) => r.d > mine).length;
   }
 
   // ---------- Chaque image ----------

@@ -287,15 +287,18 @@ export function sandPlay(ctx) {
         run.add(foam, { foam: true });
         run.made = [];
         run.wet = 0;
+        run.shape = shape % 8;
       },
       action(run) {
+        // À deux, la forme en main est celle de ce joueur, pas celle de son voisin.
+        shape = run.shape;
         const at = inFront(run.p.walk, shape);
         if (at.x > run.edge - 0.3) return run.flash();
         const last = pieces[pieces.length - 1];
         build(run.p, { plain: true });
         if (pieces[pieces.length - 1] !== last && !SHAPES[shape].ground) {
           run.made.push(pieces[pieces.length - 1]);
-          shape = (shape + 1) % 8;
+          shape = run.shape = (shape + 1) % 8;
         }
       },
       update(run, dt) {
@@ -328,15 +331,17 @@ export function sandPlay(ctx) {
         run.done = 0;
         run.lives = 3;
         const pool = [0, 1, 2, 4, 5, 6, 7];
-        run.order = Array.from({ length: 5 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+        run.order = Array.from({ length: 5 }, () => pool.splice(Math.floor(run.random() * pool.length), 1)[0]);
+        run.shape = shape % 8;
         run.cue = document.createElement('p');
         run.cue.className = 'consigne';
         run.stage.append(run.cue);
       },
       dir(run, way) {
         const n = 8;
+        shape = run.shape;
         if (way === 'left' || way === 'right') {
-          shape = (shape + (way === 'right' ? 1 : -1) + n) % n;
+          shape = run.shape = (shape + (way === 'right' ? 1 : -1) + n) % n;
           return sound.click(1);
         }
         if (way !== 'up') return;
@@ -361,7 +366,7 @@ export function sandPlay(ctx) {
       action(run) { this.dir(run, 'up'); },
       update(run, dt) {
         run.clock += dt;
-        run.cue.textContent = `Le roi veut : ${SHAPES[run.order[Math.min(run.done, run.order.length - 1)]].name}. Vous tenez : ${SHAPES[shape].name}`;
+        run.cue.textContent = `Le roi veut : ${SHAPES[run.order[Math.min(run.done, run.order.length - 1)]].name}. Vous tenez : ${SHAPES[run.shape].name}`;
         run.status(`${run.done} / 5`, `${run.clock.toFixed(1).replace('.', ',')} s`);
       },
     },

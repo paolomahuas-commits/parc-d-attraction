@@ -238,7 +238,7 @@ export function ballPool(ctx) {
         run.lives = 3;
         run.left = 40;
         run.next = 1.5;
-        run.before = crowd;
+        run.shared.crowd ??= crowd;
         if (CROWDS[crowd] < 3) (crowd = 1), gather();
       },
       action(run) {
@@ -278,7 +278,7 @@ export function ballPool(ctx) {
         else if (run.left <= 0) run.end(true, 'Vous avez tenu jusqu’au bout !');
       },
       stop(run) {
-        if (crowd !== run.before) (crowd = run.before), gather();
+        if (run.alone && crowd !== run.shared.crowd) (crowd = run.shared.crowd), gather();
       },
     },
     {
@@ -286,7 +286,7 @@ export function ballPool(ctx) {
       rule: 'Trois plongeons depuis le plongeoir. Appuyez pendant la chute pour faire des figures.',
       result: (run) => `Note totale : ${run.score} / 30`,
       start(run) {
-        run.before = floor;
+        run.shared.floor ??= floor;
         if (floor !== 1) (floor = 1), buildStage();
         run.jumps = 0;
         run.high = false;
@@ -321,7 +321,7 @@ export function ballPool(ctx) {
         if (run.jumps >= 3) run.end(run.score >= 18, run.score >= 18 ? 'Les juges applaudissent !' : 'Plus de figures la prochaine fois');
       },
       stop(run) {
-        if (floor !== run.before) (floor = run.before), buildStage();
+        if (run.alone && floor !== run.shared.floor) (floor = run.shared.floor), buildStage();
       },
     },
   ];

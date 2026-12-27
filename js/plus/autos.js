@@ -137,8 +137,13 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
   ride.clash = (hitter, hit, force) => (duel ? duel.hit?.(hitter, hit, force) : clash?.(hitter, hit, force));
   const mineOf = (run) => (run.p.guest.riding === ride ? ride.mine : ride.theirs);
   const burst = (c, color) => ctx.effects.confetti.burst(ride.toWorld(c.g.position.x, c.g.position.y + 1.2, c.g.position.z), 90, 6, 0.6, color, 2);
-  // Les autos en lice : la vôtre d'abord, puis quelques autres ; le reste quitte la piste.
+  // Les autos en lice : celles des joueurs d’abord, puis quelques autres ; le reste quitte la piste.
+  // À deux, la mêlée est la même : « players » dit quelle auto appartient à quelle épreuve.
   const gather = (run, many) => {
+    if (duel && run.match && duel.match === run.match) {
+      duel.players.set(mineOf(run), run);
+      return duel;
+    }
     restart();
     const me = mineOf(run);
     const list = [me, ...[ride.mine, ride.theirs].filter((c) => c && c !== me), ...cars.slice(0, ride.count).filter((c) => c !== ride.mine && c !== ride.theirs)].slice(0, many);
@@ -147,24 +152,39 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
       c.g.visible = !c.out;
       c.safe = 0;
     });
-    return { me, list };
+    return { list, players: new Map([[me, run]]), match: run.match };
   };
-  const drop = (run, state, car) => {
+  // Une auto sort. Si c'est celle d'un joueur, son épreuve s'arrête ; les autres continuent.
+  const drop = (state, car, lost) => {
     burst(car, '#ff8ab8');
     sound.boing();
-    car.out = true;
-    car.g.visible = false;
     state.list = state.list.filter((c) => c !== car);
-    if (car === state.me) {
+    const run = state.players.get(car);
+    if (run) {
       // On ne retire pas votre auto de sous vos pieds : elle reste, à l'arrêt.
-      car.out = false;
-      car.g.visible = true;
-      return false;
+      run.end(false, lost);
+    } else {
+      car.out = true;
+      car.g.visible = false;
+      for (const r of state.players.values()) r.score++;
     }
-    run.score++;
-    return true;
+    if (state.list.length === 1) state.players.get(state.list[0])?.end(true, 'Dernier en piste : gagné !');
   };
-  const end = () => {
+  // Un autre que les joueurs, tant qu'il en reste.
+  const anyone = (state) => {
+    const others = state.list.filter((c) => !state.players.has(c)), pool = others.length ? others : state.list;
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
+  // Le temps ne passe qu'une fois par image, même à deux.
+  const beat = (run, dt) => {
+    if (run.drives) duel?.tick?.(dt);
+  };
+  const stop = (run) => {
+    if (!duel) return;
+    for (const [car, r] of duel.players) if (r === run) duel.players.delete(car);
+    if (!run.alone) return;
+    duel.mark?.removeFromParent();
+    duel.bomb?.removeFromParent();
     duel = null;
     restart();
   };
@@ -176,74 +196,73 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
       rule: 'Chaque choc coûte une vie à l’auto tamponnée. Restez le dernier en piste.',
       start(run) {
         const state = gather(run, 6);
-        const lives = new Map(state.list.map((c) => [c, 3]));
         run.lives = 3;
+        if (state.lives) return;
+        const lives = (state.lives = new Map(state.list.map((c) => [c, 3])));
         state.hit = (a, b, force) => {
-          if (force < 1.4 || b.safe > 0 || !lives.has(b)) return;
+          if (force < 1.4 || b.safe > 0 || !lives.has(b) || !state.list.includes(a)) return;
           b.safe = 1.5;
           const left = lives.get(b) - 1;
           lives.set(b, left);
           showHearts(b, left);
-          if (b === state.me) run.lives = left, run.flash();
+          const mine = state.players.get(b);
+          if (mine) (mine.lives = left), mine.flash();
           if (left > 0) return;
           lives.delete(b);
-          if (!drop(run, state, b)) run.end(false, 'Éliminé : touché trois fois');
-          else if (state.list.length === 1) run.end(true, 'Dernier en piste : gagné !');
+          drop(state, b, 'Éliminé : touché trois fois');
         };
         state.tick = () => {
           for (const c of state.list) showHearts(c, lives.get(c) ?? 0);
-          run.status(`Autos en lice : ${state.list.length}`);
+          for (const r of state.players.values()) r.status(`Autos en lice : ${state.list.length}`);
         };
         duel = state;
       },
       action: () => sound.horn('poire'),
-      update: () => duel?.tick?.(),
-      stop: end,
+      update: beat,
+      stop,
     },
     {
       id: 'dernier', name: 'Le dernier touché', kind: 'monde', verb: 'Klaxonner', result,
       rule: 'Toutes les douze secondes, la dernière auto touchée est éliminée. Ne soyez pas celle-là.',
       start(run) {
         const state = gather(run, 6);
+        if (state.tick) return;
         let left = 12, last = null;
         const mark = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.8, 8), new THREE.MeshBasicMaterial({ color: '#ff2f55' }));
         mark.rotation.x = Math.PI;
         state.mark = mark;
         state.hit = (a, b) => {
-          if (!state.list.includes(b)) return;
+          if (!state.list.includes(a) || !state.list.includes(b)) return;
           last = b;
           b.g.add(mark);
           mark.position.set(0, 2.6, 0);
         };
         state.tick = (dt) => {
           left -= dt;
-          run.status(last === state.me ? 'Vous êtes visé !' : `Autos en lice : ${state.list.length}`, `${Math.max(0, Math.ceil(left))} s`);
+          for (const [car, r] of state.players) r.status(last === car ? 'Vous êtes visé !' : `Autos en lice : ${state.list.length}`, `${Math.max(0, Math.ceil(left))} s`);
           if (left > 0) return;
           left = 12;
-          const loser = last ?? state.list[1 + Math.floor(Math.random() * (state.list.length - 1))];
+          const loser = last && state.list.includes(last) ? last : anyone(state);
           last = null;
           mark.removeFromParent();
-          if (!drop(run, state, loser)) run.end(false, 'Éliminé : dernier touché');
-          else if (state.list.length === 1) run.end(true, 'Dernier en piste : gagné !');
+          drop(state, loser, 'Éliminé : dernier touché');
         };
         duel = state;
       },
       action: () => sound.horn('poire'),
-      update: (run, dt) => duel?.tick?.(dt),
-      stop: () => {
-        duel?.mark?.removeFromParent();
-        end();
-      },
+      update: beat,
+      stop,
     },
     {
       id: 'bombe', name: 'La bombe', kind: 'monde', verb: 'Klaxonner', result,
       rule: 'La bombe passe à l’auto que l’on tamponne. Débarrassez-vous-en avant qu’elle n’explose.',
       start(run) {
         const state = gather(run, 6);
+        if (state.tick) return;
         const bomb = prop('boulet');
         bomb.scale.setScalar(1.8);
         state.bomb = bomb;
-        let holder, left, safe = 0, beat = 0;
+        let holder, left, safe = 0, blink = 0;
         const give = (car) => {
           holder = car;
           car.g.add(bomb);
@@ -251,7 +270,7 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
         };
         const arm = () => {
           left = 11 + Math.random() * 7;
-          give(state.list[1 + Math.floor(Math.random() * (state.list.length - 1))]);
+          give(anyone(state));
         };
         arm();
         state.hit = (a, b) => {
@@ -260,36 +279,32 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
           if (!state.list.includes(next)) return;
           safe = 0.9;
           give(next);
-          if (next === state.me) run.flash();
+          state.players.get(next)?.flash();
           sound.tone(520, 0.2, { type: 'square', gain: 0.08 });
         };
         state.tick = (dt) => {
           left -= dt;
           safe -= dt;
-          if ((beat -= dt) <= 0) {
-            beat = Math.max(0.12, left / 14);
+          if ((blink -= dt) <= 0) {
+            blink = Math.max(0.12, left / 14);
             sound.tone(880, 0.05, { type: 'square', gain: 0.05 });
           }
           bomb.scale.setScalar(1.8 + Math.sin(left * (left < 4 ? 18 : 7)) * 0.2);
-          run.status(holder === state.me ? 'La bombe est chez vous !' : `Autos en lice : ${state.list.length}`);
+          for (const [car, r] of state.players) r.status(holder === car ? 'La bombe est chez vous !' : `Autos en lice : ${state.list.length}`);
           if (left > 0) return;
           const loser = holder;
           burst(loser, '#ffb52e');
           sound.boom();
           bomb.removeFromParent();
-          if (!drop(run, state, loser)) run.end(false, 'Boum ! La bombe était chez vous');
-          else if (state.list.length === 1) run.end(true, 'Dernier en piste : gagné !');
-          else arm();
+          drop(state, loser, 'Boum ! La bombe était chez vous');
+          if (duel === state && state.players.size && state.list.length > 1) arm();
         };
         state.holder = () => holder;
         duel = state;
       },
       action: () => sound.horn('poire'),
-      update: (run, dt) => duel?.tick?.(dt),
-      stop: () => {
-        duel?.bomb?.removeFromParent();
-        end();
-      },
+      update: beat,
+      stop,
     },
   ];
 
@@ -320,7 +335,7 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
     const busy = on.has(ride);
     // Sans passager, la piste reprend sa forme ordinaire.
     if (!busy) {
-      if (duel) end();
+      if (duel) (duel = null), restart();
       if (floors) {
         floors = 0;
         ride.options.find((o) => o.id === 'etages').at = 0;

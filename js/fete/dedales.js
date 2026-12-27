@@ -531,8 +531,9 @@ export function maze(ctx) {
     applyStyle(shell);
   };
 
-  const toStart = (walk) => {
-    walk.pos.set(now.start.x, 0, now.start.z);
+  // « side » : à deux, chacun part d'un côté de l'entrée.
+  const toStart = (walk, side = 0) => {
+    walk.pos.set(now.start.x + side, 0, now.start.z);
     walk.vel.set(0, 0, 0);
     walk.facing = 0;
     walk.camYaw = Math.PI;
@@ -602,10 +603,11 @@ export function maze(ctx) {
   ];
 
   // ---------- Les défis ----------
+  const sideOf = (run) => (run.match ? (run.p.n === 1 ? -0.55 : 0.55) : 0);
   const begin = (run) => {
     if (stale && !braided) (stale = false), build(run.p.walk);
     flags.clear();
-    toStart(run.p.walk);
+    toStart(run.p.walk, sideOf(run));
     run.clock = 0;
     run.size = size;
   };
@@ -689,8 +691,8 @@ export function maze(ctx) {
       rule: 'Le gardien vous poursuit. Contournez-le par les boucles et gagnez la sortie : attrapé trois fois, c’est perdu.',
       result: (run) => `Temps : ${clockText(run.score)}`,
       start(run) {
-        braided = true;
-        build(run.p.walk);
+        // À deux, le second entre dans le même dédale.
+        if (!run.shared.maze) (run.shared.maze = true), (braided = true), build(run.p.walk);
         begin(run);
         run.lives = 3;
         const guard = new Visitor(keep, { scale: 1.2, wear: { top: '#4a2f8a', pants: '#1d1838', cap: '#ffd23f' } });
@@ -744,7 +746,7 @@ export function maze(ctx) {
           run.flash();
           sound.boing();
           if (run.lives > 0) {
-            toStart(run.p.walk);
+            toStart(run.p.walk, sideOf(run));
             run.post();
           }
         }
@@ -757,9 +759,8 @@ export function maze(ctx) {
         }
       },
       stop(run) {
-        braided = false;
-        stale = true;
-        keep.clear();
+        if (run.alone) (braided = false), (stale = true);
+        keep.remove(run.guard.group);
         const at = everyone.indexOf(run.guard);
         if (at >= 0) everyone.splice(at, 1);
       },

@@ -1928,7 +1928,7 @@ plus = createLiaison({
 // Le parc des pistes a ses réglages, ses gestes et ses défis, comme les autres lieux.
 const pistesLieu = pistesPlace({ scene, courses, travels: myTravels, pistes: () => envie.pistes, players });
 const croix = new Croix({
-  scene, toast, store, recall, effects,
+  scene, toast, store, recall, effects, players,
   rectOf: (p) => (views.length > 1 ? views.find((v) => v.p === p)?.rect : null) ?? { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight },
   zone: (p) => (app.mode === 'balade' ? boatLieu?.zone() ?? null : [...park.fete.zones, ...park.plus.ctx.zones, pistesLieu.zone].reduce((found, zone) => found ?? zone(p), null)),
 });
@@ -2253,7 +2253,8 @@ function decideViews() {
     // L'un sur un manège et pas l'autre, ou un regard depuis son siège : chacun sa vue.
     forced = attraction(a.guest) !== attraction(b.guest) || players.some((p) => p.guest.riding && p.guest.view === 'bord');
   }
-  if (!screen2.split(distance, forced)) {
+  // Pendant un défi à deux, chacun a sa moitié d'écran.
+  if (!croix.defis.duel && !screen2.split(distance, forced)) {
     if (screen2.mode !== 'one' || app.mode !== 'walk') return one(null);
     // « Une seule vue » : celui qui demande la vue à bord prend tout l'écran.
     return one(lead.guest.riding && lead.guest.view === 'bord' ? lead : null);
@@ -2301,6 +2302,17 @@ function relayout() {
 function walkPose(v, out) {
   const p = v.p, aspect = v.rect.w / v.rect.h;
   for (const o of players) o.walk.aspect = aspect;
+  // Éliminé d'un défi à deux : on tourne autour de celui qui joue encore.
+  const seen = p && croix.defis.watched(p);
+  if (seen) {
+    const at = focusOf(seen, spots[1]), turn = time * 0.22;
+    out.pos.set(at.x + Math.sin(turn) * 6.5, at.y + 6.2, at.z + Math.cos(turn) * 6.5);
+    out.target.set(at.x, at.y + 1.1, at.z);
+    out.up.set(0, 1, 0);
+    out.fov = 58;
+    out.stiff = 6;
+    return;
+  }
   if (p) {
     if (p.guest.riding) p.guest.cameraPose(out);
     else {
@@ -2913,6 +2925,9 @@ function drawView(v, i) {
     camera.updateProjectionMatrix();
   }
   renderPass.camera = camera;
+  // Les objets d'un défi à deux sont sur le calque de leur joueur : chacun voit les siens, le spectateur ceux qu'il suit.
+  const eye = v.p ? croix.defis.watched(v.p) ?? v.p : null;
+  for (const n of [1, 2]) !eye || eye.n === n ? camera.layers.enable(n) : camera.layers.disable(n);
   if (app.mode !== 'walk' && app.mode !== 'menu' && !(app.mode === 'balade' && !app.river)) show.away();
   if (app.mode === 'balade' && app.river) {
     const w = cruises.world;

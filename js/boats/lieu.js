@@ -86,7 +86,7 @@ export function boatPlace({ app, aboard, photo, wave }) {
   };
   const defis = [
     {
-      id: 'courant', name: 'Le courant et les rochers', kind: 'monde', verb: 'Tenir la barre',
+      id: 'courant', name: 'Le courant et les rochers', kind: 'monde', verb: 'Tenir la barre', team: true,
       rule: 'Le courant s’emballe : évitez les rochers avec le stick. Trois chocs au plus, pendant quarante-cinq secondes.',
       result: (run) => `Rochers évités : ${run.score}`,
       start(run) {
@@ -125,7 +125,7 @@ export function boatPlace({ app, aboard, photo, wave }) {
       },
     },
     {
-      id: 'peche', name: 'La pêche record', kind: 'monde', verb: 'Ferrer',
+      id: 'peche', name: 'La pêche record', kind: 'monde', verb: 'Ferrer', team: true,
       rule: 'Appuyez dès que le bouchon plonge, et seulement là. Cinq poissons en une minute pour gagner.',
       result: (run) => `Poissons : ${run.score}`,
       start(run) {
@@ -161,7 +161,7 @@ export function boatPlace({ app, aboard, photo, wave }) {
       stop: reel,
     },
     {
-      id: 'portes', name: 'Les portes flottantes', kind: 'monde', verb: 'Tenir la barre',
+      id: 'portes', name: 'Les portes flottantes', kind: 'monde', verb: 'Tenir la barre', team: true,
       rule: 'Passez entre les bouées avec le stick. Dix portes : sept réussies pour gagner.',
       result: (run) => `Portes : ${run.score} / 10`,
       start(run) {

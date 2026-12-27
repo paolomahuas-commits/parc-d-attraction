@@ -6,8 +6,13 @@ import { THREE } from '../core.js';
 import { sound } from '../audio.js';
 import { prop } from './defis-objets.js';
 
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
+// Un hasard que l'on peut rejouer : à deux, chacun affronte exactement la même épreuve.
+const seeded = (seed) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
 const clamp = THREE.MathUtils.clamp;
 const at = new THREE.Vector3(), to = new THREE.Vector3(), dir = new THREE.Vector3(), turned = new THREE.Quaternion(), screen = new THREE.Vector3();
 const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
@@ -45,11 +50,11 @@ const KINDS = {
       run.left -= dt;
       if (run.left <= 0) return run.end(true, 'Temps écoulé');
       if ((run.wait -= dt) <= 0) {
-        run.wait = rand(0.75, 1.15);
-        const side = Math.random() < 0.5 ? -1 : 1, gold = Math.random() < 0.16;
-        const mesh = prop(run.def.prop, gold ? '#ffd23f' : run.def.colors && pick(run.def.colors));
+        run.wait = run.rand(0.75, 1.15);
+        const side = run.random() < 0.5 ? -1 : 1, gold = run.random() < 0.16;
+        const mesh = prop(run.def.prop, gold ? '#ffd23f' : run.def.colors && run.pick(run.def.colors));
         if (gold) mesh.scale.setScalar(1.3);
-        run.add(mesh, { side, gold, t: 0, from: [side * rand(3.6, 5.6), rand(-0.8, 2), -12], dur: rand(1.9, 2.4) });
+        run.add(mesh, { side, gold, t: 0, from: [side * run.rand(3.6, 5.6), run.rand(-0.8, 2), -12], dur: run.rand(1.9, 2.4) });
       }
       let ready = false;
       for (const thing of [...run.things]) {
@@ -91,7 +96,7 @@ const KINDS = {
       run.left -= dt;
       if (run.left <= 0) return run.end(true, 'Vous avez tenu jusqu’au bout !');
       if (!run.things.length && (run.wait -= dt) <= 0) {
-        const from = pick(run.def.dirs ?? ['left', 'right', 'up']);
+        const from = run.pick(run.def.dirs ?? ['left', 'right', 'up']);
         run.add(prop(run.def.prop), { from, t: 0, dur: Math.max(1.05, 2 - run.score * 0.06), safe: false });
         run.cue.textContent = run.def.cues?.[OPPOSITE[from]] ?? CUES[OPPOSITE[from]];
         run.cue.hidden = false;
@@ -117,7 +122,7 @@ const KINDS = {
           if (run.lives <= 0) return run.end(false, 'Éliminé : touché trois fois');
         } else if (t > 1.35) {
           run.drop(thing);
-          run.wait = rand(0.35, 0.9);
+          run.wait = run.rand(0.35, 0.9);
         }
       }
       run.status(`Esquives : ${run.score}`, `${Math.ceil(run.left)} s`);
@@ -158,10 +163,10 @@ const KINDS = {
       } else turned.copy(run.base);
       const gold = run.def.queen;
       while (run.things.length < (run.def.count ?? 3)) {
-        const special = gold ? !run.things.some((t) => t.gold) && Math.random() < 0.5 : Math.random() < 0.16;
-        const mesh = prop(run.def.prop, special ? '#ffd23f' : run.def.colors && pick(run.def.colors));
+        const special = gold ? !run.things.some((t) => t.gold) && run.random() < 0.5 : run.random() < 0.16;
+        const mesh = prop(run.def.prop, special ? '#ffd23f' : run.def.colors && run.pick(run.def.colors));
         run.scene.add(mesh);
-        run.things.push({ mesh, gold: special, az: rand(-1.1, 1.1), el: rand(-0.04, 0.42), far: rand(7.5, 11), age: 0, seed: rand(0, 6) });
+        run.things.push({ mesh, gold: special, az: run.rand(-1.1, 1.1), el: run.rand(-0.04, 0.42), far: run.rand(7.5, 11), age: 0, seed: run.rand(0, 6) });
       }
       cam.getWorldDirection(dir);
       let aimed = null;
@@ -221,7 +226,7 @@ const KINDS = {
       run.way = 1;
       run.speed = 0.75;
       run.width = 0.24;
-      run.centre = rand(0.3, 0.75);
+      run.centre = run.rand(0.3, 0.75);
       run.goal = run.def.goal ?? 8;
       run.stage.append((run.bar = el('<div class="jauge"><i></i><u></u></div>')));
     },
@@ -242,7 +247,7 @@ const KINDS = {
         run.score++;
         run.speed *= 1.11;
         run.width *= 0.92;
-        run.centre = rand(run.width / 2 + 0.05, 0.95 - run.width / 2);
+        run.centre = run.rand(run.width / 2 + 0.05, 0.95 - run.width / 2);
         sound.note(5 + run.score, 0.14);
         run.move(run.def.move ?? 'saisir');
         if (run.score >= run.goal) run.end(true, 'Parfait, sans faiblir !');
@@ -262,8 +267,8 @@ const KINDS = {
       run.wait = 2;
       run.beat = 0.62;
       run.clock = 0;
-      const names = [...RIVALS].sort(() => Math.random() - 0.5).slice(0, 3);
-      run.lanes = [{ name: 'Vous', d: 0 }, ...names.map((name) => ({ name, d: 0, v: rand(8.6, 11.2) }))];
+      const names = run.shuffle(RIVALS).slice(0, 3);
+      run.lanes = [{ name: 'Vous', d: 0 }, ...names.map((name) => ({ name, d: 0, v: run.rand(8.6, 11.2) }))];
       run.stage.append((run.track = el(`<div class="couloirs">${run.lanes.map((l, i) => `<div class="${i ? '' : 'moi'}"><b>${l.name}</b><span><i></i></span></div>`).join('')}<em class="battement"></em></div>`)));
     },
     update(run, dt) {
@@ -276,7 +281,7 @@ const KINDS = {
       run.clock += dt;
       const phase = run.clock % run.beat;
       beat.classList.toggle('bat', phase < 0.14 || run.beat - phase < 0.14);
-      run.lanes.forEach((lane, i) => (lane.d += dt * (i ? lane.v * (0.75 + Math.random() * 0.5) : 2.4)));
+      run.lanes.forEach((lane, i) => (lane.d += dt * (i ? lane.v * (0.75 + run.random() * 0.5) : 2.4)));
       run.lanes.forEach((lane, i) => (run.track.children[i].querySelector('i').style.width = `${Math.min(100, lane.d)}%`));
       const rank = 1 + run.lanes.filter((l) => l !== run.lanes[0] && l.d > run.lanes[0].d).length;
       run.status(`${rank === 1 ? '1er' : `${rank}e`} sur 4`, seconds(run.clock));
@@ -307,11 +312,11 @@ const KINDS = {
   eclair: {
     verb: 'Appuyer',
     start(run) {
-      const names = [...RIVALS].sort(() => Math.random() - 0.5).slice(0, 3);
+      const names = run.shuffle(RIVALS).slice(0, 3);
       run.alive = ['Vous', ...names];
       run.times = [];
       run.phase = 'attente';
-      run.timer = rand(2, 3.6);
+      run.timer = run.rand(2, 3.6);
       run.stage.append((run.board = el(`<div class="duel"><p class="signal">Attendez…</p><ol>${run.alive.map((n) => `<li><b>${n}</b><span></span></li>`).join('')}</ol></div>`)));
     },
     update(run, dt) {
@@ -324,7 +329,7 @@ const KINDS = {
         run.phase = 'top';
         run.clock = 0;
         run.mine = null;
-        run.others = new Map(run.alive.slice(1).map((n) => [n, rand(0.32, 0.72) - run.times.length * 0.02]));
+        run.others = new Map(run.alive.slice(1).map((n) => [n, run.rand(0.32, 0.72) - run.times.length * 0.02]));
         write(signal, run.def.signal ?? 'Maintenant !');
         signal.classList.add('go');
         sound.tone(880, 0.2, { type: 'square', gain: 0.1 });
@@ -350,7 +355,7 @@ const KINDS = {
           return run.end(true, 'Vous restez le dernier en lice !');
         }
         run.phase = 'attente';
-        run.timer = rand(1.8, 3.4);
+        run.timer = run.rand(1.8, 3.4);
       }
     },
     action(run) {
@@ -367,7 +372,7 @@ const KINDS = {
     dirs: true,
     start(run) {
       run.lives = 3;
-      run.order = [0, 1, 2].map(() => pick(['up', 'right', 'down', 'left']));
+      run.order = [0, 1, 2].map(() => run.pick(['up', 'right', 'down', 'left']));
       run.stage.append((run.pads = el(`<div class="suite">${['up', 'left', 'right', 'down'].map((w) => `<button type="button" data-way="${w}">${ARROWS[w]}</button>`).join('')}</div>`)));
       run.pads.addEventListener('click', (e) => {
         const way = e.target.closest('button')?.dataset.way;
@@ -412,7 +417,7 @@ const KINDS = {
       if (++run.i < run.order.length) return;
       run.score = run.order.length;
       if (run.order.length >= 8) return run.end(true, 'Une mémoire sans faille !');
-      run.order.push(pick(['up', 'right', 'down', 'left']));
+      run.order.push(run.pick(['up', 'right', 'down', 'left']));
       KINDS.memoire.replay(run);
     },
     result: (run) => `Plus longue suite : ${run.score}`,
@@ -446,6 +451,22 @@ export class Defis {
     this.runs = new Map(); // joueur → l'épreuve en cours
   }
 
+  // ---------- À deux ----------
+  // L'autre épreuve du même duel, tant que son joueur la joue.
+  other(run) {
+    return run.match?.runs.find((r) => r !== run && this.runs.get(r.p) === r) ?? null;
+  }
+  // Éliminé ou arrivé avant l'autre : on le regarde finir.
+  watched(p) {
+    const run = this.runs.get(p);
+    return run?.waiting ? this.other(run)?.p ?? null : null;
+  }
+  // Un duel est en cours : l'écran se partage, chacun voit sa propre épreuve.
+  get duel() {
+    for (const run of this.runs.values()) if (run.match && !run.def.team && this.other(run)) return true;
+    return false;
+  }
+
   state(p) {
     const run = this.runs.get(p);
     return run ? (run.over ? 'fin' : 'jeu') : this.menus.has(p) ? 'menu' : null;
@@ -458,6 +479,7 @@ export class Defis {
 
   verb(p) {
     const run = this.runs.get(p);
+    if (run?.waiting) return 'Spectateur';
     if (run) return run.over ? 'Rejouer' : run.def.verb ?? run.kind.verb;
     return this.menus.has(p) ? 'Lancer' : null;
   }
@@ -514,23 +536,63 @@ export class Defis {
   quit(p) {
     const run = this.runs.get(p);
     if (!run) return;
+    const other = this.other(run), mate = Boolean(run.lead);
     this.runs.delete(p);
+    run.gone = true;
     run.clear();
-    run.kind.stop?.(run);
+    if (!run.over && !mate) run.kind.stop?.(run);
     run.root.remove();
     run.host.exit?.();
+    // La partie commune s'arrête avec celui qui la mène ; sinon l'autre, s'il attendait, a son résultat.
+    if (run.def.team && !mate && other) this.quit(other.p);
+    else if (other?.waiting) this.card(other);
   }
 
   // ---------- L'épreuve ----------
   play(p, host, def) {
     this.close(p);
+    // Les deux joueurs au même endroit : l'épreuve les prend tous les deux.
+    const mate = this.mate?.(p, host, def);
+    if (!mate) return void this.begin(p, host, def);
+    this.close(mate.p);
+    const match = { seed: (Math.random() * 1e9) | 0, runs: [], players: [p, mate.p], shared: {} };
+    this.begin(p, host, def, match);
+    // « team » : une seule barque, on joue la même partie à deux.
+    if (def.team) this.join(mate, this.runs.get(p));
+    else this.begin(mate.p, mate.host, mate.def, match);
+  }
+
+  // Le second d'une équipe : il suit la partie et peut appuyer lui aussi.
+  join(mate, lead) {
+    const root = el('<div class="defi equipe"><p class="bandeau"><b></b><span class="points"></span><span class="vies"></span><span class="reste"></span></p><div class="scene"></div><button type="button" class="quitter">Arrêter</button></div>');
+    write(root.querySelector('b'), lead.def.name);
+    document.body.append(root);
+    const run = { p: mate.p, host: mate.host, def: lead.def, kind: lead.kind, root, lead, match: lead.match, things: [], time: 0, score: 0, over: null, stage: root.querySelector('.scene'), clear() {} };
+    root.querySelector('.quitter').addEventListener('click', (e) => { e.currentTarget.blur(); this.close(mate.p); });
+    this.runs.set(mate.p, run);
+    lead.match.runs.push(run);
+    this.place(root, mate.p);
+  }
+
+  begin(p, host, def, match = null) {
     const kind = KINDS[def.kind];
+    const random = match ? seeded(match.seed) : Math.random;
     const root = el(`<div class="defi"><p class="bandeau"><b></b><span class="points"></span><span class="vies"></span><span class="reste"></span></p>
       <div class="scene"></div><i class="viseur" hidden></i>
       <button type="button" class="quitter">Arrêter</button><button type="button" class="agir"></button></div>`);
     document.body.append(root);
     const run = {
-      p, host, def, kind, root, scene: this.scene, time: 0, score: 0, lives: null, things: [], over: null,
+      p, host, def, kind, root, match, scene: this.scene, time: 0, score: 0, lives: null, things: [], over: null,
+      random,
+      rand: (a, b) => a + random() * (b - a),
+      pick: (list) => list[Math.floor(random() * list.length)],
+      shuffle: (list) => list.map((v) => [random(), v]).sort((a, b) => a[0] - b[0]).map((e) => e[1]),
+      // Ce que les deux partagent : « drives » le fait avancer, « alone » (plus personne d'autre ne joue) le range.
+      shared: match?.shared ?? {},
+      get drives() { return !match || match.runs.find((r) => !r.over && !r.gone) === run; },
+      get alone() { return !match || !match.runs.some((r) => r !== run && !r.over && !r.gone); },
+      // En équipe (une barque, des bougies communes), les deux joueurs comptent.
+      get walkers() { return def.team && match ? match.players.map((o) => o.walk) : [p.walk]; },
       stage: root.querySelector('.scene'), sight: root.querySelector('.viseur'),
       add: (mesh, data) => {
         (host.scene?.() ?? this.scene).add(mesh);
@@ -567,6 +629,7 @@ export class Defis {
     root.querySelector('.agir').addEventListener('pointerdown', (e) => { e.preventDefault(); this.confirm(p); });
     root.querySelector('.agir').hidden = Boolean(kind.dirs);
     this.runs.set(p, run);
+    match?.runs.push(run);
     this.place(root, p);
     host.enter?.();
     const cam = p.camera ?? this.camera;
@@ -580,7 +643,7 @@ export class Defis {
     const run = this.runs.get(p);
     if (!run || run.over) return;
     const { def, host, kind } = run;
-    run.over = { win };
+    run.over = { win, title, at: run.time };
     run.clear();
     kind.stop?.(run);
     run.sight.hidden = true;
@@ -592,25 +655,76 @@ export class Defis {
     const counts = low ? win && run.score > 0 : run.score > 0;
     const record = counts && (!best || (low ? run.score < best : run.score > best));
     if (record) this.store(key, String(run.score));
-    const format = def.result ?? kind.result ?? ((r) => `Score : ${r.score}`);
+    run.record = record ? 'Nouveau record !' : best ? `Record : ${low ? (def.kind === 'eclair' ? `${best} ms` : seconds(best)) : best}` : '';
     const points = win ? (low ? 200 : Math.round(run.score * 20)) : Math.round(low ? 20 : run.score * 10);
     p.walk.score += points;
+    run.status('', '');
+    if (win) {
+      sound.star();
+      sound.cheer?.();
+    } else sound.tone(160, 0.4, { type: 'sawtooth', gain: 0.08, to: 90 });
+    const other = this.other(run);
+    // En équipe, le second reçoit le même résultat.
+    if (def.team) {
+      this.card(run);
+      if (other) Object.assign(other, { over: { ...run.over }, score: run.score, record: run.record }), this.card(other);
+      return;
+    }
+    if (other && !other.over) return this.wait(run, other);
+    this.card(run);
+    if (other?.waiting) this.card(other);
+  }
+
+  // Éliminé ou arrivé : en spectateur jusqu'à la fin de l'autre.
+  wait(run, other) {
+    run.waiting = true;
+    const n = other.p.n, panel = el('<div class="spectateur"><strong></strong><span></span></div>');
+    write(panel.querySelector('strong'), run.over.win ? 'Terminé !' : 'Éliminé !');
+    write(panel.querySelector('span'), `Vous regardez le joueur ${n}.`);
+    run.stage.append(panel);
+    run.root.classList.add('regarde');
+  }
+
+  // Le résultat : le sien et, à deux, qui l'emporte.
+  card(run) {
+    const { p, def, host, kind } = run;
+    const other = def.team ? null : this.other(run);
+    run.waiting = false;
+    run.over.since = run.time;
+    run.root.classList.remove('regarde');
+    run.stage.textContent = '';
+    const format = def.result ?? kind.result ?? ((r) => `Score : ${r.score}`);
+    const low = def.low ?? kind.low;
+    let title = run.over.title, detail = low && !run.over.win ? '' : format(run.lead ?? run);
+    if (other?.over) {
+      const best = this.winner(run, other);
+      title = !best ? 'Égalité !' : `Le joueur ${best.p.n} gagne !`;
+      const line = (r) => `Joueur ${r.p.n} : ${low && !r.over.win && !r.score ? r.over.title : format(r)}`;
+      detail = [run, other].sort((a, b) => a.p.n - b.p.n).map(line).join(' · ');
+    }
     const card = el('<div class="fin"><h3></h3><p class="detail"></p><p class="record"></p><div><button type="button" class="chip" data-do="again">Rejouer (A)</button><button type="button" class="chip" data-do="menu">Autres défis</button><button type="button" class="chip" data-do="close">Fermer (B)</button></div></div>');
     write(card.querySelector('h3'), title);
-    write(card.querySelector('.detail'), low && !win ? '' : format(run));
-    write(card.querySelector('.record'), record ? 'Nouveau record !' : best ? `Record : ${low ? (def.kind === 'eclair' ? `${best} ms` : seconds(best)) : best}` : '');
+    write(card.querySelector('.detail'), detail);
+    write(card.querySelector('.record'), run.record ?? '');
     card.addEventListener('click', (e) => {
       const what = e.target.closest('button')?.dataset.do;
       if (what === 'again') this.play(p, host, def);
       else if (what === 'menu') this.open(p, host);
       else if (what === 'close') this.close(p);
     });
+    run.root.querySelector('.fin')?.remove();
     run.root.append(card);
-    run.status('', '');
-    if (win) {
-      sound.star();
-      sound.cheer?.();
-    } else sound.tone(160, 0.4, { type: 'sawtooth', gain: 0.08, to: 90 });
+  }
+
+  // Réussir vaut mieux que rater ; ensuite le score, puis la durée tenue.
+  winner(a, b) {
+    if (a.over.win !== b.over.win) return a.over.win ? a : b;
+    const low = a.def.low ?? a.kind.low;
+    // Quand tout va au plus petit (temps, coups), un score nul veut dire « pas de résultat ».
+    if (a.score !== b.score && (!low || (a.score > 0 && b.score > 0))) return (a.score < b.score) === Boolean(low) ? a : b;
+    if (Math.abs(a.over.at - b.over.at) < 0.5) return null;
+    // Pour une course, finir plus tôt ; pour une survie, tenir plus longtemps.
+    return (a.over.at < b.over.at) === Boolean(low && a.over.win) ? a : b;
   }
 
   // ---------- Les commandes ----------
@@ -624,8 +738,9 @@ export class Defis {
       sound.click(1);
       return true;
     }
-    const run = this.runs.get(p);
+    let run = this.runs.get(p);
     if (!run) return false;
+    run = run.lead ?? run;
     if (!run.over) run.kind.dir?.(run, way);
     return true;
   }
@@ -641,8 +756,10 @@ export class Defis {
       }
       return true;
     }
-    const run = this.runs.get(p);
+    let run = this.runs.get(p);
     if (!run) return false;
+    if (run.waiting) return true;
+    if (run.lead && !run.lead.over) run = run.lead;
     // Le temps d'un instant, la fin ne se relance pas toute seule sur un appui en trop.
     if (run.over) {
       if (run.time - run.over.since > 0.8) this.play(p, run.host, run.def);
@@ -680,11 +797,34 @@ export class Defis {
       run.time += dt;
       if (run.over) {
         run.over.since ??= run.time;
+        // Le spectateur suit les chiffres de celui qui joue encore.
+        const other = run.waiting && this.other(run);
+        if (other) {
+          const points = other.root.querySelector('.points').textContent;
+          write(run.stage.querySelector('.spectateur span'), `Vous regardez le joueur ${other.p.n}. ${points}`);
+        }
+        continue;
+      }
+      // Le second d'une équipe recopie l'affichage de celui qui mène.
+      if (run.lead) {
+        for (const part of ['.points', '.vies', '.reste']) write(run.root.querySelector(part), run.lead.root.querySelector(part).textContent);
         continue;
       }
       const cam = p.camera ?? camera;
       cam.updateMatrixWorld();
       run.kind.update(run, dt, cam);
+      if (run.match && !run.def.team) this.layer(run);
     }
+  }
+
+  // À deux, les objets de l'épreuve ne se voient que dans la moitié de leur joueur (calque 1 ou 2).
+  layer(run) {
+    const tint = (mesh) => {
+      if (mesh.userData.calque === run.p.n) return;
+      mesh.traverse((o) => o.layers.set(run.p.n));
+      mesh.userData.calque = run.p.n;
+    };
+    for (const t of run.things) tint(t.mesh);
+    for (const shot of run.shots ?? []) tint(shot.mesh);
   }
 }

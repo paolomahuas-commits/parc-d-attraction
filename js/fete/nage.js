@@ -148,7 +148,8 @@ export function swimming(ctx) {
           sound.star();
         }
         run.clock += dt;
-        for (const r of racers) {
+        // Les rivaux n'avancent qu'une fois par image, même quand deux joueurs nagent.
+        for (const r of run.drives ? racers : []) {
           if (r.done !== null) continue;
           r.d += r.speed * (0.9 + Math.sin(run.clock * 1.7 + r.side * 2) * 0.1) * dt;
           if (!r.back && r.d >= run.length) (r.back = true), (r.d = 0);
@@ -169,8 +170,8 @@ export function swimming(ctx) {
           run.end(rank === 1, rank === 1 ? 'Vous gagnez la course !' : `Arrivée en ${rank}e position`);
         } else if (rank === 3) run.end(false, 'Léa et Noé sont arrivés avant vous');
       },
-      stop() {
-        racers.forEach((r) => (r.v.group.visible = false));
+      stop(run) {
+        if (run.alone) racers.forEach((r) => (r.v.group.visible = false));
       },
     },
     {

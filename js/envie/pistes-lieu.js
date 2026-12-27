@@ -56,24 +56,27 @@ export function pistesPlace(game) {
       result: (run) => `Temps : ${seconds(run.score)}`,
       start(run) {
         const race = pistes();
+        // À deux, une seule course : le second rejoint celle qui vient de partir.
+        if (!run.drives && run.shared.race) return void (run.race = run.shared.race);
         const at = run.p.walk.pos;
         const far = (track) => Math.min(...track.samples.map((q) => (q.x - at.x) ** 2 + (q.z - at.z) ** 2));
         let best = 0;
         race.tracks.forEach((track, i) => { if (far(track) < far(race.tracks[best])) best = i; });
-        race.start(best);
-        run.race = race.race;
+        race.start(best, run.match?.players);
+        run.race = run.shared.race = race.race;
       },
       action(run) { run.p.padJump = true; },
       update(run) {
         const race = run.race, live = pistes().race;
-        if (!race || (live !== race && !race.over)) return run.end(false, 'Course abandonnée');
+        const mine = race?.places.get(run.p.walk);
+        if (!race || (live !== race && !mine)) return run.end(false, 'Course abandonnée');
         run.status(race.wait > 0.6 ? 'Attention…' : race.track.def.name, race.wait > 0.6 ? '' : seconds(race.t));
-        if (race.over) {
-          run.score = Math.round(race.t * 10) / 10;
-          run.end(race.place === 1, race.place === 1 ? 'Première place !' : `Arrivée ${race.place}e sur 4`);
+        if (mine) {
+          run.score = Math.round(mine.t * 10) / 10;
+          run.end(mine.rank === 1, mine.rank === 1 ? 'Première place !' : `Arrivée ${mine.rank}e sur ${race.rivals.length + race.walks.length}`);
         }
       },
-      stop(run) { if (run.race && !run.race.over && pistes().race === run.race) pistes().stop(); },
+      stop(run) { if (run.alone && run.race && !run.race.over && pistes().race === run.race) pistes().stop(); },
     },
     copy({
       id: 'figures', name: 'Les figures imposées', rounds: 8, window: 2.6,

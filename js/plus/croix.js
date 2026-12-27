@@ -77,9 +77,10 @@ const CANARD = {
 const GENERIC = [{ id: 'ballons', name: 'Les ballons', rule: 'Visez les ballons et lancez.', kind: 'viser', prop: 'balle' }];
 
 export class Croix {
-  constructor({ scene, toast, store, recall, rectOf, zone, effects }) {
-    Object.assign(this, { scene, toast, rectOf, zone, effects });
+  constructor({ scene, toast, store, recall, rectOf, zone, effects, players = [] }) {
+    Object.assign(this, { scene, toast, rectOf, zone, effects, players });
     this.defis = new Defis({ scene, toast, store, recall, rectOf });
+    this.defis.mate = (p, host, def) => this.mate(p, host, def);
     this.panels = new Map(); // joueur → le réglage qu'il est en train de choisir
     this.nudges = new Map(); // manège → le temps pendant lequel un geste change son allure
   }
@@ -125,6 +126,20 @@ export class Croix {
         if (g.riding && g.base === base && view && g.view !== view) g.nextView();
       },
     };
+  }
+
+  // L'autre joueur, s'il est sur le même manège ou dans le même lieu : le défi les prend tous les deux.
+  mate(p, host, def) {
+    const o = this.players.find((q) => q !== p);
+    if (!o) return null;
+    let other = null;
+    if (p.guest.riding) {
+      if (o.guest.riding && o.guest.base === p.guest.base) other = this.host(o);
+    } else {
+      const place = this.here(o);
+      if (place?.id === host.id) other = this.placeHost(o, place);
+    }
+    return other && { p: o, host: other, def: other.list.find((d) => d.id === def.id) ?? def };
   }
 
   // ---------- Les lieux à pied ----------

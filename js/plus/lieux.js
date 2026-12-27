@@ -363,10 +363,11 @@ function manoir(ctx) {
           run.end(true, 'Touchée ! Elle n’a rien vu venir');
         }
       },
-      stop() { calm = false; },
+      stop(run) { if (run.alone) calm = false; },
     },
     {
-      id: 'bougies', name: 'Les bougies du fantôme', kind: 'monde', verb: 'Sauter', low: true,
+      // « team » : à deux, on rallume les mêmes bougies ensemble.
+      id: 'bougies', name: 'Les bougies du fantôme', kind: 'monde', verb: 'Sauter', low: true, team: true,
       rule: 'Rallumez les huit bougies en passant près d’elles. Le fantôme les souffle : allumez-les toutes en même temps.',
       result: (run) => `Temps : ${seconds(run.score)}`,
       start(run) {
@@ -388,10 +389,11 @@ function manoir(ctx) {
       },
       action(run) { run.p.padJump = true; },
       update(run, dt) {
-        const at = run.p.walk.pos;
+        const here = run.walkers.map((w) => w.pos);
+        const nearest = (k) => Math.min(...here.map((at) => Math.hypot(at.x - k.x, at.z - k.z)));
         run.clock += dt;
         for (const k of run.candles) {
-          if (!k.lit && Math.hypot(at.x - k.x, at.z - k.z) < 0.95) {
+          if (!k.lit && nearest(k) < 0.95) {
             k.lit = true;
             sound.note(7 + run.candles.filter((o) => o.lit).length, 0.16);
           }
@@ -400,7 +402,7 @@ function manoir(ctx) {
         }
         // Le fantôme va souffler la bougie allumée la plus proche de lui, loin de vous.
         run.pause -= dt;
-        const prey = run.candles.filter((k) => k.lit && Math.hypot(at.x - k.x, at.z - k.z) > 2).sort((a, b) => Math.hypot(a.x - ghost.g.position.x, a.z - ghost.g.position.z) - Math.hypot(b.x - ghost.g.position.x, b.z - ghost.g.position.z))[0];
+        const prey = run.candles.filter((k) => k.lit && nearest(k) > 2).sort((a, b) => Math.hypot(a.x - ghost.g.position.x, a.z - ghost.g.position.z) - Math.hypot(b.x - ghost.g.position.x, b.z - ghost.g.position.z))[0];
         if (prey && run.pause <= 0) {
           const dx = prey.x - ghost.g.position.x, dz = prey.z - ghost.g.position.z, far = Math.hypot(dx, dz);
           if (far < 0.4) {
@@ -439,7 +441,7 @@ function manoir(ctx) {
         const at = run.p.walk.pos;
         for (const t of run.things) t.mesh.visible = Math.hypot(t.mesh.position.x - at.x, t.mesh.position.z - at.z) < 2.6;
       },
-      stop: () => { calm = false; },
+      stop: (run) => { if (run.alone) calm = false; },
     }),
   ];
   const settings = () => [

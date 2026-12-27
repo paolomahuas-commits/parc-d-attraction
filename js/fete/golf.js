@@ -380,7 +380,7 @@ export function miniGolf(ctx) {
       rule: 'Trois trous contre Sacha. Faites au plus autant de coups que Sacha pour gagner.',
       result: (run) => `Vous ${run.score} coups, Sacha ${run.rival}`,
       start(run) {
-        run.scores = holes.slice(0, 3).map((h) => h.par + Math.floor(Math.random() * 2));
+        run.scores = holes.slice(0, 3).map((h) => h.par + Math.floor(run.random() * 2));
         run.rival = run.scores.reduce((a, b) => a + b, 0);
         tee(run, 0);
       },

@@ -918,7 +918,8 @@ export function climbingWalls(ctx) {
       start(run) {
         begin(run);
         const i = towers.indexOf(run.tower), other = towers[i === 1 ? 0 : 1];
-        run.rival = { x: other.x, y: 0, top: other.H - 1.7 };
+        // À deux, Sacha est le même pour les deux grimpeurs.
+        run.rival = run.shared.rival ??= { x: other.x, y: 0, top: other.H - 1.7 };
         run.goal = run.tower.H - 1.7;
         run.wait = 2;
         run.clock = 0;
@@ -937,7 +938,7 @@ export function climbingWalls(ctx) {
         }
         run.clock += dt;
         const r = run.rival, pause = Math.sin(run.clock * 1.3) < -0.75;
-        r.y += pause ? 0 : 2.1 * dt * (r.top / run.goal); // le même temps de montée, quelle que soit sa tour
+        if (run.drives) r.y += pause ? 0 : 2.1 * dt * (r.top / run.goal); // le même temps de montée, quelle que soit sa tour
         rival.group.position.y = Math.min(r.top, r.y);
         const swing = pause ? 0 : Math.sin(run.clock * 8) * 0.9;
         rival.arms.forEach((arm, i) => arm.rotation.set(-2.4 + (i ? swing : -swing) * 0.6, 0, 0));
@@ -948,7 +949,7 @@ export function climbingWalls(ctx) {
           run.end(true, 'Vous sonnez la cloche en premier !');
         } else if (r.y >= r.top) run.end(false, 'Sacha a sonné la cloche');
       },
-      stop() { rival.group.visible = false; },
+      stop(run) { if (run.alone) rival.group.visible = false; },
     },
     {
       id: 'effritent', name: 'Les prises qui s’effritent', kind: 'monde', verb: 'S’élancer', low: true,
@@ -992,7 +993,7 @@ export function climbingWalls(ctx) {
       rule: 'La nuit tombe sur la paroi. Décrochez huit cristaux lumineux en une minute.',
       result: (run) => `Cristaux : ${run.score} / 8`,
       start(run) {
-        run.before = weather;
+        run.shared.weather ??= weather;
         weather = 3;
         begin(run);
         run.left = 60;
@@ -1021,7 +1022,7 @@ export function climbingWalls(ctx) {
         if (run.score >= 8) run.end(true, 'Tous les cristaux sont à vous !');
         else if (run.left <= 0) run.end(run.score >= 5, 'Temps écoulé');
       },
-      stop(run) { weather = run.before; },
+      stop(run) { if (run.alone) weather = run.shared.weather; },
     },
   ];
 
