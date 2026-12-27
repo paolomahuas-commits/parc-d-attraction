@@ -93,7 +93,7 @@ export function sandPlay(ctx) {
   const pieces = [], holes = [];
   let shape = 0, seed = 5, solids = [];
   // Les choix en cours : château entier (0 : pièce par pièce), taille, décorations, décor, sable.
-  let model = 0, size = 1, deco = 0, around = 0, sand = 0;
+  let model = 0, size = 2, deco = 0, around = 0, sand = 0;
 
   // Les objets de plage posés par les promeneurs : lequel, sa couleur et son motif.
   let thing = 0, tint = 0, motif = 0, thingSolids = [];
@@ -144,7 +144,7 @@ export function sandPlay(ctx) {
       : !made.ground && piece.r > 0.25 ? [{ x: piece.x, z: piece.z, r: piece.r * 0.7, h: piece.y + piece.top }] : [];
   };
   const place = (what) => {
-    const piece = { shape: 0, model: 0, size: 1, deco: 0, around: 0, sand: 0, seed: seed++, born: 0, solids: [], ...what };
+    const piece = { shape: 0, model: 0, size: 2, deco: 0, around: 0, sand: 0, seed: seed++, born: 0, solids: [], ...what };
     raise(piece);
     pieces.push(piece);
     if (pieces.length > 60) root.remove(pieces.shift().g);
@@ -185,7 +185,7 @@ export function sandPlay(ctx) {
   // « plain » : la pièce seule, telle quelle, pour les défis.
   const build = (p, { plain = false } = {}) => {
     const what = plain ? { shape, sand } : { shape, model, size, deco, around, sand };
-    const made = describe(shape, what.model ?? 0), r = made.r * (made.ground ? 1 : SIZES[what.size ?? 1].k);
+    const made = describe(shape, what.model ?? 0), r = made.r * (made.ground ? 1 : SIZES[what.size ?? 2].k);
     const at = plain ? aim(p.walk, Math.max(1.1, r + 0.75)) : free(p.walk, r);
     if (!fits(at, r)) return ctx.open('toast', p.guest, onSand(at) ? 'Pas assez de place ici : éloignez-vous du bord.' : 'Trop près de l’eau : reculez un peu.');
     // La façade regarde son bâtisseur.

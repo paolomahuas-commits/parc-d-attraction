@@ -3,12 +3,12 @@ import { THREE } from '../core.js';
 import { waterAt, MER } from '../layout.js';
 import { waveSettings } from './vagues.js';
 import { Visitor } from '../park/crowd.js';
-import { paint, box, cyl, ball, ring, put, group } from './outils.js';
+import { paint, glow, box, cyl, ball, ring, put, group } from './outils.js';
 import { sound } from '../audio.js';
 
-const FINS = ['sans', 'avec'];
-const MASK = ['sans', 'avec'];
-const BUOYS = ['aucune', 'ronde rouge', 'canard', 'licorne'];
+const FINS = ['sans', 'courtes', 'longues', 'monopalme', 'à réaction'];
+const MASK = ['sans', 'masque et tuba', 'lunettes de nage', 'scaphandre', 'masque de sirène'];
+const BUOYS = ['aucune', 'ronde rouge', 'canard', 'licorne', 'flamant rose'];
 const SHIN = 0.466;
 
 const wet = (x, z) => waterAt(x, z, -0.4);
@@ -36,34 +36,71 @@ function around(p, from, to) {
 
 // ---------- L'équipement, porté par le personnage lui-même ----------
 function gearFor(rider) {
-  const fins = rider.legs.map((leg) => {
+  // Quatre paires de palmes : courtes, longues, une monopalme, et des palmes à réaction.
+  const fins = [1, 2, 3, 4].map((kind) => rider.legs.map((leg) => {
     const fin = group(leg.lower);
-    put(fin, box(0.16, 0.05, 0.42, 0.02), paint('#1fb5c9', { rough: 0.4 }), [0, -SHIN + 0.02, 0.2]);
-    put(fin, box(0.24, 0.035, 0.16, 0.02), paint('#1fb5c9', { rough: 0.4 }), [0, -SHIN + 0.02, 0.46]);
+    const tint = paint(['#1fb5c9', '#ff8a2a', '#8b4fc4', '#c9d2e0'][kind - 1], { rough: 0.4, metal: kind === 4 ? 0.7 : 0 });
+    const reach = [0.65, 1.15, 1.25, 0.8][kind - 1];
+    // La monopalme : les deux moitiés se rejoignent entre les pieds.
+    const lean = kind === 3 ? -leg.upper.position.x : 0;
+    put(fin, box(0.16, 0.05, 0.42 * reach, 0.02), tint, [lean * 0.5, -SHIN + 0.02, 0.2 * reach]);
+    put(fin, box(kind === 3 ? 0.34 : 0.24, 0.035, 0.16 * reach, 0.02), tint, [lean, -SHIN + 0.02, 0.46 * reach]);
     put(fin, box(0.13, 0.09, 0.14, 0.03), paint('#14323c'), [0, -SHIN + 0.04, 0.03]);
+    if (kind === 4) {
+      put(fin, cyl(0.05, 0.065, 0.2, 10).rotateX(Math.PI / 2), tint, [0, -SHIN + 0.13, 0.06]);
+      put(fin, ball(0.045, 8, 6), glow('#8ff4ff', 1.1, 2), [0, -SHIN + 0.13, -0.05]);
+    }
     return fin;
+  }));
+  const masks = [1, 2, 3, 4].map((kind) => {
+    const mask = group(rider.neck);
+    if (kind === 1 || kind === 4) {
+      put(mask, box(0.19, 0.085, 0.05, 0.025), paint(kind === 4 ? '#ff5d97' : '#14323c', { rough: 0.3 }), [0, 0.195, 0.115]);
+      put(mask, box(0.16, 0.06, 0.03, 0.015), paint('#8fe6ff', { rough: 0.05, metal: 0.4 }), [0, 0.195, 0.138]);
+    }
+    if (kind === 1) {
+      put(mask, cyl(0.016, 0.016, 0.24, 8), paint('#ff5d97'), [0.125, 0.27, 0.05]);
+      put(mask, ball(0.024, 8, 6), paint('#ffd23f'), [0.125, 0.4, 0.05]);
+    }
+    if (kind === 2) {
+      for (const x of [-0.052, 0.052]) {
+        put(mask, ring(0.036, 0.012, 16).rotateX(Math.PI / 2), paint('#e2475f', { rough: 0.3 }), [x, 0.195, 0.135]);
+        put(mask, ball(0.032, 10, 8), paint('#2b3b55', { rough: 0.05, metal: 0.6 }), [x, 0.195, 0.125], [0, 0, 0], [1, 1, 0.45]);
+      }
+      put(mask, box(0.04, 0.012, 0.012), paint('#e2475f'), [0, 0.195, 0.14]);
+    }
+    if (kind === 3) {
+      const bubble = new THREE.Mesh(ball(0.235, 20, 14), new THREE.MeshStandardMaterial({ color: '#8fd8ff', transparent: true, opacity: 0.18, roughness: 0.35, depthWrite: false }));
+      bubble.position.set(0, 0.2, 0.01);
+      mask.add(bubble);
+      put(mask, ring(0.18, 0.035, 24), paint('#c98a3a', { rough: 0.3, metal: 0.8 }), [0, 0.01, 0]);
+      put(mask, cyl(0.03, 0.03, 0.09, 8), paint('#c98a3a', { rough: 0.3, metal: 0.8 }), [0, 0.45, 0]);
+    }
+    if (kind === 4) {
+      // Une couronne de coquillages et une étoile de mer.
+      for (let k = -3; k <= 3; k++) put(mask, ball(0.026, 8, 6), paint(k % 2 ? '#fff1f8' : '#8ff0e0', { rough: 0.2 }), [Math.sin(k * 0.3) * 0.14, 0.33 + Math.cos(k * 0.45) * 0.05, Math.cos(k * 0.3) * 0.09]);
+      put(mask, new THREE.OctahedronGeometry(0.045), paint('#ffc531', { rough: 0.2, metal: 0.5 }), [0, 0.42, 0.09], [0, 0, 0], [1, 1, 0.4]);
+    }
+    return mask;
   });
-  const mask = group(rider.neck);
-  put(mask, box(0.19, 0.085, 0.05, 0.025), paint('#14323c', { rough: 0.3 }), [0, 0.195, 0.115]);
-  put(mask, box(0.16, 0.06, 0.03, 0.015), paint('#8fe6ff', { rough: 0.05, metal: 0.4 }), [0, 0.195, 0.138]);
-  put(mask, cyl(0.016, 0.016, 0.24, 8), paint('#ff5d97'), [0.125, 0.27, 0.05]);
-  put(mask, ball(0.024, 8, 6), paint('#ffd23f'), [0.125, 0.4, 0.05]);
-  const buoys = [null, ['#e2475f', '#fff7ef'], ['#ffd23f', '#ff8a2a'], ['#fff7ef', '#ff7ab8']].map((tints, kind) => {
+  const buoys = [null, ['#e2475f', '#fff7ef'], ['#ffd23f', '#ff8a2a'], ['#fff7ef', '#ff7ab8'], ['#ff6fae', '#22222c']].map((tints, kind) => {
     if (!tints) return null;
     const float = group(rider.hips);
     put(float, ring(0.34, 0.11, 24), paint(tints[0], { rough: 0.35 }), [0, 0.16, 0]);
     if (kind === 1) for (let k = 0; k < 4; k++) put(float, box(0.14, 0.24, 0.13, 0.05), paint(tints[1]), [Math.sin(k * 1.57) * 0.34, 0.16, Math.cos(k * 1.57) * 0.34], [0, k * 1.57, 0]);
     else {
-      // Une tête à l'avant : bec de canard ou corne de licorne.
-      put(float, cyl(0.07, 0.09, 0.3, 10), paint(tints[0]), [0, 0.32, 0.38], [0.25, 0, 0]);
-      put(float, ball(0.14, 14, 10), paint(tints[0]), [0, 0.5, 0.42]);
-      for (const s of [-1, 1]) put(float, ball(0.025, 8, 6), paint('#22303f'), [s * 0.07, 0.54, 0.53]);
+      // Une tête à l'avant : bec de canard, corne de licorne ou long cou de flamant.
+      const up = kind === 4 ? 0.26 : 0;
+      put(float, cyl(0.07 - up * 0.1, 0.09 - up * 0.1, 0.3 + up, 10), paint(tints[0]), [0, 0.32 + up / 2, 0.38], [0.25, 0, 0]);
+      put(float, ball(0.14 - up * 0.1, 14, 10), paint(tints[0]), [0, 0.5 + up, 0.42 + up * 0.2]);
+      for (const s of [-1, 1]) put(float, ball(0.025, 8, 6), paint('#22303f'), [s * 0.07, 0.54 + up, 0.53]);
       if (kind === 2) put(float, box(0.12, 0.05, 0.13, 0.02), paint(tints[1]), [0, 0.46, 0.58]);
-      else put(float, cyl(0.004, 0.04, 0.24, 8), paint('#ffc531', { metal: 0.6, rough: 0.3 }), [0, 0.71, 0.44], [0.3, 0, 0]);
+      else if (kind === 3) put(float, cyl(0.004, 0.04, 0.24, 8), paint('#ffc531', { metal: 0.6, rough: 0.3 }), [0, 0.71, 0.44], [0.3, 0, 0]);
+      else put(float, cyl(0.012, 0.04, 0.16, 8), paint(tints[1]), [0, 0.7, 0.6], [2.2, 0, 0]);
     }
     return float;
   });
-  return { fins, mask, buoys };
+  return { fins, masks, buoys };
 }
 
 export function swimming(ctx) {
@@ -88,8 +125,8 @@ export function swimming(ctx) {
   const settings = (walk) => [
     // À la mer, on règle d'abord la houle ; le lagon, lui, reste calme.
     ...(walk.pos.x > MER.x0 - 0.5 ? waveSettings(ctx, walk) : []),
-    { id: 'palmes', title: 'Palmes', names: FINS, at: look(walk).fins, set: (i, p) => { look(p.walk).fins = i; ctx.open('toast', p.guest, i ? 'Palmes aux pieds : vous filez.' : 'Sans palmes.'); } },
-    { id: 'masque', title: 'Masque', names: MASK, at: look(walk).mask, set: (i, p) => { look(p.walk).mask = i; ctx.open('toast', p.guest, i ? 'Masque et tuba enfilés.' : 'Masque retiré.'); } },
+    { id: 'palmes', title: 'Palmes', names: FINS, at: look(walk).fins, set: (i, p) => { look(p.walk).fins = i; ctx.open('toast', p.guest, ['Sans palmes.', 'Palmes courtes : un peu plus vite.', 'Palmes longues : vous filez.', 'Monopalme : comme une sirène.', 'Palmes à réaction : à toute allure !'][i]); } },
+    { id: 'masque', title: 'Masque', names: MASK, at: look(walk).mask, set: (i, p) => { look(p.walk).mask = i; ctx.open('toast', p.guest, ['Masque retiré.', 'Masque et tuba enfilés.', 'Lunettes de nage enfilées.', 'Scaphandre vissé : glou glou.', 'Masque de sirène enfilé.'][i]); } },
     { id: 'bouee', title: 'Bouée', names: BUOYS, at: look(walk).buoy, set: (i, p) => { look(p.walk).buoy = i; ctx.open('toast', p.guest, i ? 'Bouée enfilée : vous flottez tranquillement.' : 'Sans bouée.'); } },
   ];
 
@@ -333,8 +370,8 @@ export function swimming(ctx) {
       const mine = look(walk);
       const under = swim && (walk.stance.dive !== undefined || walk.stance.under > 0 || walk.stance.leap !== undefined);
       if (swim) walk.stance.buoy = Boolean(mine.buoy) && !under;
-      gear.fins.forEach((fin) => (fin.visible = swim && Boolean(mine.fins)));
-      gear.mask.visible = swim && Boolean(mine.mask);
+      gear.fins.forEach((pair, k) => pair.forEach((fin) => (fin.visible = swim && mine.fins === k + 1)));
+      gear.masks.forEach((mask, k) => (mask.visible = swim && mine.mask === k + 1));
       gear.buoys.forEach((float, i) => float && (float.visible = swim && !under && mine.buoy === i));
     }
   });

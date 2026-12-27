@@ -10,13 +10,13 @@ import { sample, frame } from '../track.js';
 
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 const HARNESS = ['grand', 'faucon', 'pirate', 'chute', 'chaises', 'pieuvre', 'mine', 'catapulte', 'etoiles'];
-const INTENSITY = { speed: [0, 1, 3], rate: [0.6, 1.1, 2.4], size: { pirate: [0, 1, 2], chaises: [1, 2, 4], pieuvre: [0, 1, 2], chute: [0, 2, 4], toboggan: [0, 2, 3] } };
+const INTENSITY = { speed: [0, 0, 1, 3, 4], rate: [0.4, 0.6, 1.1, 2.4, 3.4], size: { pirate: [0, 1, 2, 3, 4], chaises: [0, 1, 2, 4, 5], pieuvre: [0, 1, 2, 3, 4], chute: [0, 0, 2, 4, 5], toboggan: [0, 0, 2, 3, 4] } };
 const MUSIC = [['du manège', null], ['carrousel', 'carrousel'], ['valse musette', 'musette'], ['turbo', 'turbo'], ['comptine', 'comptine'], ['envol', 'envol'], ['marins', 'marins']];
 const COLOURS = [['d’origine', null], ['arc-en-ciel', 'all'], ['rose', '#ff4f9a'], ['bleu', '#3ee8ff'], ['vert', '#5aff9a'], ['or', '#ffd23f']];
 const RAINBOW = ['#ff4f6a', '#ffb02a', '#fff06a', '#5aff9a', '#3ee8ff', '#b07cff'];
 const LEVELS = [['arrêt', 0], ['au ralenti', 0.5], ['normale', 1.1], ['rapide', 2.2], ['à fond', 4]];
 const HOSTABLE = ['roue', 'fleurs', 'petite', 'lucioles', 'nuages', 'titan', 'carrousel', 'chaises', 'tasses', 'pirate', 'autos', 'chute', 'pieuvre', 'mine', 'grand', 'faucon', 'rafting', 'chenille'];
-const RIDE_SIZES = [['petite', 0.75], ['normale', 1], ['grande', 1.25], ['géante', 1.5]];
+const RIDE_SIZES = [['mini', 0.55], ['petite', 0.75], ['normale', 1], ['grande', 1.25], ['géante', 1.5]];
 // De 5 à 200 mètres, avec la taille d'origine à sa place dans la liste : [nom, facteur].
 const metres = (span) => {
   const own = Math.round(span);
@@ -86,19 +86,19 @@ export class Experience {
     if (ride.resize) {
       // Un manège entier se choisit en mètres, de 5 à 200 ; des wagons ou une bouée, du petit au géant.
       const sizes = ride.span ? metres(ride.span) : ride.sizes ?? RIDE_SIZES;
-      const usual = ride.span ? sizes.findIndex((s) => s[1] === 1) : 1;
+      const usual = sizes.findIndex((s) => s[1] === 1);
       own.push({ id: 'taille', title: ride.sizeTitle ?? 'Taille du manège', names: sizes.map((s) => s[0]), at: usual, usual, set: (i, guest) => this.resize(guest.base, sizes[i][1]) });
     }
-    if (ride.lengthen) own.push({ id: 'parcours', title: 'Longueur du parcours', names: ['x1', 'x2', 'x3'], at: 0, usual: 0, set: (i, guest) => guest.base.lengthen(i + 1) });
+    if (ride.lengthen) own.push({ id: 'parcours', title: 'Longueur du parcours', names: ['x1', 'x2', 'x3', 'x4', 'x5'], at: 0, usual: 0, set: (i, guest) => guest.base.lengthen(i + 1) });
     if (ride.stretch) {
       const P = ride.track.P, floor = P[0].y;
       const tall = P.reduce((top, p) => Math.max(top, p.y), floor) - floor;
       const heights = metres(Math.max(1, tall)), usual = heights.findIndex((h) => h[1] === 1);
       own.push({ id: 'relief', title: 'Hauteur du circuit', names: heights.map((h) => h[0]), at: usual, usual, set: (i, guest) => guest.base.stretch(heights[i][1]) });
     }
-    if (!ride.noStars) own.push({ id: 'etoiles', title: 'Étoiles à attraper', names: ['oui', 'non'], at: 0, set() {} });
+    if (!ride.noStars) own.push({ id: 'etoiles', title: 'Étoiles à attraper', names: ['oui', 'non', 'en pluie', 'géantes', 'arc-en-ciel'], at: 0, set() {} });
     own.push({
-      id: 'intensite', title: 'Intensité', names: ['famille', 'sensations', 'extrême'], at: 1,
+      id: 'intensite', title: 'Intensité', names: ['tranquille', 'famille', 'sensations', 'extrême', 'vertigineuse'], at: 2,
       set: (i, guest) => {
         const base = guest.base;
         base.speedAt = INTENSITY.speed[i];
@@ -109,12 +109,12 @@ export class Experience {
           base.size.set?.(sizes[i]);
           applyStyle(ctx.root.parent);
         }
-        ctx.events.say(base, ['Tout en douceur, pour toute la famille.', 'Voilà des sensations !', 'Extrême : accrochez-vous !'][i]);
+        ctx.events.say(base, ['Tout doucement : on admire le paysage.', 'Tout en douceur, pour toute la famille.', 'Voilà des sensations !', 'Extrême : accrochez-vous !', 'Vertigineux : bonne chance !'][i]);
       },
     });
     own.push({ id: 'musique', title: 'Musique', names: MUSIC.map((m) => m[0]), at: 0, set: (i, guest) => (guest.base.music = MUSIC[i][1]) });
     own.push({ id: 'couleur', title: 'Couleur des lumières', names: COLOURS.map((c) => c[0]), at: 0, set: (i, guest) => this.light(guest.base, { colour: COLOURS[i][1] }) });
-    own.push({ id: 'spectacle', title: 'Spectacle de nuit', names: ['non', 'oui'], at: 0, set: (i, guest) => this.light(guest.base, { night: i === 1 }) });
+    own.push({ id: 'spectacle', title: 'Spectacle de nuit', names: ['non', 'faisceaux', 'feux d’artifice', 'lucioles', 'grand spectacle'], at: 0, set: (i, guest) => this.light(guest.base, { night: i > 0, style: i }) });
   }
 
   resize(ride, k) {
@@ -400,7 +400,7 @@ export class Experience {
         state.game = { pos: 0, dir: 1, left: 6, zone: 0.2 + Math.random() * 0.55, width: 0.17 };
       }
     }
-    for (const option of base.options ?? []) if (option.id === 'intensite') option.at = 1;
+    for (const option of base.options ?? []) if (option.id === 'intensite') option.at = 2;
   }
 
   end(guest, state) {
@@ -470,20 +470,22 @@ export class Experience {
       const maps = starSkins();
       state.sky = {
         caught: 0,
-        stars: [0, 1].map((n) => {
+        stars: [0, 1, 2, 3, 4].map((n) => {
           const material = new THREE.SpriteMaterial({ map: maps[0], transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
           const sprite = new THREE.Sprite(material);
           sprite.renderOrder = 30;
           sprite.visible = false;
           this.ctx.moving.add(sprite);
-          return { sprite, offset: new THREE.Vector3(), wait: 3 + n * 2.5, age: 0, dwell: 0, gold: false };
+          return { sprite, offset: new THREE.Vector3(), wait: 3 + n * 1.3, age: 0, dwell: 0, gold: false };
         }),
       };
     }
     const aim = guest.aim;
-    for (const star of state.sky.stars) {
+    const mode = state.base.options?.find((o) => o.id === 'etoiles')?.at ?? 0;
+    const count = [2, 0, 5, 1, 3][mode];
+    for (const [n, star] of state.sky.stars.entries()) {
       const { sprite } = star;
-      if (off || state.game || !aim) {
+      if (off || state.game || !aim || n >= count) {
         sprite.visible = false;
         continue;
       }
@@ -494,7 +496,7 @@ export class Experience {
         const yaw = Math.atan2(view.x, view.z) + (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 1.1);
         const far = 4.5 + Math.random() * 3.5;
         star.offset.set(Math.sin(yaw) * far, 0.4 + Math.random() * 2.6, Math.cos(yaw) * far);
-        star.gold = Math.random() < 0.14;
+        star.gold = mode === 3 || Math.random() < 0.14;
         sprite.material.map = starSkins()[star.gold ? 1 : 0];
         star.age = star.dwell = 0;
         sprite.visible = true;
@@ -504,12 +506,14 @@ export class Experience {
       sprite.position.y += Math.sin(time * 2.4 + star.offset.x) * 0.18;
       const aimed = view.angleTo(toStar.subVectors(sprite.position, aim.pos)) < 0.13;
       star.dwell = aimed ? star.dwell + dt : Math.max(0, star.dwell - dt * 2);
-      sprite.scale.setScalar((star.gold ? 1.35 : 1) * (1.05 + Math.sin(time * 6) * 0.08 + star.dwell * 1.4));
+      sprite.scale.setScalar((star.gold ? 1.35 : 1) * (mode === 3 ? 1.8 : 1) * (1.05 + Math.sin(time * 6) * 0.08 + star.dwell * 1.4));
+      if (mode === 4) sprite.material.color.setHSL((time * 0.4 + n * 0.33) % 1, 0.85, 0.68);
+      else sprite.material.color.setRGB(1, 1, 1);
       sprite.material.rotation = Math.sin(time * 1.7 + star.offset.z) * 0.25 + star.dwell * 5;
       sprite.material.opacity = Math.min(1, star.age * 3, (14 - star.age) * 2);
       if (star.dwell > 0.45) {
         sprite.visible = false;
-        star.wait = 1.5 + Math.random() * 2;
+        star.wait = (1.5 + Math.random() * 2) * (mode === 2 ? 0.3 : 1);
         this.gather(guest, state, star);
       } else if (star.age > 14) {
         sprite.visible = false;
@@ -569,17 +573,21 @@ export class Experience {
       show.root.visible = busy && (show.night || Boolean(show.colour));
       if (!show.root.visible) continue;
       night ||= show.night;
+      const style = show.style ?? 4;
       show.beams.forEach((b, i) => {
-        b.pivot.visible = show.night;
+        b.pivot.visible = show.night && (style === 1 || style === 4);
         b.pivot.rotation.set(Math.sin(time * 0.9 + i) * 0.45, 0, Math.cos(time * 0.7 + i * 2) * 0.45);
       });
       show.sparks.forEach((s) => {
         const a = s.k * Math.PI * 2 + time * 0.5;
-        const high = show.night ? 1.5 + Math.sin(time * 2 + s.k * 31) * 1.4 + (s.k * 7 % 1) * 6 : 0.5;
-        s.m.position.set(Math.cos(a) * show.radius, high, Math.sin(a) * show.radius);
-        s.m.scale.setScalar(0.7 + Math.abs(Math.sin(time * 5 + s.k * 50)) * 0.8);
+        const flies = show.night && style === 3; // les lucioles flânent tout autour, à toutes les hauteurs
+        const high = !show.night ? 0.5 : flies ? 1 + (s.k * 13 % 1) * 11 + Math.sin(time * 0.8 + s.k * 40) * 1.2 : 1.5 + Math.sin(time * 2 + s.k * 31) * 1.4 + (s.k * 7 % 1) * 6;
+        const wide = show.radius * (flies ? 0.55 + (s.k * 5 % 1) * 0.8 + Math.sin(time * 0.6 + s.k * 23) * 0.15 : 1);
+        s.m.position.set(Math.cos(a) * wide, high, Math.sin(a) * wide);
+        s.m.visible = !(show.night && style === 2);
+        s.m.scale.setScalar((0.7 + Math.abs(Math.sin(time * 5 + s.k * 50)) * 0.8) * (flies ? 0.8 : 1));
       });
-      if (show.night && Math.random() < dt * 1.4) this.ctx.effects.confetti.burst(tmp.set(show.root.position.x + (Math.random() - 0.5) * 14, 16 + Math.random() * 8, show.root.position.z + (Math.random() - 0.5) * 14), 90, 7, 0.9, pick(RAINBOW), 0);
+      if (show.night && (style === 2 || style === 4) && Math.random() < dt * (style === 2 ? 3.2 : 1.4)) this.ctx.effects.confetti.burst(tmp.set(show.root.position.x + (Math.random() - 0.5) * 14, 16 + Math.random() * 8, show.root.position.z + (Math.random() - 0.5) * 14), 90, 7, 0.9, pick(RAINBOW), 0);
     }
     if (night !== this.night) {
       this.night = night;

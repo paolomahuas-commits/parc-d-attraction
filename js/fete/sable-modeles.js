@@ -4,7 +4,7 @@ import { THREE } from '../core.js';
 import { paint, box, cyl, ball, cone, ring, put, group, beam, glow, gold, white, dark, wood, COLORS } from './outils.js';
 
 // Les couleurs de sable au choix : humide, sec et ombre.
-export const SANDS = [{ name: 'doré', tones: ['#d9b877', '#ecd29a', '#b8925a'] }, { name: 'blanc', tones: ['#e4ddcb', '#f7f3e8', '#c4bba4'] }, { name: 'noir', tones: ['#4a4550', '#6a6470', '#322e38'] }, { name: 'rose', tones: ['#e59aa4', '#f7bfc4', '#bf7280'] }];
+export const SANDS = [{ name: 'doré', tones: ['#d9b877', '#ecd29a', '#b8925a'] }, { name: 'blanc', tones: ['#e4ddcb', '#f7f3e8', '#c4bba4'] }, { name: 'noir', tones: ['#4a4550', '#6a6470', '#322e38'] }, { name: 'rose', tones: ['#e59aa4', '#f7bfc4', '#bf7280'] }, { name: 'rouge', tones: ['#b8603a', '#d98256', '#8a4228'] }];
 let sand = 0;
 export const useSand = (i) => { sand = i; };
 export const wet = () => paint(SANDS[sand].tones[0], { rough: 1 }), pale = () => paint(SANDS[sand].tones[1], { rough: 1 }), deep = () => paint(SANDS[sand].tones[2], { rough: 1 });
@@ -150,9 +150,9 @@ export const MODELS = [
   },
 ];
 
-export const SIZES = [{ name: 'petit', k: 0.6 }, { name: 'moyen', k: 1 }, { name: 'géant', k: 2.3 }];
+export const SIZES = [{ name: 'mini', k: 0.38 }, { name: 'petit', k: 0.6 }, { name: 'moyen', k: 1 }, { name: 'géant', k: 2.3 }, { name: 'colossal', k: 3.5 }];
 export const DECOS = ['aucune', 'fanions', 'coquillages', 'pont-levis', 'lumières', 'toutes'];
-export const AROUNDS = ['aucun', 'île au trésor', 'désert', 'banquise'];
+export const AROUNDS = ['aucun', 'île au trésor', 'désert', 'banquise', 'volcan'];
 
 // ---------- Les décorations ----------
 // Posées autour d'un ouvrage d'encombrement « R », et sur ses sommets « tips ».
@@ -288,6 +288,21 @@ export function surround(g, which, R) {
     camel(herd, 0, 0, 0.4);
     const [px, pz] = spot(-2.05, R + 1.05);
     put(g, cone(0.55 * s, 0.7 * s, 4), paint('#d99a4a', { rough: 1 }), [px, 0.35 * s, pz], [0, Math.PI / 4, 0]);
+  } else if (which === 'volcan') {
+    disc(g, rim, '#3a3038', 0.045);
+    disc(g, R + 0.75, '#5a4650', 0.049);
+    const [vx, vz] = spot(3.1, R + 0.95), hill = group(g, vx, 0, vz);
+    hill.scale.setScalar(s);
+    put(hill, cyl(0.2, 0.8, 1.15, 14), paint('#4a3b40', { rough: 1 }), [0, 0.57, 0]);
+    put(hill, ring(0.2, 0.05, 20).rotateX(Math.PI / 2), glow('#ff7a1f', 1.2, 2.6), [0, 1.16, 0]);
+    for (let i = 0; i < 4; i++) put(hill, box(0.07, 0.62, 0.05, 0.02), glow(i % 2 ? '#ff4a1f' : '#ffb020', 1, 2.2), [Math.sin(i * 1.7) * 0.4, 0.72, Math.cos(i * 1.7) * 0.4], [Math.cos(i * 1.7) * -0.48, 0, Math.sin(i * 1.7) * 0.48]);
+    for (let i = 0; i < 6; i++) put(hill, ball(0.1 + (i % 3) * 0.04, 8, 6), paint('#8a8490', { rough: 1 }), [Math.sin(i * 2.2) * 0.14 * (i % 3), 1.35 + i * 0.17, Math.cos(i * 2.2) * 0.14]);
+    // Des coulées qui rejoignent l'ouvrage, et des roches noires tout autour.
+    for (const a of [2.4, 3.8]) put(g, box(0.16, 0.02, 0.9, 0.008), glow('#ff5a1f', 0.9, 2), [spot(a, R + 0.7)[0], 0.062, spot(a, R + 0.7)[1]], [0, a, 0]);
+    for (let i = 0; i < 10; i++) {
+      const [x, z] = spot(-2 + i * 0.44, rim - 0.3);
+      put(g, ball(0.1 + (i % 3) * 0.05, 7, 5), paint('#22202a', { rough: 1 }), [x, 0.09, z], [i, i * 2, 0], [1.2, 0.8, 1]);
+    }
   } else {
     disc(g, rim, '#3f9fcf', 0.042, 0.1);
     disc(g, rim - 0.3, '#eef7ff', 0.047, 0.35);

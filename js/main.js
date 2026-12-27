@@ -3081,7 +3081,7 @@ function drawView(v, i) {
   if (app.mode === 'domino') {
     renderer.toneMapping = THREE.NeutralToneMapping; // garde les couleurs franches
     renderer.toneMappingExposure = 1;
-    present(v, arena.scene, arena.trails === 2 ? 0.5 : 0.3);
+    present(v, arena.scene, arena.trails >= 2 ? 0.5 : 0.3);
     return;
   }
   if (app.mode === 'stands') {

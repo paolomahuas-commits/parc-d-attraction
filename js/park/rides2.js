@@ -110,7 +110,7 @@ export function buildRides2(parent, effects) {
     const seat = new THREE.Group();
     seat.position.set(0, -0.28, 0.02);
     places[0].chair.add(seat);
-    let y = 1.4, v = 0, phase = 'wait', clock = 3;
+    let y = 1.4, v = 0, phase = 'wait', clock = 3, notch = 0, hops = 0;
     const ride = {
       id: 'chute', name: 'Tour de chute', pose: 'sit', seat, distance: 12, eyeHeight: 1.5, boost: true,
       spot: { x: x - (x / Math.hypot(x, z)) * 7.6, z: z - (z / Math.hypot(x, z)) * 7.6 }, centre: new THREE.Vector3(x, 0, z),
@@ -160,6 +160,13 @@ export function buildRides2(parent, effects) {
         y = Math.max(y, Math.min(top, tall - 4, y + Math.max(2.8 * Math.max(0.6, rate), top / 14) * dt));
         if (y > top + 0.5) { phase = 'drop'; v = 0; }
         else if (y >= top - 0.01) { phase = 'top'; clock = mine && ride.surprise ? 1 + Math.random() * 7 : 2.6; }
+      } else if (phase === 'hold') {
+        // Un palier : on reste suspendu une seconde avant de repartir.
+        if ((clock -= dt) <= 0) (phase = 'drop'), (v = 0), mine && sound.hiss(0.6, { freq: 1800, to: 300, q: 0.8, gain: 0.25 });
+      } else if (phase === 'bounce') {
+        v -= 16 * dt;
+        y = Math.max(1.4, y + v * dt);
+        if (v < 0) phase = 'drop';
       } else if (phase === 'top') {
         if (top > y + 0.5) phase = 'up';
         const before = Math.ceil(clock);
@@ -168,15 +175,31 @@ export function buildRides2(parent, effects) {
         if (clock <= 0) {
           phase = 'drop';
           v = 0;
+          notch = y - Math.max(5, top / 4);
+          hops = 2;
           if (mine) (sound.hiss(1.4, { freq: 1800, to: 250, q: 0.8, gain: 0.3 }), sound.thrill(-1, 30, true));
         }
       } else {
         // Chute libre, puis les freins sur le dernier quart.
-        const brakeAt = Math.max(9, top * 0.28);
-        if (y > brakeAt) v = Math.max(-30 - Math.max(0, top - 60) / 8, v - 22 * dt);
+        const brakeAt = Math.max(9, top * 0.28), style = mine ? ride.fall ?? 0 : 0;
+        if (style === 4) v = Math.max(y > 6 ? -5 : -1.5, v - 9 * dt); // au ralenti : on plane
+        else if (y > brakeAt) v = Math.max(-30 - Math.max(0, top - 60) / 8, v - 22 * dt);
         else v = Math.min(-1.2, v + ((v * v) / (2 * Math.max(0.6, y - 1.4))) * dt);
         y += v * dt;
-        if (y <= 1.45) {
+        if (style === 2 && y <= notch && y > 6) {
+          phase = 'hold';
+          clock = 1.1;
+          notch = y - Math.max(5, top / 4);
+          v = 0;
+          if (mine) sound.clack();
+        } else if (y <= 1.45 && style === 3 && hops > 0) {
+          // On remonte d'un coup, deux fois de suite, de moins en moins haut.
+          y = 1.45;
+          v = Math.sqrt(2 * 16 * Math.max(6, top * (hops === 2 ? 0.42 : 0.18)));
+          hops--;
+          phase = 'bounce';
+          if (mine) (sound.boing(), sound.voice('youhou'));
+        } else if (y <= 1.45) {
           y = 1.4;
           v = 0;
           phase = 'wait';
@@ -195,7 +218,7 @@ export function buildRides2(parent, effects) {
     const from = mark();
     const { x, z } = OCTOPUS;
     const skin = paint('#8b4fc4', { rough: 0.35 });
-    const REACH = [6.5, 8.5, 10.5];
+    const REACH = [5.5, 6.5, 8.5, 10.5, 12.5];
     put(still, cyl(3.4, 3.8, 0.8, 40), paint('#12b5a5'), [x, 0.4, z]);
     put(still, cyl(1.3, 1.6, 2.6, 24), skin, [x, 2.1, z]);
     const spinner = group(moving, x, 0, z);
@@ -246,7 +269,7 @@ export function buildRides2(parent, effects) {
       id: 'pieuvre', name: 'La pieuvre', pose: 'sit', seat, distance: 9, boost: true, eyeHeight: 1.5,
       spot: { x: x + away.x * 14.6, z: z + away.y * 14.6 }, centre: new THREE.Vector3(x, 0, z),
       places: 1, placeName: 'Nacelle', actName: 'Faire tourner la nacelle',
-      size: { title: 'Taille', names: ['petite', 'moyenne', 'géante'], at: 1 },
+      size: { title: 'Taille', names: ['mini', 'petite', 'moyenne', 'géante', 'colossale'], at: 2 },
       board() { riders[0].visible = false; return 0; },
       place() {},
       leave() { riders[0].visible = true; },
@@ -268,8 +291,8 @@ export function buildRides2(parent, effects) {
     updaters.push((dt, time, on) => {
       const mine = on.has(ride);
       speed = ease(speed, mine ? (on.get(ride).boost ? 1.35 : 0.8) * ride.rate : 0.25, dt, 0.5);
-      reach = ease(reach, REACH[mine ? ride.size.at : 1], dt, 1.2);
-      swell = ease(swell, mine ? 0.2 + 0.08 * ride.size.at : 0.12, dt, 0.5);
+      reach = ease(reach, REACH[mine ? ride.size.at : 2], dt, 1.2);
+      swell = ease(swell, mine ? [0.14, 0.2, 0.28, 0.36, 0.44][ride.size.at] : 0.12, dt, 0.5);
       extra *= Math.exp(-0.45 * dt);
       spin = ease(spin, speed * 0.8 + extra, dt, 2);
       const stick = mine && ride.manual ? on.get(ride).main : null;
@@ -277,11 +300,15 @@ export function buildRides2(parent, effects) {
       turned += (spin + (stick ? stick.x * 5 : 0)) * dt;
       spinner.rotation.y += speed * 0.55 * dt;
       arms.forEach(({ lever, limb, a }, i) => {
-        const lift = !i && mine && ride.manual ? 0.04 + hand : 0.04 + swell * Math.sin(time * (0.7 + speed * 0.6) + i * 2.1);
+        const dance = mine ? ride.dance ?? 0 : 0;
+        const wave = dance === 3 ? 1.5 * Math.sin(time * 1.9 + (i * Math.PI * 2) / arms.length) // la vague court d'un bras à l'autre
+          : dance === 4 ? 1.8 * Math.sin(time * 0.75) // tous les bras montent et descendent ensemble
+          : Math.sin(time * (0.7 + speed * 0.6) + i * 2.1);
+        const lift = !i && mine && ride.manual ? 0.04 + hand : 0.04 + swell * wave;
         lever.rotation.z = lift;
         limb.scale.x = reach;
         pods[i].position.set(Math.cos(a) * Math.cos(lift) * reach, 3.2 + Math.sin(lift) * reach + 0.55, -Math.sin(a) * Math.cos(lift) * reach);
-        pods[i].rotation.y = i ? time * (0.3 + speed) + i : turned;
+        pods[i].rotation.y = i ? time * (0.3 + speed) + i : turned + (dance === 2 ? time * 4.5 : 0);
       });
     });
     fence(still, x, z, 13.2, Math.atan2(away.y, away.x), '#12b5a5');
@@ -357,6 +384,8 @@ export function buildRides2(parent, effects) {
       { name: 'wagons de mine', body: '#8a5a30', trim: '#4a4650', nose: null },
       { name: 'dragon', body: '#2fbf6a', trim: '#ffc531', nose: 'dragon' },
       { name: 'fusée', body: '#e2e6f0', trim: '#e2475f', nose: 'rocket' },
+      { name: 'requin', body: '#5b86a8', trim: '#dfe8ee', nose: 'shark' },
+      { name: 'citrouille', body: '#ff8a1f', trim: '#3f8a3a', nose: 'pumpkin' },
     ];
     const train = [0, 1, 2].map((n) => {
       const g = group(moving);
@@ -377,6 +406,17 @@ export function buildRides2(parent, effects) {
         } else if (!n && look.nose === 'rocket') {
           put(shape, cone(0.62, 1.1, 20), trim, [0, 0.6, 1.4], [Math.PI / 2, 0, 0]);
           put(shape, ball(0.14, 10, 8), glow('#8fe0ff', 1, 2.4), [0, 1, 0.9]);
+        } else if (!n && look.nose === 'shark') {
+          put(shape, ball(0.55, 18, 14), body, [0, 0.85, 1.05], null, [0.9, 0.75, 1.3]);
+          put(shape, cone(0.22, 0.8, 4), body, [0, 1.5, 0.55], [-0.5, 0, 0]);
+          put(shape, box(0.8, 0.16, 0.5, 0.06), white(), [0, 0.58, 1.32]);
+          for (let t = -3; t <= 3; t++) put(shape, cone(0.055, 0.15, 6), white(), [t * 0.11, 0.73, 1.56], [Math.PI, 0, 0]);
+          for (const s of [-0.3, 0.3]) put(shape, ball(0.08, 8, 6), dark(), [s, 1.05, 1.52]);
+        } else if (!n && look.nose === 'pumpkin') {
+          put(shape, ball(0.55, 20, 16), body, [0, 0.95, 1.15], null, [1.1, 0.9, 1]);
+          put(shape, cyl(0.07, 0.11, 0.3, 8), trim, [0, 1.55, 1.15]);
+          for (const s of [-0.22, 0.22]) put(shape, cone(0.12, 0.2, 3), glow('#ffd23f', 1.4, 2.8), [s, 1.1, 1.64]);
+          put(shape, box(0.42, 0.09, 0.06), glow('#ffd23f', 1.4, 2.8), [0, 0.78, 1.66]);
         } else if (!n) {
           put(shape, ball(0.2, 12, 10), glow('#ffe9a8', 1, 2.4), [0, 0.75, 0.98]);
         }
@@ -424,10 +464,10 @@ export function buildRides2(parent, effects) {
     let way = 0;
 
     // Le décor au bord de la voie, au choix : des filons d'or, des cristaux ou des coulées de lave.
-    const DECORS = ['or', 'cristaux', 'lave'].map((kind, k) => {
+    const DECORS = ['or', 'cristaux', 'lave', 'glace', 'champignons'].map((kind, k) => {
       const g = group(moving);
       g.visible = k === 0;
-      const rock = paint(kind === 'lave' ? '#2b2024' : '#6a5a52', { rough: 1 });
+      const rock = paint(kind === 'lave' ? '#2b2024' : kind === 'glace' ? '#dbefff' : kind === 'champignons' ? '#3d5a3a' : '#6a5a52', { rough: 1 });
       for (let i = 6; i < SAMPLES; i += 13) {
         const u = i / SAMPLES;
         if (u < 0.13) continue; // la gare reste dégagée
@@ -441,6 +481,16 @@ export function buildRides2(parent, effects) {
         } else if (kind === 'cristaux') {
           const hue = ['#7ff0ff', '#ff8ae0', '#9dff8a', '#c3a0ff'][i % 4];
           for (let n = 0; n < 5; n++) put(g, cone(0.24, 1.2 + (n % 3) * 0.6, 5), glow(hue, 1.2, 2.6), [q.x + Math.cos(n * 1.3) * 0.55, 0.9 + (n % 3) * 0.3, q.z + Math.sin(n * 1.3) * 0.55], [Math.sin(n) * 0.45, 0, Math.cos(n) * 0.45]);
+        } else if (kind === 'glace') {
+          for (let n = 0; n < 7; n++) put(g, cone(0.2 + (n % 3) * 0.06, 0.9 + (n % 4) * 0.55, 6), glow(n % 3 ? '#bfe8ff' : '#ffffff', 0.55, 1.8), [q.x + Math.cos(n * 0.9) * 0.75, 0.75 + (n % 4) * 0.27, q.z + Math.sin(n * 0.9) * 0.75]);
+          put(g, ball(0.5, 12, 10), glow('#eaf8ff', 0.4, 1.2), [q.x, 0.9, q.z], null, [1.3, 0.6, 1.3]);
+        } else if (kind === 'champignons') {
+          const cap = ['#ff5a7a', '#ffb02a', '#b07cff', '#5fd0ff'][i % 4];
+          for (let n = 0; n < 3; n++) {
+            const x0 = q.x + Math.cos(n * 2.3) * 0.75, z0 = q.z + Math.sin(n * 2.3) * 0.75, tall = 0.9 + n * 0.75;
+            put(g, cyl(0.13, 0.2, tall, 8), glow('#fff2d8', 0.25, 0.9), [x0, 0.35 + tall / 2, z0]);
+            put(g, ball(0.42 + n * 0.14, 14, 10), glow(cap, 0.8, 2.2), [x0, 0.4 + tall, z0], null, [1, 0.55, 1]);
+          }
         } else {
           put(g, cyl(1.35, 1.35, 0.1, 18), glow('#ff5a1f', 1.3, 2.6), [q.x, 0.14, q.z]);
           put(g, cyl(0.7, 0.7, 0.12, 14), glow('#ffd23f', 1.4, 2.8), [q.x + 0.2, 0.16, q.z - 0.1]);
@@ -487,7 +537,7 @@ export function buildRides2(parent, effects) {
       act(rider) { rider.cheer(); sound.voice('youhou'); },
     };
     ride.options = [{
-      id: 'decor', title: 'Décor', names: ['filons d’or', 'cristaux', 'lave'], at: 0, usual: 0,
+      id: 'decor', title: 'Décor', names: ['filons d’or', 'cristaux', 'lave', 'grotte de glace', 'champignons géants'], at: 0, usual: 0,
       set: (i) => { DECORS.forEach((g, k) => (g.visible = k === i)); applyStyle(DECORS[i]); },
     }];
     rides.push(ride);

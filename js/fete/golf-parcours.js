@@ -9,17 +9,25 @@ export const LEVELS = [
   { name: 'facile', cup: 0.3, fast: 4.8, near: 0.75, suck: 3.2, pace: 0.65, size: 0.72, penalty: 0 },
   { name: 'moyenne', cup: 0.2, fast: 3.6, near: 0.45, suck: 2.6, pace: 1, size: 1, penalty: 1 },
   { name: 'difficile', cup: 0.15, fast: 3, near: 0.32, suck: 2.2, pace: 1.35, size: 1.12, penalty: 1 },
+  { name: 'très facile', cup: 0.42, fast: 6.5, near: 1.1, suck: 3.8, pace: 0.45, size: 0.6, penalty: 0 },
+  { name: 'experte', cup: 0.125, fast: 2.7, near: 0.25, suck: 2, pace: 1.6, size: 1.18, penalty: 2 },
 ];
+// L'ordre dans lequel on les propose.
+export const EASIEST = [3, 0, 1, 2, 4];
 export const KINDS = [
   { name: 'normale', drag: 1, wall: 0.72, bump: 1.05 },
   { name: 'lourde', drag: 1.4, wall: 0.5, bump: 0.62 },
   { name: 'rebondissante', drag: 0.92, wall: 0.95, bump: 1.32 },
+  { name: 'légère', drag: 0.7, wall: 0.82, bump: 1.15 },
+  { name: 'collante', drag: 1.9, wall: 0.2, bump: 0.35 },
 ];
 // « beat » : la vitesse de la jauge ; « turn » : la vitesse à laquelle on tourne pour viser.
 export const CLUBS = [
   { name: 'précis', base: 1.1, reach: 6.4, beat: 2.3, turn: 0.75 },
   { name: 'normal', base: 1.4, reach: 7.8, beat: 3.4, turn: 1.5 },
   { name: 'puissant', base: 1.8, reach: 10.4, beat: 4.6, turn: 1.5 },
+  { name: 'de velours', base: 0.8, reach: 4.6, beat: 1.7, turn: 0.5 },
+  { name: 'géant', base: 2.1, reach: 13, beat: 5.6, turn: 1.5 },
 ];
 
 // Chaque trou, dans son propre repère : « u » le long de la piste, « v » en travers. « path » : les
@@ -70,13 +78,24 @@ export const COURSES = [
     { name: 'La machine à bonbons', par: 3, tee: [-4.2, 0], cup: [3.8, -0.8], path: [[-0.9, 0], [0.9, 0]], walls: MILL, mill: true, sand: [[2.4, 2, 0.7]], hard: { movers: [{ u: 2.4, v: 0, av: 1.4, speed: 1.6, r: 0.28 }] } },
     { name: 'Le gâteau géant', par: 4, tee: [-4.2, 0], cup: [1.8, 0], path: [[0.8, 2.5], [4.2, 1.3]], walls: [[0.6, -1.4, 0.6, 1.4], [0.6, 1.4, 2.8, 1.4], [0.6, -1.4, 3.8, -1.4]], bumps: [[-2, 1.2, 0.34], [-2, -1.2, 0.34]], hard: { sand: [[4, -0.1, 0.55]], bumps: [[3, 2.6, 0.3]] } },
   ] },
+  { name: 'jungle', holes: [
+    { name: 'La rivière aux crocodiles', par: 2, tee: [-4.2, 0], cup: [3.8, 0], water: [[0.2, -2.3, 1.3], [0.2, 2.3, 1.3]], bumps: [[1.9, -0.8, 0.36], [-1.7, 0.95, 0.36]], hard: { movers: [{ u: 0.2, v: 0, av: 0.8, speed: 1.4, r: 0.24 }] } },
+    { name: 'Les lianes', par: 4, tee: [-4.2, 0], cup: [3.9, -1.9], path: [[-2, 2.2], [0.4, -2.2], [2.6, 2.2]], walls: [[-2, -3.4, -2, 0.9], [0.4, 3.4, 0.4, -0.9], [2.6, -3.4, 2.6, 0.9]], hard: { bumps: [[-0.8, 0, 0.34], [1.5, 0.2, 0.34]] } },
+    { name: 'Le temple perdu', par: 3, tee: [-4.2, 0], cup: [2.4, 0], path: [[-0.8, 2.2]], walls: [[-0.8, -1.3, -0.8, 1.3]], hill: { u: 2.4, v: 0, r: 2.2, h: 0.42, flat: 0.5 }, hard: { bumps: [[0.4, -2.2, 0.34], [4.3, 2.4, 0.34]] } },
+    { name: 'La course des singes', par: 3, tee: [-4.2, -1.8], cup: [3.8, 1.8], movers: [{ u: -1.2, v: 0, av: 2.4, speed: 1.2, r: 0.3 }, { u: 1.4, v: 0, av: 2.4, speed: 1.6, phase: 2, r: 0.3 }], hard: { water: [[0.1, 0, 0.7]] } },
+    { name: 'La grotte', par: 3, tee: [-4.2, 0], cup: [3.8, -1.6], path: [[-0.6, 0]], walls: [[0, -3.4, 0, 3.4]], water: [[2.3, 0.3, 0.55]], pipes: [
+      { in: [-0.6, 0], out: [0.6, -2], to: [1, 0.1], color: '#5a3a22' },
+      { in: [-0.6, 2.3], out: [0.6, 2.3], to: [1, -0.6], color: '#2f6b45' },
+    ], hard: { bumps: [[2.4, -1.7, 0.3]] } },
+    { name: 'La liane géante', par: 4, tee: [-4.2, 0], cup: [3.8, 1.4], path: [[-0.9, 0], [1.1, 0]], walls: FUNNEL, loop: true, sand: [[2.5, -1.7, 0.75]], hard: { bumps: [[2.6, 0.2, 0.3]] } },
+  ] },
 ];
 
 // Les six trous d'un parcours, tels qu'on les joue à cette difficulté.
 export function holesFor(course, level) {
   const L = LEVELS[level];
   return COURSES[course].holes.map((h) => {
-    const more = level === 2 ? h.hard ?? {} : {};
+    const more = level === 2 || level === 4 ? h.hard ?? {} : {};
     const all = (key) => [...(h[key] ?? []), ...(more[key] ?? [])];
     const grow = ([u, v, r, ...rest]) => [u, v, r * L.size, ...rest];
     return {

@@ -13,16 +13,19 @@ const el = (tag, className, text) => {
   return node;
 };
 const next = (list, i, step = 1) => (i + step + list.length) % list.length;
+// Le choix suivant quand l'ordre proposé n'est pas celui des numéros enregistrés.
+const follow = (order, value) => order[(order.indexOf(value) + 1) % order.length];
 
 // ---------- Les feux ----------
 const SHAPES = [[0, 'Boule'], [1, 'Anneaux'], [2, 'Cœur'], [3, 'Pluie d’étincelles'], [4, 'Étoile'], [5, 'Votre prénom']];
 const HUES = [['#ff4f8b', 'Rose'], ['#ffc531', 'Or'], ['#12d0bc', 'Turquoise'], ['#4aa8ff', 'Bleu'], ['#9b7bff', 'Violet'], ['#ff7a45', 'Orange'], ['#ffffff', 'Blanc']];
-const HEIGHTS = [[18, 'Bas'], [26, 'Moyen'], [36, 'Haut']];
+const HEIGHTS = [[18, 'Bas'], [26, 'Moyen'], [36, 'Haut'], [12, 'Très bas'], [48, 'Très haut']];
+const BY_HEIGHT = [3, 0, 1, 2, 4];
 const WAITS = [[0.2, 'aussitôt'], [0.6, 'après un instant'], [1, 'après 1 s'], [2, 'après 2 s'], [3, 'après 3 s']];
 const STARTER = [[0, 0, 1, 0], [2, 1, 2, 2], [4, 2, 1, 2], [1, 3, 2, 2]];
 const fireCode = (show) => `FEU-${show.map((b) => b.join('')).join('.')}`;
 const readFire = (code) => {
-  const m = /^FEU-((?:[0-5][0-6][0-2][0-4])(?:\.[0-5][0-6][0-2][0-4]){0,11})$/.exec(code.trim().toUpperCase());
+  const m = /^FEU-((?:[0-5][0-6][0-4][0-4])(?:\.[0-5][0-6][0-4][0-4]){0,11})$/.exec(code.trim().toUpperCase());
   return m ? m[1].split('.').map((b) => [...b].map(Number)) : null;
 };
 
@@ -64,11 +67,13 @@ const TRIES = [1, 2, 3, 5, 8, 10, 15];
 const GOALS = [1, 3, 5, 10, 50, 100, 200, 500, 1000, 2000, 3000];
 const NAMES = ['Le stand à moi', 'Le défi maison', 'La baraque en folie', 'Le stand des champions', 'Chez nous', 'La pêche miracle'];
 const PRIZES = ['un tour de grande roue', 'une crêpe', 'le choix du manège', 'un câlin', 'un jus de fruits', 'la gloire'];
-const WINDS = ['Sans vent', 'Vent léger', 'Vent fort'];
+const WINDS = ['Sans vent', 'Vent léger', 'Vent fort', 'Brise', 'Tempête'];
+const BY_WIND = [0, 3, 1, 2, 4];
+const BY_LEVEL = [3, 0, 1, 2, 4];
 const WINDY = ['anneaux', 'carabine', 'flechettes']; // les seuls jeux que le vent dérange
 const stallCode = (s) => `STAND-${[s.game, s.tries, s.goal, s.level, s.wind, s.name, s.prize].join('.')}`;
 const readStall = (code) => {
-  const m = /^STAND-(\d)\.(\d)\.(\d{1,2})\.([0-2])\.([0-2])\.([0-5])\.([0-5])$/.exec(code.trim().toUpperCase());
+  const m = /^STAND-(\d)\.(\d)\.(\d{1,2})\.([0-4])\.([0-4])\.([0-5])\.([0-5])$/.exec(code.trim().toUpperCase());
   if (!m) return null;
   const [game, tries, goal, level, wind, name, prize] = m.slice(1).map(Number);
   return tries < TRIES.length && goal < GOALS.length ? { game, tries, goal, level, wind, name, prize } : null;
@@ -147,7 +152,14 @@ export class Creations {
     this.show(`Bouquet ${i + 1}`, this.describe(b), [
       { label: 'Forme', sub: SHAPES[b[0]][1], run: turn(0, SHAPES) },
       { label: 'Couleur', sub: HUES[b[1]][1], run: turn(1, HUES) },
-      { label: 'Hauteur', sub: HEIGHTS[b[2]][1], run: turn(2, HEIGHTS) },
+      {
+        label: 'Hauteur', sub: HEIGHTS[b[2]][1],
+        run: () => {
+          this.fire = this.fire.map((q, k) => (k === i ? q.map((v, n) => (n === 2 ? follow(BY_HEIGHT, v) : v)) : q));
+          this.save('feux', this.fire);
+          this.bouquet(i);
+        },
+      },
       { label: 'Départ', sub: WAITS[b[3]][1], run: turn(3, WAITS) },
       { label: 'Retirer ce bouquet', disabled: this.fire.length <= 1, run: () => { this.fire = this.fire.filter((_, k) => k !== i); this.save('feux', this.fire); this.fireworks(); } },
       { label: 'Retour', run: () => this.fireworks() },
@@ -283,14 +295,19 @@ export class Creations {
       this.save('stand-perso', this.stall);
       this.stallEditor();
     };
+    const then = (key, order) => () => {
+      this.stall = { ...this.stall, [key]: follow(order, this.stall[key]) };
+      this.save('stand-perso', this.stall);
+      this.stallEditor();
+    };
     const text = `${r.name} : ${r.game.name}. Objectif ${r.goal} points${r.counter ? `, ${r.count} ${r.counter[1]}` : ''}. À gagner : ${r.prize}.`;
     this.show('Mon stand', text, [
       { label: 'Nom', sub: r.name, run: turn('name', NAMES) },
       { label: 'Jeu', sub: r.game.name, run: turn('game', GAMES.filter((g) => !g.together)) },
       ...(r.counter ? [{ label: r.counter[0] === 'time' ? 'Durée' : 'Nombre d’essais', sub: `${r.count} ${r.counter[1]}`, run: turn('tries', TRIES) }] : []),
       { label: 'Objectif', sub: `${r.goal} points`, run: turn('goal', GOALS) },
-      { label: 'Difficulté', sub: ['Facile', 'Moyenne', 'Difficile'][s.level], run: turn('level', [0, 1, 2]) },
-      ...(WINDY.includes(r.game.id) ? [{ label: 'Vent', sub: WINDS[s.wind], run: turn('wind', WINDS) }] : []),
+      { label: 'Difficulté', sub: ['Facile', 'Moyenne', 'Difficile', 'Très facile', 'Experte'][s.level], run: then('level', BY_LEVEL) },
+      ...(WINDY.includes(r.game.id) ? [{ label: 'Vent', sub: WINDS[s.wind], run: then('wind', BY_WIND) }] : []),
       { label: 'Récompense', sub: r.prize, run: turn('prize', PRIZES) },
       { label: 'Jouer à mon stand', run: () => this.play() },
       { label: 'Code à partager', run: () => this.codes('Code du stand', stallCode(this.stall), (c) => { const t = readStall(c); if (t) this.save('stand-perso', (this.stall = t)); return t; }, () => this.stallEditor()) },

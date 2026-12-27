@@ -6,7 +6,7 @@ import { collect, beacon, bit } from './epreuves.js';
 import { FETE } from '../layout.js';
 import { bake } from '../park/kit.js';
 import { Horse } from '../horse.js';
-import { paint, box, cyl, ball, cone, ring, put, group, actor, poses, spot, railing, patch, disc, banner, board, gold, white, dark, wood } from './outils.js';
+import { paint, glow, box, cyl, ball, cone, ring, beam, put, group, actor, poses, spot, railing, patch, disc, banner, board, gold, white, dark, wood } from './outils.js';
 import { sound } from '../audio.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -809,7 +809,7 @@ export function farm(ctx) {
       const mid = bounds.getCenter(new THREE.Vector3()), size = bounds.getSize(new THREE.Vector3());
       const wide = clamp(Math.min(size.x, size.z), 0.12, 0.42), ahead = new THREE.Vector3(Math.sin(a.heading), 0, Math.cos(a.heading));
       const at = mid.clone();
-      if (i === 2) at.y = bounds.max.y - 0.02;
+      if (i === 2 || i === 4) at.y = bounds.max.y - 0.02;
       else at.addScaledVector(ahead, wide * 0.55).y -= size.y * (i === 1 ? 0.22 : 0.42);
       const deco = group(head);
       head.worldToLocal(at);
@@ -823,15 +823,22 @@ export function farm(ctx) {
         put(deco, cyl(wide * 0.75, wide * 0.75, 0.025, 16), straw(), [0, 0, 0]);
         put(deco, cyl(wide * 0.36, wide * 0.44, wide * 0.45, 14), straw(), [0, wide * 0.23, 0]);
         put(deco, cyl(wide * 0.45, wide * 0.45, wide * 0.1, 14), paint('#e2475f'), [0, wide * 0.08, 0]);
-      } else {
+      } else if (i === 3) {
         put(deco, cyl(wide * 0.14, wide * 0.3, wide * 0.42, 12), gold(), [0, -wide * 0.2, 0]);
         put(deco, ball(wide * 0.09, 8, 6), dark(), [0, -wide * 0.44, 0]);
+      } else {
+        // Une couronne de fleurs.
+        for (let k = 0; k < 9; k++) {
+          const t = (k / 9) * Math.PI * 2, petal = paint(['#ff6fae', '#ffd23f', '#ffffff', '#b07cff'][k % 4], { rough: 0.6 });
+          put(deco, ball(wide * 0.14, 8, 6), petal, [Math.sin(t) * wide * 0.5, wide * 0.08, Math.cos(t) * wide * 0.5]);
+          put(deco, ball(wide * 0.09, 6, 5), paint('#3f9a45', { rough: 1 }), [Math.sin(t + 0.35) * wide * 0.5, wide * 0.02, Math.cos(t + 0.35) * wide * 0.5]);
+        }
       }
       applyStyle(deco);
       a.deco = deco;
     }
   };
-  const sceneries = [null, null, null];
+  const sceneries = [null, null, null, null, null];
   const sceneryOf = (i) => {
     const g = group(ctx.root), r = rng(911 + i);
     if (i === 1) {
@@ -842,6 +849,30 @@ export function farm(ctx) {
         put(g, cyl(0.05, 0.07, 0.2, 6), wood(), [c.x + dx, 0.66, c.z + dz]);
         put(g, ball(0.22, 10, 8), orange(), [c.x + dx + 0.55, 0.17, c.z + dz + 0.2], null, [1.1, 0.75, 1.1]);
       }
+    } else if (i === 3) {
+      // Le printemps : des fleurs partout et des papillons.
+      const petals = ['#ff6fae', '#ffd23f', '#ffffff', '#b07cff', '#ff8a5a'];
+      for (let k = 0; k < 260; k++) {
+        const x = c.x - 17 + r() * 34, z = c.z - 19 + r() * 38;
+        put(g, cyl(0.012, 0.012, 0.22, 4), paint('#3f9a45', { rough: 1 }), [x, 0.11, z]);
+        put(g, ball(0.085, 8, 6), paint(petals[k % 5], { rough: 0.6 }), [x, 0.24, z], null, [1, 0.6, 1]);
+        put(g, ball(0.035, 6, 5), paint('#ffc531'), [x, 0.29, z]);
+      }
+      for (let k = 0; k < 26; k++) {
+        const x = c.x - 16 + r() * 32, y = 0.8 + r() * 1.4, z = c.z - 18 + r() * 36, tone = paint(petals[(k + 1) % 5], { rough: 0.5 });
+        for (const side of [-1, 1]) put(g, ball(0.11, 8, 6), tone, [x + side * 0.1, y, z], [0, 0, side * 0.6], [1, 0.15, 0.75]);
+      }
+    } else if (i === 4) {
+      // La fête au village : des lampions tendus au-dessus de la ferme et des bottes de paille.
+      for (const dz of [-14, -6, 4, 12]) {
+        for (const dx of [-16, 16]) put(g, cyl(0.08, 0.1, 4.4, 8), wood(), [c.x + dx, 2.2, c.z + dz]);
+        for (let k = 0; k <= 16; k++) {
+          const x = c.x - 16 + k * 2, y = 4.3 - Math.sin((k / 16) * Math.PI) * 0.7;
+          if (k < 16) beam(g, [x, y, c.z + dz], [x + 2, 4.3 - Math.sin(((k + 1) / 16) * Math.PI) * 0.7, c.z + dz], 0.015, dark(), 4);
+          if (k % 2) put(g, ball(0.24, 10, 8), glow(['#ff6a5a', '#ffd23f', '#5ad6ff', '#7dff9a'][(k >> 1) % 4], 0.9, 2.4), [x, y - 0.3, c.z + dz], null, [1, 1.15, 1]);
+        }
+      }
+      for (const [dx, dz] of [[-14, 2.5], [-6, -2.6], [7, 2.6], [15, -2.4]]) put(g, cyl(0.55, 0.55, 0.8, 16), straw(), [c.x + dx, 0.55, c.z + dz], [0, r() * 3, Math.PI / 2]);
     } else {
       const snow = paint('#f4f8fc', { rough: 0.95 });
       put(g, box(36, 0.02, 40, 0.005), paint('#e9eef5', { rough: 1 }), [c.x, 0.03, c.z]);
@@ -941,8 +972,8 @@ export function farm(ctx) {
     }),
   ];
   const settings = () => [
-    { id: 'parure', title: 'Parure des animaux', names: ['aucune', 'ruban', 'chapeau', 'cloche'], at: outfit, set: (i) => dressUp(i) },
-    { id: 'saison', title: 'Saison', names: ['été', 'automne', 'hiver'], at: season, set: (i) => seasonTo(i) },
+    { id: 'parure', title: 'Parure des animaux', names: ['aucune', 'ruban', 'chapeau', 'cloche', 'couronne de fleurs'], at: outfit, set: (i) => dressUp(i) },
+    { id: 'saison', title: 'Saison', names: ['été', 'automne', 'hiver', 'printemps', 'fête au village'], at: season, set: (i) => seasonTo(i) },
   ];
 
   // La croix : haut pour caresser puis soigner, bas pour appeler, Y pour nourrir.
@@ -985,7 +1016,7 @@ export function farm(ctx) {
     const walkers = [...ctx.walkers()];
     air.update(dt);
     if (season && walkers.some(({ walk }) => Math.abs(walk.pos.x - c.x) < 30 && Math.abs(walk.pos.z - c.z) < 30) && Math.random() < dt * 24) {
-      air.emit(new THREE.Vector3(c.x - 17 + Math.random() * 34, 5 + Math.random() * 3, c.z - 19 + Math.random() * 38), new THREE.Vector3((Math.random() - 0.5) * 0.7, -0.7, (Math.random() - 0.5) * 0.7), season === 2 ? '#ffffff' : ['#c8621f', '#e8b53a'][Math.floor(Math.random() * 2)], 7);
+      air.emit(new THREE.Vector3(c.x - 17 + Math.random() * 34, 5 + Math.random() * 3, c.z - 19 + Math.random() * 38), new THREE.Vector3((Math.random() - 0.5) * 0.7, -0.7, (Math.random() - 0.5) * 0.7), [null, ['#c8621f', '#e8b53a'], ['#ffffff'], ['#ffd1e6', '#ffffff'], ['#ff4f6a', '#ffd23f', '#5aff9a', '#3ee8ff']][season][Math.floor(Math.random() * 4) % [1, 2, 1, 2, 4][season]], 7);
     }
     // Porter ou monter s'arrête tout seul si l'on a changé de moyen de transport ou de lieu.
     for (const [walk, s] of who) {

@@ -669,7 +669,7 @@ export class Walk {
     const gentle = this.slow ? 0.62 : this.level === 'enfant' ? 0.8 : 1;
     const stroke = swimming ? SWIMS.find((s) => s.id === this.stance.style) ?? SWIMS[0] : null;
     // Les palmes font filer, la bouée freine ; « sprint » : le coup de reins d'une course.
-    const fins = swimming && this.gear?.fins ? 1.4 : 1;
+    const fins = swimming ? [1, 1.25, 1.4, 1.55, 1.8][this.gear?.fins ?? 0] : 1;
     const ring = swimming && this.gear?.buoy ? 0.72 : 1;
     // Après avoir bu la tasse, on nage moins vite le temps de reprendre son souffle.
     const kick = swimming ? (1 + (this.stance.sprint ?? 0) * 0.35) * (this.stance.tired > 0 ? 0.55 : 1) : 1;

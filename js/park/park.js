@@ -549,7 +549,8 @@ export class Guest {
       out.pos.copy(eye);
       out.target.copy(eye).addScaledVector(ahead, 10);
       out.up.copy(up);
-      out.fov = this.binoculars ? 17 : 74;
+      // Les jumelles : 1 ordinaires, 2 puissantes, 3 à grand angle, 4 détectrices de canards.
+      out.fov = this.binoculars ? [74, 17, 8, 32, 17][this.binoculars] ?? 17 : 74;
       out.stiff = 1000;
     } else {
       ride.seat.getWorldPosition(eye);

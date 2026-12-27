@@ -165,8 +165,8 @@ export class Layout {
 // ---------- Couleurs ----------
 // Chaque palette repeint les dominos en gardant les contrastes, pour que les dessins restent lisibles.
 export const PALETTES = [['origine', 'D’origine'], ['pastel', 'Pastel'], ['neon', 'Néon'], ['ocean', 'Océan'], ['feu', 'Feu'], ['foret', 'Forêt'], ['or', 'Noir et or']];
-export const MATTERS = [['laque', 'Laqués'], ['porcelaine', 'Porcelaine'], ['metal', 'Métal']];
-const FINISH = { laque: [0.42, 0], porcelaine: [0.12, 0.05], metal: [0.27, 0.88] };
+export const MATTERS = [['laque', 'Laqués'], ['porcelaine', 'Porcelaine'], ['metal', 'Métal'], ['mat', 'Mats'], ['chrome', 'Chrome']];
+const FINISH = { laque: [0.42, 0], porcelaine: [0.12, 0.05], metal: [0.27, 0.88], mat: [0.95, 0], chrome: [0.04, 1] };
 const RAMPS = {
   ocean: ['#0b3d91', '#1f7ae0', '#18c0d8', '#4fe0c8', '#b4f6ff', '#5a6cff'],
   feu: ['#8a0f1e', '#d8203a', '#ff5a1f', '#ff9a1f', '#ffd23f', '#ff3b6b'],
@@ -271,11 +271,11 @@ export class Dominoes {
     Object.assign(this.materials.real, { roughness, metalness });
   }
 
-  // Traînées lumineuses : 0 aucune, 1 douces, 2 vives. « fade » les éteint quand on relève.
+  // Traînées lumineuses : 0 aucune, 1 douces, 2 vives, 3 éblouissantes, 4 persistantes. « fade » les éteint quand on relève.
   shine(level, tau, fade = 1) {
     this.light.uTau.value = tau;
-    this.light.uGlow.value = [0, 1.1, 2.8][level] * fade;
-    this.light.uRest.value = [0, 0.06, 0.3][level] * fade;
+    this.light.uGlow.value = [0, 1.1, 2.8, 4.8, 1.4][level] * fade;
+    this.light.uRest.value = [0, 0.06, 0.3, 0.55, 1.1][level] * fade;
   }
 
   get count() { return this.layout.d.length; }

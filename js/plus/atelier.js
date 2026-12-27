@@ -20,7 +20,7 @@ export const PIECES = {
   droit: { name: 'Ligne droite', what: 'Tout droit', icon: 'M6 22 L58 22 M50 15 L59 22 L50 29', add: (b) => b.straight(22, 0) },
 };
 const picture = (d) => `<svg viewBox="0 0 64 44" aria-hidden="true"><path d="${d}" /></svg>`;
-const COLOURS = [['Cerise', '#e2475f', '#3f2a8e'], ['Lagon', '#17a8d8', '#0b3a5a'], ['Prairie', '#2fbf6a', '#0b4a3a'], ['Soleil', '#ffb52e', '#8a4a10']];
+const COLOURS = [['Cerise', '#e2475f', '#3f2a8e'], ['Lagon', '#17a8d8', '#0b3a5a'], ['Prairie', '#2fbf6a', '#0b4a3a'], ['Soleil', '#ffb52e', '#8a4a10'], ['Raisin', '#9a55d8', '#2a1a4a']];
 const DEFAULT = ['descente', 'looping', 'gauche', 'bosses', 'gauche', 'vrille', 'droit', 'gauche'];
 
 // La voie complète : le quai, la première montée, vos éléments, puis le retour tout seul.
@@ -139,7 +139,7 @@ export function buildWorkshop(ctx) {
   const spot = { x, z: z + 3.6 };
   const { ride } = trackRide(ctx, {
     id: 'atelier', name: 'Votre grand huit', track, tracks, stop: 7, spot, cars: 4, gap: 2.2, distance: 10, car, wait: 5, pitch0: 0.2,
-    sizes: [['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
+    sizes: [['mini', 0.7], ['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
   });
   ride.built = true;
 

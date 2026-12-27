@@ -402,7 +402,7 @@ function grand(ctx) {
   const quai = station(ctx, still, track, 1, 15, 1, { name: 'Le Tourbillon Royal', color: '#e2475f' });
   trackRide(ctx, {
     id: 'grand', name: 'Le Tourbillon Royal', track, spot: { x: quai.x, z: quai.z }, cars: 4, gap: 2.2, distance: 10, car: coasterCar('#e2475f', '#ffc531'),
-    stretch: true, redraw, sizes: [['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
+    stretch: true, redraw, sizes: [['mini', 0.7], ['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
   });
 }
 
@@ -415,7 +415,7 @@ function faucon(ctx) {
   const quai = station(ctx, still, track, 0.5, 11.5, 1, { name: 'Le Faucon suspendu', color: '#2fae5f', roof: false, level: -2.3 });
   trackRide(ctx, {
     id: 'faucon', name: 'Le Faucon suspendu', track, stop: 6, spot: { x: quai.x, z: quai.z }, cars: 3, gap: 2.1, lift: -2.05, distance: 9,
-    car: hangingCar('#2fae5f'), eyeHeight: 1.35, stretch: true, redraw, sizes: [['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
+    car: hangingCar('#2fae5f'), eyeHeight: 1.35, stretch: true, redraw, sizes: [['mini', 0.7], ['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
   });
 }
 
@@ -585,7 +585,7 @@ function rafting(ctx) {
   };
   trackRide(ctx, {
     id: 'rafting', name: 'Les Rapides', track, stop: 4, spot: { x: quai.x, z: quai.z }, cars: 1, car: raftCar(), distance: 8, roll: 0.3, follow: false,
-    harness: false, actName: 'Éclabousser', sizes: [['petite', 0.8], ['normale', 1], ['grande', 1.15], ['géante', 1.25]], sizeTitle: 'Taille de la bouée',
+    harness: false, actName: 'Éclabousser', sizes: [['mini', 0.65], ['petite', 0.8], ['normale', 1], ['grande', 1.15], ['géante', 1.25]], sizeTitle: 'Taille de la bouée',
     triggers: [{ at: 'splash', run: foam }],
     act(rider) {
       rider.cheer();
@@ -674,7 +674,7 @@ function aquagliss(ctx) {
   signpost(ctx.root, still, spot.x - 2.4, spot.z + 1.4, 'Aquagliss', '#1f9ad6', 0);
   trackRide(ctx, {
     id: 'aquagliss', name: 'Aquagliss géant', track, closed: false, stop: 0, wait: 2.5, spot, cars: 1, car: buoyCar(), pose: 'slide', distance: 9, roll: 0.5,
-    harness: false, actName: 'Crier', redraw, longer: (n) => TRACES.aquagliss(n), sizes: [['petite', 0.8], ['normale', 1], ['grande', 1.2], ['géante', 1.35]], sizeTitle: 'Taille de la bouée',
+    harness: false, actName: 'Crier', redraw, longer: (n) => TRACES.aquagliss(n), sizes: [['mini', 0.65], ['petite', 0.8], ['normale', 1], ['grande', 1.2], ['géante', 1.35]], sizeTitle: 'Taille de la bouée',
     speed: (t, s) => clamp(5 + s * 0.16, 5, 15),
     end(mine) {
       for (let i = 0; i < 3; i++) ctx.effects.confetti.burst(tmp.set(b.x, 0.6 + i * 0.5, b.z), 70, 6, 0.5, i % 2 ? '#ffffff' : '#9fe0ff', 4);

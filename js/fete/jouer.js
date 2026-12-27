@@ -94,7 +94,7 @@ export function trampolinePark(ctx) {
   // ---------- Le décor, les murs et la compagnie ----------
   let theme = 0, walls = 0, company = 0, wallSolids = [];
   const RAINBOW = ['#e2475f', '#ff8a2a', '#ffd23a', '#2fbf6a', '#3f7fd8', '#8b4fc4'];
-  const scenes = [null, null, null, null];
+  const scenes = [null, null, null, null, null];
   const scenery = (i) => {
     const g = group(ctx.root);
     const r = (n) => ((Math.sin(n * 91.7) * 43758.5) % 1 + 1) % 1;
@@ -112,6 +112,20 @@ export function trampolinePark(ctx) {
       put(ship, new THREE.ConeGeometry(0.9, 1.6, 16), paint('#e2475f'), [0, 5.1, 0]);
       put(ship, ball(0.42), glow('#8fe0ff', 0.9, 2), [0, 3.2, -0.72]);
       for (let k = 0; k < 3; k++) put(ship, box(0.18, 1.4, 0.9, 0.03), paint('#e2475f'), [Math.cos(k * 2.09) * 1, 1.1, Math.sin(k * 2.09) * 1], [0, -k * 2.09, 0]);
+    } else if (i === 4) {
+      // Le pays des bonbons : des sucettes géantes, des sucres d'orge et des guimauves.
+      for (const [k, [dx, dz, h]] of [[-14, -7, 6], [-14.4, 4, 7.6], [-9, 11.4, 5.6], [0, 11.8, 8], [9, 11.4, 6], [14.6, 5, 7], [14.2, -7, 5.4]].entries()) {
+        put(g, cyl(0.16, 0.16, h, 8), white(), [c.x + dx, h / 2, c.z + dz]);
+        const face = Math.atan2(-dx, -dz);
+        for (let j = 0; j < 4; j++) put(g, ring(0.35 + j * 0.34, 0.18, 32), paint(RAINBOW[(k + j) % 6], { rough: 0.3 }), [c.x + dx, h + 1.2, c.z + dz], [0, face, 0]);
+        put(g, ball(0.3), paint(RAINBOW[(k + 4) % 6], { rough: 0.3 }), [c.x + dx, h + 1.2, c.z + dz]);
+      }
+      for (let k = 0; k < 6; k++) {
+        const x = c.x - 11 + k * 4.4;
+        for (let j = 0; j < 7; j++) put(g, cyl(0.2, 0.2, 0.4, 10), paint(j % 2 ? '#e2475f' : '#ffffff', { rough: 0.3 }), [x, 0.2 + j * 0.4, c.z + 10.6]);
+        put(g, new THREE.TorusGeometry(0.45, 0.2, 8, 24, Math.PI), paint('#e2475f', { rough: 0.3 }), [x + 0.45, 2.8, c.z + 10.6]);
+      }
+      for (let k = 0; k < 22; k++) put(g, cyl(0.45, 0.45, 0.6, 14), paint(['#ffd1e6', '#ffffff', '#c8f0ff'][k % 3], { rough: 0.9 }), [c.x + (k % 2 ? 13 : -13) + (r(k) - 0.5) * 2.4, 0.35, c.z - 9 + r(k + 4) * 20]);
     } else {
       for (const [dx, dz, h] of [[-14, -8, 6], [-14.5, 3, 7.5], [-13.6, 10.5, 5.5], [-4, 11.2, 6.8], [6, 11.6, 7.2], [14.4, 9, 6], [15, -6, 7], [9, -11, 5]]) {
         const tree = group(g, c.x + dx, 0, c.z + dz);
@@ -138,35 +152,58 @@ export function trampolinePark(ctx) {
     if (i && !scenes[i]) scenes[i] = scenery(i);
     scenes.forEach((g, k) => g && (g.visible = k === i));
   };
-  // Les murs rembourrés, avec leur entrée côté enseigne.
-  const padded = group(ctx.root);
-  padded.visible = false;
+  // Les murs rembourrés, avec leur entrée côté enseigne : quatre façons de les bâtir, à la demande.
   const W = 13.4, D = 9.8;
   const panels = [[c.x - W, c.z - D, c.x - 2.6, c.z - D], [c.x + 2.6, c.z - D, c.x + W, c.z - D], [c.x - W, c.z + D, c.x + W, c.z + D], [c.x - W, c.z - D, c.x - W, c.z + D], [c.x + W, c.z - D, c.x + W, c.z + D]];
-  for (const [ax, az, bx, bz] of panels) {
-    const len = Math.hypot(bx - ax, bz - az), along = az === bz, n = Math.round(len / 1.6);
-    for (let k = 0; k < n; k++) {
-      const u = (k + 0.5) / n;
-      put(padded, box(along ? len / n - 0.06 : 0.45, 1.5, along ? 0.45 : len / n - 0.06, 0.18), paint(RAINBOW[k % 6], { rough: 0.8 }), [ax + (bx - ax) * u, 0.75, az + (bz - az) * u]);
+  const PADS = [null, { high: 1.5, net: true, tall: 3.6 }, { high: 0.7, net: false, tall: 0.9 }, { high: 3.2, net: true, tall: 5.2 }, { high: 2.4, net: true, tall: 3.6, clear: true }];
+  const glassy = new THREE.MeshStandardMaterial({ color: '#bfe8ff', transparent: true, opacity: 0.25, roughness: 0.08, depthWrite: false });
+  const builtPads = [];
+  const padsOf = (i) => {
+    const kind = PADS[i], padded = group(ctx.root);
+    for (const [ax, az, bx, bz] of panels) {
+      const len = Math.hypot(bx - ax, bz - az), along = az === bz, n = Math.round(len / 1.6);
+      for (let k = 0; k < n; k++) {
+        const u = (k + 0.5) / n;
+        const pane = put(padded, box(along ? len / n - 0.06 : 0.45, kind.high, along ? 0.45 : len / n - 0.06, 0.18), paint(RAINBOW[k % 6], { rough: 0.8 }), [ax + (bx - ax) * u, kind.high / 2, az + (bz - az) * u]);
+        if (kind.clear) (pane.material = glassy), (pane.userData.pair = null), (pane.castShadow = false);
+      }
+      if (!kind.net) continue;
+      for (let k = 0; k <= n; k += 2) put(padded, cyl(0.05, 0.05, kind.tall - kind.high + 0.1, 6), dark(), [ax + (bx - ax) * (k / n), (kind.tall + kind.high) / 2, az + (bz - az) * (k / n)]);
+      for (const y of [(kind.tall + kind.high) / 2 + 0.05, kind.tall]) beam(padded, [ax, y, az], [bx, y, bz], 0.03, white(), 5);
     }
-    for (let k = 0; k <= n; k += 2) put(padded, cyl(0.05, 0.05, 2.2, 6), dark(), [ax + (bx - ax) * (k / n), 2.6, az + (bz - az) * (k / n)]);
-    for (const y of [2.4, 3.6]) beam(padded, [ax, y, az], [bx, y, bz], 0.03, white(), 5);
-  }
-  bakeByArea(padded, 80);
-  applyStyle(padded);
+    if (!kind.clear) bakeByArea(padded, 80);
+    applyStyle(padded);
+    return padded;
+  };
   const wall = (i, walk) => {
     walls = i;
-    padded.visible = Boolean(i);
-    const next = i ? panels.map(([ax, az, bx, bz]) => ({ x: (ax + bx) / 2, z: (az + bz) / 2, hw: az === bz ? Math.abs(bx - ax) / 2 : 0.25, hd: az === bz ? 0.25 : Math.abs(bz - az) / 2, tall: 3.6 })) : [];
+    if (i && !builtPads[i]) builtPads[i] = padsOf(i);
+    builtPads.forEach((g, k) => g && (g.visible = k === i));
+    const next = i ? panels.map(([ax, az, bx, bz]) => ({ x: (ax + bx) / 2, z: (az + bz) / 2, hw: az === bz ? Math.abs(bx - ax) / 2 : 0.25, hd: az === bz ? 0.25 : Math.abs(bz - az) / 2, tall: PADS[i].tall })) : [];
     swapSolids(walk, wallSolids, next);
     wallSolids = next;
   };
   const friends = group(ctx.moving);
-  const mates = [0, 2, 5].map((i, k) => {
+  const mates = [0, 2, 5, 3, 4].map((i, k) => {
     const v = new Visitor(friends, { scale: 0.95 });
     v.group.visible = false;
-    return { v, at: parts[i], speed: 3.1 + k * 0.5, phase: k * 1.7 };
+    // Le costume de clown : un chapeau pointu, son pompon et un nez rouge.
+    const clown = group(v.group);
+    put(clown, new THREE.ConeGeometry(0.17, 0.46, 14), paint(RAINBOW[k % 6], { rough: 0.6 }), [0, 1.99, 0]);
+    put(clown, ball(0.07, 10, 8), paint(RAINBOW[(k + 3) % 6], { rough: 0.6 }), [0, 2.24, 0]);
+    put(clown, ball(0.06, 10, 8), paint('#e2475f', { rough: 0.3 }), [0, 1.6, 0.17]);
+    applyStyle(clown);
+    clown.visible = false;
+    return { v, at: parts[i], clown, speed: 3.1 + (k % 3) * 0.5, phase: k * 1.7 };
   });
+  // Qui saute avec vous : personne, un ami, trois visiteurs, cinq, ou une troupe de clowns.
+  const crowdOf = (i) => {
+    company = i;
+    mates.forEach((m, k) => {
+      m.v.group.visible = k < [0, 1, 3, 5, 5][i];
+      m.clown.visible = i === 4;
+    });
+  };
 
   // ---------- Les défis ----------
   const stand = (walk, t = parts[1]) => {
@@ -254,9 +291,9 @@ export function trampolinePark(ctx) {
     },
   ];
   const settings = (walk) => [
-    { id: 'decor', title: 'Décor', names: ['aucun', 'arc-en-ciel', 'espace', 'jungle'], at: theme, set: (i) => decorate(i) },
-    { id: 'murs', title: 'Murs rembourrés', names: ['sans', 'avec'], at: walls, set: (i) => wall(i, walk) },
-    { id: 'monde', title: 'Compagnie', names: ['seul', 'avec des visiteurs'], at: company, set: (i) => { company = i; for (const m of mates) m.v.group.visible = Boolean(i); } },
+    { id: 'decor', title: 'Décor', names: ['aucun', 'arc-en-ciel', 'espace', 'jungle', 'bonbons'], at: theme, set: (i) => decorate(i) },
+    { id: 'murs', title: 'Murs rembourrés', names: ['sans', 'avec', 'bas', 'très hauts', 'vitrés'], at: walls, set: (i) => wall(i, walk) },
+    { id: 'monde', title: 'Compagnie', names: ['seul', 'un ami', 'quelques visiteurs', 'beaucoup de monde', 'une troupe de clowns'], at: company, set: (i) => crowdOf(i) },
   ];
   const gestes = {
     up: { label: 'Grand bond', run: (p) => boost(p.walk) },

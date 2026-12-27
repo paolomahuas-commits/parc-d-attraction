@@ -79,6 +79,7 @@ export class DefisStands {
     streak.up = got >= 2 ? streak.up + 1 : 0;
     streak.down = got === 0 ? streak.down + 1 : 0;
     const level = stands.levels[id] ?? 0;
+    if (level > 2) return; // « très facile » et « expert » sont un choix : on ne le change pas
     const next = streak.up >= 2 && level < 2 ? level + 1 : streak.down >= 3 && level > 0 ? level - 1 : level;
     if (next === level) return;
     streak.up = streak.down = 0;

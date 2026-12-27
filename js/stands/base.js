@@ -10,6 +10,15 @@ export { CANNON };
 const down = new THREE.Vector3(0, 1, 0);
 const step = new THREE.Vector3();
 
+// Un cran plus loin que « end », à l'opposé de « middle » : de quoi faire « très facile » et « expert ».
+function beyond(end, middle) {
+  if (Array.isArray(end)) return end.map((v, i) => Math.max(0, Math.min(1, beyond(v, middle[i]))));
+  if (typeof end !== 'number' || !end) return end;
+  let value = end + (end - middle) * 0.5;
+  if (Math.sign(value) !== Math.sign(end)) value = end * 0.6;
+  return Number.isInteger(end) && Number.isInteger(middle) ? Math.round(value) : value;
+}
+
 export class Game {
   // « stands » donne accès à la scène commune : confettis, messages, lots.
   constructor(stands) {
@@ -85,10 +94,14 @@ export class Game {
     return this.group.localToWorld(point);
   }
 
-  // 0 : facile, 1 : moyen, 2 : difficile.
-  get level() { return this.stands.level; }
-  // Choisit la valeur qui correspond au niveau.
-  by(easy, medium, hard) { return [easy, medium, hard][this.level]; }
+  // 0 : facile, 1 : moyen, 2 : difficile ; « très facile » joue comme facile, « expert » comme difficile.
+  get level() { const grade = this.stands.level; return grade === 3 ? 0 : grade === 4 ? 2 : grade; }
+  // Choisit la valeur qui correspond au niveau ; au-delà des trois, on prolonge l'écart.
+  by(easy, medium, hard) {
+    const grade = this.stands.level;
+    if (grade < 3) return [easy, medium, hard][grade];
+    return grade === 3 ? beyond(easy, medium) : beyond(hard, medium);
+  }
 
   reset() {
     this.score = 0;

@@ -8,17 +8,25 @@ import { THINGS, furnish } from '../park/etages.js';
 // Tout est mesuré sur la piste : un étage tous les trois mètres, des rampes de cinq mètres.
 const TOP = 3, RUN = 5, EDGE = 7;
 const STARTS = [-7, -2, 3];
-const DEPTHS = [3.4, 5, 6.6];
+const DEPTHS = [2.6, 3.4, 5, 6.6, 8];
+// À quatre étages, les rampes sont plus courtes pour tenir sur la piste.
+const TALL = [-8, -4, 0, 4];
 // Les rampes montantes : la première sur toute la largeur, les suivantes sur une moitié, en quinconce.
-const HALF = [[-1, 1], [-1, 0], [0, 1]];
+const HALF = [[-1, 1], [-1, 0], [0, 1], [-1, 0]];
 
 export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
   const cars = ride.cars;
   const deck = group(ride.stage, x, 0.1, z);
-  let floors = 0, size = 1, slide = false, things = 0;
+  let floors = 0, size = 2, slide = 0, things = 0;
 
   const glass = new THREE.MeshStandardMaterial({ color: '#bfe8ff', transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
-  const tint = ['#8fd8ff', '#ffb8e0', '#c8ffb0'];
+  const tint = ['#8fd8ff', '#ffb8e0', '#c8ffb0', '#ffe9a0'];
+  const start = (k) => (floors > 3 ? TALL : STARTS)[k];
+  const run = () => (floors > 3 ? 4 : RUN);
+  // La descente : en rampe, en toboggan, en vagues, en escalier ou en toboggan turbo. « u » va du bas vers le haut.
+  const steps = () => Math.ceil((TOP * floors) / 0.6);
+  const profile = (u) => [u, u ** 1.5, Math.min(1, Math.max(0, u + 0.055 * Math.sin(u * Math.PI * 8))), Math.ceil(u * steps()) / steps(), u ** 1.5][slide];
+  const BOOST = [0, 12, 0, 0, 28];
   const gold = paint('#ffc531', { rough: 0.3, metal: 0.6 });
 
   // Les hauteurs praticables au-dessus d'un point de la piste.
@@ -26,14 +34,11 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
     const out = [0], B = DEPTHS[size];
     if (!floors || Math.abs(gz) > B) return out;
     for (let k = 0; k < floors; k++) {
-      const from = STARTS[k];
+      const from = start(k), long = run();
       if (gx >= from && gx <= EDGE) out.push(TOP * (k + 1));
-      if (gx >= from - RUN && gx < from && gz >= HALF[k][0] * B && gz <= HALF[k][1] * B) out.push(TOP * (k + (gx - from + RUN) / RUN));
+      if (gx >= from - long && gx < from && gz >= HALF[k][0] * B && gz <= HALF[k][1] * B) out.push(TOP * (k + (gx - from + long) / long));
     }
-    if (gx > EDGE && gx <= EDGE + RUN) {
-      const u = (EDGE + RUN - gx) / RUN;
-      out.push(TOP * floors * (slide ? u ** 1.5 : u));
-    }
+    if (gx > EDGE && gx <= EDGE + RUN) out.push(TOP * floors * profile((EDGE + RUN - gx) / RUN));
     return out;
   };
   ride.floor = (gx, gz, h = 0) => Math.max(...surfaces(gx, gz).filter((y) => y <= h + 0.7));
@@ -56,10 +61,10 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
   };
   // Une rampe : une plaque inclinée, des nez de marche peints et ses deux mains courantes.
   const ramp = (x0, y0, x1, y1, z0, z1, color, curve) => {
-    const parts = curve ? 8 : 1;
+    const parts = curve ? 16 : 1;
     for (let i = 0; i < parts; i++) {
       const u = i / parts, v = (i + 1) / parts;
-      const at = (t) => [x0 + (x1 - x0) * t, y1 + (y0 - y1) * (1 - t) ** (curve ? 1.5 : 1)];
+      const at = (t) => [x0 + (x1 - x0) * t, y1 + (y0 - y1) * (curve ? curve(1 - t) : 1 - t)];
       const [ax, ay] = at(u), [bx, by] = at(v);
       const len = Math.hypot(bx - ax, by - ay);
       const m = plate(len + 0.05, z1 - z0, color);
@@ -83,14 +88,14 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
     if (!floors) return;
     const B = DEPTHS[size];
     for (let k = 0; k < floors; k++) {
-      const y = TOP * (k + 1), from = STARTS[k];
+      const y = TOP * (k + 1), from = start(k);
       plate(EDGE - from, B * 2, tint[k]).position.set((from + EDGE) / 2, y - 0.08, 0);
       for (const s of [-B, B]) rail([from, y, s], [EDGE, y, s]);
       // Au bord gauche, la rambarde s'ouvre seulement là où la rampe arrive.
       if (k && HALF[k][0] === -1) rail([from, y, 0], [from, y, B]);
       if (k && HALF[k][0] === 0) rail([from, y, -B], [from, y, 0]);
       if (k < floors - 1) rail([EDGE, y, -B], [EDGE, y, B]);
-      ramp(from - RUN, TOP * k, from, y, HALF[k][0] * B, HALF[k][1] * B, tint[k]);
+      ramp(from - run(), TOP * k, from, y, HALF[k][0] * B, HALF[k][1] * B, tint[k]);
       for (const px of [from + 0.15, EDGE - 0.15]) for (const s of [-B, B]) put(deck, cyl(0.14, 0.18, y, 10), gold, [px, y / 2, s]);
       for (let n = 0; n < 12; n++) put(deck, ball(0.11, 8, 6), glow(n % 2 ? '#8fe8ff' : '#ff8ae0', 1.2, 2.6), [from + ((EDGE - from) * n) / 11, y - 0.22, B]);
       // Les objets se posent sur une tablette, hors de la rambarde : les autos ne les traversent pas.
@@ -103,8 +108,15 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
         furnish(group(deck), things, places);
       }
     }
-    // La descente, à droite : en pente droite, ou en toboggan qui lance les autos.
-    ramp(EDGE, TOP * floors, EDGE + RUN, 0, -B, B, slide ? '#ffd23f' : '#b9c8ff', slide);
+    // La descente, à droite.
+    if (slide === 3) {
+      const n = steps(), tall = TOP * floors;
+      for (let i = 0; i < n; i++) {
+        const h = (tall * (n - i)) / n, at = EDGE + ((i + 0.5) * RUN) / n;
+        plate(RUN / n, B * 2, i % 2 ? '#ffb8e0' : '#b9c8ff').position.set(at, h - 0.08, 0);
+        for (const s of [-B, B]) rail([at - RUN / n / 2, h, s], [at + RUN / n / 2, h, s]);
+      }
+    } else ramp(EDGE, TOP * floors, EDGE + RUN, 0, -B, B, ['#b9c8ff', '#ffd23f', '#9dffb0', '', '#ff7a6a'][slide], slide ? profile : null);
     applyStyle(deck);
   };
 
@@ -125,13 +137,13 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
     tidy();
   };
   const option = (id, title, names, set, usual = 0) => ride.options.push({ id, title, names, at: usual, usual, set });
-  option('etages', 'Étages', ['aucun', 'un étage', 'deux étages', 'trois étages'], (i) => {
+  option('etages', 'Étages', ['aucun', 'un étage', 'deux étages', 'trois étages', 'quatre étages'], (i) => {
     floors = i;
     update();
     if (i) ctx.events.say(ride, 'Montez par la rampe de gauche, redescendez par la droite.');
   });
-  option('palier', 'Taille de l’étage', ['petit', 'moyen', 'grand'], (i) => ((size = i), update()), 1);
-  option('descente', 'Descente', ['en rampe', 'en toboggan'], (i) => ((slide = i === 1), update()));
+  option('palier', 'Taille de l’étage', ['mini', 'petit', 'moyen', 'grand', 'immense'], (i) => ((size = i), update()), 2);
+  option('descente', 'Descente', ['en rampe', 'en toboggan', 'en vagues', 'en escalier', 'toboggan turbo'], (i) => ((slide = i), update()));
   option('objets', 'Sur les étages', THINGS, (i) => {
     things = i;
     // Pour les voir, on bâtit au moins un étage.
@@ -145,6 +157,7 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
     const B = DEPTHS[size], low = -B / 2, high = B / 2;
     if (floors === 1) return [[-12.4, 0], [-6, 0], [6, 0], [12.4, 0]];
     if (floors === 2) return [[-12.4, low], [-6.5, low], [-1, low], [6, 0], [12.4, 0]];
+    if (floors === 4) return [[-12.4, low], [-8.4, low], [-4.4, low], [-4, high], [-0.4, high], [0, low], [4.4, low], [6, 0], [12.4, 0]];
     return [[-12.4, low], [-6.5, low], [-1.8, low], [-1, high], [4, high], [6, 0], [12.4, 0]];
   };
 
@@ -366,7 +379,7 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
       c.guard = (c.guard ?? 0) - dt;
       const gx = c.g.position.x - x, gz = c.g.position.z - z;
       // Le toboggan lance les autos vers le bas.
-      if (slide && floors && c.h > 0.3 && gx > EDGE && Math.abs(gz) < DEPTHS[size]) c.v.x += 12 * dt;
+      if (BOOST[slide] && floors && c.h > 0.3 && gx > EDGE && Math.abs(gz) < DEPTHS[size]) c.v.x += BOOST[slide] * dt;
       if (c.out || c === ride.mine || c === ride.theirs) continue;
       if (floors && !duel) {
         if (c.tour == null && tourists < 4 && Math.random() < dt * 0.2) (c.tour = 0), tourists++, (c.stuck = 0);

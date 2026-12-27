@@ -5,7 +5,7 @@ import { sound } from '../audio.js';
 import { Confetti } from '../effects.js';
 import { booth, box, cyl, ball, wood, canvasCloth, bulbs, twinkle, plush, reticle, cheer, PLUSH_KINDS } from './kit.js';
 import { FAMILIES, family, prize as lot, pickPrize, prizeName } from './lots.js';
-import { Panel, dress, LEVELS, SIZES, DISTANCES, HEIGHTS, MOVES, ZOOMS, DECORS, COUNTS } from './reglages.js';
+import { Panel, dress, LEVELS, EASIEST, SIZES, DISTANCES, HEIGHTS, MOVES, ZOOMS, DECORS, COUNTS } from './reglages.js';
 import { Chamboule, Bowling, Basket } from './throwing.js';
 import { Anneaux, Canards, Carabine, Flechettes } from './skill.js';
 import { Marteau, Taupes, Pince } from './fair.js';
@@ -259,7 +259,7 @@ export class Stands {
     const course = courses ? [{ title: 'Parcours', names: courses, at: () => this.choices[id]?.parcours ?? 0, set: (i) => restart('parcours', i) }] : [];
     return [
       { title, names: ['Normal', ...values.map((v) => `${v}${unit}`)], at: () => values.indexOf(this.choices[id]?.essais) + 1, set: (i) => restart('essais', i ? values[i - 1] : undefined) },
-      { title: 'Niveau', names: ['Facile', 'Moyen', 'Difficile'], at: () => this.level, set: (i) => this.cycleLevel(i - this.level) },
+      { title: 'Niveau', names: ['Très facile', 'Facile', 'Moyen', 'Difficile', 'Expert'], at: () => EASIEST.indexOf(this.level), set: (i) => this.setLevel(EASIEST[i]) },
       ...course,
       { title: claw ? 'Dans la machine' : 'Lots à gagner', names: FAMILIES.map((f) => f.name), at: () => FAMILIES.indexOf(family(this.lots)), set: (i) => this.setLots(FAMILIES[i].id) },
       scale('taille', claw ? 'Taille du bac' : 'Taille des cibles', SIZES),
@@ -317,8 +317,12 @@ export class Stands {
   }
 
   cycleLevel(step) {
+    this.setLevel(EASIEST[(EASIEST.indexOf(this.level) + step + EASIEST.length) % EASIEST.length]);
+  }
+
+  setLevel(grade) {
     this.custom = null;
-    this.levels[this.def.id] = (this.level + step + LEVELS.length) % LEVELS.length;
+    this.levels[this.def.id] = grade;
     this.store('niveaux', JSON.stringify(this.levels));
     this.again();
     this.restyle(this.scene);
@@ -348,7 +352,7 @@ export class Stands {
     if (own) {
       if (own.counter) this.game[own.counter[0]] = own.count;
       if (this.game.windy) {
-        const k = [0, 0.4, 0.9][own.wind] * (Math.random() < 0.5 ? -1 : 1);
+        const k = [0, 0.4, 0.9, 0.2, 1.35][own.wind] * (Math.random() < 0.5 ? -1 : 1);
         this.game.wind = k * 0.34;
         this.showWind(own.wind ? k : null);
       }

@@ -6,7 +6,7 @@ import { BOATS } from './boats.js';
 import { Particles } from '../effects.js';
 
 const SKINS = [{ name: 'de la rivière' }, { name: 'barque fleurie', key: 'barque' }, { name: 'gondole', key: 'gondole' }, { name: 'drakkar', key: 'drakkar' }, { name: 'cygne', key: 'cygne' }];
-const FLAGS = [null, { name: 'rouges', colors: ['#e2475f', '#ffffff'] }, { name: 'arc-en-ciel', colors: ['#e2475f', '#ff8a2a', '#ffd23a', '#2fbf6a', '#3f7fd8', '#8b4fc4'] }];
+const FLAGS = [null, { name: 'rouges', colors: ['#e2475f', '#ffffff'] }, { name: 'arc-en-ciel', colors: ['#e2475f', '#ff8a2a', '#ffd23a', '#2fbf6a', '#3f7fd8', '#8b4fc4'] }, { name: 'bleus', colors: ['#3f7fd8', '#ffffff'] }, { name: 'dorés', colors: ['#ffc531', '#ffe9a0'] }, { name: 'de pirates', colors: ['#22222c', '#f7f2ea'] }];
 
 // « game » : app, aboard() (la barque et sa rivière), photo, wave(p).
 export function boatPlace({ app, aboard, photo, wave }) {

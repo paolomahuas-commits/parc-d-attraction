@@ -447,7 +447,8 @@ export const UNIVERSES = [
 export const LENGTHS = [
   { name: 'Très court', cells: 5 }, { name: 'Court', cells: 7 }, { name: 'Moyen', cells: 9 }, { name: 'Long', cells: 11 }, { name: 'Très long', cells: 13 },
 ];
-export const HEIGHTS = [{ name: 'bas', h: 1.4 }, { name: 'moyens', h: 3 }, { name: 'hauts', h: 4.5 }];
+export const HEIGHTS = [{ name: 'bas', h: 1.4 }, { name: 'moyens', h: 3 }, { name: 'hauts', h: 4.5 }, { name: 'très bas', h: 0.8 }, { name: 'géants', h: 8 }];
+const BY_WALL = [3, 0, 1, 2, 4]; // du plus bas au plus haut
 
 export function maze(ctx) {
   const c = FETE.labyrinthe, SIZE = 29;
@@ -599,7 +600,7 @@ export function maze(ctx) {
   const settings = () => [
     { id: 'univers', title: 'Univers', names: UNIVERSES.map((u) => u.name), at: universe, set: (i, p) => ((universe = i), remake(p, UNIVERSES[i].sub + '.')) },
     { id: 'longueur', title: 'Parcours', names: LENGTHS.map((l) => l.name), at: size, set: (i, p) => ((size = i), tries++, flags.clear(), remake(p, `Un nouveau dédale de ${LENGTHS[i].cells} cases de côté.`, true)) },
-    { id: 'murs', title: 'Murs', names: HEIGHTS.map((h) => h.name), at: height, set: (i, p) => ((height = i), remake(p, i ? 'Les murs montent.' : 'Des murets : on voit par-dessus.')) },
+    { id: 'murs', title: 'Murs', names: BY_WALL.map((k) => HEIGHTS[k].name), at: BY_WALL.indexOf(height), set: (i, p) => ((height = BY_WALL[i]), remake(p, `Des murs ${HEIGHTS[height].name} !`)) },
   ];
 
   // ---------- Les défis ----------

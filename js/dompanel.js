@@ -14,10 +14,10 @@ const SETTINGS = [
   { id: 'decor', label: 'Décor', options: DECORS.map((d) => [d.id, d.name]), initial: 'salle', apply: (a, v) => a.setDecor(v) },
   { id: 'palette', label: 'Couleurs', options: PALETTES, initial: 'origine', apply: (a, v) => a.setPalette(v) },
   { id: 'matter', label: 'Matière', options: MATTERS, initial: 'laque', apply: (a, v) => a.setMatter(v) },
-  { id: 'trails', label: 'Traînées de lumière', options: [['0', 'Aucune'], ['1', 'Douces'], ['2', 'Vives']], initial: '1', apply: (a, v) => (a.trails = Number(v)) },
+  { id: 'trails', label: 'Traînées de lumière', options: [['0', 'Aucune'], ['1', 'Douces'], ['2', 'Vives'], ['3', 'Éblouissantes'], ['4', 'Persistantes']], initial: '1', apply: (a, v) => (a.trails = Number(v)) },
   { id: 'view', label: 'Caméra', options: CAMERAS, initial: 'auto', apply: (a, v) => (a.view = v) },
   { id: 'speed', label: 'Vitesse', options: [['0.2', 'Très lente'], ['0.4', 'Ralenti'], ['1', 'Normale'], ['2.5', 'Rapide'], ['5', 'Éclair']], initial: '1', apply: (a, v) => (a.speed = Number(v)) },
-  { id: 'audience', label: 'Public', options: [['1', 'Présent'], ['0', 'Absent']], initial: '1', apply: (a, v) => a.setAudience(v === '1') },
+  { id: 'audience', label: 'Public', options: [['1', 'Présent'], ['0', 'Absent'], ['few', 'Clairsemé'], ['party', 'En liesse'], ['giant', 'Géant']], initial: '1', apply: (a, v) => a.setAudience(v) },
 ];
 
 function button(value, text, onClick) {

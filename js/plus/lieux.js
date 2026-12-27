@@ -224,9 +224,9 @@ function manoir(ctx) {
   ctx.root.add(lantern);
 
   // ----- L'ambiance, la frayeur, la lampe et la cachette -----
-  let theme = 0, level = 1, lamp = false, hidden = 0, calm = false, hunting = false;
-  const LAMPS = ['#ffb070', '#7fd6ff', '#ff6a6a'];
-  const themes = [null, null, null], tops = [null, null, null];
+  let theme = 0, level = 2, lamp = false, hidden = 0, calm = false, hunting = false;
+  const LAMPS = ['#ffb070', '#7fd6ff', '#ff6a6a', '#c8ffd8', '#b6ff7a'];
+  const themes = [null, null, null, null, null], tops = [null, null, null, null, null];
   const dress = (i) => {
     const g = group(ctx.root), t = group(ctx.root);
     if (i === 1) {
@@ -252,6 +252,60 @@ function manoir(ctx) {
       put(t, box(0.1, 0.1, 5), wood(), [c.x, H + 7, c.z]);
       put(t, box(0.04, 2.2, 4.4, 0.01), paint('#22222c', { rough: 1 }), [c.x, H + 5.8, c.z]);
       d.skull(t, c.x + 0.12, H + 5.8, c.z, 3, '#8fe8ff').rotation.y = Math.PI / 2;
+    } else if (i === 3) {
+      // L'hôpital abandonné : lits de fer, perfusions, fauteuil roulant et croix rouges.
+      const iron = paint('#8f9c9a', { rough: 0.35, metal: 0.7 }), sheet = paint('#dfe8e2', { rough: 1 }), red = paint('#c0202c', { rough: 0.8 });
+      for (const [x, z, ry] of [[x0 + 1.3, c.z - 1.2, Math.PI / 2], [x0 + 1.3, c.z + 3.4, Math.PI / 2], [x1 - 1.3, c.z + 3, -Math.PI / 2], [c.x + 3.6, c.z - 6.6, 0]]) {
+        const bed = group(g, x, 0, z, ry);
+        put(bed, box(0.9, 0.08, 1.9), iron, [0, 0.45, 0]);
+        put(bed, box(0.82, 0.16, 1.75, 0.06), sheet, [0, 0.57, 0]);
+        put(bed, box(0.6, 0.12, 0.34, 0.05), sheet, [0, 0.69, -0.68]);
+        for (const d of [-0.95, 0.95]) put(bed, box(0.94, d < 0 ? 0.8 : 0.5, 0.05), iron, [0, d < 0 ? 0.55 : 0.4, d]);
+        beam(bed, [0.62, 0, -0.7], [0.62, 1.7, -0.7], 0.025, iron);
+        put(bed, box(0.16, 0.24, 0.08, 0.03), glow('#9dffb0', 0.5, 1.4), [0.62, 1.55, -0.7]);
+      }
+      const chairAt = group(g, c.x - 2.6, 0, c.z + 5.8, 0.7);
+      for (const s of [-0.36, 0.36]) put(chairAt, ring(0.34, 0.035, 20).rotateZ(Math.PI / 2), iron, [s, 0.36, 0]);
+      put(chairAt, box(0.62, 0.08, 0.55), dark(), [0, 0.55, 0]);
+      put(chairAt, box(0.62, 0.62, 0.07), dark(), [0, 0.9, -0.3]);
+      for (const [x, z, ry] of [[x0 + 0.2, c.z + 1.1, Math.PI / 2], [c.x + 1.2, c.z - 7.4, 0], [c.x - 3.4, c.z + 7.4, Math.PI], [x1 - 0.2, c.z - 3.4, -Math.PI / 2]]) {
+        const sign = group(g, x, 2.2, z, ry);
+        put(sign, box(0.8, 0.8, 0.04), sheet, [0, 0, 0.02]);
+        put(sign, box(0.56, 0.18, 0.05), red, [0, 0, 0.04]);
+        put(sign, box(0.18, 0.56, 0.05), red, [0, 0, 0.04]);
+      }
+      put(t, cyl(0.16, 0.2, 3.4, 10), iron, [c.x, H + 4.4, c.z]);
+      put(t, box(2.6, 2.6, 0.2), sheet, [c.x, H + 7.2, c.z]);
+      put(t, box(1.9, 0.6, 0.3), glow('#ff3a3a', 1.1, 2.6), [c.x, H + 7.2, c.z]);
+      put(t, box(0.6, 1.9, 0.3), glow('#ff3a3a', 1.1, 2.6), [c.x, H + 7.2, c.z]);
+    } else if (i === 4) {
+      // La forêt hantée : arbres morts, champignons luisants, citrouilles et yeux dans le noir.
+      const bark = paint('#3b2a20', { rough: 1 });
+      const tree = (to, x, z, tall, turn) => {
+        put(to, cyl(0.12, 0.26, tall, 8), bark, [x, tall / 2, z]);
+        for (let k = 0; k < 5; k++) {
+          const a = turn + k * 2.4, y = tall * (0.45 + k * 0.12);
+          beam(to, [x, y, z], [x + Math.cos(a) * 0.95, y + 0.55, z + Math.sin(a) * 0.95], 0.05, bark);
+        }
+      };
+      for (const [x, z, k] of [[x0 + 0.7, c.z - 1.3, 0], [x0 + 0.8, c.z + 3.5, 1], [x1 - 0.7, c.z + 4.6, 2], [c.x + 4.4, c.z - 6.8, 3], [c.x - 1.4, c.z + 6.8, 4], [x1 - 0.8, c.z - 5.2, 5]]) {
+        tree(g, x, z, 2.7, k);
+        for (let n = 0; n < 3; n++) {
+          const mx = x + Math.cos(k + n * 2) * 0.5, mz = z + Math.sin(k + n * 2) * 0.5;
+          put(g, cyl(0.04, 0.06, 0.24 + n * 0.09, 6), sheetWhite(), [mx, 0.12 + n * 0.045, mz]);
+          put(g, ball(0.13 + n * 0.035, 10, 8), glow(['#7ff0ff', '#9dff8a', '#c3a0ff'][n], 1, 2.4), [mx, 0.26 + n * 0.09, mz], null, [1, 0.55, 1]);
+        }
+        for (const s of [-0.11, 0.11]) put(g, ball(0.04, 6, 5), glow('#ffd23a', 2.2, 3), [x + s, 1.5, z + 0.24]);
+      }
+      for (const [x, z] of [[c.x - 0.8, c.z + 4.2], [c.x + 2.6, c.z - 0.4], [x0 + 0.6, c.z + 1.2]]) {
+        put(g, ball(0.34, 16, 12), paint('#ff8a1f', { rough: 0.6 }), [x, 0.3, z], null, [1.15, 0.85, 1.15]);
+        put(g, cyl(0.04, 0.07, 0.18, 8), paint('#3f7a3a', { rough: 1 }), [x, 0.62, z]);
+        for (const s of [-0.13, 0.13]) put(g, cone(0.07, 0.12, 3), glow('#ffd23f', 1.6, 3), [x + s, 0.38, z + 0.36]);
+      }
+      for (let k = 0; k < 8; k++) {
+        const a = k * 0.79;
+        tree(t, c.x + Math.cos(a) * (2 + (k % 3) * 1.6), c.z + Math.sin(a) * (2 + (k % 3) * 1.6), H + 3.5 + (k % 4), k);
+      }
     } else {
       // Le château du vampire : tapis rouge, étendards, chandeliers et tour aux chauves-souris.
       put(g, box(14.6, 0.02, 1.1, 0.005), paint('#8a1024', { rough: 1 }), [c.x, 0.085, c.z + 3.2]);
@@ -284,6 +338,7 @@ function manoir(ctx) {
     themes[i] = g;
     tops[i] = t;
   };
+  const sheetWhite = () => paint('#e8e2d0', { rough: 1 });
   const setTheme = (i) => {
     theme = i;
     if (i && !themes[i]) dress(i);
@@ -445,8 +500,8 @@ function manoir(ctx) {
     }),
   ];
   const settings = () => [
-    { id: 'ambiance', title: 'Ambiance', names: ['manoir', 'vaisseau fantôme', 'château du vampire'], at: theme, set: (i) => setTheme(i) },
-    { id: 'frayeur', title: 'Frayeur', names: ['douce', 'normale', 'forte'], at: level, set: (i) => { level = i; } },
+    { id: 'ambiance', title: 'Ambiance', names: ['manoir', 'vaisseau fantôme', 'château du vampire', 'hôpital abandonné', 'forêt hantée'], at: theme, set: (i) => setTheme(i) },
+    { id: 'frayeur', title: 'Frayeur', names: ['très douce', 'douce', 'normale', 'forte', 'terrifiante'], at: level, set: (i) => { level = i; } },
   ];
   const gestes = {
     up: { label: 'Lampe', run: () => { lamp = !lamp; sound.click(1); } },
@@ -518,8 +573,8 @@ function manoir(ctx) {
       setTimeout(() => sound.tone(55, 0.13, { type: 'sine', gain: 0.22, to: 36 }), 170);
     }
     // L'orage.
-    if (p && level > 0 && (bolt -= dt) < 0) {
-      bolt = (level === 2 ? 3.5 : 7) + Math.random() * 8;
+    if (p && level >= 2 && (bolt -= dt) < 0) {
+      bolt = [0, 0, 7, 3.5, 1.5][level] + Math.random() * (level === 4 ? 4 : 8);
       thunder();
     }
     moon.toon.emissiveIntensity = moon.real.emissiveIntensity = 0.7 + ctx.storm.k * 2.4;
@@ -533,9 +588,11 @@ function manoir(ctx) {
         if (level === 0) sound.note(4, 0.12);
         else {
           sc.cry();
-          flash();
-          if (level === 2) thunder();
-          for (const w of here) ctx.events.fright(w.guest);
+          if (level >= 2) {
+            flash();
+            if (level >= 3) thunder();
+            for (const w of here) ctx.events.fright(w.guest);
+          }
         }
       }
       // Elle se remet en embuscade quand on s'est éloigné.
@@ -548,8 +605,8 @@ function manoir(ctx) {
       sc.it.g.visible = !sc.hide || k > 0.01;
       if (sc.lid) sc.lid.rotation.y = -1.9 * k;
       if (k > 0.01 && p && sc.hide && sc.lunge) sc.it.g.rotation.y = Math.atan2(p.x - sc.x, p.z - sc.z);
-      const forward = (sc.lunge ?? 0) * k * [0.35, 1, 1.6][level];
-      sc.it.g.scale.setScalar((sc.scale ?? 1) * (level === 2 ? 1 + 0.22 * k : 1));
+      const forward = (sc.lunge ?? 0) * k * [0.15, 0.4, 1, 1.6, 2.1][level];
+      sc.it.g.scale.setScalar((sc.scale ?? 1) * (level >= 3 ? 1 + (level - 2) * 0.22 * k : 1));
       sc.it.g.position.x = sc.x + Math.sin(sc.it.g.rotation.y) * forward;
       sc.it.g.position.z = sc.z + Math.cos(sc.it.g.rotation.y) * forward;
       sc.it.pose(k, time);

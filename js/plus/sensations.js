@@ -229,8 +229,8 @@ function catapulte(ctx) {
   const buddy = group(spin);
   neighbour(buddy, 0.42, -0.23, -0.05);
   const ropes = [-1, 1].map((s) => ({ set: rope(ctx.moving, 0.06, '#ff7ab8'), from: new THREE.Vector3(x + s * 6, H, z), s }));
-  let y = REST, v = 0, state = 'wait', t = 0, turn = 0, rate = 0, power = 1;
-  const POWERS = [{ pull: 2.1, top: H - 10 }, { pull: 2.9, top: H - 3.5 }, { pull: 4.2, top: H + 12 }];
+  let y = REST, v = 0, state = 'wait', t = 0, turn = 0, rate = 0, power = 2;
+  const POWERS = [{ pull: 1.6, top: H - 17 }, { pull: 2.1, top: H - 10 }, { pull: 2.9, top: H - 3.5 }, { pull: 4.2, top: H + 12 }, { pull: 5.6, top: H + 36 }];
   const ride = base('catapulte', 'La Catapulte', spot, {
     seat: seats[0], distance: 15, roll: 0.25, starts: true, actName: 'Lâchez tout !', speed: 0, eyeHeight: 1.35, pitch0: 0.05,
     board() { y = REST; v = 0; state = 'wait'; t = 0; turn = 0; this.done = false; return 0; },
@@ -250,7 +250,7 @@ function catapulte(ctx) {
     },
     hud: () => (state === 'wait' ? 'Appuyez pour lâcher la catapulte.' : ''),
   });
-  ride.options = [{ id: 'puissance', title: 'Puissance', names: ['douce', 'forte', 'vertigineuse'], at: 1, usual: 1, set: (i) => { power = i; sound.note(6 + i * 4, 0.14); } }];
+  ride.options = [{ id: 'puissance', title: 'Puissance', names: ['très douce', 'douce', 'forte', 'vertigineuse', 'stratosphérique'], at: 2, usual: 2, set: (i) => { power = i; sound.note(6 + i * 4, 0.14); } }];
   ctx.updaters.push((dt, time, on) => {
     const mine = on.has(ride);
     if (mine && state === 'wait') {
@@ -400,9 +400,9 @@ function soufflerie(ctx) {
 function chenille(ctx) {
   const still = group(ctx.still);
   const { x, z } = PLUS.chenille;
-  const PAD = 10.2, MOST = 14;
-  const SIZES = [['petite', 5.5], ['normale', 7], ['grande', 8.6]];
-  const BUMPS = [['douces', 0.35], ['normales', 0.75], ['fortes', 1.1], ['géantes', 1.45]];
+  const PAD = 10.2, MOST = 17;
+  const SIZES = [['mini', 4.4], ['petite', 5.5], ['normale', 7], ['grande', 8.6], ['immense', 10]];
+  const BUMPS = [['aucune', 0.04], ['douces', 0.35], ['normales', 0.75], ['fortes', 1.1], ['géantes', 1.45]];
   let R = 7, amp = 0.75, count = 8;
   const height = (a) => 0.45 + amp + Math.sin(a * 3) * amp;
   put(still, cyl(PAD, PAD + 0.3, 0.4, 56), paint('#2fae5f', { rough: 0.6 }), [x, 0.2, z]);
@@ -479,10 +479,10 @@ function chenille(ctx) {
     second() { return secondSeat(cars[0].g, 0.36, 0.27, -0.38, cars[0].mate); },
     act(rider) { rider.cheer(); sound.voice('cri'); },
     options: [
-      { id: 'piste', title: 'Taille de la piste', names: SIZES.map((v) => v[0]), at: 1, usual: 1, set: (i) => reshape(() => (R = SIZES[i][1])) },
-      { id: 'bosses', title: 'Bosses', names: BUMPS.map((v) => v[0]), at: 1, usual: 1, set: (i) => reshape(() => (amp = BUMPS[i][1])) },
-      { id: 'train', title: 'Longueur de la chenille', names: ['8 wagons', '11 wagons', '14 wagons', '5 wagons'], at: 0, usual: 0, set: (i) => (count = [8, 11, 14, 5][i]) },
-      { id: 'bache', title: 'Bâche', names: ['de temps en temps', 'jamais', 'toujours'], at: 0, set() {} },
+      { id: 'piste', title: 'Taille de la piste', names: SIZES.map((v) => v[0]), at: 2, usual: 2, set: (i) => reshape(() => (R = SIZES[i][1])) },
+      { id: 'bosses', title: 'Bosses', names: BUMPS.map((v) => v[0]), at: 2, usual: 2, set: (i) => reshape(() => (amp = BUMPS[i][1])) },
+      { id: 'train', title: 'Longueur de la chenille', names: ['8 wagons', '11 wagons', '14 wagons', '5 wagons', '17 wagons'], at: 0, usual: 0, set: (i) => (count = [8, 11, 14, 5, 17][i]) },
+      { id: 'bache', title: 'Bâche', names: ['de temps en temps', 'jamais', 'toujours', 'longuement', 'en clignotant'], at: 0, set() {} },
     ],
   });
   ctx.updaters.push((dt, time, on) => {
@@ -492,7 +492,8 @@ function chenille(ctx) {
     t += mine && !ride.waiting ? dt : 0;
     // La bâche se referme toutes les dix-huit secondes, pendant sept secondes.
     const mode = ride.options[3].at;
-    const closing = mine && (mode === 2 ? !ride.waiting : mode === 0 && t % 18 > 9 && t % 18 < 16) ? 1 : 0;
+    const shut = [t % 18 > 9 && t % 18 < 16, false, !ride.waiting, t % 30 > 6 && t % 30 < 26, t % 4 > 2][mode];
+    const closing = mine && shut ? 1 : 0;
     const before = cover;
     cover = ease(cover, closing, dt, 2.2);
     if (mine && before < 0.1 && cover >= 0.1) sound.tone(260, 1, { type: 'sine', gain: 0.08, to: 130 });
@@ -661,7 +662,7 @@ function karts(ctx) {
   });
   grid();
   // Quatre modèles : on ajoute des pièces à la coque de son propre kart.
-  const extras = [null, 'bolide', 'buggy', 'fusee'].map((kind) => {
+  const extras = [null, 'bolide', 'buggy', 'fusee', 'formule'].map((kind) => {
     const g = group(me.g);
     if (kind === 'bolide') {
       put(g, box(0.5, 0.12, 1, 0.05), paint('#ffd23f', { rough: 0.3 }), [0, 0.6, 0.9]);
@@ -678,6 +679,15 @@ function karts(ctx) {
       for (const z of [-0.6, 0.15]) beam(g, [-0.58, 1.85, z], [0.58, 1.85, z], 0.05, bar);
       for (const [wx, wz] of [[-0.9, 0.62], [0.9, 0.62], [-0.94, -0.6], [0.94, -0.6]]) put(g, new THREE.TorusGeometry(0.28, 0.12, 8, 18), paint('#26222e', { rough: 1 }), [wx, 0.36, wz], [0, Math.PI / 2, 0]);
       for (const s of [-0.3, 0.3]) put(g, ball(0.11), glow('#fff6c8', 1.2, 2.6), [s, 1.95, 0.15]);
+    } else if (kind === 'formule') {
+      // Une monoplace : nez effilé, grands ailerons et pneus larges.
+      const body = paint('#ffffff', { rough: 0.2, metal: 0.3 }), trim = paint('#3f7fd8', { rough: 0.3 });
+      put(g, cone(0.3, 1.3, 14), body, [0, 0.55, 1.5], [Math.PI / 2, 0, 0]);
+      put(g, box(2, 0.07, 0.42), trim, [0, 0.4, 1.95]);
+      put(g, box(1.7, 0.09, 0.55), trim, [0, 1.45, -1.05]);
+      for (const s of [-0.8, 0.8]) put(g, box(0.09, 0.95, 0.5), body, [s, 1.05, -1.05]);
+      for (const [wx, wz] of [[-1.05, 0.85], [1.05, 0.85], [-1.1, -0.75], [1.1, -0.75]]) put(g, cyl(0.36, 0.36, 0.42, 18).rotateZ(Math.PI / 2), paint('#26222e', { rough: 1 }), [wx, 0.38, wz]);
+      put(g, ball(0.2, 12, 10), trim, [0, 1.05, -0.62], null, [1, 1.2, 1]);
     } else if (kind === 'fusee') {
       put(g, cone(0.42, 1, 20), paint('#e2475f', { rough: 0.25, metal: 0.4 }), [0, 0.52, 1.45], [Math.PI / 2, 0, 0]);
       for (const s of [-0.62, 0.62]) {
@@ -694,6 +704,7 @@ function karts(ctx) {
     { grass: '#d9b26a', road: '#8a6a50', deco: 'cactus' },
     { grass: '#eef4ff', road: '#9fb8d8', deco: 'sapin' },
     { grass: '#1a1440', road: '#2c2552', deco: 'neon' },
+    { grass: '#b06a2c', road: '#5a4a44', deco: 'automne' },
   ];
   const decos = CIRCUITS.map(({ deco }) => {
     const g = group(ctx.moving);
@@ -714,6 +725,11 @@ function karts(ctx) {
       } else if (deco === 'sapin') {
         for (let k = 0; k < 3; k++) put(g, cone(0.75 - k * 0.18, 0.8, 12), paint(k % 2 ? '#1f7a4a' : '#26925a', { rough: 0.9 }), [q[0], 0.55 + k * 0.45, q[2]]);
         put(g, ball(0.16), paint('#ffffff', { rough: 1 }), [q[0], 1.9, q[2]]);
+      } else if (deco === 'automne') {
+        const leaf = paint(['#e2642f', '#ffb52e', '#c8382f'][(i / 11) % 3 | 0], { rough: 0.9 });
+        put(g, cyl(0.12, 0.18, 1.1, 8), paint('#6a4a30', { rough: 1 }), [q[0], 0.55, q[2]]);
+        put(g, ball(0.7, 12, 10), leaf, [q[0], 1.55, q[2]]);
+        put(g, ball(0.42, 10, 8), leaf, [q[0] + 0.4, 1.25, q[2] + 0.2]);
       } else {
         put(g, cyl(0.09, 0.09, 1.3, 8), glow(['#3ee8ff', '#ff4fd8', '#5aff9a'][(i / 6) % 3 | 0], 1.4, 3), [q[0], 0.65, q[2]]);
       }
@@ -722,11 +738,11 @@ function karts(ctx) {
   });
   ride.options = [
     {
-      id: 'kart', title: 'Mon kart', names: ['classique', 'bolide', 'buggy', 'fusée'], at: 0, usual: 0,
+      id: 'kart', title: 'Mon kart', names: ['classique', 'bolide', 'buggy', 'fusée', 'monoplace'], at: 0, usual: 0,
       set: (i) => { extras.forEach((g, k) => (g.visible = k === i)); applyStyle(extras[i]); },
     },
     {
-      id: 'circuit', title: 'Circuit', names: ['campagne', 'désert', 'neige', 'nuit néon'], at: 0, usual: 0,
+      id: 'circuit', title: 'Circuit', names: ['campagne', 'désert', 'neige', 'nuit néon', 'automne'], at: 0, usual: 0,
       set: (i) => {
         field4.userData.pair = paint(CIRCUITS[i].grass, { rough: 1 });
         tar.userData.pair = paint(CIRCUITS[i].road, { rough: 0.95, side: THREE.DoubleSide });
@@ -949,7 +965,7 @@ function etoiles(ctx) {
     return { arm, rise, mate, deer, body, reins, puff: 0 };
   });
   // Les autres montures, à la place du traîneau et des rennes du promeneur.
-  const shapes = [null, 'fusee', 'soucoupe', 'comete'].map((kind) => {
+  const shapes = [null, 'fusee', 'soucoupe', 'comete', 'tapis'].map((kind) => {
     const g = group(sleighs[0].rise);
     g.visible = false;
     if (kind === 'fusee') {
@@ -964,6 +980,14 @@ function etoiles(ctx) {
       put(g, ball(1.6, 36, 18), paint('#9aa6c8', { rough: 0.15, metal: 0.8 }), [0, 0.05, 0], null, [1, 0.24, 1]);
       put(g, ring(1.45, 0.11, 48), paint('#7c5cd6', { rough: 0.3 }), [0, 0.12, 0]);
       for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; put(g, ball(0.11), glow(i % 2 ? '#5aff9a' : '#3ee8ff', 1.6, 3), [Math.cos(a) * 1.55, 0.08, Math.sin(a) * 1.55]); }
+    } else if (kind === 'tapis') {
+      // Un tapis volant : trois bandes, des franges et une lampe dorée à l'avant.
+      put(g, box(1.9, 0.09, 2.6, 0.04), paint('#a8243c', { rough: 0.9 }), [0, -0.05, 0]);
+      put(g, box(1.5, 0.11, 2.2, 0.04), paint('#ffc531', { rough: 0.7 }), [0, -0.045, 0]);
+      put(g, box(1.1, 0.13, 1.8, 0.04), paint('#3f2a8e', { rough: 0.9 }), [0, -0.04, 0]);
+      for (let i = 0; i < 11; i++) for (const s of [-1, 1]) put(g, cyl(0.025, 0.045, 0.28, 6).rotateX(Math.PI / 2), paint('#ffe27a', { rough: 0.8 }), [-0.85 + i * 0.17, -0.06, s * 1.43]);
+      put(g, ball(0.24, 14, 10), paint('#ffc531', { rough: 0.2, metal: 0.8 }), [0, 0.18, 1.0], null, [1, 0.7, 1.4]);
+      put(g, cone(0.07, 0.3, 8), glow('#ffd27a', 1.4, 2.8), [0, 0.46, 1.0]);
     } else if (kind === 'comete') {
       put(g, ball(0.85, 24, 18), glow('#fff1a8', 1.1, 2.4), [0, -0.35, 0.3], null, [1, 0.75, 1.3]);
       for (let i = 1; i <= 9; i++) put(g, ball(0.62 - i * 0.055, 14, 10), glow(i % 2 ? '#8fe8ff' : '#ff9ad8', 1.3 - i * 0.08, 2.6), [Math.sin(i * 1.7) * 0.2, -0.3 + Math.sin(i) * 0.12, -0.35 - i * 0.42]);
@@ -1016,7 +1040,7 @@ function etoiles(ctx) {
     });
     ride.speed = speed * R;
   });
-  ride.options = [{ id: 'traineau', title: 'Ma monture', names: ['traîneau', 'fusée', 'soucoupe', 'comète'], at: 0, usual: 0, set: wear }];
+  ride.options = [{ id: 'traineau', title: 'Ma monture', names: ['traîneau', 'fusée', 'soucoupe', 'comète', 'tapis volant'], at: 0, usual: 0, set: wear }];
   ctx.rides.push(ride);
   ctx.rare = ride;
 }

@@ -21,7 +21,7 @@ const DEPTHS = [
   ...[5, 20, 50, 100, 200].map((h) => ({ name: `${h} m`, said: `sur ${h} mètres de fond`, h, drag: 3 })),
 ];
 const FLOORS = ['aucun', 'plongeoir', 'passerelle et toboggan', 'tour à sauter', 'toboggan en spirale', 'pont de singe', 'filet à grimper', 'tyrolienne', 'canon à balles', 'cabane perchée'];
-const CROWDS = [0, 3, 8];
+const CROWDS = [0, 3, 8, 15, 24];
 const R_BALL = 0.25, MOST = 6200;
 const BOARD = 3;
 const NEAR = 15; // dans les très grandes mers, les vraies balles entourent le promeneur ; le reste est peint
@@ -45,14 +45,14 @@ export function ballPool(ctx) {
   let jeux = null, exit = null, away = 0;
 
   // Huit visiteurs au plus, créés une fois pour toutes.
-  const mates = Array.from({ length: 8 }, () => {
+  const mates = Array.from({ length: 24 }, () => {
     const v = new Visitor(friends);
     v.legs.forEach((leg) => leg.rotation.set(0, 0, 0));
     return { v, x: 0, z: 0, goal: null, toss: 0, wait: 1 + Math.random() * 3 };
   });
   const gather = () => {
     mates.forEach((m, i) => {
-      const a = i * 2.4, r = Math.sqrt((i + 0.6) / 8) * (Math.min(radius(), NEAR) - 0.7);
+      const a = i * 2.4, r = Math.sqrt((i + 0.6) / Math.max(8, CROWDS[crowd])) * (Math.min(radius(), NEAR) - 0.7);
       m.x = at.x + Math.cos(a) * r;
       m.z = at.z + Math.sin(a) * r;
       m.goal = null;
@@ -262,7 +262,7 @@ export function ballPool(ctx) {
     { id: 'taille', title: 'Taille', names: SIZES.map((s) => `${s} m`), at: size, set: (i, p) => ((size = i), remake(p, `La mer de balles fait ${SIZES[i]} mètres de large.`)) },
     { id: 'fond', title: 'Profondeur', names: DEPTHS.map((d) => d.name), at: depth, set: (i, p) => ((depth = i), remake(p, `Des balles ${DEPTHS[i].said} !`)) },
     { id: 'etage', title: 'Étage', names: FLOORS, at: floor, set: (i, p) => ((floor = i), remake(p, SAID[i])) },
-    { id: 'monde', title: 'Compagnie', names: ['seul', '3 visiteurs', '8 visiteurs'], at: crowd, set: (i, p) => ((crowd = i), gather(), say(p, i ? 'Des visiteurs vous rejoignent.' : 'La mer est à vous seul.')) },
+    { id: 'monde', title: 'Compagnie', names: ['seul', '3 visiteurs', '8 visiteurs', '15 visiteurs', '24 visiteurs'], at: crowd, set: (i, p) => ((crowd = i), gather(), say(p, i ? 'Des visiteurs vous rejoignent.' : 'La mer est à vous seul.')) },
   ];
 
   // ---------- Les défis ----------

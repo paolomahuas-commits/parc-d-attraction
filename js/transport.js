@@ -1,6 +1,6 @@
 // 283. Un petit train qui fait visiter le parc par la piste cyclable.
 // 284. Un téléphérique au-dessus des allées, jusqu'à la gare du Parc des neiges.
-import { THREE, applyStyle, mat } from './core.js';
+import { THREE, applyStyle, mat, settings, canvasTexture } from './core.js';
 import { sound } from './audio.js';
 import { paint, glow, box, cyl, ball, cone, put, group, beam, board, bake, lamps } from './park/kit.js';
 import { cycleCurve, nearCycle, quartierAt } from './layout.js';
@@ -68,7 +68,9 @@ function buildTrain(park, walk, events) {
     applyStyle(g);
     cars.push(g);
   }
-  // Un wagon : un plancher de bois ou de verre, et quatre toitures au choix.
+  // Un damier noir et blanc pour l'un des planchers.
+  const checks = canvasTexture(96, 128, (g) => { for (let a = 0; a < 6; a++) for (let b = 0; b < 8; b++) { g.fillStyle = (a + b) % 2 ? '#f7f2ea' : '#26222e'; g.fillRect(a * 16, b * 16, 16, 16); } });
+  // Un wagon : cinq planchers et cinq toitures au choix.
   function dressCar(g, i) {
     const wood = put(g, box(1.5, 0.28, 2.25, 0.08), i % 2 ? red : paint('#3f7fd8', { rough: 0.4 }), [0, 0.56, 0]);
     const glass = group(g);
@@ -78,13 +80,24 @@ function buildTrain(park, walk, events) {
     for (const x of [-0.72, 0.72]) put(glass, box(0.08, 0.16, 2.25), gold, [x, 0.66, 0]);
     for (const z of [-1.1, 0, 1.1]) put(glass, box(1.5, 0.16, 0.08), gold, [0, 0.66, z]);
     glass.visible = false;
-    floors.push({ wood, glass });
-    tops.push(['classique', 'fete', 'neige', 'decouvert'].map((kind) => {
+    floors.push({ wood, glass, own: wood.userData.pair ?? (i % 2 ? red : paint('#3f7fd8', { rough: 0.4 })) });
+    tops.push(['classique', 'fete', 'neige', 'decouvert', 'pirate'].map((kind) => {
       const top = group(g);
       top.visible = kind === 'classique';
       if (kind === 'decouvert') return top;
       for (const x of [-0.68, 0.68]) for (const z of [-1, 1]) put(top, cyl(0.04, 0.04, 1.75, 8), gold, [x, 1.55, z]);
       if (kind === 'classique') put(top, box(1.7, 0.12, 2.4, 0.06), i % 2 ? paint('#ffc531') : cream, [0, 2.48, 0]);
+      if (kind === 'pirate') {
+        const black = paint('#22222c', { rough: 0.9 });
+        put(top, box(1.75, 0.14, 2.45, 0.05), paint('#6a4426', { rough: 0.8 }), [0, 2.48, 0]);
+        put(top, cyl(0.035, 0.035, 1.2, 8), gold, [0, 3.1, -0.9]);
+        put(top, box(0.06, 0.6, 0.95, 0.02), black, [0, 3.4, -0.42]);
+        for (const x of [-0.05, 0.05]) {
+          put(top, ball(0.14, 10, 8), cream, [x, 3.45, -0.42]);
+          for (const tilt of [-0.6, 0.6]) put(top, box(0.03, 0.06, 0.6, 0.02), cream, [x, 3.23, -0.42], [tilt, 0, 0]);
+        }
+        for (const x of [-0.86, 0.86]) for (let k = -2; k <= 2; k++) put(top, ball(0.09, 8, 6), black, [x, 2.42, k * 0.5]);
+      }
       if (kind === 'fete') {
         for (let k = 0; k < 6; k++) put(top, box(1.72, 0.14, 0.4, 0.04), k % 2 ? cream : red, [0, 2.48, -1 + k * 0.4]);
         for (const x of [-0.8, 0.8]) for (const z of [-1.1, 1.1]) put(top, ball(0.22), paint(['#ff6ad5', '#3ee8ff', '#ffd23f', '#5aff9a'][(x > 0) * 2 + (z > 0)], { rough: 0.2 }), [x, 3, z]);
@@ -132,12 +145,20 @@ function buildTrain(park, walk, events) {
     station: stations[0],
     options: [
       {
-        id: 'wagons', title: 'Wagons', names: ['classiques', 'de fête', 'de neige', 'découverts'], at: 0, usual: 0,
+        id: 'wagons', title: 'Wagons', names: ['classiques', 'de fête', 'de neige', 'découverts', 'de pirates'], at: 0, usual: 0,
         set: (i) => { for (const top of tops) top.forEach((g, k) => (g.visible = k === i)); },
       },
       {
-        id: 'plancher', title: 'Plancher', names: ['de bois', 'vitré'], at: 0, usual: 0,
-        set: (i) => { for (const f of floors) (f.wood.visible = i === 0), (f.glass.visible = i === 1); },
+        id: 'plancher', title: 'Plancher', names: ['de bois', 'vitré', 'métal', 'damier', 'tapis rouge'], at: 0, usual: 0,
+        set: (i) => {
+          for (const f of floors) {
+            f.wood.visible = i !== 1;
+            f.glass.visible = i === 1;
+            const pair = i === 2 ? paint('#aab6c8', { rough: 0.2, metal: 0.85 }) : i === 3 ? paint('#ffffff', { map: checks, rough: 0.6 }) : i === 4 ? paint('#a8142c', { rough: 1 }) : f.own;
+            f.wood.userData.pair = pair;
+            f.wood.material = pair[settings.style];
+          }
+        },
       },
     ],
     board() {

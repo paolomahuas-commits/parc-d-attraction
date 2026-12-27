@@ -496,13 +496,33 @@ export class World {
       const horse = new THREE.Group();
       horse.position.y = 10;
       holder.add(horse);
+      horse.userData.stackPhase = i * 2.3;
       this.upperHorses.push({ horse, phase: i * 2.3 });
     }
     const roofs = [[cap, 9], [frieze, 7], [knob, 11.3], [lights, 0]];
     this.carouselDeck = upper;
+    // Au-delà de deux, des copies s’empilent dessous : le plus haut reste l’étage où l’on monte.
+    const STOREY = 6.4;
+    const stack = new THREE.Group();
+    spin.add(stack);
+    this.stackHorses = [];
     this.carouselFloors = (n) => {
-      upper.visible = n === 2;
-      for (const [part, y] of roofs) part.position.y = y + (n === 2 ? 6.4 : 0);
+      upper.visible = n >= 2;
+      upper.position.y = STOREY * Math.max(0, n - 2);
+      stack.clear();
+      this.stackHorses = [];
+      for (let k = 0; k < n - 2; k++) {
+        const copy = upper.clone();
+        copy.position.y = STOREY * k;
+        const seats = [];
+        copy.traverse((o) => {
+          if (o.userData.seat) seats.push(o);
+          if (o.userData.stackPhase !== undefined) this.stackHorses.push({ horse: o, phase: o.userData.stackPhase + k });
+        });
+        for (const seat of seats) seat.removeFromParent();
+        stack.add(copy);
+      }
+      for (const [part, y] of roofs) part.position.y = y + STOREY * Math.max(0, n - 1);
     };
   }
 
@@ -590,6 +610,6 @@ export class World {
     this.hopped += dt * 2.4 * (0.4 + 0.6 * this.carouselRate);
     this.spin.rotation.y = -this.turned;
     for (const { horse, phase } of this.horses) horse.position.y = 2.7 + Math.sin(this.hopped + phase) * 0.55;
-    for (const { horse, phase } of this.upperHorses) horse.position.y = 10 + Math.sin(this.hopped + phase) * 0.55;
+    for (const list of [this.upperHorses, this.stackHorses]) for (const { horse, phase } of list) horse.position.y = 10 + Math.sin(this.hopped + phase) * 0.55;
   }
 }

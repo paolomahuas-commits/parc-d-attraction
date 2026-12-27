@@ -247,7 +247,8 @@ export function buildAttractions(parent, world, effects) {
     world.upperHorses.forEach(({ horse }, i) => dress(horse, (i + 2) % models.length));
     let mine = 0, floors = 1;
     let follow = null; // remet le second joueur sur un cheval de l'étage choisi
-    const herd = () => (floors === 2 ? world.upperHorses : world.horses);
+    const herd = () => (floors > 1 ? world.upperHorses : world.horses);
+    seat.userData.seat = true;
     seat.position.set(0, -0.12, -0.2);
     const away = new THREE.Vector2(-CAROUSEL.x, -CAROUSEL.z).normalize();
     const at = new THREE.Vector3();
@@ -267,6 +268,7 @@ export function buildAttractions(parent, world, effects) {
       second() {
         const seat2 = new THREE.Group();
         seat2.position.copy(seat.position);
+        seat2.userData.seat = true;
         let at = 0;
         const put2 = (look) => { dress(herd()[at].horse, look); herd()[at].horse.add(seat2); };
         const size = {
@@ -317,7 +319,7 @@ export function buildAttractions(parent, world, effects) {
       },
     };
     carousel.options = [{
-      id: 'etages', title: 'Étages', names: ['un étage', 'deux étages'], at: 0, usual: 0,
+      id: 'etages', title: 'Étages', names: ['un étage', 'deux étages', 'trois étages', 'quatre étages', 'cinq étages'], at: 0, usual: 0,
       set(i) {
         if (floors === i + 1) return;
         dress(herd()[mine % herd().length].horse, mine % models.length);
@@ -340,6 +342,7 @@ export function buildAttractions(parent, world, effects) {
       set(i) {
         stuff.clear();
         furnish(stuff, i, places);
+        if (floors > 2) world.carouselFloors(floors); // les étages copiés reçoivent les mêmes objets
         // Pour les voir, on ouvre l'étage.
         const storeys = carousel.options.find((o) => o.id === 'etages');
         if (i && storeys.at === 0) storeys.set((storeys.at = 1));
@@ -349,7 +352,7 @@ export function buildAttractions(parent, world, effects) {
     updaters.push((dt, t, on) => {
       world.carouselRate = on.has(carousel) ? carousel.rate : 1;
       // Sans passager, le manège reprend sa forme ordinaire.
-      if (!on.has(carousel) && floors === 2) {
+      if (!on.has(carousel) && floors > 1) {
         floors = 1;
         world.carouselFloors(1);
         const option = carousel.options.find((o) => o.id === 'etages');
@@ -549,7 +552,7 @@ export function buildAttractions(parent, world, effects) {
     });
     fence(still, x, z, 7.3, Math.PI, '#ff7ab8');
     let speed = 0.2, spin = 0.4, mine = 0, extra = 0, wheel = 0;
-    const SIZES = [0.82, 1, 1.45];
+    const SIZES = [0.6, 0.82, 1, 1.45, 1.9];
     const ride = {
       id: 'tasses', name: 'Tasses tournantes', pose: 'sit', seat, distance: 6.5, eyeHeight: 1.6, boost: true, spot: { x: x - 8.8, z }, centre: new THREE.Vector3(x, 0, z),
       places: 5, placeName: 'Tasse',
@@ -577,7 +580,7 @@ export function buildAttractions(parent, world, effects) {
       actName: 'Tourbillon',
       act(rider) { extra = 9; rider.cheer(); sound.voice('youpi'); },
       tip: 'Manche à gauche ou à droite : vous faites tourner votre tasse.',
-      size: { title: 'Ma tasse', names: ['petite', 'normale', 'géante'], at: 1 },
+      size: { title: 'Ma tasse', names: ['mini', 'petite', 'normale', 'géante', 'colossale'], at: 2 },
       gestes: {
         up: { label: 'Accélérer', run: (g) => { extra = Math.min(14, extra + 5); g.rider.move('penche-right'); sound.note(10, 0.14); } },
         down: { label: 'Freiner', run: (g) => { extra = 0; spin *= 0.25; g.rider.move('freine'); sound.hiss(0.8, { freq: 1600, q: 1, gain: 0.2, to: 500 }); } },
@@ -722,14 +725,14 @@ export function buildAttractions(parent, world, effects) {
         boat.getWorldPosition(tmp);
         effects.confetti.burst(tmp.setY(tmp.y + 2.4), 140, 9, 1.1);
       },
-      size: { title: 'Balancement', names: ['doux', 'fort', 'extrême', 'tour complet'], at: 1 },
+      size: { title: 'Balancement', names: ['très doux', 'doux', 'fort', 'extrême', 'tour complet'], at: 2 },
     };
     rides.push(ride);
     solids.push({ x, z, hw: 3.6, hd: 6.6 });
     updaters.push((dt, t, on) => {
       const own = on.has(ride);
-      const full = own && ride.size.at === 3;
-      const force = own ? [0.6, 1, 1.5, 1.5][ride.size.at] : 1;
+      const full = own && ride.size.at === 4;
+      const force = own ? [0.3, 0.6, 1, 1.5, 1.5][ride.size.at] : 1;
       amp = ease(amp, own ? Math.min(2.2, force * (on.get(ride).boost ? 1.3 : 1.0) * (0.45 + 0.55 * Math.min(2.6, ride.rate))) : 0.32, dt, 0.28);
       if (full && !looping) (looping = true), (theta = pivot.rotation.x), (omega = 0.6);
       if (looping) {
@@ -777,12 +780,19 @@ export function buildAttractions(parent, world, effects) {
       top = TOP;
       tower.traverse((m) => m.geometry?.dispose());
       tower.clear();
-      const turns = Math.min(16, (2.25 + (H - 8.2) / 9) * times), count = Math.round(turns * (bends === 1 ? 40 : 24));
+      const turns = Math.min(bends === 4 ? 26 : 16, (2.25 + (H - 8.2) / 9) * times * (bends === 4 ? 1.7 : 1)), count = Math.round(turns * (bends === 1 || bends === 3 ? 40 : 24));
+      // La forme : un facteur sur le rayon, qui vaut 1 à la sortie.
+      const shape = (k) => {
+        if (bends === 1) return 1 + 0.42 * Math.sin(k * Math.PI * 2 * Math.round(turns * 2.5));
+        if (bends === 3) { const f = (k * Math.round(turns * 3)) % 1; return 1 + 0.5 * (1 - Math.abs(2 * f - 1)); } // en dents de scie
+        if (bends === 4) return 0.68 + 0.32 * k ** 8; // serré comme un tire-bouchon
+        return 1;
+      };
       const points = [];
       for (let i = 0; i <= count; i++) {
         const k = i / count, a = -Math.PI / 2 - (1 - k) * turns * Math.PI * 2;
         // « serpentin » : le rayon ondule ; il revient à sa mesure au départ et à la sortie.
-        const r = R * wide * (bends === 1 ? 1 + 0.42 * Math.sin(k * Math.PI * 2 * Math.round(turns * 2.5)) : 1);
+        const r = R * wide * shape(k);
         points.push(new THREE.Vector3(x + Math.cos(a) * r, TOP - k * (TOP - 1.2), z + Math.sin(a) * r));
       }
       // La sortie file tout droit et s'aplatit.
@@ -826,13 +836,15 @@ export function buildAttractions(parent, world, effects) {
     build(SLIDES[0]);
 
     const basis = new THREE.Matrix4();
-    const TINTS = ['#2fbf6a', '#3f7fd8', '#ff7ab8', '#ffc531'];
+    const TINTS = ['#2fbf6a', '#3f7fd8', '#ff7ab8', '#ffc531', '#8b4fc4', 'arc'];
+    const rainbow = canvasTexture(96, 96, (g) => ['#e2475f', '#ff8a2a', '#ffd23a', '#2fbf6a', '#3f7fd8', '#8b4fc4'].forEach((c, i) => ((g.fillStyle = c), g.fillRect(0, i * 16, 96, 16))));
+    const matting = (i) => (TINTS[i] === 'arc' ? paint('#ffffff', { map: rainbow, rough: 0.95 }) : paint(TINTS[i], { rough: 0.95 }));
     // Un tapis et sa glissade : il y en a un par joueur, chacun part quand il veut.
     // « lane » écarte le second tapis au départ ; il part un peu après et s'arrête un peu avant.
     const sled = (tint, lane = 0, delay = 0, short = 0) => {
       const seat = new THREE.Group();
       moving.add(seat);
-      const mattress = put(seat, box(0.9, 0.09, 1.25), paint(TINTS[tint], { rough: 0.95 }), [0, 0.06, 0.2]);
+      const mattress = put(seat, box(0.9, 0.09, 1.25), matting(tint), [0, 0.06, 0.2]);
       mattress.visible = false;
       const run = { seat, s: 0, v: 0, hold: 0, done: false, used: false };
       const place = () => {
@@ -853,9 +865,9 @@ export function buildAttractions(parent, world, effects) {
       };
       run.leave = () => { run.used = mattress.visible = false; };
       run.size = {
-        title: 'Tapis', names: ['vert', 'bleu', 'rose', 'doré'], at: tint,
+        title: 'Tapis', names: ['vert', 'bleu', 'rose', 'doré', 'violet', 'arc-en-ciel'], at: tint,
         set(i) {
-          const pair = paint(TINTS[i], { rough: 0.95 });
+          const pair = matting(i);
           mattress.userData.pair = pair;
           mattress.material = pair[settings.style];
         },
@@ -904,7 +916,7 @@ export function buildAttractions(parent, world, effects) {
       set(i) { rise((this.level = i)); },
     };
     ride.lengthen = (n) => { times = n; rise(ride.lift.level); };
-    ride.options = [{ id: 'virages', title: 'Virages', names: ['spirale', 'serpentin', 'grand large'], at: 0, usual: 0, set: (i) => { bends = i; rise(ride.lift.level); } }];
+    ride.options = [{ id: 'virages', title: 'Virages', names: ['spirale', 'serpentin', 'grand large', 'zigzag', 'tire-bouchon'], at: 0, usual: 0, set: (i) => { bends = i; rise(ride.lift.level); } }];
     rides.push(ride);
     solids.push({ x, z, r: 4.5 });
     updaters.push((dt, time, on) => {
@@ -984,9 +996,9 @@ export function buildAttractions(parent, world, effects) {
     };
     for (let i = 0; i < 10; i++) makeCar(i);
     seat.position.set(0, 0.12, -0.42);
-    let hits = 0, mateHits = 0, quiet = 0, own = 0, honk = 0, mate = -1, mateSize = 1;
+    let hits = 0, mateHits = 0, quiet = 0, own = 0, honk = 0, mate = -1, mateSize = 2;
     let count = 10, wide = 1;
-    const SIZES = [0.75, 1, 1.4, 1.95];
+    const SIZES = [0.55, 0.75, 1, 1.4, 1.95];
     const WIDTHS = [0.8, 0.9, 1, 1.3, 1.6, 1.85];
     const world = new THREE.Vector3();
     const ride = {
@@ -1003,7 +1015,7 @@ export function buildAttractions(parent, world, effects) {
       toWorld(px, py, pz) { return stage.localToWorld(world.set(px, py, pz)); },
       actName: 'Klaxonner',
       act() { honk = 2.5; sound.horn('poire'); },
-      size: { title: 'Mon auto', names: ['petite', 'normale', 'grande', 'géante'], at: 1 },
+      size: { title: 'Mon auto', names: ['mini', 'petite', 'normale', 'grande', 'géante'], at: 2 },
       options: [{
         id: 'pilotes', title: 'Autos en piste', names: FIELDS.map((f) => `${f[0]} autos`), at: 0, usual: 0,
         set(i) {
@@ -1051,7 +1063,7 @@ export function buildAttractions(parent, world, effects) {
       second() {
         const seat2 = new THREE.Group();
         seat2.position.copy(seat.position);
-        const size = { title: 'Mon auto', names: ride.size.names, at: 1, set(i) { mateSize = i; } };
+        const size = { title: 'Mon auto', names: ride.size.names, at: 2, set(i) { mateSize = i; } };
         return {
           seat: seat2, size,
           board() {

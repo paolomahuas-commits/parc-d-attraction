@@ -246,9 +246,12 @@ export class Arena {
     this.dominoes?.finish(id);
   }
 
-  setAudience(on) {
+  // Le public : « 1 » présent, « 0 » absent, « few » clairsemé, « party » en liesse, « giant » des géants.
+  setAudience(kind) {
+    const on = kind !== '0' && kind !== false;
     this.audience = on;
-    for (const c of this.crowds ?? []) c.bodies.visible = c.heads.visible = on;
+    this.crowdKind = kind;
+    for (const c of this.crowds ?? []) (c.bodies.visible = c.heads.visible = on), this.pose(c, 0, 0);
     if (this.decorId === 'banquise' && this.box && this.built) this.dressStage(this.box);
   }
 
@@ -282,10 +285,13 @@ export class Arena {
   }
 
   pose({ bodies, heads, people }, time, joy) {
+    const kind = this.crowdKind;
+    if (kind === 'party') joy = Math.max(joy, 0.75);
     people.forEach((p, i) => {
-      const y = p.y + joy * Math.abs(Math.sin(time * 7 + p.ph)) * 0.7 * p.s;
-      setInstance(bodies, i, p.x, y, p.z, p.s);
-      setInstance(heads, i, p.x, y + 1.02 * p.s, p.z, p.s);
+      const s = kind === 'giant' ? p.s * 1.75 : kind === 'few' && i % 4 ? 0 : p.s;
+      const y = p.y + (s - p.s) * 0.8 + joy * Math.abs(Math.sin(time * 7 + p.ph)) * 0.7 * p.s;
+      setInstance(bodies, i, p.x, y, p.z, s);
+      setInstance(heads, i, p.x, y + 1.02 * s, p.z, s);
     });
     bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
   }
@@ -523,7 +529,7 @@ export class Arena {
     const now = this.dominoes, rising = this.state === 'rising';
     now.shine(this.state === 'ready' ? 0 : this.trails, now.tau + (this.state === 'falling' ? 0 : 1 + this.t * 0.2), rising ? Math.max(0, 1 - this.t) : 1);
     const joy = this.state === 'done' ? clamp(2 - this.t / 4, 0, 1) : 0;
-    if (joy > 0 || this.joy > 0) for (const crowd of this.crowds) this.pose(crowd, time, joy);
+    if (joy > 0 || this.joy > 0 || this.crowdKind === 'party') for (const crowd of this.crowds) this.pose(crowd, time, joy);
     this.joy = joy;
     if (this.decor) {
       this.decor.update(dt, time, joy);

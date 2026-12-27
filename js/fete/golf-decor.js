@@ -10,6 +10,7 @@ const LOOKS = [
   { felt: '#c29460', curb: '#5a3a22', sand: '#ecd29a', water: '#2f9fc4', sign: '#7a3a22', hill: ['#d9b877', '#ffd23f'], loop: ['#8a5a2a', '#e8d9a8'], mill: ['#e8d9a8', '#5a3a22'] },
   { felt: '#2b3266', curb: '#aab4d6', sand: '#8d86a8', water: '#4a6cd8', sign: '#2a2f6a', hill: ['#7a5ad0', '#8fe0ff'], loop: ['#4affd2', '#b28bff'], mill: ['#aab4d6', '#4a3a8a'] },
   { felt: '#f7b9d4', curb: '#e2475f', sand: '#c07a2c', water: '#5a3420', sign: '#c0457a', hill: ['#fff6ee', '#ff7ab8'], loop: ['#ff7ab8', '#ffffff'], mill: ['#ffd9ea', '#3fc4e0'] },
+  { felt: '#4f7f3a', curb: '#6a4a2a', sand: '#d9c27a', water: '#2f8a78', sign: '#2a5a30', hill: ['#8a8f6a', '#ffd23a'], loop: ['#3f9a45', '#ffd23a'], mill: ['#d9c27a', '#6a4a2a'] },
 ];
 const SWEETS = ['#e2475f', '#ffd23a', '#2fbf6a', '#3f7fd8', '#ff8fd0', '#ff9a3a'];
 const flat = (r, n = 26) => new THREE.CircleGeometry(r, n);
@@ -36,6 +37,11 @@ const bump = (g, theme, u, v, rad, k) => {
       put(g, ball(R * 1.02, 14, 10), color, [u, 0.08, v], null, [1, 1.45, 1]);
       for (let n = 0; n < 7; n++) put(g, ball(0.02, 5, 4), white(), [u + Math.cos(n * 0.9) * R * 0.75, 0.28 + (n % 3) * 0.08, v + Math.sin(n * 0.9) * R * 0.75]);
     }
+  } else if (theme === 4) {
+    // Une tête de pierre moussue.
+    put(g, cyl(R * 0.9, R, 0.5, 9), paint('#8a8f6a', { rough: 1 }), [u, 0.32, v]);
+    put(g, ball(R * 0.92, 9, 7), paint('#5f7a40', { rough: 1 }), [u, 0.57, v], null, [1, 0.5, 1]);
+    for (const e of [-0.35, 0.35]) put(g, ball(R * 0.14, 6, 5), dark(), [u + e * R, 0.4, v + R * 0.9]);
   } else {
     put(g, cyl(rad * 0.45, rad * 0.6, 0.5, 12), paint('#f2ead8'), [u, 0.3, v]);
     put(g, ball(rad, 16, 10), paint('#d8453f', { rough: 0.6 }), [u, 0.55, v], null, [1, 0.55, 1]);
@@ -57,6 +63,10 @@ const mover = (parent, theme, m, k) => {
   } else if (theme === 3) {
     put(g, ball(r, 16, 12), paint(SWEETS[(k + 2) % 6], { rough: 0.1 }), [0, 0, 0]);
     put(g, ring(r * 0.99, 0.02, 24), white(), [0, 0, 0]);
+  } else if (theme === 4) {
+    // Une noix de coco qui roule.
+    put(g, ball(r, 14, 10), paint('#7a5230', { rough: 1 }), [0, 0, 0]);
+    for (const [x, y] of [[-0.3, 0.35], [0.3, 0.35], [0, -0.05]]) put(g, ball(r * 0.16, 6, 5), paint('#3a2416'), [x * r, y * r, r * 0.9]);
   } else {
     put(g, ball(r, 16, 12), paint('#e2475f', { rough: 0.4 }), [0, 0, 0]);
     put(g, ring(r * 0.99, r * 0.14, 24), white(), [0, 0, 0]);

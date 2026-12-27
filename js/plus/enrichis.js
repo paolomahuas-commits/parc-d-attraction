@@ -44,6 +44,14 @@ function wheels(ctx, byId) {
       }
       return g;
     }
+    if (kind === 4) {
+      // Une bulle de verre tout autour de la nacelle.
+      put(g, ball(1.95, 32, 24), glass, [0, -1.9, 0]).castShadow = false;
+      put(g, ring(1.95, 0.07, 56), chrome(), [0, -1.9, 0]);
+      for (const turn of [0, Math.PI / 2]) put(g, new THREE.TorusGeometry(1.95, 0.05, 8, 56), chrome(), [0, -1.9, 0], [0, turn, 0]);
+      put(g, ball(0.22), glow('#8fe8ff', 1.2, 2.8), [0, 0.1, 0]);
+      return g;
+    }
     const floor = kind === 2 ? paint('#2fbf6a', { rough: 0.5 }) : paint('#6a1a3a', { rough: 0.4 });
     const edge = kind === 2 ? chrome() : gold();
     put(g, box(2.5, 0.16, 2.1, 0.07), floor, [0, -3.28, 0]);
@@ -82,7 +90,7 @@ function wheels(ctx, byId) {
       const style = ride.options[0].at;
       const cab = wheel.cabins[ride.mine]?.cab;
       if (!cab || !style) return;
-      if (style > 1) {
+      if (style === 2 || style === 3) {
         hidden = cab.children.filter((o) => o.isMesh && o.visible);
         for (const m of hidden) m.visible = false;
       }
@@ -91,12 +99,14 @@ function wheels(ctx, byId) {
       applyStyle(shell);
       dressed = `${ride.mine}:${style}`;
     };
-    addOption(ride, { id: 'cabine', title: 'Cabine', names: ['classique', 'vitrée', 'ouverte', 'de luxe'], set: () => sound.note(8, 0.12) });
-    addOption(ride, { id: 'sommet', title: 'Arrêt au sommet', names: ['non', 'oui'], set: () => sound.note(10, 0.12) });
+    addOption(ride, { id: 'cabine', title: 'Cabine', names: ['classique', 'vitrée', 'ouverte', 'de luxe', 'bulle de verre'], set: () => sound.note(8, 0.12) });
+    addOption(ride, { id: 'sommet', title: 'Arrêt au sommet', names: ['non', 'coucher de soleil', 'sous les étoiles', 'feu d’artifice', 'lever du jour'], set: () => sound.note(10, 0.12) });
+    const SKIES = [null, [0.575, 'Au sommet : le soleil se couche sur le parc.'], [0.92, 'Au sommet : la nuit s’allume d’étoiles.'], [0.84, 'Au sommet : le feu d’artifice, juste pour vous !'], [0.27, 'Au sommet : le jour se lève sur le parc.']];
+    let flare = 0;
     addOption(ride, {
-      id: 'jumelles', title: 'Jumelles', names: ['rangées', 'sorties'],
+      id: 'jumelles', title: 'Jumelles', names: ['rangées', 'sorties', 'puissantes', 'grand angle', 'détectrices'],
       set(i, guest) {
-        guest.binoculars = i === 1;
+        guest.binoculars = i;
         if (i && guest.view !== 'bord') guest.nextView();
         if (i) ctx.events.say(ride, `Cherchez les canards dorés : ${found.length} trouvés sur ${ducks.length}. Tenez-en un au centre des jumelles.`);
       },
@@ -120,13 +130,23 @@ function wheels(ctx, byId) {
       const d = wrap(wheel.cabins[ride.mine].a + wheel.angle - Math.PI / 2);
       if (ride.options[1].at && !stopped && last < 0 && d >= 0 && d < 0.3) {
         stopped = 0.001;
-        ctx.mood({ hour: 0.575, music: 'balade' });
-        ctx.events.say(ride, 'Au sommet : le soleil se couche sur le parc.');
+        const [hour, words] = SKIES[ride.options[1].at];
+        ctx.mood({ hour, music: 'balade' });
+        ctx.events.say(ride, words);
       }
       last = d;
       if (stopped) {
         stopped += dt;
         wheel.rate = 0;
+        if (ride.options[1].at === 3 && (flare -= dt) <= 0) {
+          flare = 0.55;
+          const c = wheel.cabins[ride.mine].cab.getWorldPosition(tmp);
+          c.x += (Math.random() - 0.5) * 24;
+          c.z += (Math.random() - 0.5) * 24;
+          c.y += 3 + Math.random() * 9;
+          ctx.effects.confetti.burst(c, 110, 8, 0.8, ['#ff4f6a', '#ffd23f', '#5aff9a', '#3ee8ff', '#b07cff'][Math.floor(Math.random() * 5)], 0);
+          sound.boom();
+        }
         if (!ride.options[1].at || stopped > 45) {
           stopped = 0;
           ride.options[1].at = 0;
@@ -146,8 +166,9 @@ function wheels(ctx, byId) {
         if (found.includes(i)) return;
         const to = at.copy(d.at).sub(guest.aim.pos);
         const far = to.length(), off = to.normalize().angleTo(dir);
-        d.held = off < Math.max(0.035, 1.4 / far) ? d.held + dt : 0;
-        if (d.held > 0.6) {
+        const keen = guest.binoculars === 4; // les détectrices accrochent de plus loin et plus vite
+        d.held = off < Math.max(0.035, 1.4 / far) * (keen ? 2.4 : 1) ? d.held + dt : 0;
+        if (d.held > (keen ? 0.15 : 0.6)) {
           found.push(i);
           ctx.store('canards', JSON.stringify(found));
           guest.walk.score += 200;
@@ -385,13 +406,20 @@ function bumpers(ctx, byId) {
   const vel = new THREE.Vector2();
   let score = [0, 0], pause = 0;
   // Les défis : concours de chocs contre la montre, ou élimination au dernier en piste.
-  const match = { time: 0, points: new Map(), hearts: new Map(), wait: 0, over: '' };
+  const match = { time: 0, points: new Map(), hearts: new Map(), wait: 0, over: '', wolf: null, howl: 0, held: 0 };
+  // Le loup porte une grosse boule rouge : on la voit de loin.
+  const wolfMark = group(stage);
+  put(wolfMark, ball(0.45), glow('#ff2a2a', 1.4, 3), [0, 0, 0]);
+  for (const s of [-0.28, 0.28]) put(wolfMark, cone(0.17, 0.45, 8), glow('#ff2a2a', 1.4, 3), [s, 0.45, 0]);
+  wolfMark.visible = false;
   const restart = () => {
     match.points.clear();
     match.hearts.clear();
     match.over = '';
     match.wait = 0;
     match.time = 60;
+    match.wolf = null;
+    match.held = 0;
     for (const c of cars) (c.out = false, c.g.visible = cars.indexOf(c) < ride.count);
     for (const m of hearts.values()) m.removeFromParent();
     hearts.clear();
@@ -409,7 +437,7 @@ function bumpers(ctx, byId) {
     m.children.forEach((b, k) => (b.visible = k < n));
   };
   addOption(ride, {
-    id: 'jeu', title: 'Jeu', names: ['tamponnage libre', 'ballon en équipes', 'concours de chocs', 'élimination'], usual: 0,
+    id: 'jeu', title: 'Jeu', names: ['tamponnage libre', 'ballon en équipes', 'concours de chocs', 'élimination', 'le loup'], usual: 0,
     set(i) {
       score = [0, 0];
       puck.position.set(x, 0.9, z);
@@ -418,11 +446,17 @@ function bumpers(ctx, byId) {
       if (i === 1) ctx.events.say(ride, 'Vous jouez dans l’équipe bleue : poussez le ballon dans le but rouge, à droite.');
       if (i === 2) ctx.events.say(ride, 'Concours de chocs : une minute pour tamponner plus que tous les autres !');
       if (i === 3) ctx.events.say(ride, 'Élimination : chaque gros choc coûte un cœur. Restez le dernier en piste !');
+      if (i === 4) ctx.events.say(ride, 'Le loup : tamponnez quelqu’un pour passer le loup. Une minute, le moins possible !');
     },
   });
   const mode = () => ride.options.find((o) => o.id === 'jeu').at;
   ride.clash = (hitter, hit, force) => {
     if (match.over) return;
+    if (mode() === 4 && !(match.howl > 0) && (hitter === match.wolf || hit === match.wolf)) {
+      match.wolf = hitter === match.wolf ? hit : hitter;
+      match.howl = 1.4;
+      if (match.wolf === ride.mine) ctx.events.say(ride, 'C’est vous le loup !');
+    }
     if (mode() === 2 && !(hitter.counted > 0)) {
       hitter.counted = 0.8;
       match.points.set(hitter, (match.points.get(hitter) ?? 0) + 1);
@@ -471,7 +505,13 @@ function bumpers(ctx, byId) {
     return { g, kind, px, pz, pulse: 0 };
   });
   traps.visible = false;
-  addOption(ride, { id: 'pieges', title: 'Pièges', names: ['non', 'oui'], usual: 0, set: (i) => (traps.visible = i === 1) });
+  addOption(ride, {
+    id: 'pieges', title: 'Pièges', names: ['aucun', 'tous', 'flaques d’huile', 'flèches d’élan', 'plots à ressort'], usual: 0,
+    set(i) {
+      traps.visible = i > 0;
+      for (const trap of TRAPS) trap.g.visible = i === 1 || trap.kind === [null, null, 'huile', 'elan', 'ressort'][i];
+    },
+  });
   // Les bonus flottent au-dessus de la piste.
   const KINDS = [['turbo', '#ffd23f', 'Turbo !'], ['bouclier', '#5fd0ff', 'Bouclier !'], ['toupie', '#ff6fd0', 'Toupie !']];
   const bonuses = KINDS.map(([kind, color, label], i) => {
@@ -496,11 +536,12 @@ function bumpers(ctx, byId) {
   ride.hud = () => {
     if (mode() === 1) return `Bleus ${score[0]}  –  ${score[1]} Rouges`;
     if (match.over) return match.over;
+    if (mode() === 4) return `${match.wolf === ride.mine ? 'Vous êtes le loup : tamponnez quelqu’un !' : 'Évitez le loup.'} Encore ${Math.ceil(match.time)} secondes. Temps en loup : ${Math.round(match.held)} s.`;
     if (mode() === 2) return `Encore ${Math.ceil(match.time)} secondes. Vos chocs : ${points(ride.mine)}. Le meilleur des autres : ${Math.max(0, ...cars.filter((c) => c !== ride.mine).map(points))}.`;
     if (mode() === 3) return `Vos cœurs : ${match.hearts.get(ride.mine) ?? 3}. Autos en piste : ${cars.slice(0, ride.count).filter((c) => !c.out).length}.`;
     return 'Attrapez les bonus : turbo, bouclier, toupie.';
   };
-  ride.tip = 'Jusqu’à 50 autos, trois étages, concours, élimination et pièges.';
+  ride.tip = 'Jusqu’à 50 autos, quatre étages, concours, élimination, loup et pièges.';
   ctx.updaters.push((dt, time, on) => {
     const mine = on.has(ride), game = mine && mode() === 1;
     const live = cars.slice(0, ride.count).filter((c) => !c.out);
@@ -514,6 +555,7 @@ function bumpers(ctx, byId) {
     // Les pièges agissent sur toutes les autos.
     if (traps.visible) {
       for (const trap of TRAPS) {
+        if (!trap.g.visible) continue;
         trap.pulse = Math.max(0, trap.pulse - dt * 3);
         if (trap.kind === 'ressort') trap.g.scale.setScalar(1 + trap.pulse * 0.35);
         for (const c of live) {
@@ -528,6 +570,30 @@ function bumpers(ctx, byId) {
           }
         }
       }
+    }
+    // Le loup : un autre commence, et la marque le suit.
+    wolfMark.visible = mine && mode() === 4;
+    if (wolfMark.visible) {
+      match.howl -= dt;
+      if (match.over) {
+        if ((match.wait -= dt) <= 0) restart();
+      } else {
+        if (!match.wolf || !live.includes(match.wolf)) match.wolf = live.find((c) => c !== ride.mine) ?? ride.mine;
+        if (match.wolf === ride.mine) match.held += dt;
+        if ((match.time -= dt) <= 0) {
+          match.over = match.held < 10 ? `Bravo : ${Math.round(match.held)} secondes seulement en loup !` : `Partie finie : ${Math.round(match.held)} secondes en loup.`;
+          match.wait = 7;
+          if (match.held < 10) sound.star();
+          ctx.events.say(ride, match.over);
+        }
+        const wolf = match.wolf;
+        if (wolf && wolf !== ride.mine && wolf !== ride.theirs && (wolf.hunt = (wolf.hunt ?? 0) - dt) <= 0) {
+          wolf.hunt = 0.8;
+          wolf.goal.set(ride.mine.g.position.x - x, ride.mine.g.position.z - z);
+          wolf.wait = 2;
+        }
+      }
+      wolfMark.position.set(match.wolf.g.position.x, match.wolf.g.position.y + 3.3 + Math.sin(time * 5) * 0.15, match.wolf.g.position.z);
     }
     // Les défis : le chronomètre, les cœurs et le vainqueur.
     if (mine && (mode() === 2 || mode() === 3)) {
@@ -657,9 +723,9 @@ function bumpers(ctx, byId) {
 // ---------- 75 et 76. La tour et la pieuvre ----------
 function thrills(ctx, byId) {
   const { chute, pieuvre } = byId;
-  if (chute) addOption(chute, { id: 'largage', title: 'Largage', names: ['annoncé', 'surprise'], set: (i) => (chute.surprise = i === 1) });
+  if (chute) addOption(chute, { id: 'largage', title: 'Largage', names: ['annoncé', 'surprise', 'par paliers', 'à rebonds', 'au ralenti'], set: (i) => ((chute.surprise = i === 1), (chute.fall = i)) });
   if (pieuvre) {
-    addOption(pieuvre, { id: 'bras', title: 'Mon bras', names: ['automatique', 'au manche'], set: (i) => (pieuvre.manual = i === 1) });
+    addOption(pieuvre, { id: 'bras', title: 'Mon bras', names: ['automatique', 'au manche', 'en toupie', 'grande vague', 'en ascenseur'], set: (i) => ((pieuvre.manual = i === 1), (pieuvre.dance = i)) });
     pieuvre.tip = 'Options : prenez votre bras en main, haut, bas et toupie au manche.';
   }
 }

@@ -5,8 +5,8 @@ import { paint, put, group } from '../park/kit.js';
 import { sound } from '../audio.js';
 import { copy, squat, seconds } from '../fete/epreuves.js';
 
-const HELMETS = [null, { name: 'rouge', color: '#e2475f' }, { name: 'bleu', color: '#3f7fd8' }, { name: 'doré', color: '#ffc531' }];
-const TRAILS = ['sans', 'étincelles', 'arc-en-ciel'];
+const HELMETS = [null, { name: 'rouge', color: '#e2475f' }, { name: 'bleu', color: '#3f7fd8' }, { name: 'doré', color: '#ffc531' }, { name: 'vert', color: '#2fbf6a' }, { name: 'rose', color: '#ff5d97' }];
+const TRAILS = ['sans', 'étincelles', 'arc-en-ciel', 'flammes', 'flocons'];
 const RAINBOW = ['#ff4a5a', '#ff9a2a', '#ffd23a', '#4ae07a', '#3f9fff', '#b06aff'];
 
 // « game » : scene, courses, travels(p), pistes() (les courses), players.
@@ -151,7 +151,7 @@ export function pistesPlace(game) {
       hue += dt * 9;
       for (const [walk, own] of looks) {
         if (!own.trail || walk.course !== courses || Math.hypot(walk.vel.x, walk.vel.z) < 2) continue;
-        const color = own.trail === 2 ? RAINBOW[Math.floor(hue) % 6] : '#ffd86a';
+        const color = own.trail === 2 ? RAINBOW[Math.floor(hue) % 6] : own.trail === 3 ? (Math.random() < 0.5 ? '#ff5a1f' : '#ffb020') : own.trail === 4 ? (Math.random() < 0.5 ? '#ffffff' : '#9fdcff') : '#ffd86a';
         for (let k = 0; k < 2; k++) sparks.emit(new THREE.Vector3(walk.pos.x + (Math.random() - 0.5) * 0.4, walk.pos.y + 0.15 + Math.random() * 0.3, walk.pos.z + (Math.random() - 0.5) * 0.4), new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.5, (Math.random() - 0.5) * 0.6), color, 0.7);
       }
     },

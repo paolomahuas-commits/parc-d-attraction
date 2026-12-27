@@ -7,8 +7,9 @@ import { PUZZLES } from './catalogue.js';
 import { node } from './outils.js';
 
 const W = 560, H = 420, PX = 20; // 20 pixels pour un mètre
-const COLORS = [['arc', 'Arc-en-ciel'], ['rose', 'Rose et blanc'], ['mer', 'Bleus de la mer'], ['or', 'Or et rouge']];
-const SIZES = [['petits', 0.7], ['moyens', 1], ['grands', 1.6]];
+const COLORS = [['arc', 'Arc-en-ciel'], ['rose', 'Rose et blanc'], ['mer', 'Bleus de la mer'], ['or', 'Or et rouge'], ['nuit', 'Violet et argent']];
+const SIZES = [['petits', 0.7], ['moyens', 1], ['grands', 1.6], ['minuscules', 0.45], ['géants', 2.3]];
+const BY_SIZE = [3, 0, 1, 2, 4]; // du plus petit au plus grand
 const paint = (color, rough = 0.5, metal = 0) => mat(color, { rough, metal });
 const clamp = THREE.MathUtils.clamp;
 
@@ -17,6 +18,7 @@ function shade(id, u, i) {
   if (id === 'rose') return i % 6 < 4 ? '#ff4f8b' : '#fff4e0';
   if (id === 'mer') return `#${hue.setHSL(0.5 + ((u * 3) % 1) * 0.14, 0.75, 0.52).getHexString()}`;
   if (id === 'or') return i % 8 < 5 ? '#ffc531' : '#d8203a';
+  if (id === 'nuit') return i % 6 < 3 ? '#7a3fd0' : '#d9def0';
   return `#${hue.setHSL((u * 1.2) % 1, 0.85, 0.55).getHexString()}`;
 }
 
@@ -210,7 +212,7 @@ export class Ateliers {
       { label: 'Tout effacer', run: again(() => (this.draft.points = [])) },
       { label: 'Un tracé d’exemple', sub: 'Puis modifiez-le', run: again(() => (this.draft.points = EXAMPLES[(this.example = ((this.example ?? -1) + 1) % EXAMPLES.length)].map((p) => [...p]))) },
       { label: 'Couleurs', sub: COLORS[this.draft.color][1], run: again(() => (this.draft.color = (this.draft.color + 1) % COLORS.length)) },
-      { label: 'Taille', sub: SIZES[this.draft.size][0], run: again(() => (this.draft.size = (this.draft.size + 1) % SIZES.length)) },
+      { label: 'Taille', sub: SIZES[this.draft.size][0], run: again(() => (this.draft.size = BY_SIZE[(BY_SIZE.indexOf(this.draft.size) + 1) % BY_SIZE.length])) },
       { label: 'Garder ce tracé', sub: `${saved.length} sur 3 gardés`, run: again(() => this.keep()) },
       ...saved.map((t, i) => ({ label: `Reprendre le tracé ${i + 1}`, sub: `${t.points.length} points`, run: again(() => (this.draft = structuredClone(t))) })),
       this.envie.back(() => this.home()),

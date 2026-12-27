@@ -4,7 +4,9 @@ import { THREE, mat, mesh } from '../core.js';
 import { sound } from '../audio.js';
 import { ball, box, cyl, glow } from './kit.js';
 
-export const LEVELS = ['facile', 'moyen', 'difficile'];
+// Les trois niveaux d'origine gardent leur numéro ; « très facile » et « expert » s'ajoutent à la suite.
+export const LEVELS = ['facile', 'moyen', 'difficile', 'très facile', 'expert'];
+export const EASIEST = [3, 0, 1, 2, 4];
 export const SIZES = [['Petit', 0.75], ['Moyen', 1], ['Grand', 1.2], ['Très grand', 1.4], ['XXL', 1.65]];
 export const DISTANCES = [['Tout près', 0.75], ['Normale', 1], ['Loin', 1.3], ['Très loin', 1.65], ['Extrême', 2.1]];
 export const HEIGHTS = [['Basse', -0.2], ['Normale', 0], ['Haute', 0.35], ['Très haute', 0.7], ['Vertigineuse', 1.05]];

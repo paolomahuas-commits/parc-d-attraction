@@ -6,7 +6,7 @@ import { Visitor } from '../park/crowd.js';
 import { onFoot, collect, beacon, bit, squat, seconds } from './epreuves.js';
 import { FETE } from '../layout.js';
 import { bakeByArea } from '../park/kit.js';
-import { paint, box, cyl, ball, cone, put, group, beam, glow, gold, white, dark, wood, board, banner, spot, patch } from './outils.js';
+import { paint, box, cyl, ball, cone, ring, put, group, beam, glow, gold, white, dark, wood, board, banner, spot, patch } from './outils.js';
 import { addSurface, removeSurface } from './sols.js';
 import { swapSolids } from './dedales.js';
 import { sound } from '../audio.js';
@@ -14,10 +14,10 @@ import { sound } from '../audio.js';
 const tmp = new THREE.Vector3();
 const HALF = 1.3; // demi-côté d'une plateforme
 
-export const SEASONS = ['été', 'automne', 'neige', 'nuit aux lanternes'];
+export const SEASONS = ['été', 'automne', 'neige', 'nuit aux lanternes', 'cerisiers en fleurs'];
 const LEAVES = [
   ['#2f7a3c', '#3f9447', '#54a04e', '#6db35a'], ['#c8621f', '#e08a2a', '#b5432a', '#e8b53a'],
-  ['#7f9c94', '#96b0a8', '#b0c6c0', '#cbdcd8'], ['#1f4a3a', '#2a5a46', '#346a50', '#3f7a58'],
+  ['#7f9c94', '#96b0a8', '#b0c6c0', '#cbdcd8'], ['#1f4a3a', '#2a5a46', '#346a50', '#3f7a58'], ['#ff9ac4', '#ffb3d4', '#ff7fb0', '#ffd1e6'],
 ];
 export const COURSES = [
   {
@@ -54,9 +54,9 @@ export function ropeCourse(ctx) {
     const still = group(all), movers = [], next = [], swings = [], slides = [];
     const snow = () => paint('#f4f8fc', { rough: 0.9 });
     if (season === 2) put(still, box(37, 0.02, 18, 0.005), paint('#e9eef5', { rough: 1 }), [c.x - 1, 0.035, c.z]);
-    if (season === 1) {
-      const fallen = rng(31);
-      for (let k = 0; k < 260; k++) put(still, box(0.26, 0.015, 0.18, 0.004), paint(LEAVES[1][k % 4], { rough: 1 }), [c.x - 19 + fallen() * 36, 0.035, c.z - 9 + fallen() * 18], [0, fallen() * 6, 0]);
+    if (season === 1 || season === 4) {
+      const fallen = rng(31), small = season === 4 ? 0.6 : 1;
+      for (let k = 0; k < 260; k++) put(still, box(0.26 * small, 0.015, 0.18 * small, 0.004), paint(LEAVES[season][k % 4], { rough: 1 }), [c.x - 19 + fallen() * 36, 0.035, c.z - 9 + fallen() * 18], [0, fallen() * 6, 0]);
     }
     const flag = () => paint(L.color, { rough: 0.7 });
     const floor = (x0, z0, x1, z1) => {
@@ -126,6 +126,24 @@ export function ropeCourse(ctx) {
       } else rail(x - HALF, z + out * HALF, x + HALF, z + out * HALF);
       if (i === 3) rail(x + HALF, z - HALF, x + HALF, z + HALF);
       if (i === 4) rail(x + HALF, z - HALF, x + HALF, z + HALF);
+      if (cabins === 2 && !cabin) {
+        // Un toit sur chaque autre plateforme : une cabane dans chaque arbre.
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(still, box(0.1, 2.4, 0.1, 0.02), bark(), [x + sx * (HALF - 0.08), H + 1.2, z + sz * (HALF - 0.08)]);
+        put(still, new THREE.ConeGeometry(2.05, 0.95, 4), paint(['#3f7fd8', '#2fae5f', '#ffc531', '#8b4fc4'][i % 4], { rough: 0.9 }), [x, H + 2.9, z], [0, Math.PI / 4, 0]);
+      }
+      if (cabins === 3) {
+        // Un nid d'aigle haut perché sur le tronc.
+        put(still, cyl(0.85, 0.6, 0.6, 14), plank(i), [x, H + 4.2, tz]);
+        put(still, ring(0.86, 0.07, 24).rotateX(Math.PI / 2), bark(), [x, H + 4.52, tz]);
+        for (const e of [-0.2, 0.25]) put(still, ball(0.16, 10, 8), paint('#f4ecd8', { rough: 0.5 }), [x + e, H + 4.6, tz - out * 0.5], null, [1, 1.3, 1]);
+      }
+      if (cabins === 4) {
+        // Des guirlandes d'ampoules tout autour de la plateforme.
+        for (let k = 0; k < 20; k++) {
+          const a = (k / 20) * Math.PI * 2, edge = HALF / Math.max(Math.abs(Math.sin(a)), Math.abs(Math.cos(a)));
+          put(still, ball(0.09, 8, 6), glow(['#ff6a5a', '#ffd23f', '#5ad6ff', '#7dff9a'][k % 4], 1.2, 2.6), [x + Math.sin(a) * edge, H + 1.3 + Math.sin(a * 6) * 0.07, z + Math.cos(a) * edge]);
+        }
+      }
       // Un fanion par plateforme, numéroté par sa couleur de difficulté.
       put(still, cyl(0.03, 0.03, 1.3, 6), gold(), [x + HALF - 0.15, H + 1.8, z + out * (HALF - 0.15)]);
       put(still, box(0.62, 0.36, 0.04, 0.01), flag(), [x + HALF - 0.47, H + 2.25, z + out * (HALF - 0.15)]);
@@ -432,7 +450,7 @@ export function ropeCourse(ctx) {
 
   const settings = (walk) => [
     { id: 'saison', title: 'Saison', names: SEASONS, at: season, set: (i) => { season = i; build(walk); } },
-    { id: 'cabanes', title: 'Cabanes', names: ['sans', 'avec toboggan'], at: cabins, set: (i) => { cabins = i; build(walk); } },
+    { id: 'cabanes', title: 'Cabanes', names: ['sans', 'avec toboggan', 'sur chaque arbre', 'avec nids d’aigle', 'avec guirlandes'], at: cabins, set: (i) => { cabins = i; build(walk); } },
   ];
   const gestes = {
     up: {
@@ -461,9 +479,9 @@ export function ropeCourse(ctx) {
     shaking = Math.max(0, shaking - dt);
     swings.forEach((s, i) => (s.group.position.y = Math.sin(time * 15 + i * 2) * 0.13 * Math.min(1, shaking)));
     // Feuilles mortes ou flocons, quand quelqu'un est dans les parages.
-    if ((season === 1 || season === 2) && walkers.some(({ walk }) => Math.abs(walk.pos.x - c.x) < 34 && Math.abs(walk.pos.z - c.z) < 24) && Math.random() < dt * 26) {
+    if ((season === 1 || season === 2 || season === 4) && walkers.some(({ walk }) => Math.abs(walk.pos.x - c.x) < 34 && Math.abs(walk.pos.z - c.z) < 24) && Math.random() < dt * 26) {
       tmp.set(c.x - 18 + Math.random() * 34, H + 4 + Math.random() * 3, c.z - 8 + Math.random() * 16);
-      air.emit(tmp, new THREE.Vector3((Math.random() - 0.5) * 0.8, -0.7, (Math.random() - 0.5) * 0.8), season === 2 ? '#ffffff' : LEAVES[1][Math.floor(Math.random() * 4)], 7);
+      air.emit(tmp, new THREE.Vector3((Math.random() - 0.5) * 0.8, -0.7, (Math.random() - 0.5) * 0.8), season === 2 ? '#ffffff' : LEAVES[season][Math.floor(Math.random() * 4)], 7);
     }
     // Les plateformes qui se balancent, avec ceux qui sont dessus.
     for (const m of movers) {
@@ -742,8 +760,8 @@ function dress(still, route, x, H, front, r) {
   }
 }
 
-const WEATHERS = ['soleil', 'pluie glissante', 'neige', 'nuit à la frontale'];
-const ROPES = [{ name: 'sable et rouge', color: '#f4e3b0', glove: '#e2475f' }, { name: 'bleu', color: '#3f7fd8', glove: '#1c9fc4' }, { name: 'rose', color: '#ff7ab8', glove: '#b0489f' }, { name: 'vert fluo', color: '#8dff6a', glove: '#2fae5f' }];
+const WEATHERS = ['soleil', 'pluie glissante', 'neige', 'nuit à la frontale', 'grand vent'];
+const ROPES = [{ name: 'sable et rouge', color: '#f4e3b0', glove: '#e2475f' }, { name: 'bleu', color: '#3f7fd8', glove: '#1c9fc4' }, { name: 'rose', color: '#ff7ab8', glove: '#b0489f' }, { name: 'vert fluo', color: '#8dff6a', glove: '#2fae5f' }, { name: 'doré', color: '#ffc531', glove: '#c98a1a' }];
 const ropeTop = new THREE.Vector3(), ropeEnd = new THREE.Vector3(), ropeDir = new THREE.Vector3(), upAxis = new THREE.Vector3(0, 1, 0);
 
 export function climbingWalls(ctx) {
@@ -849,7 +867,7 @@ export function climbingWalls(ctx) {
             const up = Math.max(-1, Math.min(1, input.my)), side = Math.max(-1, Math.min(1, input.mx));
             const before = this.y;
             // Sous la neige on monte moins vite ; sous la pluie on glisse dès qu'on s'arrête.
-            this.y = Math.max(0, this.y + up * (up > 0 ? (weather === 2 ? 1.9 : 2.4) : 3) * dt);
+            this.y = Math.max(0, this.y + up * (up > 0 ? (weather === 2 ? 1.9 : weather === 4 ? 2.05 : 2.4) : 3) * dt);
             if (weather === 1 && up <= 0.1 && this.leap <= 0 && this.y > 0.2) this.y = Math.max(0, this.y - 0.45 * dt);
             this.x = Math.max(x - 1.2, Math.min(x + 1.2, this.x - side * 2.6 * dt));
             if (Math.floor(before * 2) !== Math.floor(this.y * 2)) sound.click(0.45);
@@ -1060,6 +1078,11 @@ export function climbingWalls(ctx) {
         air.emit(tmp, new THREE.Vector3(0, weather === 1 ? -12 : -1.4, 0), weather === 1 ? '#9fd4ff' : '#ffffff', weather === 1 ? 1.4 : 8);
       }
     }
+    // Le grand vent emporte des feuilles devant la paroi et balance la corde.
+    if (weather === 4 && ctx.walkers().some(({ walk }) => Math.abs(walk.pos.x - c.x) < 25 && Math.abs(walk.pos.z - front) < 25) && Math.random() < dt * 40) {
+      tmp.set(c.x - 11, 1 + Math.random() * 14, front - 5 + Math.random() * 4);
+      air.emit(tmp, new THREE.Vector3(7 + Math.random() * 6, Math.random() * 1.6, (Math.random() - 0.5) * 1.5), ['#57b450', '#e8b53a', '#c8621f'][Math.floor(Math.random() * 3)], 2.6);
+    }
     headlamp.intensity = 0;
     for (const tower of towers) {
       const climb = tower.who?.stance?.kind === 'climb' ? tower.who.stance : null;
@@ -1069,6 +1092,7 @@ export function climbingWalls(ctx) {
       ropeTop.set(x - 0.7, H, front - 0.3);
       if (climb) ropeEnd.set(climb.x - 0.12, climb.y + 1.15, front - 0.42);
       else ropeEnd.set(x - 0.9, 0.3, front - 1);
+      if (weather === 4) ropeEnd.x += Math.sin(time * 2.3 + x) * (climb ? 0.25 : 1.1);
       ropeDir.subVectors(ropeEnd, ropeTop);
       tower.rope.scale.y = ropeDir.length();
       tower.rope.position.copy(ropeTop).addScaledVector(ropeDir, 0.5);
