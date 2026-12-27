@@ -104,11 +104,11 @@ export function twinkle(list, time) {
 }
 
 // ---------- Les peluches ----------
-export const PLUSH_KINDS = ['ours', 'lapin', 'canard', 'panda', 'pingouin', 'pieuvre', 'licorne', 'dragon', 'chat', 'grenouille'];
-export const PLUSH_NAMES = { ours: 'un ourson', lapin: 'un lapin', canard: 'un canard', panda: 'un panda', pingouin: 'un pingouin', pieuvre: 'une pieuvre', licorne: 'une licorne', dragon: 'un dragon', chat: 'un chat', grenouille: 'une grenouille' };
+export const PLUSH_KINDS = ['ours', 'lapin', 'canard', 'panda', 'pingouin', 'pieuvre', 'licorne', 'dragon', 'chat', 'grenouille', 'chien'];
+export const PLUSH_NAMES = { ours: 'un ourson', lapin: 'un lapin', canard: 'un canard', panda: 'un panda', pingouin: 'un pingouin', pieuvre: 'une pieuvre', licorne: 'une licorne', dragon: 'un dragon', chat: 'un chat', grenouille: 'une grenouille', chien: 'un chien' };
 const COATS = {
   ours: ['#b9824e', '#e9b56a', '#d9707f'], lapin: ['#f4eee6', '#ffc4d4', '#cbb8f0'], canard: ['#ffd23f', '#ffe27a'], panda: ['#f7f4ee'], pingouin: ['#2f3550', '#3f5f8f'],
-  pieuvre: ['#ff7ab0', '#8b6fe0', '#43c4c0'], licorne: ['#fbf7ff', '#ffd9ec'], dragon: ['#5cc46a', '#8b4fc4', '#ff7a45'], chat: ['#f2a44a', '#8f95a3', '#2f2a35'], grenouille: ['#7bd45a', '#4fbf8a'],
+  pieuvre: ['#ff7ab0', '#8b6fe0', '#43c4c0'], licorne: ['#fbf7ff', '#ffd9ec'], dragon: ['#5cc46a', '#8b4fc4', '#ff7a45'], chat: ['#f2a44a', '#8f95a3', '#2f2a35'], grenouille: ['#7bd45a', '#4fbf8a'], chien: ['#c8894f', '#f4eee6', '#3a2f2a', '#d9b48a'],
 };
 
 const fur = new Map();
@@ -172,6 +172,13 @@ export function plush(kind, color = pick(COATS[kind] ?? COATS.ours), scale = 0.5
       part(ball(0.028, 8, 6), dark, [s * 0.12, 0.945, 0.165]);
     }
   }
+  if (kind === 'chien') {
+    // Les oreilles tombantes, la langue, la queue ; le dalmatien a ses taches.
+    for (const s of [-1, 1]) part(new THREE.CapsuleGeometry(0.07, 0.17, 4, 10), color === '#f4eee6' || color === '#fdfdf9' ? dark : furry('#6b4128'), [s * 0.24, 0.76, 0], { rot: [0, 0, s * 0.3], scale: [1, 1, 0.6] });
+    part(new THREE.CapsuleGeometry(0.028, 0.05, 4, 8), furry('#ff6f8a'), [0, 0.6, 0.29], { rot: [0.5, 0, 0] });
+    part(new THREE.CapsuleGeometry(0.04, 0.22, 4, 8), coat, [0.2, 0.22, -0.26], { rot: [-0.9, 0, -0.5] });
+    if (color === '#fdfdf9') for (const [x, y, z] of [[-0.16, 0.36, 0.2], [0.2, 0.22, 0.13], [-0.1, 0.9, 0.14], [0.17, 0.68, 0.19], [0.05, 0.45, 0.24], [-0.24, 0.2, 0.05]]) part(ball(0.045, 8, 6), dark, [x, y, z], { scale: [1, 1, 0.5], cast: false });
+  }
   if (kind === 'canard' || kind === 'pingouin') part(new THREE.ConeGeometry(0.085, 0.14, 12), furry('#ff9a2e'), [0, 0.69, 0.29], { rot: [Math.PI / 2, 0, 0], scale: [1.2, 1, 0.55] });
   else if (kind !== 'grenouille' && kind !== 'pieuvre') {
     part(ball(0.095, 12, 10), soft, [0, 0.66, 0.21], { scale: [1.15, 0.85, 0.8] });
@@ -187,6 +194,7 @@ export function plush(kind, color = pick(COATS[kind] ?? COATS.ours), scale = 0.5
   }
   if (kind === 'ours' || kind === 'chat') part(new THREE.TorusGeometry(0.15, 0.028, 8, 20), furry('#e2475f'), [0, 0.52, 0.03], { rot: [1.75, 0, 0] });
   part(new THREE.CircleGeometry(0.072, 24), emblem(), [0, 0.3, kind === 'pieuvre' ? 0.262 : 0.272], { cast: false });
+  g.userData.color = color;
   g.scale.setScalar(scale);
   return g;
 }
@@ -322,7 +330,7 @@ function cup(parent, x, y, z) {
 }
 
 // Une étagère garnie : peluches, paquets et coupes, au hasard mais toujours pleine.
-function prizeShelf(parent, width, seed) {
+function prizeShelf(parent, width, seed, gift) {
   mesh(box(width, 0.07, 0.46), wood(), { parent, pos: [0, 0, 0] });
   mesh(box(width, 0.05, 0.03, 0.01), glow('#ffd34a', 0.2, 0.7), { parent, pos: [0, -0.005, 0.24] });
   const r = rng(seed), n = Math.max(2, Math.round(width / 0.46));
@@ -332,7 +340,8 @@ function prizeShelf(parent, width, seed) {
     else if (kind === 1) cup(parent, x, 0.035, 0);
     else {
       const pet = PLUSH_KINDS[Math.floor(r() * PLUSH_KINDS.length)], coats = COATS[pet];
-      const toy = plush(pet, coats[Math.floor(r() * coats.length)], 0.33 + r() * 0.07);
+      const scale = 0.33 + r() * 0.07;
+      const toy = gift ? gift(scale) : plush(pet, coats[Math.floor(r() * coats.length)], scale);
       toy.position.set(x, 0.035, 0.02);
       toy.rotation.y = (r() - 0.5) * 0.5;
       parent.add(toy);
@@ -351,7 +360,7 @@ export function extra(parent, x, z, ry, scale, wear = null) {
 
 // La baraque : plancher, velours, fresque peinte, murs de lots, auvent festonné, enseigne, guirlandes,
 // le forain et ses clients au fond.
-export function booth({ id = 'canards', title, colors = ['#e2475f', '#fff4e4'], accent = '#ffb52e', width = 8.4, depth = 4.6, floor = true, cast = true, painted = true }) {
+export function booth({ id = 'canards', title, colors = ['#e2475f', '#fff4e4'], accent = '#ffb52e', width = 8.4, depth = 4.6, floor = true, cast = true, painted = true, gift = null }) {
   const g = new THREE.Group();
   const half = width / 2;
   const back = -depth;
@@ -382,7 +391,7 @@ export function booth({ id = 'canards', title, colors = ['#e2475f', '#fff4e4'], 
     [0.72, 1.55, 2.38].forEach((y, row) => {
       const shelf = new THREE.Group();
       shelf.position.set(s * (2.58 + wide / 2), y, back + 0.27);
-      prizeShelf(shelf, wide, 300 + row * 7 + (s > 0 ? 50 : 0) + id.length);
+      prizeShelf(shelf, wide, 300 + row * 7 + (s > 0 ? 50 : 0) + id.length, gift);
       g.add(shelf);
     });
     // Et le long des côtés, tournés vers le joueur.
@@ -390,22 +399,24 @@ export function booth({ id = 'canards', title, colors = ['#e2475f', '#fff4e4'], 
       const shelf = new THREE.Group();
       shelf.position.set(s * (half - 0.26), y, back + depth * 0.34);
       shelf.rotation.y = -s * Math.PI / 2;
-      prizeShelf(shelf, depth * 0.42, 700 + row * 11 + (s > 0 ? 90 : 0) + id.length);
+      prizeShelf(shelf, depth * 0.42, 700 + row * 11 + (s > 0 ? 90 : 0) + id.length, gift);
       g.add(shelf);
     });
   }
-  // Auvent : une toile en pente puis une frise de festons.
-  mesh(new THREE.PlaneGeometry(width + 0.5, 1.7), awning(colors[0], colors[1], 8), { parent: g, pos: [0, 4.06, -0.42], rot: [-1.15, 0, 0] });
+  // Auvent : une toile en pente puis une frise de festons. À part, pour pouvoir l'effacer.
+  const front = new THREE.Group();
+  g.add(front);
+  mesh(new THREE.PlaneGeometry(width + 0.5, 1.7), awning(colors[0], colors[1], 8), { parent: front, pos: [0, 4.06, -0.42], rot: [-1.15, 0, 0] });
   const n = 18, w = (width + 0.5) / n;
   for (let i = 0; i < n; i++) {
     const flap = new THREE.CircleGeometry(w / 2, 14, Math.PI, Math.PI);
-    mesh(flap, mat(colors[i % 2], { rough: 0.9, side: THREE.DoubleSide }), { parent: g, pos: [-half - 0.25 + w * (i + 0.5), 3.71, 0.35], cast: false });
-    mesh(box(w, 0.14, 0.05, 0.02), mat(colors[i % 2], { rough: 0.9 }), { parent: g, pos: [-half - 0.25 + w * (i + 0.5), 3.77, 0.35] });
-    mesh(ball(0.035, 8, 6), metal('#ffcf4a'), { parent: g, pos: [-half - 0.25 + w * (i + 0.5), 3.71 - w / 2, 0.35], cast: false });
+    mesh(flap, mat(colors[i % 2], { rough: 0.9, side: THREE.DoubleSide }), { parent: front, pos: [-half - 0.25 + w * (i + 0.5), 3.71, 0.35], cast: false });
+    mesh(box(w, 0.14, 0.05, 0.02), mat(colors[i % 2], { rough: 0.9 }), { parent: front, pos: [-half - 0.25 + w * (i + 0.5), 3.77, 0.35] });
+    mesh(ball(0.035, 8, 6), metal('#ffcf4a'), { parent: front, pos: [-half - 0.25 + w * (i + 0.5), 3.71 - w / 2, 0.35], cast: false });
   }
   const board = sign(title, colors[0], 3.7, 0.79);
   board.position.set(0, 4.3, 0.34);
-  g.add(board);
+  front.add(board);
   // La même enseigne au fond, bien en vue pendant le jeu, sous une frise de festons.
   const inner = sign(title, colors[0], 2.9, 0.62);
   inner.position.set(0, 3.33, back + 0.16);
@@ -415,14 +426,14 @@ export function booth({ id = 'canards', title, colors = ['#e2475f', '#fff4e4'], 
     mesh(new THREE.CircleGeometry(width / flags / 2, 14, Math.PI, Math.PI), mat(i % 2 ? colors[1] : accent, { rough: 0.9 }), { parent: g, pos: [-half + (width / flags) * (i + 0.5), 3.72, back + 0.05], cast: false });
   }
   const lights = [
-    ...bulbs(g, new THREE.Vector3(-half, 3.62, 0.42), new THREE.Vector3(half, 3.62, 0.42), 38, 0.08),
+    ...bulbs(front, new THREE.Vector3(-half, 3.62, 0.42), new THREE.Vector3(half, 3.62, 0.42), 38, 0.08),
     ...bulbs(g, new THREE.Vector3(-half + 0.1, 3.2, back + 0.12), new THREE.Vector3(half - 0.1, 3.2, back + 0.12), 30, 0.28),
   ];
   // Des peluches pendues de chaque côté, à gagner.
   const hanging = [];
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
-      const toy = plush(PLUSH_KINDS[(i * 3 + (s > 0 ? 1 : 5)) % PLUSH_KINDS.length], undefined, 0.5);
+      const toy = gift ? gift(0.5) : plush(PLUSH_KINDS[(i * 3 + (s > 0 ? 1 : 5)) % PLUSH_KINDS.length], undefined, 0.5);
       toy.position.set(s * (half - 0.45), 2.62 - i * 0.62, -0.15 - i * 0.4);
       toy.rotation.y = -s * 0.55;
       g.add(toy);
@@ -436,7 +447,7 @@ export function booth({ id = 'canards', title, colors = ['#e2475f', '#fff4e4'], 
     people.push(extra(g, half - 0.65, back + 0.75, -0.45, 0.98));
     people.push(extra(g, half - 1.15, back + 1.1, -0.3, 0.72));
   }
-  return { group: g, lights, hanging, people };
+  return { group: g, lights, hanging, people, front };
 }
 
 // La petite vie du fond : on salue, on regarde, et l'on applaudit quand le lot tombe.

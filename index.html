@@ -95,6 +95,9 @@ body[data-mode='stands'] #toast { top: 30%; }
 #stand-row.fini #stand-again .key:not(:empty) { display: inline-grid; }
 #stand-end { margin: 0; padding: 5px 16px; border-radius: 999px; background: var(--sugar); color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 0 0 3px var(--sun); font-weight: 800; animation: defi-carte 0.22s ease-out; }
 #stand-end[hidden] { display: none; }
+#stand-replay { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 0; }
+#stand-replay[hidden] { display: none; }
+#stand-replay strong { min-width: 62px; padding: 4px 10px; border-radius: 999px; background: var(--ink); color: var(--sun); text-align: center; font-size: 1.05rem; }
 body.touch:not(.pad) #stand-end { display: none; }
 #pops { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
 .pop { position: absolute; transform: translate(-50%, -50%); font-family: var(--display); font-size: 1.6rem; color: var(--sugar); text-shadow: 0 3px 0 var(--ink), 0 0 12px rgba(29, 33, 80, 0.9); white-space: nowrap; animation: pop 1.1s ease-out forwards; }
@@ -630,6 +633,10 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 .perso li { display: grid; grid-template-columns: 1fr 30px minmax(110px, auto) 30px; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 14px; border: 3px solid transparent; }
 .perso li.choisi { border-color: var(--ink); background: var(--sun); }
 .perso small { text-align: left; font-weight: 800; }
+#stand-row #stand-custom .key:empty { display: none; }
+#stand-row.fini #stand-level, #stand-row.ralenti #stand-custom { display: none; }
+#stand-perso ul { max-height: 60vh; }
+#stand-perso li { padding: 2px 8px; }
 .perso button { font: inherit; font-weight: 800; cursor: pointer; border: 2px solid var(--ink); border-radius: 50%; width: 28px; height: 28px; background: #fff; color: var(--ink); }
 @media (max-width: 640px) { .defi-menu .cartes { flex-direction: column; } .defi-menu .carte span { display: none; } }
 @keyframes defi-pop { from { scale: 0.6; opacity: 0; } to { scale: 1; opacity: 1; } }
@@ -1032,18 +1039,25 @@ body.calme #hud, body.calme #carte { opacity: 0; }
         <div><b id="stand-score">0</b> points</div>
         <div><b id="stand-left">0</b> <span id="stand-left-label">balles</span></div>
         <div><b id="stand-best">0</b> record</div>
-        <div><b id="stand-prizes">0</b> peluches</div>
+        <div><b id="stand-prizes">0</b> lots</div>
       </div>
       <p class="help" id="stand-msg" role="status"></p>
       <p id="stand-wind" hidden></p>
       <div id="stand-gauge" aria-hidden="true" hidden><i id="stand-zone"></i><u id="stand-mark"></u></div>
       <p id="stand-end" hidden><span>Partie terminée : appuyez sur</span> <b class="key" data-key="a"></b> <span>pour rejouer</span></p>
+      <p id="stand-replay" hidden>
+        <button type="button" class="chip" id="stand-slower"><b class="key" data-key="lb"></b> ‹</button>
+        <strong id="stand-replay-speed">×0,5</strong>
+        <button type="button" class="chip" id="stand-faster">› <b class="key" data-key="rb"></b></button>
+        <button type="button" class="chip" id="stand-filter"><b class="key" data-key="x"></b> <span id="stand-replay-what">Les réussites</span></button>
+      </p>
       <div class="row center" id="stand-row">
         <button type="button" class="chip big" id="stand-action">Lancer</button>
         <button type="button" class="chip" id="stand-again"><b class="key" data-key="a"></b> <span id="stand-again-label">Rejouer</span></button>
         <button type="button" class="chip" id="stand-watch"><b class="key" data-key="y"></b> <span id="stand-watch-label">Revoir</span></button>
         <button type="button" class="chip" id="stand-quit"><b class="key" data-key="b"></b> <span>Quitter</span></button>
         <button type="button" class="chip" id="stand-level">Niveau : facile</button>
+        <button type="button" class="chip" id="stand-custom"><b class="key"></b> <span>Personnaliser</span></button>
       </div>
       <div class="showbar" id="stand-pick" role="group" aria-label="Choisir un stand"></div>
       <div class="tips" data-hints="stands"></div>

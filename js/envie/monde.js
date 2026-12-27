@@ -6,6 +6,7 @@ import { THREE, mat, mesh, instanced, setInstance, applyStyle } from '../core.js
 import { sound } from '../audio.js';
 import { paint, glow, box, cyl, ball, cone, ring, put, group, beam, board } from '../park/kit.js';
 import { plush } from '../stands/kit.js';
+import { prize } from '../stands/lots.js';
 import { QUARTIERS, quartierAt, FETE } from '../layout.js';
 import { HIDDEN, ON_TRACKS } from './etoiles-data.js';
 import { ROOM, RANKS, TROPHIES, FIRSTS, BADGES } from './catalogue.js';
@@ -465,13 +466,13 @@ export class Monde {
     const { stands } = this.envie.game;
     const giants = stands.prizes.filter((p) => p.giant).slice(-3);
     giants.forEach((p, i) => {
-      const toy = plush(p.kind, p.color, 1.25);
+      const toy = prize(p.kind, p.color, 1.25);
       toy.position.set(-1.7 + i * 1.7, 0.1, -0.7);
       inside.add(toy);
     });
     const rest = [...(data.rare ?? []).slice(-6), ...stands.prizes.filter((p) => !p.giant).slice(-4)];
     rest.slice(0, 10).forEach((p, i) => {
-      const toy = plush(p.kind, p.color, 0.4);
+      const toy = prize(p.kind, p.color, 0.4);
       toy.position.set(2.45, i < 5 ? 0.1 : 1.0, -0.9 + (i % 5) * 0.42);
       toy.rotation.y = -Math.PI / 2;
       inside.add(toy);

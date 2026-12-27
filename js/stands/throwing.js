@@ -41,6 +41,8 @@ export class Chamboule extends Game {
     super(stands);
     this.facing(-2.7, [-1.1, 1.1], [0.98, 2.25]);
     this.charge = true;
+    this.slide = true; // la table peut glisser
+    this.clipSeconds = 4;
     this.action = 'Tenir puis lâcher';
     this.camera = { pos: new THREE.Vector3(0, 2.05, 2.1), target: new THREE.Vector3(0, 1.3, -2.8), fov: 48, width: 2.8 };
     this.sway = 0.055;
@@ -59,9 +61,23 @@ export class Chamboule extends Game {
   }
 
   setup() {
-    this.sway = this.by(0.025, 0.05, 0.085);
+    // En facile, une grosse balle et des boîtes légères ; en difficile, petite balle et boîtes lourdes.
+    this.sway = this.by(0.01, 0.055, 0.12);
+    this.radius = this.by(0.14, 0.105, 0.085);
+    this.held.scale.setScalar(this.radius / 0.105);
+    this.bounds.y = [0.98, TABLE + 1.33 * this.size + 0.1];
     this.charging = 0;
     this.gauge = null;
+    this.throws = this.total = this.n(3);
+    this.cleared = 0;
+    this.wait = 0;
+    this.held.visible = true;
+    this.stack();
+  }
+
+  // Une pile neuve sur la table.
+  stack() {
+    const c = this.size;
     this.phys = physics();
     this.phys.fixed(2.1, 0.09, 0.62, 0, TABLE - 0.045, -2.85);
     this.phys.fixed(12, 0.2, 12, 0, -0.1, -3);
@@ -72,27 +88,27 @@ export class Chamboule extends Game {
     let i = 0;
     [4, 3, 2, 1].forEach((n, row) => {
       for (let k = 0; k < n; k++, i++) {
-        const body = new CANNON.Body({ mass: this.by(0.2, 0.26, 0.34), shape: new CANNON.Cylinder(0.126, 0.126, 0.316, 14) });
-        body.position.set((k - (n - 1) / 2) * 0.268, TABLE + 0.159 + row * 0.317, -2.85);
+        const body = new CANNON.Body({ mass: this.by(0.16, 0.28, 0.48), shape: new CANNON.Cylinder(0.126 * c, 0.126 * c, 0.316 * c, 14) });
+        body.position.set((k - (n - 1) / 2) * 0.268 * c, TABLE + (0.159 + row * 0.317) * c, -2.85);
         this.phys.add(body, this.cans[i]);
         knock(body, 'boite');
         body.sleep();
+        this.cans[i].scale.setScalar(c);
         this.cans[i].position.copy(body.position);
         this.cans[i].quaternion.set(0, 0, 0, 1);
         this.bodies.push(body);
       }
     });
-    this.throws = 3;
     this.down = 0;
-    this.wait = 0;
-    this.held.visible = true;
   }
 
   left() { return [this.throws, this.throws > 1 ? 'balles' : 'balle']; }
 
   step(dt, time, input) {
     this.wait -= dt;
-    const zone = this.by([0.58, 0.9], [0.66, 0.86], [0.73, 0.85]);
+    const zone = this.by([0.45, 0.95], [0.66, 0.86], [0.745, 0.825]);
+    // La balle reste dans la main même quand la table glisse.
+    this.held.position.set(0.55 - this.group.position.x, 1.3 - this.group.position.y, -0.15);
     const ready = !this.over && this.throws > 0 && this.wait <= 0;
     if (input.press && ready && !this.charging) this.charging = 0.001;
     let power = null;
@@ -114,11 +130,11 @@ export class Chamboule extends Game {
       const from = this.held.position;
       // Trop mou, la balle retombe ; trop fort, elle passe au-dessus.
       const force = power < zone[0] ? 0.6 + (power / zone[0]) * 0.36 : power > zone[1] ? 1 + (power - zone[1]) * 0.9 : 1;
-      const body = new CANNON.Body({ mass: power >= zone[0] && power <= zone[1] ? 1.8 : 1.2, shape: new CANNON.Sphere(0.105) });
+      const body = new CANNON.Body({ mass: power >= zone[0] && power <= zone[1] ? 1.8 : 1.2, shape: new CANNON.Sphere(this.radius) });
       body.position.copy(from);
       const v = lob(from, this.shot, 0.42);
       body.velocity.set(v.x, v.y * (0.4 + 0.6 * force), v.z * force);
-      const view = mesh(ball(0.105), this.held.userData.pair, { parent: this.group });
+      const view = mesh(ball(this.radius), this.held.userData.pair, { parent: this.group });
       view.position.copy(from);
       this.balls.push(view);
       this.phys.add(body, view);
@@ -134,12 +150,23 @@ export class Chamboule extends Game {
       const gained = down - this.down;
       this.down = down;
       this.points(gained * 100, this.shot, gained > 1 ? `${gained} boîtes !` : '+100');
-      if (down === 10) this.later(0.9, () => this.result());
+      if (down === 10) {
+        // Avec beaucoup de balles, on remonte une pile.
+        if (this.total > 3 && this.throws > 0) {
+          this.cleared++;
+          this.later(1.4, () => this.stack());
+        } else this.later(0.9, () => this.result());
+      }
     }
   }
 
   result() {
     if (this.over) return;
+    if (this.total > 3) {
+      const piles = this.cleared + (this.down === 10 ? 1 : 0), rest = this.down === 10 ? 0 : this.down, all = piles * 10 + rest;
+      const told = piles ? `${piles} ${piles > 1 ? 'piles renversées' : 'pile renversée'} et ${rest} boîtes.` : `${rest} boîtes sur 10.`;
+      return this.end(told, all >= this.goal(10) ? 'grand' : all >= this.goal(7) ? 'petit' : null);
+    }
     if (this.down === 10) {
       if (this.throws) this.points(this.throws * 500);
       this.end('Chamboule-tout réussi : toutes les boîtes sont tombées !', 'grand');
@@ -160,6 +187,7 @@ export class Bowling extends Game {
   constructor(stands) {
     super(stands);
     this.facing(-6.5, [-0.72, 0.72], [0.16, 0.16]);
+    this.clipSeconds = 5.5;
     this.camera = { pos: new THREE.Vector3(0, 1.75, 2.1), target: new THREE.Vector3(0, 0.1, -5), fov: 46, width: 2.3 };
     this.action = 'Lancer la boule';
     const g = this.group;
@@ -214,6 +242,7 @@ export class Bowling extends Game {
     this.phys.fixed(3, 0.1, 1.2, 0, -0.45, -9.0);
     this.ballBody = null;
     this.bodies = [];
+    this.frames = this.n(3);
     this.frame = 0;
     this.throwNo = 0;
     this.rack();
@@ -225,11 +254,13 @@ export class Bowling extends Game {
     for (const b of this.bodies) this.phys.remove(b.body);
     this.bodies = [];
     let i = 0;
+    const c = (this.pinSize = Math.min(this.size, 1.35));
     for (let row = 0; row < 4; row++) {
       for (let k = 0; k <= row; k++, i++) {
-        const body = new CANNON.Body({ mass: 0.32, shape: new CANNON.Cylinder(0.04, 0.052, 0.39, 10) });
-        body.position.set((k - row / 2) * 0.29, 0.196, PINS_Z - row * 0.255);
+        const body = new CANNON.Body({ mass: this.by(0.24, 0.32, 0.48), shape: new CANNON.Cylinder(0.04 * c, 0.052 * c, 0.39 * c, 10) });
+        body.position.set((k - row / 2) * 0.29 * c, 0.196 * c, PINS_Z - row * 0.255 * c);
         const view = this.pins[i];
+        view.scale.setScalar(c);
         view.visible = true;
         view.position.copy(body.position);
         view.quaternion.set(0, 0, 0, 1);
@@ -250,16 +281,18 @@ export class Bowling extends Game {
     this.rolling = 0;
   }
 
-  left() { return [3 - this.frame, 3 - this.frame > 1 ? 'manches' : 'manche']; }
+  left() { return [this.frames - this.frame, this.frames - this.frame > 1 ? 'manches' : 'manche']; }
 
   step(dt, time, input) {
     const aimX = this.aim.x;
     if (!this.ballBody) {
-      this.ball.position.set(aimX * 0.3, 0.146, 0.15);
-      this.gauge = this.over ? null : { value: swing(this.clock, this.by(1.1, 0.85, 0.6)), zone: this.by([0.45, 0.9], [0.55, 0.85], [0.64, 0.78]) };
-      this.arrow.visible = !this.over;
-      this.arrow.position.set(aimX * 0.3 + (aimX - aimX * 0.3) * 0.14, 0.02, -0.75);
-      this.arrow.rotation.y = Math.atan2(-(aimX - aimX * 0.3), 6.65);
+      // En mouvement, la boule va et vient sur son tapis : il faut lancer au bon moment.
+      const from = aimX * 0.3 + this.move.x * 0.9;
+      this.ball.position.set(from, 0.146, 0.15);
+      this.gauge = this.over ? null : { value: swing(this.clock, this.by(1.4, 0.85, 0.45)), zone: this.by([0.35, 0.95], [0.55, 0.85], [0.68, 0.76]) };
+      this.arrow.visible = !this.over && this.level < 2; // en difficile, plus de flèche pour viser
+      this.arrow.position.set(from + (aimX - from) * 0.14, 0.02, -0.75);
+      this.arrow.rotation.y = Math.atan2(-(aimX - from), 6.65);
       if (input.press && !this.over && !this.clearing) {
         const power = this.gauge.value;
         const speed = 4.5 + power * 6;
@@ -268,8 +301,8 @@ export class Bowling extends Game {
         const dir = new CANNON.Vec3(aimX - this.ball.position.x, 0, -6.65);
         dir.normalize();
         // Trop fort, la boule dévie un peu : la zone dorée est la plus précise.
-        const [low, high] = this.by([0.45, 0.9], [0.55, 0.85], [0.64, 0.78]);
-        const drift = (power > high ? rr(-0.06, 0.06) : power < low ? rr(-0.035, 0.035) : 0) * this.by(0.5, 1, 1.8);
+        const [low, high] = this.by([0.35, 0.95], [0.55, 0.85], [0.68, 0.76]);
+        const drift = (power > high ? rr(-0.06, 0.06) : power < low ? rr(-0.035, 0.035) : 0) * this.by(0.25, 1, 2.6) * this.far;
         body.velocity.set((dir.x + drift) * speed, 0, dir.z * speed);
         body.angularVelocity.set(-speed / 0.145, 0, 0);
         this.ballBody = this.phys.add(body, this.ball);
@@ -302,7 +335,7 @@ export class Bowling extends Game {
     let fell = 0;
     for (const pin of this.bodies) {
       if (pin.gone) continue;
-      if (!upright(pin.body) || pin.body.position.distanceTo(pin.start) > 0.16 || pin.body.position.y < 0.1) {
+      if (!upright(pin.body) || pin.body.position.distanceTo(pin.start) > 0.16 * this.pinSize || pin.body.position.y < 0.1 * this.pinSize) {
         pin.gone = true;
         pin.view.visible = false;
         this.phys.remove(pin.body);
@@ -321,10 +354,10 @@ export class Bowling extends Game {
     if (standing === 0 || this.throwNo === 2) {
       this.frame++;
       this.throwNo = 0;
-      if (this.frame === 3) {
+      if (this.frame === this.frames) {
         this.ready();
         this.ball.visible = false;
-        this.end(`Partie terminée : ${this.score} points.`, this.score >= 30 ? 'grand' : this.score >= 18 ? 'petit' : null);
+        this.end(`Partie terminée : ${this.score} points.`, this.score >= this.goal(30) ? 'grand' : this.score >= this.goal(18) ? 'petit' : null);
         return;
       }
       this.later(0.5, () => this.rack());
@@ -344,6 +377,7 @@ export class Basket extends Game {
     this.facing(HOOP.z, [-1.1, 1.1], [HOOP.y, HOOP.y]);
     this.camera = { pos: new THREE.Vector3(0, 2.05, 1.9), target: new THREE.Vector3(0, 1.8, -3.4), fov: 52, width: 2.8 };
     this.action = 'Tirer';
+    this.clipSeconds = 3;
     const g = this.group;
     this.hoop = new THREE.Group();
     g.add(this.hoop);
@@ -356,7 +390,7 @@ export class Basket extends Game {
       c.strokeRect(W / 2 - 34, H - 78, 68, 52);
     });
     mesh(box(1.3, 0.85, 0.07, 0.02), mat('#ffffff', { map: face, rough: 0.3 }), { parent: this.hoop, pos: [0, 0.3, -0.36] });
-    mesh(new THREE.TorusGeometry(RIM, 0.022, 10, 40), metal('#ff7a2e'), { parent: this.hoop, rot: [Math.PI / 2, 0, 0] });
+    this.ring = mesh(new THREE.TorusGeometry(RIM, 0.022, 10, 40), metal('#ff7a2e'), { parent: this.hoop, rot: [Math.PI / 2, 0, 0] });
     mesh(box(0.12, 0.04, 0.1), metal('#ff7a2e'), { parent: this.hoop, pos: [0, 0, -0.3] });
     const net = [];
     for (let i = 0; i < 14; i++) {
@@ -400,7 +434,10 @@ export class Basket extends Game {
     });
     for (const b of this.balls) this.group.remove(b.view);
     this.balls = [];
-    this.shots = 10;
+    this.shots = this.total = this.n(10);
+    this.rimR = RIM * this.size;
+    this.ring.scale.setScalar(this.size);
+    this.net.scale.set(this.size, 1, this.size);
     this.made = 0;
     this.streak = 0;
     this.wait = 0;
@@ -410,14 +447,15 @@ export class Basket extends Game {
     this.placeHoop(0);
   }
 
-  placeHoop(x) {
-    this.hoop.position.set(x, HOOP.y, HOOP.z);
+  placeHoop(x, y = HOOP.y) {
+    this.hoop.position.set(x, y, HOOP.z);
     this.board.position.x = x;
+    this.board.position.y = y + 0.3;
     this.board.updateAABB?.();
     this.board.aabbNeedsUpdate = true;
     this.rim.forEach((b, i) => {
       const a = (i / this.rim.length) * Math.PI * 2;
-      b.position.set(x + Math.cos(a) * RIM, HOOP.y, HOOP.z + Math.sin(a) * RIM);
+      b.position.set(x + Math.cos(a) * this.rimR, y, HOOP.z + Math.sin(a) * this.rimR);
       b.aabbNeedsUpdate = true;
     });
   }
@@ -428,16 +466,23 @@ export class Basket extends Game {
     this.wait -= dt;
     // Après trois paniers, le cercle se promène.
     const from3 = this.made >= 3 ? Math.min(0.75, (this.made - 2) * this.by(0.14, 0.22, 0.22)) : 0;
-    const x = Math.sin(this.clock * this.by(0.8, 0.95, 1.4)) * Math.max(from3, this.by(0, 0, 0.45));
-    this.placeHoop(x);
+    let x = Math.sin(this.clock * this.by(0.8, 0.95, 1.4)) * Math.max(from3, this.by(0, 0, 0.45));
+    let y = HOOP.y;
+    const moving = this.stands.moving;
+    if (moving === 1) x = 0;
+    else if (moving > 1) {
+      x = this.move.x * 2.2;
+      y += this.move.y;
+    }
+    this.placeHoop(x, y);
     const aimX = this.aim.x;
     const ready = !this.over && this.shots > 0 && this.wait <= 0;
     this.held.visible = ready;
     this.held.position.set(aimX * 0.22, 1.25, -0.1);
-    this.arrow.visible = ready;
+    this.arrow.visible = ready && this.level < 2;
     this.arrow.position.set(aimX * 0.36, 1.08, -0.75);
     this.arrow.rotation.y = Math.atan2(-aimX * 0.7, 3.5);
-    const half = this.by(0.12, 0.085, 0.06);
+    const half = this.by(0.2, 0.085, 0.032) / Math.sqrt(this.far);
     let value = swing(this.clock, this.by(1.1, 0.9, 0.68));
     let shoot = input.press && ready;
     if (input.pad) {
@@ -466,7 +511,7 @@ export class Basket extends Game {
       // La zone dorée donne la force juste.
       const off = this.gauge.value - 0.5;
       const perfect = Math.abs(off) < half;
-      const v = lob(from, new THREE.Vector3(aimX + (perfect ? (x - aimX) * 0.35 : 0), HOOP.y + 0.04, HOOP.z), 0.98);
+      const v = lob(from, new THREE.Vector3(aimX + (perfect ? (x - aimX) * 0.35 : 0), y + 0.04, HOOP.z), 0.98);
       const force = perfect ? 1 : 1 + off * 0.24;
       const body = new CANNON.Body({ mass: 0.6, shape: new CANNON.Sphere(0.12), material: this.bouncy ??= new CANNON.Material({ restitution: 0.55, friction: 0.3 }) });
       body.position.copy(from);
@@ -484,7 +529,7 @@ export class Basket extends Game {
     for (const b of this.balls) {
       b.age += dt;
       const p = b.body.position;
-      if (!b.scored && b.was > HOOP.y && p.y <= HOOP.y && Math.hypot(p.x - x, p.z - HOOP.z) < RIM - 0.05) {
+      if (!b.scored && b.was > y && p.y <= y && Math.hypot(p.x - x, p.z - HOOP.z) < this.rimR - 0.05) {
         b.scored = true;
         this.made++;
         this.streak++;
@@ -506,7 +551,7 @@ export class Basket extends Game {
       this.group.remove(old.view);
     }
     if (this.shots === 0 && !this.over && this.balls.every((b) => b.age > 2.2)) {
-      this.end(`${this.made} paniers sur 10.`, this.made >= 7 ? 'grand' : this.made >= 4 ? 'petit' : null);
+      this.end(`${this.made} paniers sur ${this.total}.`, this.made >= this.goal(7) ? 'grand' : this.made >= this.goal(4) ? 'petit' : null);
     }
   }
 }

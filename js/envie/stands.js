@@ -44,7 +44,7 @@ export class DefisStands {
     const { stands } = this.envie.game;
     const id = game.id;
     this.envie.add('stands');
-    const got = (MEDALS[id] ?? []).filter((n) => game.score >= n).length;
+    const got = (MEDALS[id] ?? []).filter((n) => game.score * (game.share ?? 1) >= n).length;
     if (got > this.medal(id)) {
       (this.data.medals ??= {})[id] = got;
       this.envie.add('médailles');
@@ -101,7 +101,7 @@ export class DefisStands {
     const tour = this.tour;
     if (!tour || GAMES[tour.list[tour.at]].id !== game.id) return;
     const { stands } = this.envie.game;
-    const points = Math.round(Math.min(1.2, game.score / MEDALS[game.id][2]) * 100);
+    const points = Math.round(Math.min(1.2, (game.score * (game.share ?? 1)) / MEDALS[game.id][2]) * 100);
     tour.scores.push([GAMES[tour.list[tour.at]].name, points]);
     tour.at++;
     if (tour.at < tour.list.length) {

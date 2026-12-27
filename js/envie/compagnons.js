@@ -2,7 +2,7 @@
 // tours (198) et la traînée achetée à la boutique.
 import { THREE, mat, mesh, applyStyle } from '../core.js';
 import { paint, box, cyl, ball, cone, put, group } from '../park/kit.js';
-import { plush, PLUSH_NAMES } from '../stands/kit.js';
+import { prize, prizeName } from '../stands/lots.js';
 import { sound } from '../audio.js';
 import { EFFECTS, TRICKS, PET_PRICE, COMPANION_PRICE } from './catalogue.js';
 import { node, gauge } from './outils.js';
@@ -59,7 +59,7 @@ export class Compagnons {
       // À pied, sur les manèges du parc et dans la barque, ce n'est pas le même personnage.
       const { hero } = players[0].walk;
       for (const spine of [hero.rider.spine, players[0].guest.rider.body.spine, riders[0].body.spine]) {
-        const p = plush(toy.kind, toy.color, 0.34);
+        const p = prize(toy.kind, toy.color, 0.34);
         p.position.set(0.21, 0.44, -0.03);
         p.userData.guest = true;
         applyStyle(p);
@@ -88,7 +88,7 @@ export class Compagnons {
     const toy = this.data.equip.peluche;
     const items = [
       owns('compagnon:peluche')
-        ? { label: 'Ma peluche de manège', sub: toy ? `${PLUSH_NAMES[toy.kind]} : changer ou retirer` : 'La choisir', run: () => this.pick() }
+        ? { label: 'Ma peluche de manège', sub: toy ? `${prizeName(toy.kind)} : changer ou retirer` : 'La choisir', run: () => this.pick() }
         : { label: 'Une peluche qui m’accompagne', sub: `${COMPANION_PRICE} jetons`, disabled: this.envie.jetons < COMPANION_PRICE, run: () => this.envie.boutique.buy('compagnon:peluche', 'Une peluche de manège', COMPANION_PRICE, () => this.pick()) },
       owns('animal')
         ? { label: 'Mon animal', sub: 'Son nom et ses tours', run: () => this.train() }
@@ -104,7 +104,7 @@ export class Compagnons {
     const toys = [...seen.values()].slice(-7);
     if (!toys.length) toys.push({ kind: 'ours', color: '#c98d66' });
     this.envie.show('Choisir ma peluche', 'Elle s’installe sur votre épaule.', [
-      ...toys.map((p) => ({ label: PLUSH_NAMES[p.kind], sub: p.shade ?? 'De votre collection', run: () => { this.envie.equip('peluche', { kind: p.kind, color: p.color }); this.home(); } })),
+      ...toys.map((p) => ({ label: prizeName(p.kind), sub: p.shade ?? 'De votre collection', run: () => { this.envie.equip('peluche', { kind: p.kind, color: p.color }); this.home(); } })),
       { label: 'Aucune', sub: 'La laisser se reposer', run: () => { this.envie.equip('peluche', null); this.home(); } },
       this.envie.back(() => this.home()),
     ]);
@@ -183,7 +183,7 @@ export class Compagnons {
     train.toy = new THREE.Group();
     train.toy.position.set(0.7, 0, 1.2);
     put(train.toy, cyl(0.025, 0.025, 0.66, 8), paint('#ffc531', { rough: 0.3, metal: 0.7 }), [0, 1.02, 0]);
-    const perched = plush(toy.kind, toy.color, 0.27);
+    const perched = prize(toy.kind, toy.color, 0.27);
     perched.position.y = 1.36;
     perched.rotation.y = Math.PI;
     train.toy.add(perched);

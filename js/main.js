@@ -886,8 +886,8 @@ const HINTS = {
     [[['← →'], 'Spectacle'], [['Espace'], 'Faire tomber'], [['C'], 'Caméra'], [['R'], 'Réglages du spectacle'], [['M'], 'Réglages']],
   ],
   stands: [
-    [[['Sticks'], 'Viser'], [['a'], 'Lancer'], [['lb', 'rb'], 'Stand'], [['x'], 'Niveau'], [['y'], 'Recommencer'], [['b'], 'Retour'], [['menu'], 'Réglages']],
-    [[['ZQSD'], 'Viser'], [['Espace'], 'Lancer'], [['N'], 'Niveau'], [['M'], 'Réglages'], [['Échap'], 'Retour']],
+    [[['Sticks'], 'Viser'], [['a'], 'Lancer'], [['left'], 'Personnaliser'], [['right'], 'Défi'], [['up', 'down'], 'Stand'], [['lb', 'rb'], 'Lots'], [['lt', 'rt'], 'Zoom'], [['y'], 'Recommencer'], [['b'], 'Retour']],
+    [[['ZQSD'], 'Viser'], [['Espace'], 'Lancer'], [['P'], 'Personnaliser'], [['L'], 'Lots'], [['+', '-'], 'Zoom'], [['M'], 'Réglages'], [['Échap'], 'Retour']],
   ],
 };
 // Les stands dont la manette se joue autrement le disent dans la barre d'aide.
@@ -895,8 +895,9 @@ const STALL_HINTS = {
   basket: [[['Stick'], 'Bas, puis haut : lancer']],
   marteau: [[['a'], 'Marteler']],
   bowling: [[['a'], 'Lancer'], [['Stick'], 'Effet']],
-  carabine: [[['a'], 'Tirer'], [['lt'], 'Retenir son souffle']],
-  flechettes: [[['a'], 'Lancer'], [['lt'], 'Retenir son souffle']],
+  carabine: [[['a'], 'Tirer'], [['x'], 'Retenir son souffle']],
+  flechettes: [[['a'], 'Lancer'], [['x'], 'Retenir son souffle']],
+  pince: [[['Stick droit'], 'Tourner la machine'], [['a'], 'Descendre']],
 };
 function hintsFor(name) {
   const list = HINTS[name][padActive ? 0 : 1];
@@ -905,6 +906,7 @@ function hintsFor(name) {
 }
 function writeHelp() {
   for (const b of document.querySelectorAll('[data-key]')) b.textContent = keyName(b.dataset.key);
+  $('stand-custom').querySelector('b').textContent = padActive ? keyName('left') : 'P';
   $('gestes').querySelector('span').textContent = padActive ? 'Tenir : gestes' : 'Gestes';
   for (const bar of document.querySelectorAll('[data-hints]')) {
     bar.replaceChildren(...hintsFor(bar.dataset.hints).map(([names, text]) => {
@@ -923,6 +925,7 @@ function writeHelp() {
 }
 
 stands.onSelect = () => padActive && writeHelp();
+stands.frozen = () => settingsOpen() || Boolean(fete?.screen.isOpen); // menu ouvert : la partie attend
 function setPadActive(on) {
   padActive = on;
   document.body.classList.toggle('pad', on);
@@ -1347,24 +1350,40 @@ function playerPad(p, dt) {
 
   if (on('b')) {
     if (mode === 'balade' && croix.back(p)) return;
-    if (mode === 'stands' && stands.stopReplay()) return;
+    if (mode === 'stands' && (stands.stopReplay() || stands.panel.close())) return;
     return goBack();
   }
 
   if (mode === 'stands') {
     if (on('view')) return void plus.view(p);
+    // Le panneau « Personnaliser » : la croix choisit la ligne, LB et RB changent la valeur.
+    if (stands.panel.open) {
+      if (cross === 'right') stands.panel.close();
+      else if (cross || stickDir === 'up' || stickDir === 'down') stands.panel.move(cross === 'up' || stickDir === 'up' ? -1 : 1);
+      if (bumper) stands.panel.step(bumper);
+      if (on('a')) stands.panel.close();
+      return;
+    }
+    if (cross === 'left') return void stands.panel.show();
+    if (cross === 'right') return void (stands.stopReplay(), envie.defis.home());
+    if (cross === 'up' || cross === 'down') return void stands.select(stands.index + (cross === 'up' ? -1 : 1));
+    if (stands.tape.playing) {
+      // Pendant le ralenti : LB plus lent, RB plus vite, X tous les essais ou les réussites.
+      if (bumper) stands.replaySpeed(bumper);
+      if (on('x')) stands.replayFilter();
+      if (on('y')) stands.stopReplay();
+      return;
+    }
+    if (bumper) stands.cycleLots(bumper);
     // La partie est finie : n'importe qui rejoue avec A, revoit avec Y.
     if (stands.game.over) {
       if (on('a') && stands.ready) stands.again();
-      if (on('y')) stands.stopReplay() || stands.replay();
+      if (on('y')) stands.replay();
     } else {
       // Chacun son tour : seul celui qui joue lance.
-      if ((on('a') || on('rt')) && (players.length === 1 || p === players[stands.current?.game.together ? 0 : turn])) standPress = true;
+      if (on('a') && (players.length === 1 || p === players[stands.current?.game.together ? 0 : turn])) standPress = true;
       if (on('y')) stands.again();
     }
-    const to = bumper || (cross === 'right' ? 1 : cross === 'left' ? -1 : 0);
-    if (to) stands.select(stands.index + to);
-    if (on('x') || rise) stands.cycleLevel(rise || 1);
     return;
   }
 
@@ -1481,14 +1500,20 @@ function standInput() {
   const gamepad = owner.pad;
   const pad = (owner.n === 2 || padActive) && !padScreen.open;
   const axis = (v) => THREE.MathUtils.clamp(v, -1, 1);
+  const free = !stands.panel.open;
   const out = {
-    x: axis((has('KeyD', 'ArrowRight') ? 1 : 0) - (has('KeyA', 'ArrowLeft') ? 1 : 0) + (pad ? gamepad.lx + gamepad.rx : 0)),
-    y: axis((has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0) - (pad ? gamepad.ly + gamepad.ry : 0)),
+    x: axis((has('KeyD', 'ArrowRight') ? 1 : 0) - (has('KeyA', 'ArrowLeft') ? 1 : 0) + (pad ? gamepad.lx : 0)),
+    y: axis((has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0) - (pad ? gamepad.ly : 0)),
+    // Le stick droit : tourner la machine à pince, ou viser comme le gauche.
+    rx: pad && free ? gamepad.rx : 0,
+    ry: pad && free ? -gamepad.ry : 0,
+    // Les gâchettes du fond règlent le zoom : RT rapproche, LT éloigne.
+    zoom: axis((has('NumpadSubtract', 'Minus') ? 1 : 0) - (has('NumpadAdd', 'Equal') ? 1 : 0) + (pad ? gamepad.lt - gamepad.rt : 0)),
     press: standPress,
-    held: standHeld || keys.has('Space') || keys.has('Enter') || (pad && (gamepad.held.has('a') || gamepad.rt > 0.35)),
-    // Les gestes propres à la manette : élan au stick gauche, gâchette gauche pour retenir son souffle.
+    held: standHeld || keys.has('Space') || keys.has('Enter') || (pad && gamepad.held.has('a')),
+    // Les gestes propres à la manette : élan au stick gauche, X pour retenir son souffle.
     pad, sy: pad ? -gamepad.ly : 0,
-    breath: keys.has('ShiftLeft') || (pad && gamepad.lt > 0.35),
+    breath: keys.has('ShiftLeft') || (pad && gamepad.held.has('x')),
   };
   standPress = false;
   return out;
@@ -1638,10 +1663,25 @@ window.addEventListener('keydown', (raw) => {
     if (e.code === 'KeyR') panel.toggle();
   }
   if (app.mode === 'stands') {
-    if (e.code === 'KeyN' && !e.repeat) stands.cycleLevel(1);
-    if (['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) stands.game.over ? stands.ready && stands.again() : (standPress = true);
-    if (e.code === 'KeyE' && !e.repeat) stands.stopReplay() || stands.replay();
+    if (['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'].includes(e.code)) e.preventDefault();
+    const way = { ArrowUp: -1, ArrowDown: 1 }[e.code], side = { ArrowLeft: -1, ArrowRight: 1 }[e.code];
+    if (e.code === 'KeyP' && !e.repeat) stands.panel.toggle();
+    else if (stands.panel.open) {
+      if (way) stands.panel.move(way);
+      if (side) stands.panel.step(side);
+      if (e.code === 'Enter' && !e.repeat) stands.panel.close();
+    } else {
+      if (e.code === 'KeyN' && !e.repeat) stands.cycleLevel(1);
+      if (e.code === 'KeyL' && !e.repeat) stands.cycleLots(1);
+      if ((e.code === 'PageUp' || e.code === 'PageDown') && !e.repeat) stands.select(stands.index + (e.code === 'PageUp' ? -1 : 1));
+      if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) stands.game.over ? stands.ready && stands.again() : (standPress = true);
+      if (e.code === 'KeyE' && !e.repeat) stands.stopReplay() || stands.replay();
+      if (stands.tape.playing && !e.repeat) {
+        if (e.code === 'Minus' || e.code === 'NumpadSubtract') stands.replaySpeed(-1);
+        if (e.code === 'Equal' || e.code === 'NumpadAdd') stands.replaySpeed(1);
+        if (e.code === 'KeyT') stands.replayFilter();
+      }
+    }
   }
   if (app.mode === 'walk' && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.code === 'Space' && !e.repeat) {
@@ -1681,6 +1721,11 @@ function dropStick() {
   $('stick').style.cssText = '';
   releaseStick();
 }
+canvas.addEventListener('wheel', (e) => {
+  if (app.mode !== 'stands') return;
+  e.preventDefault();
+  stands.choose('zoom', THREE.MathUtils.clamp(stands.zoom * Math.exp(Math.sign(e.deltaY) * 0.12), 0.55, 2.3));
+}, { passive: false });
 canvas.addEventListener('pointerdown', (e) => {
   tap = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
   if (app.mode === 'walk' && e.pointerType === 'touch' && !floating && stick.id === null && comfort.oneHand === 'non' && !wardrobe.open && !settingsOpen()
@@ -1845,8 +1890,12 @@ $('travel-next').addEventListener('click', (e) => { sound.unlock(); (me.riding ?
 $('gestes').addEventListener('click', (e) => { sound.unlock(); e.currentTarget.blur(); if (!me.riding) gestes.openWheel(players[0]); });
 $('travel-name').addEventListener('click', () => { sound.unlock(); if (!me.riding && !walk.mate) vehicleWheel(players[0]); });
 $('stand-watch').addEventListener('click', (e) => { sound.unlock(); stands.stopReplay() || stands.replay(); e.currentTarget.blur(); });
+$('stand-slower').addEventListener('click', (e) => { stands.replaySpeed(-1); e.currentTarget.blur(); });
+$('stand-faster').addEventListener('click', (e) => { stands.replaySpeed(1); e.currentTarget.blur(); });
+$('stand-filter').addEventListener('click', (e) => { stands.replayFilter(); e.currentTarget.blur(); });
 $('stand-quit').addEventListener('click', (e) => { e.currentTarget.blur(); goBack(); });
 $('stand-level').addEventListener('click', (e) => { sound.unlock(); stands.cycleLevel(1); e.currentTarget.blur(); });
+$('stand-custom').addEventListener('click', (e) => { sound.unlock(); stands.panel.toggle(); e.currentTarget.blur(); });
 hold($('stand-action'), () => (standPress = standHeld = true), () => (standHeld = false));
 $('dress').addEventListener('click', (e) => { sound.unlock(); if (!croix.press(players[0], 'right')) wardrobe.open ? wardrobe.toggle(false) : openWardrobe(); if (e.detail) e.currentTarget.blur(); });
 $('look-up').addEventListener('click', (e) => { if (!croix.press(players[0], 'up')) me.cycleHeight() || walk.lookUp(); if (e.detail) e.currentTarget.blur(); });

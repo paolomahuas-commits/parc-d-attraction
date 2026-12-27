@@ -3,10 +3,12 @@ import * as CANNON from 'cannon-es';
 import { THREE, applyStyle, mesh } from '../core.js';
 import { sound } from '../audio.js';
 import { rand } from './kit.js';
+import { motion } from './reglages.js';
 
 export { CANNON };
 
 const down = new THREE.Vector3(0, 1, 0);
+const step = new THREE.Vector3();
 
 export class Game {
   // « stands » donne accès à la scène commune : confettis, messages, lots.
@@ -46,6 +48,43 @@ export class Game {
     this.aim.set(c(this.aim.x, ...b.x), c(this.aim.y, ...b.y), c(this.aim.z, ...b.z));
   }
 
+  // La taille des cibles et la distance choisies (1 : comme d'habitude).
+  get size() { return this.stands.size; }
+  get far() { return this.stands.distance; }
+
+  // Le nombre d'essais (ou la durée) choisi ; « share » ramène le score à la partie normale,
+  // pour que les records et les médailles restent justes.
+  n(usual) {
+    const count = this.stands.choice('essais') ?? usual;
+    this.need = count / usual;
+    this.share = count > usual ? usual / count : 1;
+    return count;
+  }
+
+  // Un objectif qui suit le nombre d'essais.
+  goal(value) { return Math.max(1, Math.round(value * (this.need ?? 1))); }
+
+  // Le stick déplace le viseur ; sur une machine qu'on a tournée, « vers le fond » suit la vue.
+  steer(x, y, dt) {
+    const k = this.aimSpeed ?? 1;
+    if (!this.flat) {
+      this.aim.x += x * 1.5 * dt * k;
+      this.aim.y += y * 1.15 * dt * k;
+    } else {
+      step.set(x * 1.5 * dt * k, 0, -y * 1.3 * dt * k);
+      if (this.turn) step.applyAxisAngle(down, -this.group.rotation.y);
+      this.aim.add(step);
+    }
+    this.clampAim();
+  }
+
+  // D'un point du jeu au point correspondant de la scène (le jeu peut glisser ou tourner).
+  toWorld(point) {
+    if (!this.slide && !this.turn) return point;
+    this.group.updateMatrixWorld();
+    return this.group.localToWorld(point);
+  }
+
   // 0 : facile, 1 : moyen, 2 : difficile.
   get level() { return this.stands.level; }
   // Choisit la valeur qui correspond au niveau.
@@ -56,6 +95,13 @@ export class Game {
     this.over = false;
     this.clock = 0;
     this.tasks.length = 0;
+    this.need = this.share = 1;
+    this.move = motion(this.stands.moving, 0);
+    this.pace = this.move.pace;
+    if (this.slide) {
+      this.group.userData.slide = true;
+      this.group.position.set(0, 0, 0);
+    }
     this.setup();
     this.gust();
   }
@@ -79,12 +125,17 @@ export class Game {
       else if (this.air > 0.5) this.winded = false;
     }
     const calm = this.steady && input.breath && !this.winded ? 0.12 : 1;
+    this.move = motion(this.stands.moving, this.clock);
+    this.pace = this.move.pace;
+    if (this.slide) this.group.position.set(this.move.x, this.move.y, 0);
     for (let i = this.tasks.length - 1; i >= 0; i--) {
       if (this.clock >= this.tasks[i].at) this.tasks.splice(i, 1)[0].fn();
     }
     this.shot.copy(this.aim);
+    if (this.slide) this.shot.sub(this.group.position);
     if (this.sway) {
-      const sway = this.sway * calm;
+      // Plus on est loin, plus la main tremble sur la cible.
+      const sway = this.sway * calm * this.far;
       this.shot.x += Math.sin(time * 2.3) * sway + Math.sin(time * 5.1) * sway * 0.35;
       this.shot[this.flat ? 'z' : 'y'] += Math.cos(time * 3.1) * sway * 0.8;
     }
@@ -101,7 +152,8 @@ export class Game {
 
   points(amount, at, text = `+${amount}`) {
     this.score += amount;
-    if (at) this.stands.pop(text, at, amount >= 300);
+    if (amount > 0) this.stands.tape.good(); // une réussite, à revoir
+    if (at) this.stands.pop(text, this.toWorld(at.clone()), amount >= 300);
     this.stands.refresh();
   }
 

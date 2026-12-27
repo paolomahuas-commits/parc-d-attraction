@@ -15,34 +15,79 @@ function fly(shot, dt, height) {
 }
 
 // ---------- Les anneaux ----------
+// Les bouteilles ne restent jamais sagement en place : il faut lancer un peu en avance.
 const DECK = 0.78;
+const COURSES = ['Selon le niveau', 'Plateau tournant', 'Deux plateaux', 'Chassé-croisé', 'Ascenseurs', 'Grand huit', 'Cache-cache', 'Tout mélangé'];
+const MIXED = [1, 2, 3, 4, 5, 6];
+const TAU = Math.PI * 2;
+const CENTRE = -2.9; // le milieu de la table
+
+// La place de la bouteille « i » au temps « t » d'un parcours : [x, z, hauteur], ou rien.
+function place(course, i, t) {
+  const slot = (i + 12) % 15, row = Math.floor(slot / 5), col = slot % 5;
+  const gridX = (col - 2) * 0.42 + (row % 2 ? 0.21 : 0), gridZ = -2.42 - row * 0.46;
+  switch (course) {
+    case 1: // le plateau tourne d'un bloc
+    case 2: { // deux plateaux qui tournent à contresens
+      const inner = i < 5, r = inner ? 0.36 : 0.75;
+      const a = (inner ? i / 5 : (i - 5) / 10) * TAU + t * (course === 2 && inner ? -1.5 : 1);
+      return [Math.cos(a) * r, CENTRE + Math.sin(a) * r, 0];
+    }
+    case 3: { // trois tapis roulants, un sens sur deux
+      const x = ((((col * 0.46 + (row % 2 ? 0.23 : 0) + (row % 2 ? -1 : 1) * t * 0.7) % 2.3) + 2.3) % 2.3) - 1.15;
+      return [x, gridZ, 0];
+    }
+    case 4: { // elles montent, descendent et disparaissent sous la table
+      const h = Math.sin(t * 2.1 + col * 1.25 + row * 2.1);
+      return [gridX + Math.sin(t * 0.8 + row * 2) * 0.12 - 0.1, gridZ, h > 0 ? h * 0.34 : h * 0.4];
+    }
+    case 5: { // un huit avec des bosses
+      if (i >= 9) return null;
+      const a = (i / 9) * TAU + t * 0.7;
+      return [Math.sin(a) * 1.0, CENTRE + Math.sin(a * 2) * 0.55, Math.max(0, Math.sin(a * 3)) * 0.24];
+    }
+    case 6: { // cache-cache
+      const up = THREE.MathUtils.clamp(Math.sin(t * (1.5 + (i % 3) * 0.4) + i * 2.4) * 2.5 + 0.4, 0, 1);
+      return [gridX - 0.1, gridZ, (up - 1) * 0.4];
+    }
+    default: return [gridX - 0.1, gridZ, 0];
+  }
+}
 
 export class Anneaux extends Game {
   constructor(stands) {
     super(stands);
-    this.lying(DECK + 0.46, [-1.05, 1.05], [-3.55, -2.25]);
+    this.lying(DECK + 0.46, [-1.15, 1.15], [-3.68, -2.12]);
     this.windy = true;
-    this.camera = { pos: new THREE.Vector3(0, 2.55, 0.9), target: new THREE.Vector3(0, 0.95, -2.85), fov: 48, width: 2.6 };
+    this.courses = COURSES;
+    this.clipSeconds = 2.5;
+    this.camera = { pos: new THREE.Vector3(0, 2.75, 0.9), target: new THREE.Vector3(0, 0.95, -2.85), fov: 48, width: 2.6 };
     this.sway = 0.045;
     const g = this.group;
-    mesh(box(2.5, 0.08, 1.75), paint('#2f9a5a', 0.95), { parent: g, pos: [0, DECK - 0.04, -2.9] });
-    mesh(box(2.55, DECK - 0.1, 1.7), wood(), { parent: g, pos: [0, (DECK - 0.1) / 2, -2.9] });
+    mesh(box(2.5, 0.08, 1.95), paint('#2f9a5a', 0.95), { parent: g, pos: [0, DECK - 0.04, CENTRE] });
+    mesh(box(2.55, DECK - 0.1, 1.9), wood(), { parent: g, pos: [0, (DECK - 0.1) / 2, CENTRE] });
+    // Les plateaux tournants, rayés pour qu'on les voie tourner.
+    this.plates = [[0.93, '#e8884a', 0.006], [0.55, '#8b4fc4', 0.012]].map(([r, color, h]) => {
+      const plate = new THREE.Group();
+      plate.position.set(0, DECK + h, CENTRE);
+      mesh(cyl(r, r, 0.014, 48), paint(color, 0.8), { parent: plate });
+      for (let i = 0; i < 8; i++) mesh(box(0.05, 0.004, r - 0.04, 0.001), paint('#fff4e4', 0.8), { parent: plate, pos: [Math.sin((i / 8) * TAU) * (r / 2), 0.009, Math.cos((i / 8) * TAU) * (r / 2)], rot: [0, (i / 8) * TAU, 0], cast: false });
+      g.add(plate);
+      return plate;
+    });
     const profile = [[0, 0], [0.085, 0], [0.09, 0.2], [0.075, 0.27], [0.032, 0.34], [0.03, 0.43], [0.04, 0.44], [0.04, 0.46], [0, 0.46]];
     const glass = new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 18);
     this.bottles = [];
     const colors = ['#2f7fd8', '#e2475f', '#8b4fc4', '#ff7a45', '#12a89a'];
-    for (let row = 0; row < 3; row++) {
-      for (let k = 0; k < 5; k++) {
-        const golden = row === 2 && k === 2;
-        const x = (k - 2) * 0.42 + (row % 2 ? 0.21 : 0), z = -2.42 - row * 0.46;
-        if (x > 1.1) continue;
-        const b = new THREE.Group();
-        mesh(glass, golden ? glow('#ffd34a', 0.35, 0.6) : mat(colors[(row * 2 + k) % colors.length], { rough: 0.12, metal: 0.3 }), { parent: b });
-        mesh(cyl(0.091, 0.091, 0.09, 18, true), paint('#fff8f0', 0.8), { parent: b, pos: [0, 0.13, 0] });
-        b.position.set(x, DECK, z);
-        g.add(b);
-        this.bottles.push({ view: b, golden, x, z, taken: false });
-      }
+    for (let i = 0; i < 15; i++) {
+      const golden = i === 0;
+      const b = new THREE.Group();
+      mesh(glass, golden ? glow('#ffd34a', 0.35, 0.6) : mat(colors[(i * 2 + Math.floor(i / 5)) % colors.length], { rough: 0.12, metal: 0.3 }), { parent: b });
+      mesh(cyl(0.091, 0.091, 0.09, 18, true), paint('#fff8f0', 0.8), { parent: b, pos: [0, 0.13, 0] });
+      // La tige qui la pousse vers le haut.
+      mesh(cyl(0.02, 0.02, 0.45, 8), metal('#5a6478'), { parent: b, pos: [0, -0.23, 0], cast: false });
+      g.add(b);
+      this.bottles.push({ view: b, golden, taken: false, from: new THREE.Vector3(), h: 0 });
     }
     this.ringGeo = new THREE.TorusGeometry(0.085, 0.015, 10, 30).rotateX(Math.PI / 2);
     this.held = mesh(this.ringGeo, paint('#ffd34a', 0.3), { parent: g, pos: [0.4, 1.3, -0.4] });
@@ -50,81 +95,144 @@ export class Anneaux extends Game {
   }
 
   setup() {
-    for (const r of this.rings) this.group.remove(r.view);
-    this.rings = [];
-    for (const b of this.bottles) b.taken = false;
-    this.sway = this.by(0.02, 0.045, 0.07);
-    this.throws = 8;
+    this.clearRings();
+    this.sway = this.by(0.006, 0.035, 0.07);
+    this.throws = this.n(8);
+    // La taille des anneaux et la marge d'erreur se voient d'un niveau à l'autre.
+    this.ringSize = this.by(1.35, 1, 0.82) * this.size;
+    this.reach = this.by(0.12, 0.075, 0.05) * this.size;
+    this.tall = Math.min(this.size, 1.35);
+    this.neck = 0.46 * this.tall + 0.01; // la hauteur du goulot au-dessus de son socle
+    this.flight = this.by(0.5, 0.65, 0.75);
+    this.held.scale.setScalar(this.ringSize);
+    for (const b of this.bottles) b.view.scale.setScalar(this.tall);
+    this.chosen = this.stands.choice('parcours') ?? 0;
+    this.mixed = this.chosen === 7 || (this.chosen === 0 && this.level === 2);
+    this.phase = 0;
+    this.blend = 0;
+    this.course = 0;
+    this.follow(this.mixed ? 1 : this.chosen || this.by(1, 2, 1));
+    this.blend = 0;
+    this.arrange(0);
     this.hits = 0;
     this.golden = false;
     this.wait = 0;
+    this.thrown = 0;
+  }
+
+  clearRings() {
+    for (const r of this.rings) this.group.remove(r.view);
+    this.rings = [];
+    for (const b of this.bottles) b.taken = false;
+  }
+
+  // Passe à un parcours : les bouteilles glissent jusqu'à leur nouvelle place.
+  follow(course) {
+    for (const b of this.bottles) b.from.copy(b.view.position);
+    this.course = course;
+    this.blend = 1;
+    this.plates[0].visible = course === 1 || course === 2;
+    this.plates[1].visible = course === 2;
+  }
+
+  arrange(dt) {
+    this.phase += dt * this.by(0.6, 0.85, 0.9) * this.pace;
+    this.blend = Math.max(0, this.blend - dt / 0.7);
+    const k = 1 - this.blend * this.blend;
+    this.plates[0].rotation.y = -this.phase;
+    this.plates[1].rotation.y = this.phase * 1.5;
+    this.bottles.forEach((b, i) => {
+      const at = place(this.course, i, this.phase);
+      b.view.visible = Boolean(at);
+      if (!at) return;
+      const [x, z, h] = at;
+      b.h = h;
+      b.view.position.set(x, DECK + h, z);
+      if (this.blend) b.view.position.lerpVectors(b.from, b.view.position, k);
+    });
   }
 
   left() { return [this.throws, this.throws > 1 ? 'anneaux' : 'anneau']; }
 
   step(dt, time, input) {
     this.wait -= dt;
+    this.arrange(dt);
     this.held.visible = !this.over && this.throws > 0 && this.wait <= 0;
     this.held.rotation.y = time * 2;
     if (input.press && this.held.visible) {
       this.throws--;
-      this.wait = 0.55;
+      this.thrown++;
+      this.wait = this.flight + 0.2; // un anneau à la fois
       const view = mesh(this.ringGeo, paint(pick(['#e2475f', '#3f7fd8', '#ffd34a', '#ff7ab8']), 0.3), { parent: this.group });
+      view.scale.setScalar(this.ringSize);
       const to = this.shot.clone();
-      to.y = DECK + 0.47;
+      to.y = DECK + this.neck;
       to.x += this.wind * 0.55; // l'anneau est léger : le vent le pousse
       this.gust();
-      // Les goulots sont pris si l'anneau tombe assez près.
-      let target = null, best = this.by(0.095, 0.075, 0.062);
-      for (const b of this.bottles) {
-        const d = Math.hypot(to.x - b.x, to.z - b.z);
-        if (d < best && !b.taken) { best = d; target = b; }
-      }
-      if (target) to.set(target.x, DECK + 0.47, target.z);
-      this.rings.push({ view, from: this.held.position.clone(), to, k: 0, time: 0.75, target, stage: 0, spin: rr(5, 9) });
+      this.rings.push({ view, from: this.held.position.clone(), to, k: 0, time: this.flight, target: null, stage: 0, spin: rr(5, 9) });
       sound.hiss(0.18, { freq: 900, q: 2, gain: 0.2, to: 1700 });
       this.stands.refresh();
       if (this.throws === 0) this.later(2.2, () => this.result());
+      else if (this.mixed && this.thrown % 3 === 0) {
+        this.later(this.flight + 0.7, () => {
+          const next = MIXED.filter((c) => c !== this.course);
+          this.follow(next[Math.floor(rand() * next.length)]);
+          this.say(`Nouveau parcours : ${COURSES[this.course]}`);
+        });
+      }
     }
     for (const r of this.rings) {
       if (r.stage === 0) {
         r.view.rotation.z = Math.sin(r.k * 9) * 0.25 * (1 - r.k);
         r.view.rotation.y += r.spin * dt;
-        if (fly(r, dt, 0.55)) {
-          r.stage = 1;
-          r.fall = 0;
-          if (r.target) {
-            r.target.taken = true;
-            this.hits++;
-            this.golden ||= r.target.golden;
-            this.points(r.target.golden ? 500 : 100, r.view.position, r.target.golden ? 'La dorée ! +500' : '+100');
-            sound.star();
-          } else {
-            sound.tone(1900 + rand() * 500, 0.18, { type: 'triangle', gain: 0.12 });
-            // Il rebondit sur le verre puis retombe sur le tapis.
-            r.drift = new THREE.Vector3(rr(-0.22, 0.22), 0, rr(-0.16, 0.22));
-            r.rest = DECK + 0.02;
-          }
-        }
+        if (fly(r, dt, 0.55)) this.land(r);
+      } else if (r.target) {
+        // Il reste autour du goulot et suit la bouteille.
+        r.fall += dt;
+        const p = r.target.view.position;
+        r.view.position.set(p.x, p.y + this.neck - Math.min(0.17 * this.tall, r.fall * r.fall * 2.2), p.z);
+        r.view.visible = r.target.view.visible;
+        r.view.rotation.z = Math.sin(r.fall * 22) * 0.3 * Math.max(0, 1 - r.fall * 1.6);
       } else if (r.stage === 1) {
         r.fall += dt;
-        if (r.target) {
-          r.view.position.y = Math.max(DECK + 0.3, DECK + 0.47 - r.fall * r.fall * 2.2);
-          r.view.rotation.z = Math.sin(r.fall * 22) * 0.3 * Math.max(0, 1 - r.fall * 1.6);
-          if (r.fall > 0.8) r.stage = 2;
-        } else {
-          const k = Math.min(1, r.fall / 0.55);
-          r.view.position.addScaledVector(r.drift, dt);
-          r.view.position.y = THREE.MathUtils.lerp(DECK + 0.47, r.rest, k * k) + Math.sin(k * Math.PI) * 0.14;
-          r.view.rotation.x = Math.sin(k * 9) * (1 - k);
-          if (k >= 1) r.stage = 2;
-        }
+        const k = Math.min(1, r.fall / 0.55);
+        r.view.position.addScaledVector(r.drift, dt);
+        r.view.position.y = THREE.MathUtils.lerp(DECK + this.neck, r.rest, k * k) + Math.sin(k * Math.PI) * 0.14;
+        r.view.rotation.x = Math.sin(k * 9) * (1 - k);
+        if (k >= 1) r.stage = 2;
       }
     }
   }
 
+  // L'anneau retombe : la bouteille qui passe dessous à ce moment-là est prise, une seule fois.
+  land(r) {
+    r.stage = 1;
+    r.fall = 0;
+    let best = this.reach;
+    for (const b of this.bottles) {
+      if (b.taken || !b.view.visible || b.h < -0.12) continue;
+      const d = Math.hypot(r.to.x - b.view.position.x, r.to.z - b.view.position.z);
+      if (d < best) { best = d; r.target = b; }
+    }
+    const b = r.target;
+    if (b) {
+      b.taken = true;
+      this.hits++;
+      this.golden ||= b.golden;
+      this.points(b.golden ? 500 : 100, r.view.position, b.golden ? 'La dorée ! +500' : '+100');
+      sound.star();
+      // Toutes prises : on libère les goulots pour les anneaux qui restent.
+      if (this.bottles.every((q) => q.taken || !q.view.visible) && this.throws > 0) this.later(1.2, () => this.clearRings());
+    } else {
+      sound.tone(1900 + rand() * 500, 0.18, { type: 'triangle', gain: 0.12 });
+      // Il rebondit puis retombe sur la table.
+      r.drift = new THREE.Vector3(rr(-0.22, 0.22), 0, rr(-0.16, 0.22));
+      r.rest = DECK + 0.03;
+    }
+  }
+
   result() {
-    const prize = this.golden || this.hits >= 3 ? 'grand' : this.hits >= 1 ? 'petit' : null;
+    const prize = this.golden || this.hits >= this.goal(3) ? 'grand' : this.hits >= 1 ? 'petit' : null;
     this.end(this.hits ? `${this.hits} ${this.hits > 1 ? 'goulots encerclés' : 'goulot encerclé'} !` : 'Aucun goulot cette fois.', prize);
   }
 }
@@ -138,6 +246,8 @@ export class Canards extends Game {
     this.lying(WATER + 0.22, [-1.3, 1.3], [-4.05, -1.75]);
     this.camera = { pos: new THREE.Vector3(0, 3.1, 0.55), target: new THREE.Vector3(0, 0.55, -2.85), fov: 48, width: 3.1 };
     this.action = 'Pêcher';
+    this.timed = true;
+    this.clipSeconds = 1.8;
     const g = this.group;
     const at = new THREE.Group();
     at.position.set(0, 0, -2.9);
@@ -178,7 +288,9 @@ export class Canards extends Game {
   }
 
   setup() {
-    this.time = this.by(35, 30, 26);
+    this.time = this.n(this.by(35, 30, 26));
+    this.sway = this.by(0, 0.008, 0.035);
+    for (const d of this.ducks) d.view.scale.setScalar(this.size);
     this.caught = 0;
     this.dip = 0;
     this.prize = null;
@@ -198,7 +310,7 @@ export class Canards extends Game {
       const before = Math.ceil(this.time);
       this.time = Math.max(0, this.time - dt);
       if (Math.ceil(this.time) !== before) this.stands.refresh();
-      if (this.time === 0 && !this.dip) this.end(`${this.caught} canards, ${this.score} points.`, this.score >= 1600 ? 'grand' : this.score >= 800 ? 'petit' : null);
+      if (this.time === 0 && !this.dip) this.end(`${this.caught} canards, ${this.score} points.`, this.score >= this.goal(1600) ? 'grand' : this.score >= this.goal(800) ? 'petit' : null);
     }
     const holding = this.dip > 0 ? this.prize : null;
     for (const d of this.ducks) {
@@ -212,8 +324,8 @@ export class Canards extends Game {
         continue;
       }
       const radius = d.ring ? 1.17 : 0.68;
-      d.angle += dt * (d.ring ? 0.5 : -0.72) * this.by(0.65, 1, 1.55);
-      d.view.position.set(Math.cos(d.angle) * radius, WATER + Math.sin(time * 3 + d.angle * 4) * 0.012, -2.9 + Math.sin(d.angle) * radius);
+      d.angle += dt * (d.ring ? 0.5 : -0.72) * this.by(0.45, 1, 2.1) * this.pace;
+      d.view.position.set(Math.cos(d.angle) * radius, WATER + Math.sin(time * 3 + d.angle * 4) * 0.012 + Math.abs(this.move.y) * 0.5, -2.9 + Math.sin(d.angle) * radius);
       d.view.rotation.set(Math.sin(time * 2.4 + d.angle * 3) * 0.07, d.ring ? -d.angle : Math.PI - d.angle, 0);
     }
     if (input.press && !this.over && !this.dip && this.time > 0) {
@@ -269,10 +381,10 @@ export class Canards extends Game {
       ripple.mesh.position.z = z;
     }
     sound.hiss(0.2, { freq: 1100, q: 0.7, gain: 0.25, to: 400 });
-    let best = this.by(0.2, 0.15, 0.11);
+    let best = this.by(0.27, 0.15, 0.068) * this.size;
     for (const d of this.ducks) {
       if (d.gone > 0) continue;
-      tmp.set(0, 0.29, 0.05).applyEuler(d.view.rotation).add(d.view.position);
+      tmp.set(0, 0.29, 0.05).multiplyScalar(this.size).applyEuler(d.view.rotation).add(d.view.position);
       const dist = Math.hypot(tmp.x - x, tmp.z - z);
       if (dist < best) { best = dist; this.prize = d; }
     }
@@ -338,6 +450,7 @@ export class Carabine extends Game {
     this.camera = { pos: new THREE.Vector3(0, 1.9, 1.6), target: new THREE.Vector3(0, 1.6, -3.5), fov: 48, width: 3.2 };
     this.sway = 0.035;
     this.action = 'Tirer';
+    this.clipSeconds = 1.8;
     const g = this.group;
     this.targets = [];
     for (const rail of RAILS) {
@@ -369,12 +482,16 @@ export class Carabine extends Game {
   setup() {
     for (const c of this.corks) this.group.remove(c.view);
     this.corks = [];
-    this.sway = this.by(0.022, 0.035, 0.06);
-    this.shots = this.by(18, 15, 13);
+    this.sway = this.by(0.006, 0.035, 0.1);
+    this.shots = this.n(this.by(18, 15, 13));
+    this.targetSize = this.by(1.35, 1, 0.72) * this.size;
     this.hit = 0;
     this.wait = 0;
     this.recoil = 0;
-    for (const t of this.targets) t.down = 0;
+    for (const t of this.targets) {
+      t.down = 0;
+      t.pivot.scale.setScalar(this.targetSize);
+    }
   }
 
   left() { return [this.shots, this.shots > 1 ? 'bouchons' : 'bouchon']; }
@@ -383,11 +500,11 @@ export class Carabine extends Game {
     this.wait -= dt;
     this.recoil = Math.max(0, this.recoil - dt * 5);
     for (const t of this.targets) {
-      t.x += t.rail.speed * dt * this.by(0.7, 1, 1.45);
+      t.x += t.rail.speed * dt * this.by(0.5, 1, 2) * this.pace;
       if (t.x > 2.2) t.x -= 4.4;
       if (t.x < -2.2) t.x += 4.4;
       t.down = Math.max(0, t.down - dt);
-      t.pivot.position.set(t.x, t.rail.y - t.rail.r, t.rail.z);
+      t.pivot.position.set(t.x, t.rail.y - t.rail.r * this.targetSize + this.move.y, t.rail.z);
       const flat = t.down > 0 ? Math.min(1, (3 - t.down) * 7) * Math.min(1, t.down * 3) : 0;
       t.pivot.rotation.x = -flat * 1.5;
     }
@@ -407,7 +524,7 @@ export class Carabine extends Game {
         const k = (t.rail.z - eye.z) / dir.z;
         const p = eye.clone().addScaledVector(dir, k);
         p.x += this.wind * 0.6;
-        if (k < near && Math.hypot(p.x - (t.x + t.rail.speed * 0.12 * this.by(0.7, 1, 1.45)), p.y - t.rail.y) < t.rail.r * this.by(1.1, 0.95, 0.9)) {
+        if (k < near && Math.hypot(p.x - (t.x + t.rail.speed * 0.12 * this.by(0.5, 1, 2) * this.pace), p.y - t.rail.y - this.move.y) < t.rail.r * this.by(1.1, 0.95, 0.9) * this.targetSize) {
           near = k;
           victim = t;
           hitAt = p;
@@ -421,7 +538,7 @@ export class Carabine extends Game {
       sound.tone(240, 0.09, { type: 'square', gain: 0.16, to: 80 });
       sound.hiss(0.05, { freq: 1500, q: 1, gain: 0.4 });
       this.stands.refresh();
-      if (this.shots === 0) this.later(1.4, () => this.end(`${this.hit} cibles touchées, ${this.score} points.`, this.score >= 700 ? 'grand' : this.score >= 350 ? 'petit' : null));
+      if (this.shots === 0) this.later(1.4, () => this.end(`${this.hit} cibles touchées, ${this.score} points.`, this.score >= this.goal(700) ? 'grand' : this.score >= this.goal(350) ? 'petit' : null));
     }
     for (const c of this.corks) {
       c.age += dt;
@@ -446,6 +563,8 @@ export class Flechettes extends Game {
     this.facing(-3.45, [-1.4, 1.4], [0.8, 2.6]);
     this.windy = true;
     this.steady = true;
+    this.slide = true;
+    this.clipSeconds = 1.8;
     this.camera = { pos: new THREE.Vector3(0, 1.85, 1.3), target: new THREE.Vector3(0, 1.68, -3.5), fov: 48, width: 3.1 };
     this.sway = 0.075;
     const g = this.group;
@@ -488,8 +607,10 @@ export class Flechettes extends Game {
     for (const b of this.bits) this.group.remove(b.view);
     this.darts = [];
     this.bits = [];
-    this.sway = this.by(0.045, 0.075, 0.1);
-    this.shots = this.by(10, 8, 8);
+    this.sway = this.by(0.015, 0.075, 0.16);
+    this.shots = this.n(this.by(10, 8, 8));
+    this.skin = Math.min(this.by(1.25, 1, 0.7) * this.size, 1.45);
+    for (const b of this.balloons) b.view.scale.setScalar(this.skin);
     this.popped = 0;
     this.wait = 0;
     const golden = new Set();
@@ -512,12 +633,13 @@ export class Flechettes extends Game {
   step(dt, time, input) {
     this.wait -= dt;
     this.held.visible = !this.over && this.shots > 0 && this.wait <= 0;
-    this.held.position.set(this.shot.x * 0.14 + 0.2, this.shot.y * 0.14 + 1.36, 0.1);
+    const shift = this.group.position;
+    this.held.position.set((this.shot.x + shift.x) * 0.14 + 0.2 - shift.x, (this.shot.y + shift.y) * 0.14 + 1.36 - shift.y, 0.1);
     this.held.lookAt(tmp.copy(this.held.position).multiplyScalar(2).sub(this.shot));
     this.balloons.forEach((b, i) => {
       // En difficile, les ballons vont et viennent par rangées.
       const row = Math.floor(i / 6);
-      b.view.position.x = b.x + Math.sin(time * 1.7 + i) * 0.014 + Math.sin(time * 1.3 + row * 1.9) * this.by(0, 0.03, 0.16);
+      b.view.position.x = b.x + Math.sin(time * 1.7 + i) * 0.014 + Math.sin(time * 1.3 + row * 1.9) * this.by(0, 0.03, 0.22) * Math.min(1, this.pace);
       b.view.position.y = b.y + Math.sin(time * 2.1 + i * 2) * this.by(0.016, 0.02, 0.04);
     });
     if (input.press && this.held.visible) {
@@ -535,12 +657,12 @@ export class Flechettes extends Game {
       this.darts.push({ view, from: this.held.position.clone(), to, k: 0, time: 0.3 });
       sound.hiss(0.14, { freq: 2400, q: 2, gain: 0.18, to: 3600 });
       this.stands.refresh();
-      if (this.shots === 0) this.later(1.5, () => this.end(`${this.popped} ballons éclatés.`, this.popped >= 7 ? 'grand' : this.popped >= 5 ? 'petit' : null));
+      if (this.shots === 0) this.later(1.5, () => this.end(`${this.popped} ballons éclatés.`, this.popped >= this.goal(7) ? 'grand' : this.popped >= this.goal(5) ? 'petit' : null));
     }
     for (const d of this.darts) {
       if (d.k >= 1) continue;
       if (fly(d, dt, 0.08)) {
-        const b = this.balloons.find((q) => !q.popped && ((d.to.x - q.view.position.x) / 0.15) ** 2 + ((d.to.y - q.view.position.y) / 0.18) ** 2 < 1);
+        const b = this.balloons.find((q) => !q.popped && ((d.to.x - q.view.position.x) / (0.15 * this.skin)) ** 2 + ((d.to.y - q.view.position.y) / (0.18 * this.skin)) ** 2 < 1);
         if (b) this.burst(b);
         else {
           d.view.position.z = -3.55;

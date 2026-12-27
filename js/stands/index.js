@@ -3,36 +3,37 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { THREE, mat, mesh, applyStyle, canvasTexture, rng } from '../core.js';
 import { sound } from '../audio.js';
 import { Confetti } from '../effects.js';
-import { booth, box, cyl, ball, wood, canvasCloth, bulbs, twinkle, plush, reticle, cheer, PLUSH_KINDS, PLUSH_NAMES } from './kit.js';
+import { booth, box, cyl, ball, wood, canvasCloth, bulbs, twinkle, plush, reticle, cheer, PLUSH_KINDS } from './kit.js';
+import { FAMILIES, family, prize as lot, pickPrize, prizeName } from './lots.js';
+import { Panel, dress, LEVELS, SIZES, DISTANCES, HEIGHTS, MOVES, ZOOMS, DECORS, COUNTS } from './reglages.js';
 import { Chamboule, Bowling, Basket } from './throwing.js';
 import { Anneaux, Canards, Carabine, Flechettes } from './skill.js';
 import { Marteau, Taupes, Pince } from './fair.js';
 import { DuelTaupes, Chevaux, Bataille } from './duels.js';
-import { Tape } from './revoir.js';
+import { Tape, SPEEDS } from './revoir.js';
 
 const $ = (id) => document.getElementById(id);
 
 export const GAMES = [
-  { id: 'chamboule', name: 'Chamboule-tout', short: 'Chamboule', Game: Chamboule, colors: ['#e2475f', '#fff4e4'], help: 'Maintenez le bouton pour prendre de la force et relâchez dans la zone dorée. Trois balles.' },
-  { id: 'bowling', name: 'Bowling', Game: Bowling, colors: ['#3b2a6f', '#7c62d0'], depth: 9.4, floor: false, help: 'Lancez quand la jauge est dorée, puis courbez la boule avec le stick pendant qu’elle roule. Trois manches.' },
+  { id: 'chamboule', name: 'Chamboule-tout', short: 'Chamboule', Game: Chamboule, colors: ['#e2475f', '#fff4e4'], help: 'Maintenez le bouton pour prendre de la force et relâchez dans la zone dorée.' },
+  { id: 'bowling', name: 'Bowling', Game: Bowling, colors: ['#3b2a6f', '#7c62d0'], depth: 9.4, floor: false, help: 'Lancez quand la jauge est dorée, puis courbez la boule avec le stick pendant qu’elle roule.' },
   { id: 'basket', name: 'Basket', Game: Basket, colors: ['#ff7a2e', '#fff4e4'], help: 'Manette : stick vers le bas, puis d’un coup vers le haut quand la jauge est dorée. Sinon, le bouton. Le cercle finit par bouger.' },
-  { id: 'anneaux', name: 'Anneaux', Game: Anneaux, colors: ['#2f9a5a', '#fff4e4'], help: 'Lancez vos anneaux sur les goulots. La bouteille dorée vaut le gros lot.' },
-  { id: 'canards', name: 'Pêche aux canards', short: 'Canards', Game: Canards, colors: ['#2f7fd8', '#fff4e4'], help: 'Placez le crochet sur l’anneau d’un canard, puis pêchez. Trente secondes.' },
-  { id: 'carabine', name: 'Carabine à bouchons', short: 'Carabine', Game: Carabine, painted: false, colors: ['#12806f', '#fff4e4'], help: 'Les étoiles rapportent le plus. Gâchette gauche : retenez votre souffle pour viser droit.' },
+  { id: 'anneaux', name: 'Anneaux', Game: Anneaux, colors: ['#2f9a5a', '#fff4e4'], help: 'Les bouteilles bougent : lancez un peu en avance. Chaque goulot ne compte qu’une fois, la dorée vaut le gros lot.' },
+  { id: 'canards', name: 'Pêche aux canards', short: 'Canards', Game: Canards, colors: ['#2f7fd8', '#fff4e4'], help: 'Placez le crochet sur l’anneau d’un canard, puis pêchez avant la fin du temps.' },
+  { id: 'carabine', name: 'Carabine à bouchons', short: 'Carabine', Game: Carabine, painted: false, colors: ['#12806f', '#fff4e4'], help: 'Les étoiles rapportent le plus. Bouton X : retenez votre souffle pour viser droit.' },
   { id: 'marteau', name: 'Marteau de force', short: 'Marteau', Game: Marteau, colors: ['#c0405a', '#ffd34a'], help: 'Manette : martelez A pendant trois secondes pour gonfler la force. Sinon, frappez quand la jauge est en haut.' },
-  { id: 'flechettes', name: 'Ballons et fléchettes', short: 'Fléchettes', Game: Flechettes, colors: ['#8b4fc4', '#fff4e4'], help: 'Les ballons dorés valent cinq fois plus. Gâchette gauche : retenez votre souffle pour ne plus trembler.' },
+  { id: 'flechettes', name: 'Ballons et fléchettes', short: 'Fléchettes', Game: Flechettes, colors: ['#8b4fc4', '#fff4e4'], help: 'Les ballons dorés valent cinq fois plus. Bouton X : retenez votre souffle pour ne plus trembler.' },
   { id: 'taupes', name: 'Tape-taupes', Game: Taupes, colors: ['#e8884a', '#fff4e4'], help: 'Tapez les taupes dès qu’elles sortent. La taupe couronnée vaut cinq fois plus.' },
-  { id: 'pince', name: 'Pince à peluches', short: 'Pince', Game: Pince, colors: ['#ff6fa8', '#fff4e4'], help: 'Amenez la pince au-dessus d’une peluche, puis faites-la descendre. Cinq essais.' },
+  { id: 'pince', name: 'Pince à peluches', short: 'Pince', Game: Pince, colors: ['#ff6fa8', '#fff4e4'], help: 'Amenez la pince au-dessus d’un lot, puis faites-la descendre. Le stick droit tourne la machine pour viser juste.' },
   // À deux en même temps ; seul, on affronte un forain.
-  { id: 'duel', name: 'Duel de taupes', short: 'Duel', Game: DuelTaupes, together: true, colors: ['#3f7fd8', '#e2475f'], help: 'Tapez plus de taupes que votre adversaire, en même temps que lui. Trente secondes.' },
+  { id: 'duel', name: 'Duel de taupes', short: 'Duel', Game: DuelTaupes, together: true, colors: ['#3f7fd8', '#e2475f'], help: 'Tapez plus de taupes que votre adversaire, en même temps que lui.' },
   { id: 'chevaux', name: 'Course de chevaux', short: 'Chevaux', Game: Chevaux, together: true, colors: ['#2f9a5a', '#ffd34a'], help: 'Les trous bougent : visez un peu devant eux. Plus le trou est haut, plus votre cheval avance.' },
-  { id: 'bataille', name: 'Bataille de ballons d’eau', short: 'Ballons d’eau', Game: Bataille, together: true, colors: ['#2f7fd8', '#9fe0ff'], help: 'Déplacez-vous, esquivez et lancez vos ballons. Quarante secondes.' },
+  { id: 'bataille', name: 'Bataille de ballons d’eau', short: 'Ballons d’eau', Game: Bataille, together: true, colors: ['#2f7fd8', '#9fe0ff'], help: 'Déplacez-vous, esquivez et lancez vos ballons avant la fin du temps.' },
 ];
 
-const LEVELS = ['facile', 'moyen', 'difficile'];
 const rand = rng(17);
 const rr = (a, b) => a + rand() * (b - a);
-const hit = new THREE.Vector3(), tmp = new THREE.Vector3();
+const hit = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
 export class Stands {
   constructor(renderer, { store, recall, toast }) {
@@ -40,7 +41,9 @@ export class Stands {
     this.toast = toast;
     this.scene = new THREE.Scene();
     this.games = new Map();
+    this.booths = new Map(); // un décor par stand, habillage et famille de lots
     this.index = 0;
+    this.panel = new Panel(() => this.rows());
     this.eye = new THREE.Vector3(0, 2, 2);
     this.ray = new THREE.Raycaster();
     this.dusk = 0;
@@ -59,6 +62,7 @@ export class Stands {
     this.best = read('records', {});
     this.prizes = read('peluches', []);
     this.levels = read('niveaux', {});
+    this.choices = read('reglages', {});
     const pmrem = new THREE.PMREMGenerator(renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
@@ -193,22 +197,21 @@ export class Stands {
   get def() { return GAMES[this.index]; }
 
   select(i) {
+    this.panel.close();
     this.custom = null;
     this.tape.stop(); // on range le ralenti avant de changer de stand
     this.index = (i + GAMES.length) % GAMES.length;
     const def = this.def;
     if (this.current) this.scene.remove(this.current.stand, this.current.game.group);
-    let entry = this.games.get(def.id);
-    if (!entry) {
-      const b = booth({ id: def.id, title: def.name, colors: def.colors, depth: def.depth, floor: def.floor ?? true, cast: def.cast ?? true, painted: def.painted ?? true });
-      if (def.floor === false) mesh(box(8.8, 0.1, (def.depth ?? 4.6) + 1.2), mat('#3a2f52', { rough: 0.8 }), { parent: b.group, pos: [0, -0.22, -(def.depth ?? 4.6) / 2 + 0.4] });
-      const game = new def.Game(this);
+    let game = this.games.get(def.id);
+    if (!game) {
+      game = new def.Game(this);
       game.id = def.id;
-      entry = { stand: b.group, lights: b.lights, hanging: b.hanging, people: b.people, game, depth: def.depth ?? 4.6 };
-      this.games.set(def.id, entry);
+      this.games.set(def.id, game);
     }
-    this.current = entry;
-    this.scene.add(entry.stand, entry.game.group);
+    this.current = { ...this.booth(def), game };
+    this.scene.add(this.current.stand, game.group);
+    game.relot?.();
     this.fillShelf();
     this.again();
     this.restyle(this.scene);
@@ -222,6 +225,89 @@ export class Stands {
 
   get game() { return this.current.game; }
   get level() { return this.custom?.level ?? this.levels[this.def.id] ?? 0; }
+
+  // ---------- Les réglages du stand ----------
+  // Ceux d'un stand dont le joueur a écrit les règles restent ceux d'origine.
+  choice(key) { return this.custom ? null : this.choices[this.def.id]?.[key] ?? null; }
+  get size() { return SIZES[this.choice('taille') ?? 1][1]; }
+  get distance() { return this.def.id === 'pince' ? 1 : DISTANCES[this.choice('distance') ?? 1][1]; }
+  get height() { return HEIGHTS[this.choice('distance') ?? 1][1]; }
+  get moving() { return this.choice('mouvement') ?? 0; }
+  get lots() { return this.choices[this.def.id]?.lots ?? 'peluches'; }
+  get zoom() { return this.choices[this.def.id]?.zoom ?? 1; }
+
+  choose(key, value) {
+    const mine = (this.choices[this.def.id] ??= {});
+    if (value === undefined) delete mine[key];
+    else mine[key] = value;
+    this.store('reglages', JSON.stringify(this.choices));
+  }
+
+  rows() {
+    const id = this.def.id, claw = id === 'pince';
+    const [title, values, unit = ''] = COUNTS[id];
+    // Une nouvelle partie avec ce réglage.
+    const restart = (key, value) => {
+      this.custom = null;
+      this.choose(key, value);
+      this.again();
+      this.restyle(this.scene);
+    };
+    const scale = (key, label, list) => ({ title: label, names: list.map(([name]) => name), at: () => this.choices[id]?.[key] ?? 1, set: (i) => restart(key, i) });
+    const zooms = ZOOMS.map(([, k]) => Math.abs(Math.log(k / this.zoom)));
+    const courses = this.game.courses;
+    const course = courses ? [{ title: 'Parcours', names: courses, at: () => this.choices[id]?.parcours ?? 0, set: (i) => restart('parcours', i) }] : [];
+    return [
+      { title, names: ['Normal', ...values.map((v) => `${v}${unit}`)], at: () => values.indexOf(this.choices[id]?.essais) + 1, set: (i) => restart('essais', i ? values[i - 1] : undefined) },
+      { title: 'Niveau', names: ['Facile', 'Moyen', 'Difficile'], at: () => this.level, set: (i) => this.cycleLevel(i - this.level) },
+      ...course,
+      { title: claw ? 'Dans la machine' : 'Lots à gagner', names: FAMILIES.map((f) => f.name), at: () => FAMILIES.indexOf(family(this.lots)), set: (i) => this.setLots(FAMILIES[i].id) },
+      scale('taille', claw ? 'Taille du bac' : 'Taille des cibles', SIZES),
+      scale('distance', claw ? 'Hauteur de la pince' : 'Distance', claw ? HEIGHTS : DISTANCES),
+      { title: 'Mouvement', names: MOVES, at: () => this.moving, set: (i) => restart('mouvement', i) },
+      { title: 'Décor', names: DECORS.map((d) => d.name), at: () => this.choices[id]?.decor ?? 0, set: (i) => { this.choose('decor', i); this.redecorate(); } },
+      { title: 'Zoom', names: ZOOMS.map(([name]) => name), at: () => zooms.indexOf(Math.min(...zooms)), set: (i) => this.choose('zoom', ZOOMS[i][1]) },
+    ];
+  }
+
+  setLots(id) {
+    this.choose('lots', id);
+    this.redecorate();
+    this.game.relot?.();
+  }
+
+  // LB et RB : la famille de lots suivante.
+  cycleLots(step) {
+    const at = FAMILIES.indexOf(family(this.lots));
+    const next = FAMILIES[(at + step + FAMILIES.length) % FAMILIES.length];
+    this.setLots(next.id);
+    this.panel.draw();
+    this.toast(`Lots : ${next.name}`);
+  }
+
+  // La baraque, avec son habillage et ses lots à gagner.
+  booth(def) {
+    const look = DECORS[this.choices[def.id]?.decor ?? 0], lots = this.choices[def.id]?.lots ?? 'peluches';
+    const key = `${def.id}/${look.id ?? ''}/${lots}`;
+    let made = this.booths.get(key);
+    if (!made) {
+      const depth = def.depth ?? 4.6;
+      const b = booth({ id: def.id, title: def.name, colors: look.colors ?? def.colors, accent: look.accent, depth: def.depth, floor: def.floor ?? true, cast: def.cast ?? true, painted: def.painted ?? true, gift: lots === 'peluches' ? null : (size) => pickPrize(lots, size).view });
+      if (def.floor === false) mesh(box(8.8, 0.1, depth + 1.2), mat('#3a2f52', { rough: 0.8 }), { parent: b.group, pos: [0, -0.22, -depth / 2 + 0.4] });
+      dress(b.group, look.id, depth);
+      made = { stand: b.group, lights: b.lights, hanging: b.hanging, people: b.people, front: b.front, depth };
+      this.booths.set(key, made);
+    }
+    return made;
+  }
+
+  redecorate() {
+    this.scene.remove(this.current.stand);
+    this.current = { ...this.booth(this.def), game: this.game };
+    this.scene.add(this.current.stand);
+    this.fillShelf();
+    this.restyle(this.scene);
+  }
 
   // 282. Un stand dont le joueur a écrit les règles : un jeu, un objectif, des essais, un vent, un lot.
   playCustom(rules) {
@@ -294,8 +380,21 @@ export class Stands {
     return true;
   }
 
+  replaySpeed(step) {
+    this.tape.faster(step);
+    this.showEnd();
+  }
+
+  replayFilter() {
+    this.tape.filter();
+    this.showEnd();
+  }
+
   showEnd() {
     const bar = $('stand-row'), done = this.ready;
+    $('stand-replay').hidden = !this.tape.playing;
+    $('stand-replay-speed').textContent = `×${String(SPEEDS[this.tape.speed]).replace('.', ',')}`;
+    $('stand-replay-what').textContent = this.tape.onlyGood && this.tape.hasGood ? 'Les réussites' : 'Tous les essais';
     bar.classList.toggle('fini', done);
     bar.classList.toggle('ralenti', this.tape.playing);
     $('stand-end').hidden = !done;
@@ -317,7 +416,7 @@ export class Stands {
     // L'étagère de vos gains n'apparaît qu'avec le premier lot.
     if (shown.length) mesh(box(5.1, 0.06, 0.34), wood(), { parent: this.shelf, pos: [0, 2.82, z] });
     shown.forEach((p, i) => {
-      const toy = plush(p.kind, p.color, p.giant ? 0.62 : p.big ? 0.42 : 0.3);
+      const toy = lot(p.kind, p.color, p.giant ? 0.62 : p.big ? 0.42 : 0.3);
       toy.position.copy(this.slot(i));
       this.shelf.add(toy);
     });
@@ -326,8 +425,8 @@ export class Stands {
 
   // Ranger une peluche sans être devant un stand (boutique, tombola).
   keep(kind = PLUSH_KINDS[Math.floor(Math.random() * PLUSH_KINDS.length)], color, big = true) {
-    const toy = plush(kind, color, big ? 0.55 : 0.4);
-    this.prizes.push({ kind, color: color ?? toy.children[0].userData.pair.toon.color.getStyle(), big });
+    const toy = lot(kind, color, big ? 0.55 : 0.4);
+    this.prizes.push({ kind, color: color ?? toy.userData.color, big });
     if (this.prizes.length > 60) this.prizes.shift();
     this.store('peluches', JSON.stringify(this.prizes));
     return { toy, kind };
@@ -336,6 +435,8 @@ export class Stands {
   // Une peluche de plus : elle tournoie devant le joueur avant de rejoindre l'étagère.
   award(kind, color, big = true) {
     this.flushTrophy();
+    // Sans lot désigné, on en tire un dans la famille choisie pour ce stand.
+    if (!kind && this.lots !== 'peluches') ({ kind } = pickPrize(this.lots));
     const won = this.keep(kind, color, big);
     const toy = won.toy;
     kind = won.kind;
@@ -344,7 +445,7 @@ export class Stands {
     this.scene.add(toy);
     this.restyle(toy);
     this.trophy = { view: toy, from, t: 0 };
-    this.toast(`Vous gagnez ${PLUSH_NAMES[kind]} !`);
+    this.toast(`Vous gagnez ${prizeName(kind)} !`);
     this.celebrate(from);
     this.refresh();
   }
@@ -366,9 +467,11 @@ export class Stands {
       if (won) this.award(undefined, undefined, false);
       return this.refresh();
     }
-    const record = game.score > (this.best[game.id] ?? 0);
+    // Avec plus d'essais que d'habitude, le record compte à proportion.
+    const fair = Math.round(game.score * (game.share ?? 1));
+    const record = fair > (this.best[game.id] ?? 0);
     if (record) {
-      this.best[game.id] = game.score;
+      this.best[game.id] = fair;
       this.store('records', JSON.stringify(this.best));
     }
     this.played = true;
@@ -422,9 +525,14 @@ export class Stands {
     // Sur un écran étroit, on recule juste assez pour voir tout le jeu.
     const half = dist * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect;
     const back = Math.max(1, c.width / 2 / half);
+    // Le zoom du joueur, et le recul quand on choisit de jouer plus loin.
+    const away = this.zoom * Math.pow(this.distance, 0.6);
+    // En s'éloignant, on recadre sur toute la baraque : le forain, ses clients, l'enseigne.
+    out.target.lerp(tmp2.set(0, 1.9, -2.6), THREE.MathUtils.clamp((away - 1) / 1.1, 0, 1) * 0.85);
     const slow = this.tape.playing ? Math.sin(this.tape.progress * Math.PI) : 0;
-    out.pos.copy(c.target).addScaledVector(tmp, back * 1.1 * (1 - slow * 0.18));
+    out.pos.copy(out.target).addScaledVector(tmp, back * 1.1 * away * (1 - slow * 0.18));
     out.pos.x += slow * c.width * 0.22;
+    out.pos.y += this.game.tilt ?? 0;
     out.up.set(0, 1, 0);
     out.fov = c.fov;
     out.stiff = 5;
@@ -435,6 +543,7 @@ export class Stands {
   point(camera, x, y) {
     this.ray.setFromCamera({ x, y }, camera);
     if (this.ray.ray.intersectPlane(this.game.plane, hit)) {
+      if (this.game.turn) this.game.group.worldToLocal(hit);
       this.game.aim.copy(hit);
       this.game.clampAim();
     }
@@ -444,16 +553,24 @@ export class Stands {
     this.camera = camera;
     this.eye.copy(camera.position);
     const game = this.game;
+    // Vue de près et par-dessus : l'auvent s'efface pour ne pas cacher le jeu.
+    this.current.front.visible = camera.position.y < 3.2 || camera.position.z > 4.5;
+    // LT éloigne la vue, RT la rapproche ; on retient le zoom de chaque stand.
+    if (ctl.zoom) this.choose('zoom', THREE.MathUtils.clamp(this.zoom * Math.exp(ctl.zoom * dt * 1.2), 0.55, 2.3));
+    // Le stick droit tourne la machine quand elle s'y prête ; sinon il aide à viser.
+    if (game.turn && (ctl.rx || ctl.ry)) game.look(ctl.rx, ctl.ry, dt);
+    const x = THREE.MathUtils.clamp(ctl.x + (game.turn ? 0 : ctl.rx ?? 0), -1, 1);
+    const y = THREE.MathUtils.clamp(ctl.y + (game.turn ? 0 : ctl.ry ?? 0), -1, 1);
+    // Panneau ou menu ouvert : la partie attend.
+    const paused = this.panel.open || Boolean(this.frozen?.());
     if (this.tape.playing) {
       if (!this.tape.step(dt)) this.showEnd();
-    } else if (ctl.x || ctl.y) {
-      game.aim.x += ctl.x * 1.5 * dt;
-      if (game.flat) game.aim.z -= ctl.y * 1.3 * dt;
-      else game.aim.y += ctl.y * 1.15 * dt;
-      game.clampAim();
-    }
-    if (!this.tape.playing) {
+    } else if ((x || y) && !paused) game.steer(x, y, dt);
+    if (!this.tape.playing && !paused) {
+      // Un essai commence : un appui, ou un lancer de moins à jouer.
+      const left = game.timed ? 0 : game.left()[0];
       game.tick(dt, time, ctl);
+      if (!game.over && (ctl.press || (!game.timed && game.left()[0] < left))) this.tape.act(game.clipSeconds ?? 3.5);
       if (game.over) {
         const was = this.ready;
         this.overFor += dt;
@@ -464,8 +581,8 @@ export class Stands {
     }
 
     const sight = this.sight;
-    sight.visible = game.reticle && !game.over && !this.tape.playing;
-    sight.position.copy(game.shot);
+    sight.visible = game.reticle && !game.over && !this.tape.playing && !paused;
+    game.toWorld(sight.position.copy(game.shot));
     if (game.flat) sight.rotation.set(-Math.PI / 2, 0, 0);
     else sight.quaternion.copy(camera.quaternion);
     sight.scale.setScalar(Math.max(0.6, camera.position.distanceTo(game.shot) * 0.17));

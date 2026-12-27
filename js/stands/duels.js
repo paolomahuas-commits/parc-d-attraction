@@ -39,6 +39,7 @@ export class DuelTaupes extends Taupes {
 
   setup() {
     super.setup();
+    this.hammer2?.children[1].scale.copy(this.head.scale);
     this.other = 0;
     this.bonk2 = 0;
     this.think = 0.8;
@@ -48,7 +49,7 @@ export class DuelTaupes extends Taupes {
   }
 
   strike(point) {
-    const m = this.moles.find((q) => q.stay && !q.hit && q.up > 0.45 && Math.hypot(q.x - point.x, q.z - point.z) < 0.27);
+    const m = this.moles.find((q) => q.stay && !q.hit && q.up > 0.45 && Math.hypot(q.x - point.x, q.z - point.z) < this.reach);
     if (!m) return 0;
     m.hit = 1;
     m.t = m.stay;
@@ -82,7 +83,7 @@ export class DuelTaupes extends Taupes {
       // Le forain : il repère une taupe, attend un instant, y va.
       if (!this.target?.stay || this.target.hit) {
         this.target = this.moles.find((q) => q.stay && !q.hit && q.up > 0.45) ?? null;
-        this.think = this.by(1.1, 0.83, 0.61) * rand(0.7, 1.35);
+        this.think = (this.by(1.6, 0.83, 0.42) * rand(0.7, 1.35)) / Math.max(0.5, this.pace);
       }
       if (this.target) {
         const k = Math.min(1, dt * 7);
@@ -164,6 +165,7 @@ export class Chevaux extends Game {
     this.together = true;
     this.facing(-2.6, [-0.9, 0.9], [0.9, 2.0]);
     this.action = 'Lancer';
+    this.clipSeconds = 2;
     this.camera = { pos: new THREE.Vector3(0, 2.2, 1.9), target: new THREE.Vector3(0, 1.75, -2.9), fov: 50, width: 3.2 };
     const g = this.group;
     mesh(box(2.1, 1.35, 0.1), paint('#2f6f4a'), { parent: g, pos: [0, 1.4, -2.68] });
@@ -195,6 +197,9 @@ export class Chevaux extends Game {
   }
 
   setup() {
+    this.length = this.n(FINISH);
+    this.holeSize = Math.min(this.size, 1.3);
+    for (const hole of this.holes) hole.scale.setScalar(this.holeSize);
     this.places = [0, 0, 0];
     this.wait = [0, 0, 1.2];
     this.think = 1.4;
@@ -203,13 +208,13 @@ export class Chevaux extends Game {
     this.stands.restyle(this.group);
   }
 
-  left() { return [Math.max(0, Math.ceil(FINISH - this.places[0])), 'pas à faire']; }
+  left() { return [Math.max(0, Math.ceil(this.length - this.places[0])), 'pas à faire']; }
 
   // Où se trouvera un trou à l'instant « t » : plus le niveau monte, plus il court.
   holeAt(i, t) {
     const [x, y, v] = HOLES3[i];
     const [range, speed, phase] = SLIDE[v];
-    return [x + Math.sin(t * speed * this.by(0.8, 1, 1.3) + phase) * range * this.by(0.8, 1, 1.2), y, v];
+    return [x + Math.sin(t * speed * this.by(0.7, 1, 1.45) * (this.pace ?? 1) + phase) * range * this.by(0.6, 1, 1.3), y, v];
   }
 
   throwBall(who, aim, spread) {
@@ -250,7 +255,7 @@ export class Chevaux extends Game {
       b.view.position.lerpVectors(b.from, b.to, Math.min(1, b.t));
       b.view.position.y += Math.sin(Math.min(1, b.t) * Math.PI) * 0.55;
       if (b.t < 1) continue;
-      const reach = this.by(0.14, 0.125, 0.11);
+      const reach = this.by(0.2, 0.125, 0.082) * this.holeSize;
       const hole = HOLES3.map((_, k) => this.holeAt(k, this.clock)).find(([x, y]) => Math.hypot(b.to.x - x, b.to.y - y) < reach);
       if (hole && !this.over) {
         this.places[b.who] += hole[2];
@@ -264,7 +269,7 @@ export class Chevaux extends Game {
     }
     this.holes.forEach((hole, k) => (hole.position.x = this.holeAt(k, this.clock)[0]));
     this.runners.forEach((r, i) => {
-      const goal = -1.3 + Math.min(1, this.places[i] / FINISH) * 2.6;
+      const goal = -1.3 + Math.min(1, this.places[i] / this.length) * 2.6;
       r.view.position.x += (goal - r.view.position.x) * Math.min(1, dt * 6);
       const gallop = Math.abs(goal - r.view.position.x) > 0.01;
       r.view.position.y = r.y + 0.02 + (gallop ? Math.abs(Math.sin(time * 18)) * 0.03 : 0);
@@ -272,7 +277,7 @@ export class Chevaux extends Game {
     });
     this.sight2.position.copy(this.aim2);
     this.sight2.visible = !this.over && Boolean(two);
-    const first = this.places.findIndex((p) => p >= FINISH);
+    const first = this.places.findIndex((p) => p >= this.length);
     if (first < 0 || this.over) return;
     const [a, b] = names(this.stands);
     this.stands.duel?.(first === 0, b === 'Joueur 2');
@@ -318,6 +323,8 @@ export class Bataille extends Game {
     this.facing(FAR, [-SIDE, SIDE], [0.6, 0.6]);
     this.reticle = false;
     this.action = 'Lancer';
+    this.timed = true;
+    this.clipSeconds = 1.8;
     this.camera = { pos: new THREE.Vector3(0, 3.1, 1.75), target: new THREE.Vector3(0, 0.55, -2.7), fov: 50, width: 3.6 };
     const g = this.group;
     mesh(box(4, 0.06, 4.4), paint('#59b852', 0.95), { parent: g, pos: [0, 0.01, -2.6] });
@@ -336,6 +343,7 @@ export class Bataille extends Game {
     }
     this.mine = fighter(g, '#e2475f', '#ffd34a', NEAR, Math.PI);
     this.foe = fighter(g, '#3f7fd8', '#fff4e4', FAR, 0);
+    this.stature = this.foe.group.scale.x;
     this.balls = [];
     this.splashes = [];
     this.marks = [0, 1].map((i) => {
@@ -346,7 +354,8 @@ export class Bataille extends Game {
   }
 
   setup() {
-    this.time = 40;
+    this.time = this.n(40);
+    this.foe.group.scale.setScalar(this.stature * this.size);
     this.other = 0;
     this.cool = [0, 0.8];
     this.x = [0, 0];
@@ -385,13 +394,13 @@ export class Bataille extends Game {
       if (!this.over && two.press && this.cool[1] <= 0 && !this.wet[1]) this.toss(1);
     } else {
       // Le forain esquive ce qui vient, sinon il cherche à se placer face à vous.
-      const incoming = this.balls.find((b) => b.who === 0 && b.t > this.by(0.62, 0.45, 0.3) && Math.abs(b.x - this.x[1]) < 0.45);
+      const incoming = this.balls.find((b) => b.who === 0 && b.t > this.by(0.75, 0.45, 0.2) && Math.abs(b.x - this.x[1]) < 0.45);
       this.want = incoming ? clamp(incoming.x + (incoming.x > 0 ? -0.9 : 0.9), -SIDE, SIDE) : this.x[0];
-      const speed = this.by(0.8, 1.15, 1.5);
+      const speed = this.by(0.5, 1.15, 2.1) * this.pace;
       if (!this.wet[1]) this.x[1] += clamp(this.want - this.x[1], -speed * dt, speed * dt);
       if (!this.over && !incoming && this.cool[1] <= 0 && !this.wet[1] && Math.abs(this.x[1] - this.x[0]) < 0.4) {
         this.toss(1);
-        this.cool[1] = this.by(2, 1.55, 1.15) * rand(0.8, 1.3);
+        this.cool[1] = this.by(2.4, 1.55, 1) * rand(0.8, 1.3);
       }
     }
     this.marks.forEach((m) => (m.visible = false));
@@ -406,7 +415,7 @@ export class Bataille extends Game {
       if (b.t < 1) continue;
       const target = 1 - b.who;
       this.splash(b.view.position);
-      if (Math.abs(this.x[target] - b.x) < 0.34 && !this.over && !this.wet[target]) {
+      if (Math.abs(this.x[target] - b.x) < 0.34 * (target ? this.size : 1) && !this.over && !this.wet[target]) {
         this.wet[target] = 1.1;
         sound.splash();
         if (b.who === 0) this.points(100, b.view.position, 'Touché ! +100');
