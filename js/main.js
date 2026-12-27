@@ -3112,7 +3112,7 @@ function drawView(v, i) {
     if (app.mode === 'walk') {
       park.prepareView(v.p?.guest ?? null);
       // Pendant qu'on se change, l'autre ne se met pas devant le miroir.
-      for (const o of players) o.walk.hero.group.visible = !o.guest.riding && !(wardrobe.open && o !== dresser) && fete?.cine.kind !== 'arrivee';
+      for (const o of players) o.walk.hero.group.visible = !o.guest.riding && !(wardrobe.open && o !== dresser) && !fete?.cine.aloft;
     }
     // Sa propre pastille ne sert à rien sur sa propre image.
     marks.forEach((mark, n) => (mark.visible = app.mode === 'walk' && !wardrobe.open && !(views.length > 1 && v.p?.n === n + 1)));

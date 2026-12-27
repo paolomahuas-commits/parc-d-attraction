@@ -1,11 +1,11 @@
 // Ce qui prend la caméra : l'arrivée en montgolfière (101), la bande-annonce (102), la contemplation (114),
 // la longue-vue des excursions, et le support du mode photo.
-import { THREE, applyStyle, canvasTexture, reducedMotion } from '../core.js';
+import { THREE, reducedMotion } from '../core.js';
 import { sound } from '../audio.js';
 import { LAGOON, WHEELS, FETE, SKATE, COASTER } from '../layout.js';
 import { FAR } from '../horizon.js';
-import { Passenger } from '../boats/passenger.js';
-import { paint, box, cyl, put, group, beam, gold, wood, el } from './outils.js';
+import { buildBalloon, arrival } from './montgolfiere.js';
+import { el } from './outils.js';
 import { t } from './langue.js';
 
 const smooth = (k) => k * k * (3 - 2 * k);
@@ -64,6 +64,8 @@ export class Cine {
   get modal() { return Boolean(this.current); }
   get music() { return this.current?.music ?? null; }
   get kind() { return this.current?.kind ?? null; }
+  // Dans la nacelle, le personnage à terre ne se montre pas.
+  get aloft() { return this.current?.kind === 'arrivee' && !this.current.landed; }
 
   play({ kind, shots, loop = false, buttons = [], help = '', music = null, tapStops = false, stick = null, onStop = null, pose = null, onStep = null, pad = null }) {
     this.stop();
@@ -197,33 +199,6 @@ export class Cine {
   }
 
   // ---------- 101. L'arrivée en montgolfière ----------
-  buildBalloon() {
-    const g = new THREE.Group();
-    const stripes = canvasTexture(256, 64, (c, w, h) => {
-      const colors = ['#e2475f', '#fff7ef', '#ffc531', '#fff7ef', '#3f7fd8', '#fff7ef'];
-      for (let i = 0; i < 12; i++) { c.fillStyle = colors[i % 6]; c.fillRect((i * w) / 12, 0, w / 12 + 1, h); }
-    });
-    const skin = new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.6 });
-    const envelope = new THREE.Mesh(new THREE.SphereGeometry(3.6, 32, 24), skin);
-    envelope.position.y = 8.2;
-    envelope.scale.y = 1.12;
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 0.9, 2.2, 24, 1, true), skin);
-    skirt.position.y = 4.5;
-    g.add(envelope, skirt);
-    const basket = group(g);
-    put(basket, box(1.9, 0.12, 1.9), wood(), [0, 0.06, 0]);
-    for (const [x, z, w, d] of [[0, 0.95, 1.9, 0.1], [0, -0.95, 1.9, 0.1], [0.95, 0, 0.1, 1.9], [-0.95, 0, 0.1, 1.9]]) put(basket, box(w, 0.85, d), paint('#b0763a', { rough: 1 }), [x, 0.52, z]);
-    put(basket, box(2.06, 0.1, 2.06), gold(), [0, 0.96, 0]);
-    for (const x of [-0.9, 0.9]) for (const z of [-0.9, 0.9]) beam(basket, [x, 0.95, z], [x * 0.95, 3.6, z * 0.95], 0.075, paint('#4a3a2a'), 6);
-    put(basket, cyl(0.18, 0.22, 0.3, 10), paint('#7a7f8a', { metal: 0.8, rough: 0.3 }), [0, 3.2, 0]);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 10), new THREE.MeshBasicMaterial({ color: '#ffb52e', toneMapped: false }));
-    flame.position.y = 3.95;
-    g.add(flame);
-    const riders = [new Passenger(), new Passenger()];
-    applyStyle(basket);
-    this.fete.game.scene.add(g);
-    return { g, flame, riders };
-  }
   arrive() {
     const { game } = this.fete;
     const { app, players, putAt, scene } = game;
@@ -231,51 +206,24 @@ export class Cine {
     if (players[0].walk.course) this.fete.home();
     players.forEach((p, i) => {
       p.guest.leave();
-      putAt(p.walk, -11 + i * 1.4, 81, Math.PI);
+      // De part et d'autre de la nacelle, pour que l'on se voie en descendre.
+      putAt(p.walk, -13.2 + i * 4.4, 81, Math.PI);
       p.walk.camPitch = 0.34;
     });
-    this.balloon ??= this.buildBalloon();
-    const b = this.balloon;
-    scene.add(b.g);
-    b.riders.forEach((rider, i) => {
-      const who = players[i];
-      if (!who) { rider.group.visible = false; return; }
-      rider.sitOn(b.g, who.walk.hero.rider.look, 'bench');
-      rider.group.position.set((i - (players.length - 1) / 2) * 0.8, 0.1, -0.2);
-      rider.group.rotation.y = Math.PI;
-    });
-    const from = new THREE.Vector3(-46, 46, 168), to = new THREE.Vector3(-11, 0, 84);
-    const hide = (visible) => players.forEach((p) => (p.walk.hero.group.visible = visible));
-    const at = (time) => {
-      const k = smooth(Math.min(1, time / 11));
-      b.g.position.lerpVectors(from, to, k);
-      b.g.position.y = from.y * (1 - k) * (1 - k * 0.3);
-      if (time > 12.5) b.g.position.y += (time - 12.5) ** 2 * 2.2;
-    };
-    at(0);
+    // Si une arrivée est déjà en cours, on la termine avant : elle emporterait le nouveau ballon.
+    this.stop();
+    this.balloon ??= buildBalloon();
+    const scenario = arrival(this.fete, this.balloon);
     sound.whistle('bouche');
     this.play({
       kind: 'arrivee', music: 'feerie', tapStops: true, help: t('Appuyez pour passer'),
-      pose: (out, dt, c) => {
-        const landed = smooth(Math.min(1, Math.max(0, (c.t - 9) / 4)));
-        const p = c.t < 12.5 ? b.g.position : to;
-        out.pos.set(p.x + 9 - landed * 8, Math.max(5, p.y * 0.95 + 6 - landed * 2), p.z + 18 - landed * 8);
-        out.target.set(p.x - 2 + landed * 2, p.y * 0.8 + 3.5 - landed * 1.5, p.z - 9 + landed * 2);
-        out.fov = 58;
-      },
-      onStep: (dt, time, c) => {
-        at(c.t);
-        hide(c.t > 12);
-        b.riders.forEach((r, i) => { if (c.t > 12) r.group.visible = false; else if (players[i]) { r.wave(); r.update(time); } });
-        b.flame.visible = c.t < 11 ? Math.sin(time * 11) > -0.3 : c.t > 12.5;
-        b.flame.scale.y = 1 + Math.sin(time * 23) * 0.3;
-        if (c.t > 1.5 && !c.said) { c.said = true; this.caption('Bienvenue au Parc Tourbillon', 'Le parc est à vous'); }
-        if (c.t > 12 && !c.down) { c.down = true; sound.cheer(); game.confetti.burst(to.clone().setY(3), 90, 6, 0.7); }
-        if (c.t > 15.5) this.stop();
+      pose: scenario.pose,
+      onStep: (dt, time, state) => {
+        scenario.step(dt, time, state, (title, sub) => this.caption(title, sub));
+        if (state.t > scenario.long) this.stop();
       },
       onStop: () => {
-        hide(true);
-        b.g.removeFromParent();
+        scenario.stop();
         this.fete.say(t('Tourbi vous attend sous le portique. Le guichet est juste à côté.'));
       },
     });

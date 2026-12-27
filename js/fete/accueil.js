@@ -66,8 +66,8 @@ export class Accueil {
   modeChanged(mode, from) {
     this.idle = 0;
     const { game } = this.fete;
-    if (mode === 'walk' && from === 'menu' && !game.recall('arrivee') && !game.walk.course && !reducedMotion) {
-      game.store('arrivee', '1');
+    if (mode === 'walk' && from === 'menu' && !game.recall('arrivee2') && !game.walk.course && !reducedMotion) {
+      game.store('arrivee2', '1');
       game.wait(60, () => { if (game.app.mode === 'walk' && !game.walk.course) this.fete.cine.arrive(); });
     }
   }

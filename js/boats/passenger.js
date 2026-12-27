@@ -15,7 +15,8 @@ export class Passenger {
     this.pose = 'sit';
   }
 
-  // S'installe dans un manège : « pose » vaut sit, straddle (à califourchon), car, slide, hang ou fly.
+  // S'installe dans un manège : « pose » vaut sit, straddle (à califourchon), car, slide, hang, fly
+  // ou stand (debout, les mains au bord d'une nacelle).
   sitOn(seat, look, pose = 'sit') {
     this.settle();
     this.group.rotation.set(0, 0, 0);
@@ -95,6 +96,21 @@ export class Passenger {
     }
   }
 
+  // Debout : les mains au bord, et un grand signe quand on le demande.
+  standing(time) {
+    const h = this.body, hello = time < (this.until ?? 0);
+    h.posture(0.9, 0, 0, 0, 0);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1;
+      h.foot(i, s * 0.14, 0.05, 0.03, 0.15);
+      h.hold(i, s * 0.3, 1.02, 0.34);
+    }
+    if (hello) h.hand(1, 0.45 + Math.sin(time * 10) * 0.12, 1.62, 0.18);
+    if (time < (this.armsUp ?? 0)) for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * (0.38 + Math.sin(time * 11 + i) * 0.06), 1.72, 0.08);
+    h.neck.rotation.set(Math.sin(time * 0.31) * 0.08 + 0.12, Math.sin(time * 0.6) * 0.6, 0);
+    h.blink(time, 0);
+  }
+
   settle() {
     const m = this.motion;
     if (!m) return;
@@ -118,6 +134,7 @@ export class Passenger {
     if (this.hurray) { this.hurray = false; this.armsUp = time + 3; }
     if (this.giggle) { this.giggle = false; this.laughing = time + 3; }
     const shake = time < (this.laughing ?? 0) ? Math.sin(time * 14) * 0.07 : 0;
+    if (pose === 'stand') return this.standing(time);
     h.posture(slide ? 0.42 : low ? 0.615 : bench ? 0.68 : 0.5, low ? 0.08 : 0, (slide ? -0.35 : pose === 'straddle' ? 0.08 : -0.06) + shake, 0, 0);
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1;
