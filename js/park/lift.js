@@ -40,12 +40,26 @@ export function lifter(parent, { x, z, ry = 0, r, w, d, color = '#7c5cd6', legs 
     const bands = Array.from({ length: BANDS }, (_, i) => put(ground, ring(thick * 1.12, thick * 0.09, 28), i % 2 ? gold() : glow(i % 4 ? '#8fe0ff' : '#ff8ab8', 0.6, 2.4), [px, 0, pz]));
     return { shaft, bands };
   });
-  const heights = raised.map((object) => object.position.y);
+  // La taille du manège : tout ce qui monte, et le plateau, grandissent autour du centre.
+  const made = raised.map((o) => ({ x: o.position.x, z: o.position.z, size: o.scale.clone() }));
+  const bases = raised.map((object) => object.position.y);
+  const heights = [...bases];
 
   const lift = {
     level: 0, y: 0, climb: 0,
     get name() { return ALTITUDES[this.level] ? `${ALTITUDES[this.level]} m` : 'au sol'; },
     next() { this.level = (this.level + 1) % ALTITUDES.length; },
+    resize(k) {
+      raised.forEach((object, i) => {
+        object.position.x = x + (made[i].x - x) * k;
+        object.position.z = z + (made[i].z - z) * k;
+        object.scale.copy(made[i].size).multiplyScalar(k);
+        heights[i] = bases[i] * k;
+        object.position.y = heights[i] + this.y;
+      });
+      plate.scale.set(k, 1, k);
+      ground.scale.set(k, 1, k);
+    },
     // Sans passager, le manège redescend tout seul.
     update(dt, busy) {
       if (!busy) this.level = 0;

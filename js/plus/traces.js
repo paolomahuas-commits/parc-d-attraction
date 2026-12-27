@@ -33,10 +33,11 @@ export function rafting() {
 }
 
 // Le toboggan aquatique géant, en bouée (proposition 57).
-export function aquagliss() {
-  const b = new Builder(147, 15.4, -111, 90).mark('depart').straight(3, -0.3).turn(-360, 6, -6.4, 30).turn(-360, 6, -6, 34)
-    .mark('bassin').straight(9, -2.3);
-  return b.open();
+export function aquagliss(times = 1) {
+  // Chaque longueur de plus ajoute deux spirales, et la tour grandit d'autant.
+  const b = new Builder(147, 15.4 + 12.4 * (times - 1), -111, 90).mark('depart').straight(3, -0.3);
+  for (let i = 0; i < times; i++) b.turn(-360, 6, -6.4, 30).turn(-360, 6, -6, 34);
+  return b.mark('bassin').straight(9, -2.3).open();
 }
 
 // Le train fantôme (proposition 53) : deux chemins au choix à l'aiguillage.

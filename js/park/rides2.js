@@ -29,6 +29,7 @@ export function buildRides2(parent, effects) {
     if (bulbs.length > from.bulbs) lamps(built, bulbs.splice(from.bulbs));
     bake(built);
     ride.lift = lifter(root, shape, [deck]);
+    ride.resize = (k) => ride.lift.resize(k);
   };
 
   // ---------- La tour de chute libre ----------

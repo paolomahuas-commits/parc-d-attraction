@@ -2378,7 +2378,11 @@ function walkStep(dt) {
   if (b && free) bumpPlayers(a, b);
   if (shared) (b.walk.camYaw = a.walk.camYaw), (b.walk.camPitch = a.walk.camPitch);
   park.cameras = views.map((v) => v.camera);
-  park.update(dt, time, players.map((p) => ({ active: free, x: p.input.mx, y: p.input.my, boost: p.input.run || p.input.held })));
+  park.update(dt, time, players.map((p) => ({
+    active: free, x: p.input.mx, y: p.input.my, boost: p.input.run || p.input.held,
+    // La croix maintenue : monter et descendre sur certains manèges.
+    v: (p.pad?.held.has('up') || (p.n === 1 && keys.has('KeyI')) ? 1 : 0) - (p.pad?.held.has('down') || (p.n === 1 && keys.has('KeyU')) ? 1 : 0),
+  })));
   if (app.mode === 'walk') showDeck();
   croix.update(dt, camera, players, app.mode === 'walk' && !settingsOpen() && !plus.busy && !fete?.busy);
   for (const p of players) {

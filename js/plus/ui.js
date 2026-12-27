@@ -130,7 +130,8 @@ export class Hud {
     };
     line('.hud', base.hud?.() ?? '');
     // Le conseil ne reste que les premières secondes.
-    line('.tip', !stats || stats.t < 12 ? base.tip ?? '' : '');
+    const stars = stats?.sky && base.options?.find((o) => o.id === 'etoiles')?.at === 0;
+    line('.tip', !stats || stats.t < 12 ? base.tip ?? (stars ? 'Des étoiles flottent autour de vous : gardez-en une au centre de l’écran.' : '') : stars && stats.sky.caught ? `Étoiles attrapées : ${stats.sky.caught}` : '');
     this.filmButton.hidden = !canFilm || Boolean(base.rest);
     this.filmButton.textContent = filming ? 'Arrêter le film' : 'Filmer le tour';
     this.filmButton.setAttribute('aria-pressed', String(Boolean(filming)));

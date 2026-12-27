@@ -181,6 +181,7 @@ export class Park {
       const ctl = ctls[i] ?? IDLE;
       entry[g.riding === g.base ? 'main' : 'duo'] = ctl;
       entry.boost ||= ctl.boost;
+      entry.climb = entry.climb || ctl.v || 0;
     });
     this.plus.occupy(on);
     this.attractions.update(dt, time, on);
@@ -395,6 +396,8 @@ export class Guest {
     return this.riding ? this.base.lift?.name ?? null : null;
   }
   cycleHeight() {
+    // Sur les manèges où la croix se tient enfoncée pour monter ou descendre, elle ne fait que cela.
+    if (this.riding && this.base.climbs) return true;
     const lift = this.riding && this.base.lift;
     if (!lift) return false;
     lift.next();
@@ -426,6 +429,9 @@ export class Guest {
     }
     seat.board?.(time);
     seat.size?.set?.(seat.size.at);
+    // Sur un manège agrandi ou réduit, on garde sa propre taille.
+    this.rider.own ??= this.rider.group.scale.x;
+    this.rider.group.scale.setScalar(this.rider.own / (ride.scale ?? 1));
     // Les manèges à départ patientent tant que l'autre joueur n'est pas monté.
     if (ride.starts) ride.waiting = !mate && this.mates.some((g) => !g.riding);
     this.rider.sitOn(seat.seat, walk.hero.rider.look, ride.pose);
@@ -506,10 +512,10 @@ export class Guest {
   }
 
   cameraPose(out) {
-    const ride = this.riding, walk = this.walk;
+    const ride = this.riding, walk = this.walk, k = this.base.scale ?? 1;
     ride.seat.updateWorldMatrix(true, false);
     if (this.view === 'bord') {
-      eye.set(0, ride.eyeHeight ?? (ride.pose === 'slide' ? 1.45 : 1.38), ride.eyeAhead ?? 0.16).applyMatrix4(ride.seat.matrixWorld);
+      eye.set(0, (ride.eyeHeight ?? (ride.pose === 'slide' ? 1.45 : 1.38)) / Math.sqrt(k), (ride.eyeAhead ?? 0.16) / Math.sqrt(k)).applyMatrix4(ride.seat.matrixWorld);
       ride.seat.getWorldQuaternion(turned);
       ahead.set(0, 0, 1).applyQuaternion(turned);
       // Sur les manèges qui penchent beaucoup, la tête reste en partie droite.
@@ -518,6 +524,8 @@ export class Guest {
       ahead.applyAxisAngle(up, wrap(walk.camYaw - this.base0.yaw) + (ride.turn ?? 0));
       side.crossVectors(ahead, up).normalize();
       ahead.applyAxisAngle(side, -(walk.camPitch - this.base0.pitch) - 0.08);
+      // Certains manèges imposent leur regard : le saut à l'élastique vous fait voir le sol venir.
+      ride.gaze?.(ahead, up);
       out.pos.copy(eye);
       out.target.copy(eye).addScaledVector(ahead, 10);
       out.up.copy(up);
@@ -528,7 +536,7 @@ export class Guest {
       eye.y += 1;
       // Dans les autos, la caméra reste derrière le volant tant qu'on ne la tourne pas.
       if ((ride.drives || ride.follow) && walk.dragged <= 0) walk.camYaw += wrap(ride.yaw + Math.PI - walk.camYaw) * 0.05;
-      const pitch = Math.max(-0.35, walk.camPitch), d = ride.distance * ((walk.aspect ?? innerWidth / innerHeight) < 1 ? 1.3 : 1);
+      const pitch = Math.max(-0.35, walk.camPitch), d = ride.distance * k * ((walk.aspect ?? innerWidth / innerHeight) < 1 ? 1.3 : 1);
       // Autour d'un manège qui tourne, la caméra accompagne le passager par l'extérieur.
       const yaw = ride.centre ? Math.atan2(eye.x - ride.centre.x, eye.z - ride.centre.z) + wrap(walk.camYaw - this.base0.yaw) : walk.camYaw;
       out.pos.set(eye.x + Math.sin(yaw) * Math.cos(pitch) * d, Math.max(0.6, eye.y + Math.sin(pitch) * d), eye.z + Math.cos(yaw) * Math.cos(pitch) * d);

@@ -1,6 +1,6 @@
 // Les nouveaux circuits : un même mécanisme (voie, train, gare) pour le grand huit à loopings,
 // le grand huit suspendu, le rafting, le toboggan aquatique, le train fantôme et la chasse aux cibles.
-import { THREE, mat } from '../core.js';
+import { THREE, mat, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
 import { sample, frame, drive, FLAG } from '../track.js';
 import { PLUS } from '../layout.js';
@@ -95,6 +95,50 @@ function cuts(pts, a, b, half, high, skip = -100, under = 0.05) {
 }
 
 // ---------- Le mécanisme commun ----------
+// La même voie, en plus haut : tout ce qui dépasse le quai monte, le reste ne bouge pas.
+export function stretched(track, k) {
+  if (k === 1) return track;
+  const floor = track.P[0].y;
+  const Q = track.P.map((p) => new THREE.Vector3(p.x, p.y > floor ? floor + (p.y - floor) * k : p.y, p.z));
+  const cum = [0];
+  for (let i = 1; i < Q.length; i++) cum[i] = cum[i - 1] + Q[i].distanceTo(Q[i - 1]);
+  const length = cum[cum.length - 1], N = Math.round(length / track.ds) + 1, ds = length / (N - 1);
+  const P = [], U = [], F = new Uint8Array(N), V = new Float32Array(N);
+  for (let i = 0, j = 0; i < N; i++) {
+    const at = i * ds;
+    while (j < Q.length - 2 && cum[j + 1] < at) j++;
+    const t = Math.min(1, (at - cum[j]) / (cum[j + 1] - cum[j] || 1));
+    P.push(Q[j].clone().lerp(Q[j + 1], t));
+    U.push(track.U[j].clone().lerp(track.U[j + 1], t).normalize());
+    F[i] = track.F[j + 1];
+    V[i] = track.V[j + 1];
+  }
+  const T = P.map((_, i) => P[Math.min(N - 1, i + 1)].clone().sub(P[Math.max(0, i - 1)]).normalize());
+  U.forEach((u, i) => u.addScaledVector(T[i], -u.dot(T[i])).normalize());
+  const marks = Object.fromEntries(Object.entries(track.marks).map(([name, at]) => [name, cum[Math.min(cum.length - 1, Math.round(at / track.ds))]]));
+  return { N, ds, length, P, T, U, F, V, marks };
+}
+
+// Un décor de circuit qu'on peut redessiner quand le tracé change.
+function scenery(ctx, draw) {
+  const own = new Set();
+  let built = null;
+  return (track) => {
+    const first = !built;
+    built?.traverse((m) => m.isMesh && m.geometry.dispose());
+    built?.removeFromParent();
+    built = group(ctx.root);
+    // Les piliers d'origine ne comptent pas comme des obstacles pour les nouveaux.
+    const solids = ctx.solids, before = solids.length;
+    if (!first) ctx.solids = solids.filter((s) => !own.has(s));
+    draw(ctx, built, track);
+    if (first) for (const s of solids.slice(before)) own.add(s);
+    else ctx.solids = solids;
+    bake(built);
+    if (!first) applyStyle(built);
+  };
+}
+
 export function trackRide(ctx, o) {
   const { id, name, track, cars = 3, gap = 2.3, lift = 0, closed = true } = o;
   const train = Array.from({ length: cars }, (_, n) => {
@@ -107,14 +151,14 @@ export function trackRide(ctx, o) {
   const seat = seatAt(head.g, ...head.seat, head.facing ?? 0);
   const tracks = o.tracks ?? [track];
   const stop = o.stop ?? 8;
-  let s = stop, v = 0, pause = 2, way = 0, clack = 0;
+  let s = stop, v = 0, pause = 2, way = 0, clack = 0, tours = 1, passes = 0;
   const ride = {
     id, name, pose: o.pose ?? 'sit', seat, distance: o.distance ?? 8, eyeHeight: o.eyeHeight ?? 1.4, eyeAhead: o.eyeAhead ?? 0.25, roll: o.roll ?? 1,
     follow: o.follow ?? true, view0: o.view0, pitch0: o.pitch0, spot: o.spot, places: 1, placeName: 'Wagon', actName: o.actName ?? 'Lever les bras',
     boost: true, starts: true, speed: 0, yaw: 0, laps: 0, inverted: lift < 0, harness: o.harness ?? true, length: track.length,
     get s() { return s; }, get track() { return tracks[way]; }, get way() { return way; }, set way(value) { way = value; }, get resting() { return pause; },
     get centre() { return undefined; },
-    board() { s = stop; v = 0; pause = o.wait ?? 3; way = 0; this.done = false; this.laps = 0; o.board?.(); this.put(); return 0; },
+    board() { s = stop; v = 0; pause = o.wait ?? 3; way = 0; passes = 0; this.done = false; this.laps = 0; o.board?.(); this.put(); return 0; },
     place() {},
     leave() {
       if (!closed) { s = 0; pause = 2; }
@@ -127,7 +171,7 @@ export function trackRide(ctx, o) {
     put(time = 0) {
       const t = tracks[way];
       for (let n = 0; n < train.length; n++) {
-        let at = s - n * gap;
+        let at = s - n * gap * (this.scale ?? 1);
         at = closed ? ((at % t.length) + t.length) % t.length : Math.max(0, at);
         placeOn(train[n].g, t, at, lift);
         train[n].move?.(time, at, ride);
@@ -157,10 +201,15 @@ export function trackRide(ctx, o) {
       if (closed) {
         if (s >= tracks[way].length) (s -= tracks[way].length), ride.laps++;
         if (before < stop && s >= stop) {
-          s = stop;
-          v = 0;
-          pause = mine ? 6 : 3;
-          if (mine) o.arrive?.(ride);
+          // Un parcours plus long enchaîne les tours avant de rentrer en gare.
+          if (mine && ++passes < tours) ctx.events.say(ride, `On continue : tour ${passes + 1} sur ${tours} !`);
+          else {
+            passes = 0;
+            s = stop;
+            v = 0;
+            pause = mine ? 6 : 3;
+            if (mine) o.arrive?.(ride);
+          }
         }
       } else if (s >= t.length) {
         s = t.length;
@@ -177,6 +226,23 @@ export function trackRide(ctx, o) {
     ride.put(time);
     if (mine && pause <= 0) sound.thrill(f.t.y, ride.speed);
   });
+  // Longueur, hauteur et taille au choix.
+  const restart = () => {
+    s = closed ? stop : 0;
+    v = passes = 0;
+    pause = 3;
+    ride.done = false;
+    ride.length = tracks[0].length;
+    ride.put();
+  };
+  if (o.longer) ride.lengthen = (n) => { tracks[0] = o.longer(n); o.redraw(tracks[0]); restart(); };
+  else if (closed) ride.lengthen = (n) => (tours = n);
+  if (o.stretch) ride.stretch = (k) => { tracks[0] = stretched(track, k); o.redraw(tracks[0]); restart(); };
+  if (o.sizes) {
+    ride.sizes = o.sizes;
+    ride.sizeTitle = o.sizeTitle;
+    ride.resize = (k) => { for (const c of train) c.g.scale.setScalar(k); };
+  }
   ride.put();
   ctx.rides.push(ride);
   return { ride, train };
@@ -325,7 +391,8 @@ function station(ctx, still, track, from, to, way, { name, color, roof = true, s
 function grand(ctx) {
   const track = TRACES.grand();
   const still = group(ctx.still);
-  buildTrack(ctx, still, track, { rail: '#ff4f8b', spine: '#3f2a8e', tie: '#ffd23f', every: 8 });
+  const redraw = scenery(ctx, (ctx, parent, line) => buildTrack(ctx, parent, line, { rail: '#ff4f8b', spine: '#3f2a8e', tie: '#ffd23f', every: 8 }));
+  redraw(track);
   // 257. Là où la voie passe à hauteur d'homme, on ne la traverse pas à pied.
   for (let s = 0; s < track.length; s += 0.8) {
     sample(track, s, f);
@@ -334,6 +401,7 @@ function grand(ctx) {
   const quai = station(ctx, still, track, 1, 15, 1, { name: 'Le Tourbillon Royal', color: '#e2475f' });
   trackRide(ctx, {
     id: 'grand', name: 'Le Tourbillon Royal', track, spot: { x: quai.x, z: quai.z }, cars: 4, gap: 2.2, distance: 10, car: coasterCar('#e2475f', '#ffc531'),
+    stretch: true, redraw, sizes: [['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
   });
 }
 
@@ -341,33 +409,106 @@ function grand(ctx) {
 function faucon(ctx) {
   const track = TRACES.faucon();
   const still = group(ctx.still);
-  buildTrack(ctx, still, track, { rail: '#1fbf8f', spine: '#0b4a3a', tie: '#fff7ef', supports: 'arch', every: 8 });
+  const redraw = scenery(ctx, (ctx, parent, line) => buildTrack(ctx, parent, line, { rail: '#1fbf8f', spine: '#0b4a3a', tie: '#fff7ef', supports: 'arch', every: 8 }));
+  redraw(track);
   const quai = station(ctx, still, track, 0.5, 11.5, 1, { name: 'Le Faucon suspendu', color: '#2fae5f', roof: false, level: -2.3 });
   trackRide(ctx, {
     id: 'faucon', name: 'Le Faucon suspendu', track, stop: 6, spot: { x: quai.x, z: quai.z }, cars: 3, gap: 2.1, lift: -2.05, distance: 9,
-    car: hangingCar('#2fae5f'), eyeHeight: 1.35,
+    car: hangingCar('#2fae5f'), eyeHeight: 1.35, stretch: true, redraw,
   });
 }
 
 // ---------- 56. Le rafting à tourbillons ----------
+// L'eau du canal : des filets clairs qui filent et de l'écume le long des berges.
+function riverMap() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext('2d');
+  const deep = g.createLinearGradient(0, 0, 256, 0);
+  deep.addColorStop(0, '#8fe3ee');
+  deep.addColorStop(0.22, '#35b6d8');
+  deep.addColorStop(0.5, '#1c8fc4');
+  deep.addColorStop(0.78, '#35b6d8');
+  deep.addColorStop(1, '#8fe3ee');
+  g.fillStyle = deep;
+  g.fillRect(0, 0, 256, 256);
+  g.lineCap = 'round';
+  const roll = (i, k) => (Math.abs(Math.sin(i * 91.7 + k * 13.1) * 4375.5) % 1);
+  // Chaque trait est dessiné deux fois, à un motif d'écart, pour que l'eau se raccorde.
+  const stroke = (x, y, long, width, color, bend) => {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    for (const dy of [0, -256, 256]) {
+      g.beginPath();
+      g.moveTo(x, y + dy);
+      g.quadraticCurveTo(x + bend, y + dy + long / 2, x, y + dy + long);
+      g.stroke();
+    }
+  };
+  for (let i = 0; i < 90; i++) stroke(14 + roll(i, 1) * 228, roll(i, 2) * 256, 18 + roll(i, 3) * 60, 1 + roll(i, 4) * 3, `rgba(255,255,255,${0.12 + roll(i, 5) * 0.3})`, (roll(i, 6) - 0.5) * 16);
+  for (let i = 0; i < 150; i++) {
+    const x = roll(i, 7) < 0.5 ? roll(i, 8) * 26 : 256 - roll(i, 8) * 26, y = roll(i, 9) * 256;
+    g.fillStyle = `rgba(255,255,255,${0.35 + roll(i, 10) * 0.55})`;
+    for (const dy of [0, -256, 256]) {
+      g.beginPath();
+      g.arc(x, y + dy, 1.5 + roll(i, 11) * 5, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 8;
+  return map;
+}
+
 function rafting(ctx) {
   const track = TRACES.rafting();
   const still = group(ctx.still);
-  const water = mat('#4fc3ea', { rough: 0.08, metal: 0.1, realColor: '#2a7f9e', side: THREE.DoubleSide });
-  // Le canal : un ruban d'eau et ses deux berges de pierre.
-  const n = Math.round(track.length / 0.8), pos = [], index = [];
-  for (let i = 0; i <= n; i++) {
-    sample(track, (i / n) * track.length, f);
-    side.crossVectors(f.u, f.t).normalize();
-    for (const s of [-2.15, 2.15]) pos.push(f.p.x + side.x * s, f.p.y - 0.12 + side.y * s, f.p.z + side.z * s);
-    if (i < n) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  const flow = riverMap();
+  const water = mat('#ffffff', { rough: 0.06, metal: 0.15, realColor: '#c4dce4', side: THREE.DoubleSide, map: flow });
+  // Le canal : un ruban d'eau qui court, puis deux berges de terre et d'herbe.
+  const n = Math.round(track.length / 0.8);
+  const ribbon = (from, to, lift, material, drop = 0) => {
+    const pos = [], uv = [], index = [];
+    for (let i = 0; i <= n; i++) {
+      sample(track, (i / n) * track.length, f);
+      side.crossVectors(f.u, f.t).normalize();
+      [from, to].forEach((w, k) => {
+        pos.push(f.p.x + side.x * w, f.p.y + lift - (k === (drop < 0 ? 0 : 1) ? Math.abs(drop) : 0) + side.y * w, f.p.z + side.z * w);
+        uv.push(k, ((i / n) * track.length) / 6);
+      });
+      if (i < n) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    return g;
+  };
+  // Posé à part : la texture de l'eau défile, on ne le fond pas avec le décor.
+  const river = put(ctx.moving, ribbon(-2.15, 2.15, -0.1, water), water, [0, 0, 0]);
+  river.receiveShadow = true;
+  river.castShadow = false;
+  const earth = paint('#8a6a48', { rough: 1, side: THREE.DoubleSide }), grass = paint('#5fae4a', { rough: 1, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    put(still, ribbon(s * 2.15, s * 2.5, -0.02, earth), earth, [0, 0, 0]);
+    put(still, ribbon(s * 2.5, s * 3.5, -0.04, grass, s * 0.5), grass, [0, 0, 0]);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(index);
-  g.computeVertexNormals();
-  put(still, g, water, [0, 0, 0]);
-  const rock = [stone(), paint('#8d8398', { rough: 1 }), paint('#b3aac4', { rough: 1 })];
+  ctx.updaters.push((dt) => (flow.offset.y = (flow.offset.y - dt * 0.55) % 1));
+  const rock = [stone(), paint('#8d8398', { rough: 1 }), paint('#a99c8e', { rough: 1 })];
+  const moss = paint('#4f9a3f', { rough: 1 }), reed = paint('#6fae3f', { rough: 0.9 }), tip = paint('#7a4a2a', { rough: 0.9 });
+  const pebble = [0, 1, 2].map((k) => {
+    const g = new THREE.IcosahedronGeometry(1, 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const bump = 1 + Math.sin(p.getX(i) * 4.1 + k * 2) * 0.13 + Math.sin(p.getZ(i) * 5.3 + p.getY(i) * 3.7 + k) * 0.11;
+      p.setXYZ(i, p.getX(i) * bump, p.getY(i) * bump * 0.72, p.getZ(i) * bump);
+    }
+    g.computeVertexNormals();
+    return g;
+  });
   // La bouée fait 1,7 m de rayon : aucun rocher, aucun pilier ne doit s'en approcher davantage,
   // même dans les virages serrés ou là où le canal passe au-dessus de lui-même.
   const way = trail(track);
@@ -375,13 +516,23 @@ function rafting(ctx) {
     sample(track, s, f);
     side.crossVectors(f.u, f.t).normalize();
     for (const w of [-2.75, 2.75]) {
-      const y = f.p.y + 0.15 + side.y * w + Math.sin(i * 2.7 + w) * 0.16;
-      const r = 0.62 + Math.sin(i * 1.9 + w) * 0.14;
+      const y = f.p.y + 0.05 + side.y * w + Math.sin(i * 2.7 + w) * 0.12;
+      const r = 0.55 + Math.sin(i * 1.9 + w) * 0.2;
       const x = f.p.x + side.x * w, z = f.p.z + side.z * w;
       // Du côté du quai, à la gare, il n'y a pas de rochers.
       if (w > 0 && (s < 9 || s > track.length - 1.5)) continue;
       if (way.some((p) => y + r > p.y && y - r < p.y + 1.5 && Math.hypot(x - p.x, z - p.z) < 1.82 + r + p.lean * 1.1)) continue;
-      put(still, new THREE.DodecahedronGeometry(r), rock[(i + (w > 0 ? 1 : 0)) % 3], [x, y, z], [i, i * 2.1, 0]);
+      const kind = (i + (w > 0 ? 1 : 0)) % 3;
+      put(still, pebble[kind], rock[kind], [x, y, z], [Math.sin(i) * 0.3, i * 2.1, Math.cos(i * 1.3) * 0.3], [r, r, r]);
+      if ((i * 7 + (w > 0 ? 3 : 0)) % 5 === 0) put(still, ball(1, 10, 8), moss, [x, y + r * 0.52, z], null, [r * 0.75, r * 0.3, r * 0.75]);
+      // Des touffes de roseaux derrière les rochers.
+      if ((i + (w > 0 ? 4 : 0)) % 7 === 0) {
+        for (let k = 0; k < 5; k++) {
+          const rx = x + side.x * Math.sign(w) * 0.75 + Math.sin(k * 2.2) * 0.22, rz = z + side.z * Math.sign(w) * 0.75 + Math.cos(k * 2.2) * 0.22;
+          put(still, cyl(0.018, 0.03, 1, 5), reed, [rx, y + 0.45, rz], [Math.sin(k) * 0.15, 0, Math.cos(k * 3) * 0.15]);
+          if (k % 2 === 0) put(still, ball(0.055, 8, 8), tip, [rx, y + 0.97, rz], null, [1, 2.4, 1]);
+        }
+      }
     }
     if (f.p.y > 2.2 && i % 4 === 0 && !cuts(way, [f.p.x, 0, f.p.z], [f.p.x, f.p.y - 0.4, f.p.z], 2.1, 1.6, s)) {
       beam(still, [f.p.x, 0, f.p.z], [f.p.x, f.p.y - 0.4, f.p.z], 0.28, wood(), 8);
@@ -389,6 +540,32 @@ function rafting(ctx) {
     }
     ctx.solids.push({ x: f.p.x, z: f.p.z, r: 2.9, tall: f.p.y + 1 });
   }
+  // Des canards qui barbotent contre la berge et une arche de rondins avant la chute.
+  const yellow = paint('#ffd23f', { rough: 0.5 }), beak = paint('#ff8a2a', { rough: 0.5 });
+  const ducks = [0.3, 0.46, 0.62, 0.8].map((u, k) => {
+    const g = group(ctx.moving);
+    put(g, ball(0.24), yellow, [0, 0.12, 0], null, [1, 0.8, 1.25]);
+    put(g, ball(0.15), yellow, [0, 0.38, 0.2]);
+    put(g, cone(0.06, 0.16, 8), beak, [0, 0.36, 0.38], [Math.PI / 2, 0, 0]);
+    for (const x of [-0.06, 0.06]) put(g, ball(0.022, 6, 5), dark(), [x, 0.43, 0.32]);
+    bake(g);
+    sample(track, u * track.length, f);
+    side.crossVectors(f.u, f.t).normalize();
+    g.position.copy(f.p).addScaledVector(side, k % 2 ? 1.85 : -1.85);
+    g.position.y -= 0.12;
+    g.rotation.y = Math.atan2(f.t.x, f.t.z) + (k % 2 ? 0.4 : -0.4);
+    return { g, y: g.position.y, turn: g.rotation.y };
+  });
+  ctx.updaters.push((dt, time) => ducks.forEach((d, k) => {
+    d.g.position.y = d.y + Math.sin(time * 2.6 + k * 1.7) * 0.05;
+    d.g.rotation.y = d.turn + Math.sin(time * 0.7 + k) * 0.35;
+  }));
+  sample(track, track.marks.chute, f);
+  side.crossVectors(f.u, f.t).normalize();
+  const gate = [-3.1, 3.1].map((w) => [f.p.x + side.x * w, f.p.y, f.p.z + side.z * w]);
+  for (const [x, y, z] of gate) beam(still, [x, 0, z], [x, y + 3.4, z], 0.22, wood(), 8);
+  beam(still, [gate[0][0], gate[0][1] + 3.3, gate[0][2]], [gate[1][0], gate[1][1] + 3.3, gate[1][2]], 0.26, wood(), 8);
+  for (let k = 1; k < 6; k++) put(still, ball(0.13), glow(k % 2 ? '#ffd23f' : '#ff7ab8', 0.9, 2.6), [gate[0][0] + ((gate[1][0] - gate[0][0]) * k) / 6, gate[0][1] + 2.95, gate[0][2] + ((gate[1][2] - gate[0][2]) * k) / 6]);
   // Des sapins et des rochers autour du canal.
   const c = PLUS.rafting;
   for (let i = 0; i < 46; i++) {
@@ -407,7 +584,7 @@ function rafting(ctx) {
   };
   trackRide(ctx, {
     id: 'rafting', name: 'Les Rapides', track, stop: 4, spot: { x: quai.x, z: quai.z }, cars: 1, car: raftCar(), distance: 8, roll: 0.3, follow: false,
-    harness: false, actName: 'Éclabousser',
+    harness: false, actName: 'Éclabousser', sizes: [['petite', 0.8], ['normale', 1], ['grande', 1.15], ['géante', 1.25]], sizeTitle: 'Taille de la bouée',
     triggers: [{ at: 'splash', run: foam }],
     act(rider) {
       rider.cheer();
@@ -419,9 +596,8 @@ function rafting(ctx) {
 }
 
 // ---------- 57. Le toboggan aquatique ----------
-function aquagliss(ctx) {
-  const track = TRACES.aquagliss();
-  const still = group(ctx.still);
+// La gouttière, ses piliers, la tour de départ et le bassin : redessinés quand le tracé s'allonge.
+function slideway(ctx, parent, track) {
   // La gouttière : une demi-coque colorée qui suit la descente.
   const n = Math.round(track.length / 0.5), SEG = 8;
   const inner = [paint('#ffcf3f', { rough: 0.2, side: THREE.DoubleSide }), paint('#2fb8e6', { rough: 0.2, side: THREE.DoubleSide })];
@@ -446,7 +622,7 @@ function aquagliss(ctx) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(index);
     g.computeVertexNormals();
-    put(still, g, inner[(c / CHUNK) % 2], [0, 0, 0]);
+    put(parent, g, inner[(c / CHUNK) % 2], [0, 0, 0]);
   }
   // Un pilier sous la gouttière, ou, s'il devait traverser une boucle plus basse, un mât à côté
   // et un bras qui la soutient par-dessous.
@@ -456,15 +632,15 @@ function aquagliss(ctx) {
     if (f.p.y <= 1.4) continue;
     const top = f.p.y - 0.15;
     if (!cuts(way, [f.p.x, 0, f.p.z], [f.p.x, top, f.p.z], 1.6, 2, s)) {
-      beam(still, [f.p.x, 0, f.p.z], [f.p.x, top, f.p.z], 0.2, post, 8);
+      beam(parent, [f.p.x, 0, f.p.z], [f.p.x, top, f.p.z], 0.2, post, 8);
       continue;
     }
     side.crossVectors(f.u, f.t).setY(0).normalize();
     for (const d of [2.4, -2.4, 3.2, -3.2, 4.2, -4.2]) {
       const x = f.p.x + side.x * d, z = f.p.z + side.z * d;
       if (cuts(way, [x, 0, z], [x, top, z], 1.6, 2) || cuts(way, [x, top, z], [f.p.x, top, f.p.z], 1.6, 2, s)) continue;
-      beam(still, [x, 0, z], [x, top, z], 0.2, post, 8);
-      beam(still, [x, top, z], [f.p.x, top, f.p.z], 0.13, post, 8);
+      beam(parent, [x, 0, z], [x, top, z], 0.2, post, 8);
+      beam(parent, [x, top, z], [f.p.x, top, f.p.z], 0.13, post, 8);
       ctx.solids.push({ x, z, r: 0.35, tall: top });
       break;
     }
@@ -473,22 +649,32 @@ function aquagliss(ctx) {
   const a = track.P[0], b = track.P[track.N - 1];
   // Les pieds de la tour sont à l'arrière : à l'avant, le tube tourne juste en dessous.
   for (const z of [-1.6, 1.6]) {
-    beam(still, [a.x - 4, 0, a.z + z], [a.x - 4, a.y + 2.6, a.z + z], 0.2, wood(), 8);
-    beam(still, [a.x + 0.4, a.y - 0.5, a.z + z], [a.x - 4, a.y - 4.5, a.z + z], 0.16, wood(), 8);
-    beam(still, [a.x + 0.4, a.y - 0.4, a.z + z], [a.x + 0.4, a.y + 2.6, a.z + z], 0.14, wood(), 8);
+    beam(parent, [a.x - 4, 0, a.z + z], [a.x - 4, a.y + 2.6, a.z + z], 0.2, wood(), 8);
+    beam(parent, [a.x + 0.4, a.y - 0.5, a.z + z], [a.x - 4, a.y - 4.5, a.z + z], 0.16, wood(), 8);
+    beam(parent, [a.x + 0.4, a.y - 0.4, a.z + z], [a.x + 0.4, a.y + 2.6, a.z + z], 0.14, wood(), 8);
   }
-  put(still, box(4.6, 0.3, 3.8), wood(), [a.x - 1.5, a.y - 0.35, a.z]);
-  put(still, cone(3.4, 1.8, 4), cloth('#1f9ad6', '#fff4e4', 12), [a.x - 1.5, a.y + 3.5, a.z], [0, Math.PI / 4, 0]);
-  for (let i = 1; i <= 20; i++) put(still, box(1.4, 0.16, 0.5), wood(), [a.x - 4.6, (i / 20) * (a.y - 0.4), a.z + 7 - i * 0.36]);
-  put(still, ring(4.4, 0.35, 40), stone(), [b.x, 0.3, b.z]);
-  put(still, cyl(4.3, 4.3, 0.12, 40), mat('#4fc3ea', { rough: 0.08, metal: 0.1, realColor: '#2a7f9e' }), [b.x, 0.24, b.z]);
-  ctx.solids.push({ x: b.x, z: b.z, r: 4.7, tall: 1 }, { x: a.x - 1.5, z: a.z, r: 2.9, tall: a.y });
+  put(parent, box(4.6, 0.3, 3.8), wood(), [a.x - 1.5, a.y - 0.35, a.z]);
+  put(parent, cone(3.4, 1.8, 4), cloth('#1f9ad6', '#fff4e4', 12), [a.x - 1.5, a.y + 3.5, a.z], [0, Math.PI / 4, 0]);
+  const steps = Math.round(a.y / 0.75);
+  for (let i = 1; i <= steps; i++) put(parent, box(1.4, 0.16, 0.5), wood(), [a.x - 4.6, (i / steps) * (a.y - 0.4), a.z + 7 - (i * 7.2) / steps]);
+  put(parent, ring(4.4, 0.35, 40), stone(), [b.x, 0.3, b.z]);
+  put(parent, cyl(4.3, 4.3, 0.12, 40), mat('#4fc3ea', { rough: 0.08, metal: 0.1, realColor: '#2a7f9e' }), [b.x, 0.24, b.z]);
+  if (!ctx.slid) ctx.solids.push({ x: b.x, z: b.z, r: 4.7, tall: 1 }, { x: a.x - 1.5, z: a.z, r: 2.9, tall: a.y });
+}
+
+function aquagliss(ctx) {
+  const track = TRACES.aquagliss();
+  const still = group(ctx.still);
+  const draw = scenery(ctx, slideway);
+  const redraw = (line) => { draw(line); ctx.slid = true; };
+  redraw(track);
+  const a = track.P[0], b = track.P[track.N - 1];
   const spot = { x: a.x - 6.4, z: a.z + 7.6 };
   signpost(ctx.root, still, spot.x - 2.4, spot.z + 1.4, 'Aquagliss', '#1f9ad6', 0);
   trackRide(ctx, {
     id: 'aquagliss', name: 'Aquagliss géant', track, closed: false, stop: 0, wait: 2.5, spot, cars: 1, car: buoyCar(), pose: 'slide', distance: 9, roll: 0.5,
-    harness: false, actName: 'Crier',
-    speed: (t, s) => clamp(5 + s * 0.16, 5, 13),
+    harness: false, actName: 'Crier', redraw, longer: (n) => TRACES.aquagliss(n), sizes: [['petite', 0.8], ['normale', 1], ['grande', 1.2], ['géante', 1.35]], sizeTitle: 'Taille de la bouée',
+    speed: (t, s) => clamp(5 + s * 0.16, 5, 15),
     end(mine) {
       for (let i = 0; i < 3; i++) ctx.effects.confetti.burst(tmp.set(b.x, 0.6 + i * 0.5, b.z), 70, 6, 0.5, i % 2 ? '#ffffff' : '#9fe0ff', 4);
       if (mine) sound.hiss(1, { freq: 1000, q: 0.6, gain: 0.45, to: 300 });

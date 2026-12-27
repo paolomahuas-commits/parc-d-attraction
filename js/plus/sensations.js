@@ -1,6 +1,6 @@
 // Les sensations : tyrolienne (58), saut à l'élastique (59), catapulte (60), soufflerie (62),
 // chenille (63), karts (67) et le manège rare des jours de fête (97).
-import { THREE, mat } from '../core.js';
+import { THREE, mat, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
 import { PLUS, TOWER } from '../layout.js';
 import { glow, cloth, ball, cone, ring, beam, lamps, swag } from '../park/kit.js';
@@ -140,9 +140,17 @@ function elastique(ctx) {
   const mate = seatAt(tilt, 0, -0.55, 0.75, Math.PI / 2);
   const band = rope(ctx.moving, 0.055, '#ffb52e');
   const anchor = new THREE.Vector3(x + 1, H + 3, z);
-  let y = H, v = 0, state = 'wait', t = 0;
+  let y = H, v = 0, state = 'wait', t = 0, dive = 0;
+  const down = new THREE.Vector3(), over = new THREE.Vector3(1, 0, 0);
   const ride = base('elastique', 'Le Saut à l’élastique', spot, {
-    seat, pose: 'hang', distance: 13, roll: 0, starts: true, eyeHeight: 1.3, pitch0: 0.1, actName: 'Sauter !', speed: 0, exit: { x: x - 4, z: z - 5.5 },
+    // La caméra suit le sauteur sans traîner, de côté, comme depuis un pont voisin.
+    seat, pose: 'hang', distance: 11, roll: 0, starts: true, eyeHeight: 1.3, pitch0: 0.08, follow: true, yaw: 0, actName: 'Sauter !', speed: 0, exit: { x: x - 4, z: z - 5.5 },
+    // À bord : on plonge du regard vers le tapis, sans que l'image se retourne à chaque rebond.
+    gaze(ahead, up) {
+      if (!dive) return;
+      ahead.lerp(down.set(0.55, -1, 0).normalize(), dive).normalize();
+      up.lerp(over.set(1, 0.55, 0).normalize(), dive).normalize();
+    },
     board() { y = H; v = 0; state = 'wait'; t = 0; this.done = false; return 0; },
     leave() { y = H; v = 0; state = 'wait'; this.done = false; },
     second() { return { seat: mate, board() {}, leave() {}, rehide() {} }; },
@@ -155,7 +163,6 @@ function elastique(ctx) {
   });
   ctx.updaters.push((dt, time, on) => {
     const mine = on.has(ride);
-    let lean = 0;
     if (!mine) {
       y = ease(y, H, dt, 0.8);
       v = 0;
@@ -167,12 +174,10 @@ function elastique(ctx) {
       t += dt;
       const stretch = Math.max(0, H - y - L);
       for (let i = 0, h = dt / 4; i < 4; i++) {
-        v += (9.8 - K * Math.max(0, H - y - L) - 0.012 * v * Math.abs(v) - (stretch ? 0.22 * v : 0)) * h;
+        v += (9.8 - K * Math.max(0, H - y - L) - 0.012 * v * Math.abs(v) - (stretch ? 0.42 * v : 0.05 * v)) * h;
         y -= v * h;
       }
-      // Tête en bas pendant la chute, puis on se balance.
-      lean = clamp(v / 7 + 0.5, 0, 1) * 2.7;
-      if (t > 13) state = 'down';
+      if (t > 11) state = 'down';
     } else {
       y = Math.max(1.6, y - 4.5 * dt);
       v = 0;
@@ -180,8 +185,11 @@ function elastique(ctx) {
     }
     ride.speed = Math.abs(v);
     jumper.position.y = y;
-    jumper.position.x = x + 1 + Math.sin(time * 1.3) * (mine && state === 'fall' ? Math.min(1.2, t * 0.25) : 0.05);
-    tilt.rotation.z = ease(tilt.rotation.z, lean, dt, 4);
+    jumper.position.x = x + 1 + Math.sin(time * 1.3) * (mine && state === 'fall' ? Math.min(0.5, t * 0.1) : 0.05);
+    // On bascule tête en bas au départ et on y reste, jusqu'à ce qu'on vous repose sur le tapis.
+    dive = ease(dive, mine && state !== 'wait' && y > 6 ? 1 : 0, dt, 3.5);
+    if (dive < 0.002) dive = 0;
+    tilt.rotation.z = dive * (2.75 + (state === 'fall' ? clamp(v / 60, -0.22, 0.22) : 0));
     jumper.visible = mine;
     band(anchor, tmp.copy(jumper.position).setY(y + 0.9));
   });
@@ -308,11 +316,12 @@ function soufflerie(ctx) {
   const second = group(ctx.moving, x, 2.4, z);
   const prone2 = group(second);
   const seat2 = seatAt(prone2, 0, -0.6, 0);
-  const flyer = () => ({ px: 0, pz: 0, h: 2.6, vx: 0, vz: 0, vh: 0, turn: 0, flip: 0 });
+  const flyer = () => ({ px: 0, pz: 0, h: 2.6, vx: 0, vz: 0, vh: 0, turn: Math.PI, flip: 0 });
   const one = flyer(), two = flyer();
   let score = 0;
   const ride = base('soufflerie', 'La Soufflerie', spot, {
-    seat, pose: 'fly', distance: 9.5, drives: true, boost: true, roll: 0.15, yaw: 0, actName: 'Pirouette', eyeHeight: 0.9, eyeAhead: 0.2, speed: 0, pitch0: 0.2,
+    seat, pose: 'fly', distance: 9.5, boost: true, roll: 0.15, yaw: 0, actName: 'Pirouette', eyeHeight: 0.9, eyeAhead: 0.2, speed: 0, pitch0: 0.2, climbs: true,
+    tip: 'Stick : vous diriger. Croix haut et bas : monter et descendre.',
     board() { Object.assign(one, flyer()); score = 0; for (const o of hoops) o.taken = 0; return 0; },
     second() {
       return { seat: seat2, board() { Object.assign(two, flyer(), { px: 1.4 }); }, leave() {}, rehide() {} };
@@ -323,12 +332,15 @@ function soufflerie(ctx) {
     },
     hud: () => `Cerceaux traversés : ${score}`,
   });
-  const fly = (dt, time, p, ctl, node, lie, phase) => {
+  const fly = (dt, time, p, ctl, node, lie, phase, yaw) => {
     const sx = ctl?.x ?? 0, sy = ctl?.y ?? 0;
-    p.vx += (sx * 5 - p.vx * 2.2 + Math.sin(time * 2.3 + phase) * 0.8) * dt;
-    p.vz += (sy * 5 - p.vz * 2.2 + Math.cos(time * 1.7 + phase) * 0.8) * dt;
-    // Bras écartés, on monte ; le bouton d'allure fait grimper tout en haut.
-    p.vh += (((ctl?.boost ? 9 : 4.4) - p.h) * 3 - p.vh * 1.8) * dt;
+    // Le stick pousse comme on le voit à l'écran, d'où que l'on regarde ; on s'arrête dès qu'on le lâche.
+    const tx = (Math.cos(yaw) * sx - Math.sin(yaw) * sy) * 6, tz = (-Math.sin(yaw) * sx - Math.cos(yaw) * sy) * 6;
+    p.vx += (tx - p.vx) * Math.min(1, dt * 5) + Math.sin(time * 2.3 + phase) * 0.15 * dt;
+    p.vz += (tz - p.vz) * Math.min(1, dt * 5) + Math.cos(time * 1.7 + phase) * 0.15 * dt;
+    // La croix choisit l'altitude ; le bouton d'allure propulse tout en haut.
+    p.level = clamp((p.level ?? 4.4) + (ctl?.v ?? 0) * 6 * dt, 1.4, H - 2);
+    p.vh += (((ctl?.boost ? H - 3 : p.level) - p.h) * 5 - p.vh * 3.4) * dt;
     p.px += p.vx * dt;
     p.pz += p.vz * dt;
     p.h = clamp(p.h + p.vh * dt, 1.2, H - 0.8);
@@ -341,9 +353,12 @@ function soufflerie(ctx) {
     }
     p.flip = Math.max(0, p.flip - dt * 1.1);
     node.position.set(x + p.px, 1.2 + p.h, z + p.pz);
-    node.rotation.y = Math.PI + Math.sin(time * 0.5 + phase) * 0.4;
-    lie.rotation.x = 1.4 - p.vz * 0.06 + p.flip * Math.PI * 2;
-    lie.rotation.z = p.vx * 0.08;
+    // Le flâneur se tourne là où il va.
+    const pace = Math.hypot(p.vx, p.vz);
+    if (pace > 0.6) p.turn += wrap(Math.atan2(p.vx, p.vz) - p.turn) * Math.min(1, dt * 4);
+    node.rotation.y = p.turn;
+    lie.rotation.x = 1.4 - Math.min(0.25, pace * 0.04) + p.flip * Math.PI * 2;
+    lie.rotation.z = Math.sin(time * 2 + phase) * 0.05;
   };
   const m4 = new THREE.Matrix4();
   ctx.updaters.push((dt, time, on) => {
@@ -353,8 +368,10 @@ function soufflerie(ctx) {
       streaks.setMatrixAt(i, m4.makeTranslation(x + Math.cos(b.a) * b.r, 1.3 + b.y, z + Math.sin(b.a) * b.r));
     });
     streaks.instanceMatrix.needsUpdate = true;
-    fly(dt, time, one, mine ? entry.main : null, float, prone, 0);
-    fly(dt, time, two, entry?.duo, second, prone2, 2);
+    const aboard = mine ? ctx.guests().filter((g) => g.base === ride) : [];
+    const yawOf = (duo) => aboard.find((g) => (g.riding !== g.base) === duo)?.walk.camYaw ?? 0;
+    fly(dt, time, one, mine ? entry.main : null, float, prone, 0, yawOf(false));
+    fly(dt, time, two, entry?.duo, second, prone2, 2, yawOf(true));
     second.visible = Boolean(entry?.duo);
     ride.speed = mine ? 14 + Math.abs(one.vh) : 0;
     ride.yaw = float.rotation.y;
@@ -381,36 +398,51 @@ function soufflerie(ctx) {
 function chenille(ctx) {
   const still = group(ctx.still);
   const { x, z } = PLUS.chenille;
-  const R = 7, CARS = 8;
-  const height = (a) => 1.1 + Math.sin(a * 3) * 0.75;
-  put(still, cyl(R + 2.2, R + 2.5, 0.4, 48), paint('#2fae5f', { rough: 0.6 }), [x, 0.2, z]);
-  put(still, ring(R + 2.2, 0.15, 64), gold(), [x, 0.45, z]);
-  for (const r of [R - 0.6, R + 0.6]) {
-    const pts = Array.from({ length: 48 }, (_, i) => {
-      const a = (i / 48) * Math.PI * 2;
-      return new THREE.Vector3(x + Math.sin(a) * r, height(a) - 0.25, z + Math.cos(a) * r);
-    });
-    put(still, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 140, 0.09, 6, true), chrome(), [0, 0, 0]);
-  }
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
-    beam(still, [x + Math.sin(a) * R, 0.4, z + Math.cos(a) * R], [x + Math.sin(a) * R, height(a) - 0.3, z + Math.cos(a) * R], 0.1, dark(), 6);
-  }
-  put(still, cyl(0.6, 0.8, 4, 16), paint('#ff7ab8'), [x, 2.4, z]);
-  put(still, cone(2.4, 1.4, 20), cloth('#2fae5f', '#fff4e4', 18), [x, 5, z]);
+  const PAD = 10.2, MOST = 14;
+  const SIZES = [['petite', 5.5], ['normale', 7], ['grande', 8.6]];
+  const BUMPS = [['douces', 0.35], ['normales', 0.75], ['fortes', 1.1], ['géantes', 1.45]];
+  let R = 7, amp = 0.75, count = 8;
+  const height = (a) => 0.45 + amp + Math.sin(a * 3) * amp;
+  put(still, cyl(PAD, PAD + 0.3, 0.4, 56), paint('#2fae5f', { rough: 0.6 }), [x, 0.2, z]);
+  put(still, ring(PAD, 0.15, 72), gold(), [x, 0.45, z]);
+  put(still, cyl(0.6, 0.8, 6.6, 16), paint('#ff7ab8'), [x, 3.7, z]);
+  put(still, cone(2.4, 1.4, 20), cloth('#2fae5f', '#fff4e4', 18), [x, 7.6, z]);
   const points = [];
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    points.push(...swag([x, 5.4, z], [x + Math.sin(a) * (R + 2.2), 3.4, z + Math.cos(a) * (R + 2.2)], 9, 0.5));
-    if (i % 2 === 0) beam(still, [x + Math.sin(a) * (R + 2.2), 0, z + Math.cos(a) * (R + 2.2)], [x + Math.sin(a) * (R + 2.2), 3.4, z + Math.cos(a) * (R + 2.2)], 0.08, white(), 6);
+    points.push(...swag([x, 8, z], [x + Math.sin(a) * PAD, 4.8, z + Math.cos(a) * PAD], 10, 0.3));
+    if (i % 2 === 0) beam(still, [x + Math.sin(a) * PAD, 0, z + Math.cos(a) * PAD], [x + Math.sin(a) * PAD, 4.8, z + Math.cos(a) * PAD], 0.08, white(), 6);
   }
   ctx.bulbs.push(...points);
-  fence(still, x, z, R + 3.6, -Math.PI / 2, '#2fae5f');
-  ctx.solids.push({ x, z, r: R + 2.6, tall: 6 });
-  const spot = { x, z: z - R - 3.9 };
-  banner(ctx.root, still, x, z - R - 5.6, 'La Chenille', '#2fae5f', Math.PI, 5);
+  fence(still, x, z, PAD + 1, -Math.PI / 2, '#2fae5f');
+  ctx.solids.push({ x, z, r: PAD, tall: 6 });
+  // Les rails et leurs piliers, redessinés quand on change la piste.
+  let track = null;
+  const rails = () => {
+    const first = !track;
+    track?.traverse((m) => m.isMesh && m.geometry.dispose());
+    track?.removeFromParent();
+    track = group(ctx.root);
+    for (const r of [R - 0.6, R + 0.6]) {
+      const pts = Array.from({ length: 72 }, (_, i) => {
+        const a = (i / 72) * Math.PI * 2;
+        return new THREE.Vector3(x + Math.sin(a) * r, height(a) - 0.25, z + Math.cos(a) * r);
+      });
+      put(track, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, 0.09, 6, true), chrome(), [0, 0, 0]);
+    }
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const top = height(a) - 0.3;
+      if (top > 0.45) beam(track, [x + Math.sin(a) * R, 0.4, z + Math.cos(a) * R], [x + Math.sin(a) * R, top, z + Math.cos(a) * R], 0.1, dark(), 6);
+    }
+    bake(track);
+    if (!first) applyStyle(track);
+  };
+  rails();
+  const spot = { x, z: z - PAD - 2.3 };
+  banner(ctx.root, still, x, z - PAD - 3.8, 'La Chenille', '#2fae5f', Math.PI, 5);
   const shellMat = cloth('#3f9f4a', '#ffd23f', 10);
-  const cars = Array.from({ length: CARS }, (_, n) => {
+  const cars = Array.from({ length: MOST }, (_, n) => {
     const g = group(ctx.moving);
     const shape = group(g);
     const body = paint(n % 2 ? '#3fbf5a' : '#2fae5f', { rough: 0.3 });
@@ -438,11 +470,18 @@ function chenille(ctx) {
   });
   const seat = seatAt(cars[0].g, -0.36, 0.27, -0.38);
   let a = 0, speed = 0.4, cover = 0, t = 0;
+  const reshape = (change) => { change(); rails(); };
   const ride = base('chenille', 'La Chenille', spot, {
     seat, distance: 9, noSpeed: false, roll: 0.6, centre: { x, z }, swing: 0.3, starts: true, actName: 'Crier', speed: 0,
     board() { t = 0; speed = 0.2; return 0; },
     second() { return secondSeat(cars[0].g, 0.36, 0.27, -0.38, cars[0].mate); },
     act(rider) { rider.cheer(); sound.voice('cri'); },
+    options: [
+      { id: 'piste', title: 'Taille de la piste', names: SIZES.map((v) => v[0]), at: 1, usual: 1, set: (i) => reshape(() => (R = SIZES[i][1])) },
+      { id: 'bosses', title: 'Bosses', names: BUMPS.map((v) => v[0]), at: 1, usual: 1, set: (i) => reshape(() => (amp = BUMPS[i][1])) },
+      { id: 'train', title: 'Longueur de la chenille', names: ['8 wagons', '11 wagons', '14 wagons', '5 wagons'], at: 0, usual: 0, set: (i) => (count = [8, 11, 14, 5][i]) },
+      { id: 'bache', title: 'Bâche', names: ['de temps en temps', 'jamais', 'toujours'], at: 0, set() {} },
+    ],
   });
   ctx.updaters.push((dt, time, on) => {
     const mine = on.has(ride);
@@ -450,16 +489,20 @@ function chenille(ctx) {
     a = (a + speed * dt) % (Math.PI * 2);
     t += mine && !ride.waiting ? dt : 0;
     // La bâche se referme toutes les dix-huit secondes, pendant sept secondes.
-    const closing = mine && t % 18 > 9 && t % 18 < 16 ? 1 : 0;
+    const mode = ride.options[3].at;
+    const closing = mine && (mode === 2 ? !ride.waiting : mode === 0 && t % 18 > 9 && t % 18 < 16) ? 1 : 0;
     const before = cover;
     cover = ease(cover, closing, dt, 2.2);
     if (mine && before < 0.1 && cover >= 0.1) sound.tone(260, 1, { type: 'sine', gain: 0.08, to: 130 });
+    // Les wagons se suivent à la même distance quelle que soit la piste.
+    const gap = 2.31 / R;
     cars.forEach((car, n) => {
-      const c = a - n * 0.33;
+      car.g.visible = n < count && n * gap < Math.PI * 2 - gap;
+      const c = a - n * gap;
       car.g.position.set(x + Math.sin(c) * R, height(c), z + Math.cos(c) * R);
       car.g.rotation.order = 'YXZ';
       car.g.rotation.y = c + Math.PI / 2;
-      car.g.rotation.x = -Math.atan((Math.cos(c * 3) * 3 * 0.75) / R);
+      car.g.rotation.x = -Math.atan((Math.cos(c * 3) * 3 * amp) / R);
       car.hinge.rotation.x = -(1 - cover) * 2.55;
     });
     ride.speed = speed * R;
@@ -687,76 +730,153 @@ export function festive(date = new Date()) {
   const day = date.getDay(), md = `${date.getMonth() + 1}-${date.getDate()}`;
   return day === 0 || day === 6 || ['1-1', '7-14', '12-24', '12-25', '12-31'].includes(md);
 }
+// Un renne : le corps, le cou, les bois, quatre pattes qui galopent.
+function reindeer(parent, x, z, nose) {
+  const g = group(parent, x, 0, z);
+  const hide = paint('#9a6438', { rough: 0.7 }), cream = paint('#f4e3c8', { rough: 0.8 }), horn = paint('#d9b36a', { rough: 0.4, metal: 0.4 });
+  const body = group(g);
+  put(body, ball(0.3, 18, 14), hide, [0, 0.62, 0], null, [0.85, 0.85, 1.45]);
+  put(body, ball(0.2, 14, 10), cream, [0, 0.56, 0.24], null, [0.8, 0.75, 0.9]);
+  beam(body, [0, 0.72, 0.28], [0, 1.08, 0.5], 0.11, hide, 10);
+  put(body, ball(0.17, 16, 12), hide, [0, 1.14, 0.55], null, [0.9, 0.95, 1.1]);
+  put(body, ball(0.1, 12, 10), cream, [0, 1.09, 0.7], null, [0.9, 0.8, 1.2]);
+  put(body, ball(0.055, 10, 8), nose ? glow('#ff3a3a', 1.6, 3) : dark(), [0, 1.11, 0.83]);
+  for (const s of [-1, 1]) {
+    put(body, ball(0.03, 8, 6), dark(), [s * 0.09, 1.2, 0.68]);
+    put(body, cone(0.05, 0.16, 8), hide, [s * 0.15, 1.28, 0.5], [0, 0, -s * 0.8]);
+    beam(body, [s * 0.07, 1.27, 0.52], [s * 0.24, 1.62, 0.44], 0.022, horn, 6);
+    beam(body, [s * 0.17, 1.47, 0.47], [s * 0.36, 1.55, 0.56], 0.018, horn, 5);
+    beam(body, [s * 0.22, 1.57, 0.45], [s * 0.18, 1.76, 0.36], 0.016, horn, 5);
+  }
+  put(body, ball(0.08, 10, 8), cream, [0, 0.72, -0.43]);
+  // Le collier rouge et son grelot doré.
+  put(body, ring(0.14, 0.025, 20), paint('#e2475f', { rough: 0.4 }), [0, 0.88, 0.38], [-0.6, 0, 0]);
+  put(body, ball(0.05, 10, 8), gold(), [0, 0.78, 0.47]);
+  bake(body);
+  const legs = [[-0.15, 0.25], [0.15, 0.25], [-0.15, -0.25], [0.15, -0.25]].map(([lx, lz]) => {
+    const leg = group(g, lx, 0.52, lz);
+    beam(leg, [0, 0, 0], [0, -0.44, 0.02], 0.05, hide, 8);
+    put(leg, box(0.1, 0.08, 0.13, 0.03), dark(), [0, -0.47, 0.04]);
+    bake(leg);
+    return leg;
+  });
+  return { g, legs };
+}
+
+// Un traîneau rouge ou bleu, aux patins recourbés.
+function sleigh(parent, color) {
+  const g = group(parent);
+  const lacquer = paint(color, { rough: 0.18, metal: 0.4 });
+  put(g, box(1.45, 0.14, 1.7, 0.06), lacquer, [0, 0.2, 0]);
+  for (const x of [-0.72, 0.72]) {
+    put(g, box(0.12, 0.5, 1.5, 0.05), lacquer, [x, 0.48, -0.05]);
+    put(g, box(0.16, 0.07, 1.54, 0.03), gold(), [x, 0.75, -0.05]);
+    // Le patin et sa volute.
+    beam(g, [x, -0.04, -0.95], [x, -0.04, 0.85], 0.045, gold(), 8);
+    put(g, new THREE.TorusGeometry(0.24, 0.045, 8, 24, Math.PI * 1.25), gold(), [x, 0.2, 0.85], [0, -Math.PI / 2, 0]);
+    for (const z of [-0.55, 0.45]) beam(g, [x, -0.02, z], [x * 0.92, 0.2, z], 0.03, gold(), 6);
+  }
+  put(g, box(1.5, 0.92, 0.16, 0.08), lacquer, [0, 0.72, -0.82]);
+  put(g, new THREE.TorusGeometry(0.75, 0.05, 8, 24, Math.PI), gold(), [0, 1.14, -0.82], null, [1, 0.45, 1]);
+  put(g, box(1.25, 0.14, 0.55, 0.06), paint('#fff4e4', { rough: 0.9 }), [0, 0.48, -0.42]);
+  put(g, box(1.45, 0.34, 0.12, 0.05), lacquer, [0, 0.44, 0.82]);
+  put(g, new THREE.TorusGeometry(0.16, 0.022, 8, 24), gold(), [0, 0.46, 0.9]);
+  put(g, ball(0.12, 12, 10), glow('#ffd23f', 1.4, 2.8), [-0.78, 1.0, 0.7]);
+  put(g, ball(0.12, 12, 10), glow('#ffd23f', 1.4, 2.8), [0.78, 1.0, 0.7]);
+  bake(g);
+  return g;
+}
+
 function etoiles(ctx) {
   const still = group(ctx.still);
   const { x, z } = PLUS.rare;
-  const R = 5;
-  put(still, cyl(R + 1.4, R + 1.7, 0.4, 40), paint('#24366e', { rough: 0.5 }), [x, 0.2, z]);
-  put(still, ring(R + 1.4, 0.12, 48), gold(), [x, 0.44, z]);
-  ctx.solids.push({ x, z, r: R + 1.8, tall: 5 });
+  const R = 8.5;
   const spot = { x: x + R + 3, z };
   if (!festive()) {
     // Les autres jours, seule une pancarte annonce son retour.
+    put(still, cyl(2.4, 2.7, 0.4, 40), paint('#24366e', { rough: 0.5 }), [x, 0.2, z]);
     put(still, cyl(1.6, 1.8, 1.4, 16), paint('#7c5cd6', { rough: 0.9 }), [x, 1.1, z]);
     put(still, cone(1.9, 1.6, 16), cloth('#24366e', '#fff4e4', 14), [x, 2.6, z]);
-    signpost(ctx.root, still, x + R + 1.4, z - 2, 'Retour samedi', '#24366e', Math.PI / 2);
+    signpost(ctx.root, still, x + 3.6, z - 2, 'Retour samedi', '#24366e', Math.PI / 2);
+    ctx.solids.push({ x, z, r: 3, tall: 5 });
     return;
   }
-  put(still, cyl(0.35, 0.5, 6.4, 12), wood(), [x, 3.4, z]);
-  for (let i = 0; i < 4; i++) put(still, cone(2.6 - i * 0.55, 1.8, 16), paint('#1f7a4a', { rough: 0.9 }), [x, 3.4 + i * 1.1, z]);
-  put(still, ball(0.5), glow('#fff1a8', 1.6, 3), [x, 8.6, z]);
+  // La piste de neige, basse, et rien au-dessus des têtes : tout le ciel est à vous.
+  put(still, cyl(R + 1.8, R + 2.1, 0.3, 56), paint('#eef4ff', { rough: 0.9 }), [x, 0.15, z]);
+  put(still, ring(R + 1.8, 0.14, 72), gold(), [x, 0.32, z]);
+  put(still, ring(R, 0.06, 72), paint('#9fc0ff', { rough: 0.6 }), [x, 0.31, z]);
+  ctx.solids.push({ x, z, r: R + 2.2, tall: 5 });
+  // Au centre, un sapin et ses cadeaux, assez bas pour voir par-dessus une fois envolé.
+  put(still, cyl(2.3, 2.6, 0.45, 32), paint('#24366e', { rough: 0.5 }), [x, 0.5, z]);
+  put(still, cyl(0.22, 0.32, 1.4, 10), wood(), [x, 1.3, z]);
+  for (let i = 0; i < 4; i++) {
+    put(still, cone(1.75 - i * 0.36, 1.25, 18), paint(i % 2 ? '#1f7a4a' : '#26925a', { rough: 0.9 }), [x, 2.1 + i * 0.72, z]);
+    put(still, ring(1.55 - i * 0.34, 0.06, 32), paint('#f4f8ff', { rough: 1 }), [x, 1.58 + i * 0.72, z]);
+  }
+  put(still, ball(0.32), glow('#fff1a8', 1.8, 3.2), [x, 5.25, z]);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2, size = 0.4 + (i % 3) * 0.14, color = ['#e2475f', '#3f7fd8', '#ffc531', '#2fbf6a', '#8b4fc4'][i % 5];
+    put(still, box(size, size, size, 0.05), paint(color, { rough: 0.3 }), [x + Math.cos(a) * 1.85, 0.72 + size / 2, z + Math.sin(a) * 1.85], [0, i, 0]);
+    put(still, box(size * 1.04, size * 1.04, size * 0.16), gold(), [x + Math.cos(a) * 1.85, 0.72 + size / 2, z + Math.sin(a) * 1.85], [0, i, 0]);
+  }
   const points = [];
-  for (let i = 0; i < 90; i++) {
-    const h = i / 90, a = i * 0.9, r = 2.5 * (1 - h) + 0.35;
-    points.push([x + Math.cos(a) * r, 2.7 + h * 5, z + Math.sin(a) * r]);
+  for (let i = 0; i < 70; i++) {
+    const h = i / 70, a = i * 0.9, r = 1.65 * (1 - h) + 0.2;
+    points.push([x + Math.cos(a) * r, 1.6 + h * 3.4, z + Math.sin(a) * r]);
   }
   ctx.bulbs.push(...points);
   signpost(ctx.root, still, x + R + 1.4, z - 3.4, 'Le Manège des Étoiles', '#24366e', Math.PI / 2);
   const wheel = group(ctx.moving, x, 0, z);
   const sleighs = Array.from({ length: 6 }, (_, n) => {
     const arm = group(wheel, 0, 0, 0, (n / 6) * Math.PI * 2);
-    const rise = group(arm, R, 1.2, 0);
-    const shape = group(rise);
-    const red = paint(n % 2 ? '#e2475f' : '#3f7fd8', { rough: 0.25, metal: 0.3 });
-    put(shape, box(1.3, 0.5, 1.7, 0.22), red, [0, 0.25, 0]);
-    put(shape, box(1.3, 0.8, 0.2, 0.09), red, [0, 0.8, -0.72]);
-    for (const s of [-0.62, 0.62]) {
-      put(shape, new THREE.TorusGeometry(0.9, 0.06, 8, 24, Math.PI * 0.9), gold(), [s, 0.55, 0.1], [0, Math.PI / 2, Math.PI * 1.05]);
-    }
-    // Un renne doré devant chaque traîneau.
-    const deer = paint('#e8b64a', { rough: 0.3, metal: 0.7 });
-    put(shape, box(0.34, 0.34, 0.8, 0.15), deer, [0, 0.5, 1.45]);
-    put(shape, box(0.22, 0.42, 0.22, 0.1), deer, [0, 0.82, 1.82]);
-    put(shape, ball(0.1), glow('#ff5a4a', 1.4, 2.8), [0, 0.98, 1.99]);
-    for (const s of [-0.12, 0.12]) {
-      beam(shape, [s, 1.0, 1.82], [s * 3, 1.45, 1.66], 0.03, deer, 5);
-      for (const lz of [1.18, 1.68]) beam(shape, [s, 0.36, lz], [s, -0.06, lz + 0.12], 0.04, deer, 5);
-    }
-    bake(shape);
+    const rise = group(arm, R, 1, 0);
+    sleigh(rise, n % 2 ? '#d8304c' : '#2f66c8');
+    // Deux rennes attelés devant, et leurs rênes.
+    const deer = [-0.45, 0.45].map((dx) => reindeer(rise, dx, 2.15, n === 0 && dx < 0));
+    for (const dx of [-0.45, 0.45]) beam(rise, [dx * 0.6, 0.62, 0.85], [dx, 0.82, 2.3], 0.015, paint('#e2475f'), 4);
+    beam(rise, [0, 0.3, 0.85], [0, 0.55, 2], 0.03, gold(), 6);
     const mate = group(rise);
-    neighbour(mate, n ? -0.3 : 0.3, 0.55, -0.3);
-    if (n) neighbour(mate, 0.3, 0.55, -0.3);
-    return { arm, rise, mate };
+    neighbour(mate, n ? -0.32 : 0.32, 0.72, -0.4);
+    if (n) neighbour(mate, 0.32, 0.72, -0.4);
+    return { arm, rise, mate, deer, puff: 0 };
   });
-  const seat = seatAt(sleighs[0].rise, -0.3, 0.08, -0.3);
-  let turn = 0, speed = 0.3, t = 0;
+  const seat = seatAt(sleighs[0].rise, -0.32, 0.25, -0.4);
+  let turn = 0, speed = 0.3, height = 0;
   const ride = base('etoiles', 'Le Manège des Étoiles', spot, {
-    seat, noSpeed: false, distance: 8, centre: { x, z }, swing: 0.4, starts: true, actName: 'Faire un vœu', speed: 0,
-    board() { t = 0; return 0; },
-    second() { return secondSeat(sleighs[0].rise, 0.3, 0.08, -0.3, sleighs[0].mate); },
+    seat, noSpeed: false, distance: 9, centre: { x, z }, swing: 0.4, starts: true, actName: 'Faire un vœu', speed: 0, climbs: true,
+    tip: 'Croix haut et bas, maintenue : faites monter ou descendre votre traîneau.',
+    board() { height = 1.5; return 0; },
+    second() { return secondSeat(sleighs[0].rise, 0.32, 0.25, -0.4, sleighs[0].mate); },
+    hud: () => `Altitude : ${Math.round(1 + height)} m`,
     act(rider) {
       rider.wave();
-      for (let i = 0; i < 4; i++) ctx.effects.confetti.burst(tmp.set(x + (Math.random() - 0.5) * 8, 9 + Math.random() * 3, z + (Math.random() - 0.5) * 8), 30, 3, 0.4, '#fff1a8');
+      const p = sleighs[0].rise.getWorldPosition(tmp2);
+      for (let i = 0; i < 4; i++) ctx.effects.confetti.burst(tmp.set(p.x + (Math.random() - 0.5) * 6, p.y + 2 + Math.random() * 3, p.z + (Math.random() - 0.5) * 6), 34, 3, 0.4, i % 2 ? '#fff1a8' : '#bfe0ff');
       [12, 16, 19, 24].forEach((n, i) => sound.note(n, 0.12, i * 0.1));
     },
   });
   ctx.updaters.push((dt, time, on) => {
-    const mine = on.has(ride);
-    speed = ease(speed, mine ? (ride.waiting ? 0 : (on.get(ride).boost ? 1.5 : 0.8) * Math.min(2.4, ride.rate)) : 0.25, dt, 0.6);
-    turn += speed * dt;
-    t += mine && !ride.waiting ? dt : 0;
+    const mine = on.has(ride), entry = on.get(ride);
+    speed = ease(speed, mine ? (ride.waiting ? 0 : (entry.boost ? 0.95 : 0.55) * Math.min(2.4, ride.rate)) : 0.14, dt, 0.6);
+    // Les traîneaux avancent vers l'avant : les rennes tirent.
+    turn -= speed * dt;
+    height = clamp(mine ? height + (ride.waiting ? 0 : (entry.climb ?? 0) * 5 * dt) : height - dt * 3, 0, 24);
     wheel.rotation.y = turn;
-    sleighs.forEach((s, n) => (s.rise.position.y = 1.2 + (Math.sin(time * 1.4 + n * 1.05) * 0.5 + (mine ? Math.min(4, t * 0.4) : 0))));
+    sleighs.forEach((s, n) => {
+      const flying = Math.min(1, height / 2);
+      s.rise.position.y = 1 + (n ? height * (0.75 + 0.25 * Math.sin(n * 2.1)) : height) + Math.sin(time * 1.6 + n * 1.05) * 0.45 * flying;
+      s.rise.rotation.x = -Math.sin(time * 1.6 + n * 1.05 + 1.2) * 0.07 * flying - (n ? 0 : (entry?.climb ?? 0) * 0.14);
+      s.deer.forEach((d, k) => {
+        d.g.position.y = Math.abs(Math.sin(time * 5 + k * 1.3 + n)) * 0.12 * Math.min(1, speed * 3);
+        d.legs.forEach((leg, i) => (leg.rotation.x = Math.sin(time * 10 + (i > 1 ? Math.PI : 0) + k + i * 0.3) * 0.75 * Math.min(1, speed * 3)));
+      });
+      // Une traînée de poudre d'étoiles derrière le traîneau du promeneur.
+      if (mine && !n && speed > 0.2 && (s.puff -= dt) < 0) {
+        s.puff = 0.07;
+        s.rise.localToWorld(tmp.set((Math.random() - 0.5) * 0.8, 0.1, -1.1));
+        ctx.effects.spray.emit(tmp, tmp2.set((Math.random() - 0.5) * 0.6, -0.2, (Math.random() - 0.5) * 0.6), Math.random() < 0.5 ? '#fff1a8' : '#bfe0ff', 0.22, 1.2);
+      }
+    });
     ride.speed = speed * R;
   });
   ctx.rides.push(ride);

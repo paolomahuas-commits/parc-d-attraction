@@ -61,7 +61,7 @@ export const PLUS = {
   faucon: { x: -124, z: -121, w: 52, d: 42 },
   rafting: { x: 108, z: -124, w: 50, d: 34 },
   aquagliss: { x: 147, z: -105, r: 15 },
-  chenille: { x: -58, z: 146, r: 10 },
+  chenille: { x: -58, z: 146, r: 12 },
   elastique: { x: -34, z: 165, r: 8 },
   catapulte: { x: -6, z: 171, r: 8 },
   soufflerie: { x: 19, z: 163, r: 8 },
@@ -69,7 +69,7 @@ export const PLUS = {
   karts: { x: -114, z: 124, w: 52, d: 36 },
   cibles: { x: 137, z: 114, w: 40, d: 40 },
   atelier: { x: -50, z: 32, r: 5 },
-  rare: { x: -22, z: 47, r: 7 },
+  rare: { x: -22, z: 47, r: 11 },
 };
 
 // Les quartiers du parc : un nom et une couleur, repris sur la carte et sur les panneaux.

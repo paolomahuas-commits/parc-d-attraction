@@ -84,6 +84,7 @@ export function buildAttractions(parent, world, effects) {
     if (bulbs.length > from.bulbs) lamps(built, bulbs.splice(from.bulbs));
     bake(built);
     ride.lift = lifter(root, shape, [deck, ...more]);
+    ride.resize = (k) => ride.lift.resize(k);
   };
 
   // ---------- Les trois grandes roues ----------
@@ -160,6 +161,7 @@ export function buildAttractions(parent, world, effects) {
     rides.push(ride);
     const k = spec.R / 19, foot = 2 + 9 * k, spread = 1.9 + 1.7 * k;
     ride.lift = lifter(root, { x: spec.x, z: spec.z, ry: wheel.root.rotation.y, w: foot * 2 + 5, d: spread * 2 + 5, color: spec.color, legs: [[-foot * 0.6, 0], [foot * 0.6, 0]] }, [wheel.root]);
+    ride.resize = (k) => ride.lift.resize(k);
     // Sous la roue, on passe : seuls les pieds et l'estrade d'embarquement sont solides.
     const face = wheel.root.rotation.y, cos = Math.cos(face), sin = Math.sin(face);
     const at = (lx, lz) => ({ x: spec.x + lx * cos + lz * sin, z: spec.z - lx * sin + lz * cos });
@@ -290,7 +292,7 @@ export function buildAttractions(parent, world, effects) {
       return swing;
     });
     fence(still, x, z, 8.4, 0, '#7c5cd6');
-    let speed = 0.3, mine = 0, height = 7;
+    let speed = 0.3, mine = 0, height = 7, big = 1;
     const ride = {
       id: 'chaises', name: 'Chaises volantes', pose: 'sit', seat, distance: 9, boost: true, spot: { x: x + 9.9, z }, centre: new THREE.Vector3(x, 0, z), roll: 0.3, turn: -0.4,
       places: 12, placeName: 'Chaise',
@@ -317,6 +319,7 @@ export function buildAttractions(parent, world, effects) {
       actName: 'Lever les bras',
       act(rider) { rider.cheer(); sound.voice('wouhou'); },
       size: { title: 'Hauteur', names: HEIGHTS.map((h) => `${h} m`), at: 1 },
+      resize(k) { big = k; top.scale.setScalar(k); },
     };
     // La croix vers le haut passe à la hauteur suivante.
     ride.lift = {
@@ -334,7 +337,7 @@ export function buildAttractions(parent, world, effects) {
       const climb = Math.min(28, Math.max(4, Math.abs(goal - height) * 0.7)) * dt, before = height;
       height += THREE.MathUtils.clamp(goal - height, -climb, climb);
       ride.lift.climb = height - before;
-      top.position.y = height - 6.8;
+      top.position.y = height - 6.8 * big;
       // Plus on monte, plus le mât s'épaissit et plus il porte d'anneaux.
       const thick = 1 + height / 80, count = THREE.MathUtils.clamp(Math.round(height / 6), 8, bands.length);
       mast.scale.set(thick, height, thick);
@@ -579,19 +582,24 @@ export function buildAttractions(parent, world, effects) {
     const p = new THREE.Vector3(), t = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const profile = [[-0.82, 0.55], [-0.66, 0.12], [-0.35, 0.0], [0.35, 0.0], [0.66, 0.12], [0.82, 0.55]];
     let curve, length, top;
+    let times = 1, bends = 0; // la longueur du parcours et la forme des virages
+    const highOf = (H) => Math.min(220, 1.2 + (H - 1.2) * times);
     // La glissière et sa tour, reconstruites à la hauteur voulue.
-    const build = (TOP) => {
+    const build = (H) => {
+      const TOP = highOf(H), wide = bends === 2 ? 1.75 : 1;
       top = TOP;
       tower.traverse((m) => m.geometry?.dispose());
       tower.clear();
-      const turns = 2.25 + (TOP - 8.2) / 9, count = Math.round(turns * 24);
+      const turns = Math.min(16, (2.25 + (H - 8.2) / 9) * times), count = Math.round(turns * (bends === 1 ? 40 : 24));
       const points = [];
       for (let i = 0; i <= count; i++) {
         const k = i / count, a = -Math.PI / 2 - (1 - k) * turns * Math.PI * 2;
-        points.push(new THREE.Vector3(x + Math.cos(a) * R, TOP - k * (TOP - 1.2), z + Math.sin(a) * R));
+        // « serpentin » : le rayon ondule ; il revient à sa mesure au départ et à la sortie.
+        const r = R * wide * (bends === 1 ? 1 + 0.42 * Math.sin(k * Math.PI * 2 * Math.round(turns * 2.5)) : 1);
+        points.push(new THREE.Vector3(x + Math.cos(a) * r, TOP - k * (TOP - 1.2), z + Math.sin(a) * r));
       }
       // La sortie file tout droit et s'aplatit.
-      points.push(new THREE.Vector3(x + 2.2, 0.66, z - R), new THREE.Vector3(x + 4.6, 0.42, z - R));
+      points.push(new THREE.Vector3(x + 2.2, 0.66, z - R * wide), new THREE.Vector3(x + 4.6 * wide, 0.42, z - R * wide));
       curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
       curve.arcLengthDivisions = count * 6;
       length = curve.getLength();
@@ -703,9 +711,11 @@ export function buildAttractions(parent, world, effects) {
     };
     ride.lift = {
       level: 0, climb: 0,
-      get name() { return `${Math.round(SLIDES[this.level])} m`; },
+      get name() { return `${Math.round(highOf(SLIDES[this.level]))} m`; },
       next() { rise((this.level = (this.level + 1) % SLIDES.length)); },
     };
+    ride.lengthen = (n) => { times = n; rise(ride.lift.level); };
+    ride.options = [{ id: 'virages', title: 'Virages', names: ['spirale', 'serpentin', 'grand large'], at: 0, usual: 0, set: (i) => { bends = i; rise(ride.lift.level); } }];
     rides.push(ride);
     solids.push({ x, z, r: 4.5 });
     updaters.push((dt, time, on) => {
@@ -930,6 +940,7 @@ export function buildAttractions(parent, world, effects) {
       }
     });
     raise(ride, from, { x, z, w: w + 2, d: d + 2, color: '#8b4fc4' });
+    ride.resize = null; // la piste se règle par le nombre d'autos
   }
 
   WHEELS.forEach((spec, n) => {

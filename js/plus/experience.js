@@ -16,6 +16,38 @@ const COLOURS = [['d’origine', null], ['arc-en-ciel', 'all'], ['rose', '#ff4f9
 const RAINBOW = ['#ff4f6a', '#ffb02a', '#fff06a', '#5aff9a', '#3ee8ff', '#b07cff'];
 const LEVELS = [['arrêt', 0], ['au ralenti', 0.5], ['normale', 1.1], ['rapide', 2.2], ['à fond', 4]];
 const HOSTABLE = ['roue', 'fleurs', 'petite', 'lucioles', 'nuages', 'titan', 'carrousel', 'chaises', 'tasses', 'pirate', 'autos', 'chute', 'pieuvre', 'mine', 'grand', 'faucon', 'rafting', 'chenille'];
+const RIDE_SIZES = [['petite', 0.75], ['normale', 1], ['grande', 1.25], ['géante', 1.5]];
+const STRETCH = [['normale', 1], ['haute', 1.5], ['vertigineuse', 2.1]];
+const STAR_STEPS = [10, 25, 50, 100, 200, 400, 800];
+const view = new THREE.Vector3(), toStar = new THREE.Vector3();
+let skins = null;
+function starSkins() {
+  return (skins ??= ['#ffe27a', '#ff8ad0'].map((color) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const g = canvas.getContext('2d');
+    const halo = g.createRadialGradient(64, 64, 6, 64, 64, 63);
+    halo.addColorStop(0, `${color}cc`);
+    halo.addColorStop(1, `${color}00`);
+    g.fillStyle = halo;
+    g.fillRect(0, 0, 128, 128);
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 19 : 43;
+      g[i ? 'lineTo' : 'moveTo'](64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
+    }
+    g.closePath();
+    g.fillStyle = color;
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 6;
+    g.lineJoin = 'round';
+    g.fill();
+    g.stroke();
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return map;
+  }));
+}
 const CALLS = [
   'Attention au départ, accrochez-vous bien !',
   'En voiture ! Les bras en l’air pour les plus braves !',
@@ -45,6 +77,14 @@ export class Experience {
   addOptions(ride) {
     const own = (ride.options ??= []);
     const ctx = this.ctx;
+    // La taille, la longueur et la hauteur, pour les manèges qui s'y prêtent.
+    if (ride.resize) {
+      const sizes = ride.sizes ?? RIDE_SIZES;
+      own.push({ id: 'taille', title: ride.sizeTitle ?? 'Taille du manège', names: sizes.map((s) => s[0]), at: 1, usual: 1, set: (i, guest) => this.resize(guest.base, sizes[i][1]) });
+    }
+    if (ride.lengthen) own.push({ id: 'parcours', title: 'Longueur du parcours', names: ['x1', 'x2', 'x3'], at: 0, usual: 0, set: (i, guest) => guest.base.lengthen(i + 1) });
+    if (ride.stretch) own.push({ id: 'relief', title: 'Hauteur du circuit', names: STRETCH.map((s) => s[0]), at: 0, usual: 0, set: (i, guest) => guest.base.stretch(STRETCH[i][1]) });
+    own.push({ id: 'etoiles', title: 'Étoiles à attraper', names: ['oui', 'non'], at: 0, set() {} });
     own.push({
       id: 'intensite', title: 'Intensité', names: ['famille', 'sensations', 'extrême'], at: 1,
       set: (i, guest) => {
@@ -63,6 +103,14 @@ export class Experience {
     own.push({ id: 'musique', title: 'Musique', names: MUSIC.map((m) => m[0]), at: 0, set: (i, guest) => (guest.base.music = MUSIC[i][1]) });
     own.push({ id: 'couleur', title: 'Couleur des lumières', names: COLOURS.map((c) => c[0]), at: 0, set: (i, guest) => this.light(guest.base, { colour: COLOURS[i][1] }) });
     own.push({ id: 'spectacle', title: 'Spectacle de nuit', names: ['non', 'oui'], at: 0, set: (i, guest) => this.light(guest.base, { night: i === 1 }) });
+  }
+
+  resize(ride, k) {
+    if ((ride.scale ?? 1) === k) return;
+    ride.resize(k);
+    ride.scale = k;
+    for (const g of this.guests) if (g.base === ride && g.rider.own) g.rider.group.scale.setScalar(g.rider.own / k);
+    applyStyle(this.ctx.root.parent);
   }
 
   // ---------- Couleurs et spectacle ----------
@@ -345,6 +393,15 @@ export class Experience {
     const base = state.base;
     if (base.rest) return;
     if (state.game) base.waiting = false;
+    for (const star of state.sky?.stars ?? []) star.sprite.removeFromParent();
+    // Le dernier passager descendu, le manège reprend sa taille et son tracé d'origine.
+    if (!this.guests.some((g) => g.base === base)) {
+      for (const option of base.options ?? []) {
+        if (option.usual === undefined || option.at === option.usual) continue;
+        option.at = option.usual;
+        option.set(option.usual, { base });
+      }
+    }
     const show = this.shows.get(base);
     if (show && !this.guests.some((g) => g.base === base)) {
       for (const option of base.options) if (option.id === 'spectacle' || option.id === 'couleur') option.at = 0;
@@ -388,6 +445,78 @@ export class Experience {
     state.game = null;
     state.base.waiting = false;
     return true;
+  }
+
+  // Des étoiles flottent autour du passager : on en garde une au centre de la vue pour l'attraper.
+  catchStars(dt, time, guest, state, seatAt) {
+    const off = state.base.options?.find((o) => o.id === 'etoiles')?.at === 1;
+    if (!state.sky) {
+      const maps = starSkins();
+      state.sky = {
+        caught: 0,
+        stars: [0, 1].map((n) => {
+          const material = new THREE.SpriteMaterial({ map: maps[0], transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+          const sprite = new THREE.Sprite(material);
+          sprite.renderOrder = 30;
+          sprite.visible = false;
+          this.ctx.moving.add(sprite);
+          return { sprite, offset: new THREE.Vector3(), wait: 3 + n * 2.5, age: 0, dwell: 0, gold: false };
+        }),
+      };
+    }
+    const aim = guest.aim;
+    for (const star of state.sky.stars) {
+      const { sprite } = star;
+      if (off || state.game || !aim) {
+        sprite.visible = false;
+        continue;
+      }
+      view.subVectors(aim.target, aim.pos).normalize();
+      if (!sprite.visible) {
+        if ((star.wait -= dt) > 0) continue;
+        // Jamais droit devant : il faut tourner un peu la tête pour la trouver.
+        const yaw = Math.atan2(view.x, view.z) + (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 1.1);
+        const far = 4.5 + Math.random() * 3.5;
+        star.offset.set(Math.sin(yaw) * far, 0.4 + Math.random() * 2.6, Math.cos(yaw) * far);
+        star.gold = Math.random() < 0.14;
+        sprite.material.map = starSkins()[star.gold ? 1 : 0];
+        star.age = star.dwell = 0;
+        sprite.visible = true;
+      }
+      star.age += dt;
+      sprite.position.copy(seatAt).add(star.offset);
+      sprite.position.y += Math.sin(time * 2.4 + star.offset.x) * 0.18;
+      const aimed = view.angleTo(toStar.subVectors(sprite.position, aim.pos)) < 0.13;
+      star.dwell = aimed ? star.dwell + dt : Math.max(0, star.dwell - dt * 2);
+      sprite.scale.setScalar((star.gold ? 1.35 : 1) * (1.05 + Math.sin(time * 6) * 0.08 + star.dwell * 1.4));
+      sprite.material.rotation = Math.sin(time * 1.7 + star.offset.z) * 0.25 + star.dwell * 5;
+      sprite.material.opacity = Math.min(1, star.age * 3, (14 - star.age) * 2);
+      if (star.dwell > 0.45) {
+        sprite.visible = false;
+        star.wait = 1.5 + Math.random() * 2;
+        this.gather(guest, state, star);
+      } else if (star.age > 14) {
+        sprite.visible = false;
+        star.wait = 1;
+      }
+    }
+  }
+
+  gather(guest, state, star) {
+    const worth = star.gold ? 5 : 1;
+    const before = Number(this.ctx.recall('etoiles-bord') ?? 0);
+    const total = before + worth;
+    state.sky.caught += worth;
+    this.ctx.store('etoiles-bord', String(total));
+    guest.walk.score += worth * 50;
+    sound.note(12 + (state.sky.caught % 10), 0.16);
+    this.ctx.effects.confetti.burst(star.sprite.position, star.gold ? 90 : 36, 3.5, 0.3, star.gold ? '#ff8ad0' : '#ffe27a', 1);
+    const step = STAR_STEPS.find((s) => before < s && total >= s);
+    if (step) {
+      sound.star();
+      guest.walk.score += step * 20;
+      this.ctx.events.say(state.base, `Palier atteint : ${step} étoiles attrapées à bord !`);
+    } else if (star.gold) this.ctx.events.say(state.base, 'Étoile rose : elle en vaut cinq !');
   }
 
   stats(guest) {
@@ -503,6 +632,8 @@ export class Experience {
         state.base.waiting = false;
       }
     }
+
+    if (settled) this.catchStars(dt, time, guest, state, state.last);
 
     // La photo du moment le plus fort.
     state.shot -= dt;
