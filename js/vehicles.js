@@ -244,7 +244,7 @@ function swimPose(h, s) {
 }
 
 // Assis, nager, grimper, porter, tenir la main : ce qui dure tant qu'on ne bouge pas autrement.
-function stance(h, s) {
+export function stance(h, s) {
   const p = s.stance, t = s.time;
   if (p.kind === 'sit') {
     const seat = p.seat;
@@ -314,6 +314,17 @@ function stance(h, s) {
       h.foot(i, side * 0.13, 0.3 + Math.sin(t * 5 + i) * 0.06, 0.3);
       h.hold(i, side * 0.13, 1.95, 0.08);
     }
+  } else if (p.kind === 'porter') {
+    // Quelqu'un sur les épaules : les mains tiennent ses chevilles.
+    for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * 0.24, 1.16, 0.36);
+  } else if (p.kind === 'epaules') {
+    // Sur les épaules : les jambes pendent devant, les mains sur la tête du porteur.
+    h.posture(HIP, 0, 0.06);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * 0.22, 0.46 + Math.sin(t * 4 + i * 3) * 0.04, 0.4, 0.3);
+      h.hand(i, side * 0.13, 1.25, 0.24);
+    }
   } else if (p.kind === 'carry') {
     for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * p.wide, 1.04, 0.34);
   } else if (p.kind === 'hand') {
@@ -323,6 +334,7 @@ function stance(h, s) {
 
 // Saluer, danser, saluer de loin, salto : les gestes à pied, partagés avec l'ami qui vous accompagne.
 export function actPose(h, s, a) {
+  if (a.duo) return void a.duo.pose(h, s, a);
   if (a.id === 'etoile') {
     // Au trampoline : bras et jambes en croix.
     const e = env(a.k);
@@ -1010,7 +1022,7 @@ export class Traveller {
       if (this.act.t >= this.act.time) {
         done = this.act;
         this.act = null;
-      } else act = { id: this.act.id, t: this.act.t, k: this.act.t / this.act.time };
+      } else act = { id: this.act.id, t: this.act.t, k: this.act.t / this.act.time, duo: this.act.duo };
     }
     const move = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dy: 0 };
     // Chaque image repart de sa place : seules la pose et la chute en cours peuvent l'en écarter.

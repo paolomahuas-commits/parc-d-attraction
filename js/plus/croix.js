@@ -198,6 +198,8 @@ export class Croix {
   }
 
   press(p, way) {
+    // Un jeu en cours peut se servir des flèches avant tout le reste (pierre-feuille-ciseaux).
+    if (this.capture?.(p, way)) return true;
     const state = this.defis.state(p);
     if (state) {
       if (state === 'jeu' && !this.defis.usesArrows(p)) {

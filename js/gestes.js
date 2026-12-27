@@ -5,7 +5,8 @@ import { PLAGE_LAGON, ROCHER } from './layout.js';
 import { sound } from './audio.js';
 import { Humanoid } from './humanoid.js';
 import { Roue } from './roue.js';
-import { actPose, cadence, gait } from './vehicles.js';
+import { actPose, cadence, gait, stance } from './vehicles.js';
+import { DuoGestes } from './duo-gestes.js';
 import { DANCES } from './moves.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -60,6 +61,7 @@ export class Gestes {
     });
     this.build();
     api.applyStyle(this.group);
+    this.duo = new DuoGestes(this);
   }
 
   get park() { return this.api.park; }
@@ -322,8 +324,6 @@ export class Gestes {
       partner
         ? { label: 'Prendre la main', sub: `du joueur ${partner.n}`, run: () => this.holdPartner(p, partner) }
         : { label: held ? 'Lâcher la main' : 'Donner la main', sub: this.friend ? 'à votre ami' : 'appelez d’abord un ami', disabled: !held && !(this.friend && onFoot), run: () => this.toggleHand(p) },
-      { label: 'Tape là', run: () => this.highFive(p) , disabled: !onFoot },
-      { label: 'Danser ensemble', sub: partner ? `avec le joueur ${partner.n}` : this.friend ? 'avec votre ami' : 'approchez-vous ou appelez un ami', disabled: !(onFoot && (partner || this.friend)), run: () => this.danceTogether(p, partner) },
       { label: this.friend ? 'Dire au revoir' : 'Appeler un ami', sub: this.friend ? 'il rentre chez lui' : 'il vous accompagne', run: () => (this.friend ? this.sendFriend() : this.callFriend(p)) },
       { label: 'Discuter', sub: this.visitorNear(p) ? 'avec le passant' : 'approchez-vous de quelqu’un', disabled: !this.visitorNear(p), run: () => this.talk(p) },
     ];
@@ -332,8 +332,8 @@ export class Gestes {
       { label: 'Danses', sub: 'en mesure', disabled: !onFoot, items: [emote('parc', 'Du parc'), emote('twist', 'Twist'), emote('disco', 'Disco'), emote('valse', 'Valse'), emote('robot', 'Robot')] },
       { label: w.stance?.kind === 'sit' ? 'Se lever' : 'S’asseoir', sub: 'n’importe où', disabled: !onFoot || ['swim', 'climb', 'top'].includes(w.stance?.kind), run: () => this.sit(p) },
       { label: 'Amitié', sub: 'main, discussion', items: friend },
-      emote('wave', 'Saluer'),
-      { label: 'Salto', disabled: !onFoot, run: () => w.perform(2) },
+      // Saluer et le salto ont leurs boutons : la roue laisse la place aux gestes à deux.
+      ...this.duo.items(p),
     ];
     if (this.held(p)) items.push({ label: 'Poser le ballon', run: () => this.drop(this.held(p)) });
     else if (this.nearBall(p)) items.push({ label: 'Prendre le ballon', run: () => this.take(p, this.nearBall(p)), disabled: !onFoot });
@@ -385,6 +385,8 @@ export class Gestes {
   sendFriend() {
     const f = this.friend;
     if (!f) return;
+    if (f.perch) f.perch.stance = null;
+    this.duo.clear();
     this.bubble(f.body.group.position, 'À bientôt !');
     this.releaseHand(f);
     this.api.toast(`${f.name} vous salue et s’en va.`);
@@ -467,6 +469,8 @@ export class Gestes {
       w.facing = o.facing + Math.PI;
       w.stance = o.stance = null;
       o.tether = null;
+      // S'il est un peu loin, le partenaire fait le pas qui manque.
+      this.step = { o, x: w.pos.x + Math.sin(w.facing) * 1.1, z: w.pos.z + Math.cos(w.facing) * 1.1, left: 0.5 };
       o.emote('valse');
       w.emote('valse');
       w.reward('Danse à deux', 120);
@@ -488,6 +492,38 @@ export class Gestes {
     const w = (f.to = player.walk), body = f.body, at = body.group.position;
     body.group.visible = !player.guest.riding && !w.course;
     if (f.holding && (w.hero.id !== 'walk' || player.guest.riding || w.stance?.kind !== 'hand')) this.releaseHand(f);
+    if (f.perch && (f.perch !== w || w.hero.id !== 'walk' || player.guest.riding || w.stance?.kind !== 'porter')) {
+      // Descendu : à côté du porteur.
+      at.set(f.perch.pos.x - Math.cos(f.perch.facing) * 0.9, f.perch.pos.y, f.perch.pos.z + Math.sin(f.perch.facing) * 0.9);
+      f.perch = null;
+    }
+    if (f.perch) {
+      at.set(w.pos.x - Math.sin(w.facing) * 0.05, w.pos.y + 0.72, w.pos.z - Math.cos(w.facing) * 0.05);
+      body.group.rotation.y = f.facing = w.facing;
+      body.walk(0, 0, time);
+      stance(body, { stance: { kind: 'epaules' }, time });
+      return body.blink(time, 0.5);
+    }
+    if (f.duo) {
+      // Un geste à deux : il reste face à vous et fait sa part.
+      at.y = w.floorAt(at.x, at.z, w.pos.y);
+      body.walk(0, 0, time);
+      const d = f.duo, s = { move: { dy: 0, ry: 0 }, beat: w.beat };
+      d.t = Math.min(d.time, d.t + dt);
+      actPose(body, s, { id: 'duo', t: d.t, k: d.t / d.time, duo: d.duo });
+      body.group.position.y += s.move.dy;
+      body.group.rotation.y = f.facing + s.move.ry;
+      return body.blink(time, 0.6);
+    }
+    if (f.tag) {
+      const { heading, speed: run } = f.tag;
+      at.y = w.floorAt(at.x, at.z, w.pos.y) + (f.hop ?? 0);
+      f.facing = heading;
+      if (run > 0.3) f.phase += dt * cadence(run);
+      body.group.rotation.y = heading;
+      body.walk(f.phase, gait(run), time, f.hop > 0.05 ? 1 : 0);
+      return body.blink(time, 0);
+    }
     const holding = f.holding === w;
     const dance = w.hero.act && DANCES.has(w.hero.act.id) ? w.hero.act : null;
     if (!dance) f.dancing = false;
@@ -657,6 +693,7 @@ export class Gestes {
   update(dt, time) {
     this.clock += dt;
     this.stepBalls(dt);
+    this.duo.update(dt);
     this.stepFriend(dt, time);
     if (this.step) this.approach(dt);
     for (const p of this.walkers) {
@@ -681,5 +718,6 @@ export class Gestes {
   hide() {
     for (const w of this.wheels) if (w.isOpen) w.close();
     for (const d of this.gauges) d.hidden = true;
+    this.duo.clear();
   }
 }

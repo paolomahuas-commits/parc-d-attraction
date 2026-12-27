@@ -405,7 +405,7 @@ function showDeck() {
     ? [me.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', `Vitesse : ${me.speedName}`, ride.rest ? 'Se lever' : croix.verb(players[0]) ? 'Arrêter' : 'Descendre', me.actName]
     : walk.mate ? [...walk.hero.actions.map((a) => a.name), 'Descendre', 'Prendre le volant']
       : swimming ? [...WATER_ACTS, spot ? spot.verb ?? VERBS[spot.kind] : DIVE]
-        : [...(walk.trampolining ? cross?.tricks ?? walk.hero.actions.map((a) => a.name) : walk.hero.actions.map((a) => a.name)), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? 'Lâcher la main' : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.stance?.kind === 'pony' ? 'Descendre' : walk.stance?.kind === 'golf' ? (walk.stance.ready ? 'Frapper' : 'Jauge') : walk.stance?.kind === 'buried' ? 'Sortir' : walk.stance?.kind === 'vendor' ? walk.stance.a : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
+        : [...(walk.trampolining ? cross?.tricks ?? walk.hero.actions.map((a) => a.name) : walk.hero.actions.map((a) => a.name)), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? (walk.tether.shoulders ? 'Descendre' : 'Lâcher la main') : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.stance?.kind === 'pony' ? 'Descendre' : walk.stance?.kind === 'golf' ? (walk.stance.ready ? 'Frapper' : 'Jauge') : walk.stance?.kind === 'buried' ? 'Sortir' : walk.stance?.kind === 'vendor' ? walk.stance.a : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
   const run = ride ? 'Plus vite' : cross?.rt ? cross.rt.label : swimming ? 'Nager vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
   if (!ride && !walk.mate && cross?.y) labels[0] = cross.y.label;
   // La croix vers le haut : la hauteur sur un manège, sinon les boutons du haut à la manette, le ciel au clavier.
@@ -1957,6 +1957,7 @@ gestes = new Gestes({
   },
   onFriend: () => carnet?.friend(),
 });
+croix.capture = (p, way) => gestes.duo.press(p, way);
 
 // 228. « Me replacer » : retour à la dernière place sûre.
 function rescue(p = players[0]) {
@@ -2611,7 +2612,7 @@ function card(p) {
         ]
       : [
         ...(comfort.level === 'enfant' ? [] : (w.trampolining && place?.tricks ? place.tricks.map((name) => ({ name })) : w.hero.actions).map((a, i) => chip('yxb'[i], a.name, 'yxb'[i]))),
-        chip('a', w.landing ? 'Réception !' : seatFor(p) ? 'Monter à deux' : gestes?.label(p) ?? (spot ? spot.verb ?? VERBS[spot.kind] : w.tether ? 'Lâcher la main' : w.hero.id === 'auto' ? 'Frein à main' : 'Sauter'), 'a'),
+        chip('a', w.landing ? 'Réception !' : seatFor(p) ? 'Monter à deux' : gestes?.label(p) ?? (spot ? spot.verb ?? VERBS[spot.kind] : w.tether ? (w.tether.shoulders ? 'Descendre' : 'Lâcher la main') : w.hero.id === 'auto' ? 'Frein à main' : 'Sauter'), 'a'),
         chip('rt', place?.rt?.label ?? (w.hero.id === 'walk' ? 'Courir' : 'Accélérer')),
         chip('rb', place?.rb?.label ?? 'Véhicule · tenir : gestes'),
       ];

@@ -1150,6 +1150,7 @@ export class Walk {
 
   // 208. La main dans la main : on suit, à côté, jusqu'à ce qu'on tire de son côté.
   follow(dt, time, input, active) {
+    if (this.tether.shoulders) return void this.perched(dt, time, input, active);
     const to = this.tether.walk, side = this.tether.side;
     if ((active && input.jump) || to.hero.id !== 'walk' || this.hero.id !== 'walk' || to.stance?.kind === 'climb') {
       this.letGo();
@@ -1177,11 +1178,35 @@ export class Walk {
     if (step > 6) this.letGo();
   }
 
+  // Sur les épaules : on va où va le porteur ; un saut pour descendre.
+  perched(dt, time, input, active) {
+    const to = this.tether.walk;
+    if ((active && input.jump) || to.hero.id !== 'walk' || this.hero.id !== 'walk' || to.stance?.kind !== 'porter') return void this.letGo();
+    this.pos.copy(to.pos);
+    this.vel.copy(to.vel);
+    Object.assign(this, { vy: 0, speed: to.speed, facing: to.facing, onGround: true, airTime: 0, boost: 0 });
+    this.stance = { kind: 'epaules' };
+    if (input.act === 0) this.perform(0); // de là-haut, on peut saluer
+    if (active && this.dragged <= 0 && Math.hypot(to.vel.x, to.vel.z) > 0.8) this.camYaw += wrap(to.camYaw - this.camYaw) * Math.min(1, dt * 2);
+    if (!this.host) this.world(dt, time);
+    this.steerView(dt);
+    this.turnHead(dt, 0);
+    this.hero.group.position.set(this.pos.x - Math.sin(this.facing) * 0.05, this.pos.y + 0.72, this.pos.z - Math.cos(this.facing) * 0.05);
+    this.hero.group.rotation.set(0, this.facing, 0, 'YXZ');
+    this.hero.update({ dt, time, speed: 0, k: 0, phase: 0, air: false, airTime: 0, steer: 0, throttle: 0, head: this.head, stance: this.stance, turn: 0 });
+  }
+
   letGo() {
-    const to = this.tether?.walk;
+    const to = this.tether?.walk, perched = this.tether?.shoulders;
     this.tether = null;
     this.stance = null;
-    if (to?.stance?.kind === 'hand') to.stance = null;
+    if (to?.stance?.kind === 'hand' || to?.stance?.kind === 'porter') to.stance = null;
+    if (perched) {
+      // On se repose à côté du porteur, pas à sa place.
+      this.pos.x -= Math.cos(to.facing) * 0.85;
+      this.pos.z += Math.sin(to.facing) * 0.85;
+      this.settle();
+    }
   }
 
   // Une expression ou une danse, à pied ; en véhicule, seul le visage change.
