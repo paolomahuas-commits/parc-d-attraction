@@ -68,6 +68,45 @@ export function signpost(root, still, x, z, name, color, facing) {
   lamps(root, points, ['#fff1a8', '#ff8ab8', '#8fe0ff'], 0.075);
 }
 
+// L'essaim de la roue des lucioles : un nuage de points qui ondule autour des nacelles.
+const FIREFLIES = [['vertes', '#d8ff5a'], ['dorées', '#ffc531'], ['bleues', '#5fd0ff'], ['roses', '#ff7ad8'], ['multicolores', null]];
+function fireflies(root, spec, ride, updaters) {
+  const N = 260, home = new Float32Array(N * 3), now = new Float32Array(N * 3), tint = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * (spec.R + 5);
+    home.set([spec.x + Math.cos(a) * r, 1 + Math.random() * (spec.R * 2 + 6), spec.z + (Math.random() - 0.5) * 14], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(now, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(tint, 3));
+  const dot = canvasTexture(32, 32, (c) => {
+    const glow = c.createRadialGradient(16, 16, 1, 16, 16, 15);
+    glow.addColorStop(0, '#fff');
+    glow.addColorStop(0.4, 'rgba(255,255,255,0.8)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = glow;
+    c.fillRect(0, 0, 32, 32);
+  });
+  const swarm = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.55, map: dot, vertexColors: true, transparent: true, depthWrite: false }));
+  swarm.frustumCulled = false;
+  root.add(swarm);
+  const paintSwarm = (i) => {
+    const c = new THREE.Color();
+    for (let n = 0; n < N; n++) c.set(FIREFLIES[i][1] ?? FIREFLIES[n % 4][1]).toArray(tint, n * 3);
+    geo.attributes.color.needsUpdate = true;
+  };
+  paintSwarm(0);
+  (ride.options ??= []).push({ id: 'teinte', title: 'Lucioles', names: FIREFLIES.map((f) => f[0]), at: 0, usual: 0, set: paintSwarm });
+  updaters.push((dt, t) => {
+    for (let i = 0; i < N; i++) {
+      now[i * 3] = home[i * 3] + Math.sin(t * 0.7 + i) * 1.3;
+      now[i * 3 + 1] = home[i * 3 + 1] + Math.sin(t * 1.1 + i * 2.3) * 0.9 + ride.lift.y;
+      now[i * 3 + 2] = home[i * 3 + 2] + Math.cos(t * 0.6 + i * 1.7) * 1.3;
+    }
+    geo.attributes.position.needsUpdate = true;
+  });
+}
+
 export function buildAttractions(parent, world, effects) {
   const root = group(parent);
   const still = group(root), moving = group(root);
@@ -160,8 +199,9 @@ export function buildAttractions(parent, world, effects) {
     };
     rides.push(ride);
     const k = spec.R / 19, foot = 2 + 9 * k, spread = 1.9 + 1.7 * k;
-    ride.lift = lifter(root, { x: spec.x, z: spec.z, ry: wheel.root.rotation.y, w: foot * 2 + 5, d: spread * 2 + 5, color: spec.color, legs: [[-foot * 0.6, 0], [foot * 0.6, 0]] }, [wheel.root]);
+    ride.lift = lifter(root, { x: spec.x, z: spec.z, ry: wheel.root.rotation.y, w: foot * 2 + 5, d: spread * 2 + 5, color: spec.color, legs: [[-foot * 0.6, 0], [foot * 0.6, 0]], keep: true }, [wheel.root]);
     ride.resize = (k) => ride.lift.resize(k);
+    if (spec.id === 'lucioles') fireflies(root, spec, ride, updaters);
     // Sous la roue, on passe : seuls les pieds et l'estrade d'embarquement sont solides.
     const face = wheel.root.rotation.y, cos = Math.cos(face), sin = Math.sin(face);
     const at = (lx, lz) => ({ x: spec.x + lx * cos + lz * sin, z: spec.z - lx * sin + lz * cos });
@@ -203,7 +243,10 @@ export function buildAttractions(parent, world, effects) {
       }
     };
     world.horses.forEach(({ horse }, i) => dress(horse, i % models.length));
-    let mine = 0;
+    world.upperHorses.forEach(({ horse }, i) => dress(horse, (i + 2) % models.length));
+    let mine = 0, floors = 1;
+    let follow = null; // remet le second joueur sur un cheval de l'étage choisi
+    const herd = () => (floors === 2 ? world.upperHorses : world.horses);
     seat.position.set(0, -0.12, -0.2);
     const away = new THREE.Vector2(-CAROUSEL.x, -CAROUSEL.z).normalize();
     const at = new THREE.Vector3();
@@ -211,13 +254,20 @@ export function buildAttractions(parent, world, effects) {
     const carousel = {
       id: 'carrousel', name: 'Carrousel', pose: 'straddle', seat, distance: 7.5, spot,
       places: world.horses.length, placeName: 'Cheval',
-      place(i) { mine = i; world.horses[i].horse.add(seat); },
-      leave() { dress(world.horses[mine].horse, mine % models.length); },
+      place(i) { mine = i % herd().length; herd()[mine].horse.add(seat); },
+      leave() { dress(herd()[mine].horse, mine % models.length); },
+      // Le cheval d'à côté, sans descendre.
+      swap() {
+        dress(herd()[mine].horse, mine % models.length);
+        this.place(mine + 1);
+        dress(herd()[mine].horse, this.size.at);
+        herd()[mine].horse.add(seat);
+      },
       second() {
         const seat2 = new THREE.Group();
         seat2.position.copy(seat.position);
         let at = 0;
-        const put2 = (look) => { dress(world.horses[at].horse, look); world.horses[at].horse.add(seat2); };
+        const put2 = (look) => { dress(herd()[at].horse, look); herd()[at].horse.add(seat2); };
         const size = {
           title: 'Monture', names: carousel.size.names, at: 0,
           set(i) { put2(i); },
@@ -225,24 +275,37 @@ export function buildAttractions(parent, world, effects) {
         return {
           seat: seat2, size,
           board() {
-            at = (mine + 1) % world.horses.length; // le cheval d'à côté
+            at = (mine + 1) % herd().length; // le cheval d'à côté
             size.at = at % models.length;
             put2(size.at);
+            follow = () => {
+              at = (mine + 1) % herd().length;
+              put2(size.at);
+            };
           },
-          leave() { seat2.removeFromParent(); dress(world.horses[at].horse, at % models.length); },
+          swap() {
+            dress(herd()[at].horse, at % models.length);
+            at = (at + 2) % herd().length;
+            put2(size.at);
+          },
+          leave() { follow = null; seat2.removeFromParent(); dress(herd()[at].horse, at % models.length); },
         };
       },
       actName: 'Sonner la cloche',
       act(rider) { rider.wave(); [12, 9, 12].forEach((n, k) => sound.marimba(n, 0.16, k * 0.14)); },
       size: {
         title: 'Monture', names: ['blanche', 'caramel', 'licorne', 'brune', 'crème'], at: 0,
-        set(i) { dress(world.horses[mine].horse, i); world.horses[mine].horse.add(seat); },
+        set(i) { dress(herd()[mine].horse, i); herd()[mine].horse.add(seat); },
+      },
+      gestes: {
+        up: { label: 'Se mettre debout', run: (g) => { g.rider.move('debout'); sound.voice('youpi'); } },
+        down: { label: 'Changer de cheval', run: (g) => { g.riding.swap(); sound.note(7, 0.14); } },
       },
       // La caméra extérieure reste du côté du bord : le mât ne la gêne jamais.
       centre: new THREE.Vector3(CAROUSEL.x, 0, CAROUSEL.z),
       board() {
         let best = 0, near = Infinity;
-        world.horses.forEach((h, i) => {
+        herd().forEach((h, i) => {
           h.horse.getWorldPosition(at);
           const d = Math.hypot(at.x - spot.x, at.z - spot.z);
           if (d < near) (near = d), (best = i);
@@ -252,8 +315,30 @@ export function buildAttractions(parent, world, effects) {
         return best;
       },
     };
+    carousel.options = [{
+      id: 'etages', title: 'Étages', names: ['un étage', 'deux étages'], at: 0, usual: 0,
+      set(i) {
+        if (floors === i + 1) return;
+        dress(herd()[mine % herd().length].horse, mine % models.length);
+        floors = i + 1;
+        world.carouselFloors(floors);
+        carousel.place(mine);
+        dress(herd()[mine].horse, carousel.size.at);
+        herd()[mine].horse.add(seat);
+        follow?.(); // le second joueur suit à l'étage
+      },
+    }];
     rides.push(carousel);
-    updaters.push((dt, t, on) => { world.carouselRate = on.has(carousel) ? carousel.rate : 1; });
+    updaters.push((dt, t, on) => {
+      world.carouselRate = on.has(carousel) ? carousel.rate : 1;
+      // Sans passager, le manège reprend sa forme ordinaire.
+      if (!on.has(carousel) && floors === 2) {
+        floors = 1;
+        world.carouselFloors(1);
+        const option = carousel.options.find((o) => o.id === 'etages');
+        option.at = 0;
+      }
+    });
     raise(carousel, from, { x: CAROUSEL.x, z: CAROUSEL.z, r: 9.6, color: '#ff4f8b' }, [world.spin.parent]);
   }
 
@@ -293,6 +378,7 @@ export function buildAttractions(parent, world, effects) {
     });
     fence(still, x, z, 8.4, 0, '#7c5cd6');
     let speed = 0.3, mine = 0, mate = -1, height = 7, big = 1, calm = 7;
+    const spins = chairs.map(() => 0), kicks = chairs.map(() => 0); // tourniquets et poussées en cours
     // Ce que le stick fait à la chaise d'un joueur : s'écarter, se balancer, vriller.
     const hands = [0, 1].map(() => ({ lean: 0, push: 0, twist: 0, sway: 0, swing: 0 }));
     const wind = { left: 0, dir: 1, force: 0 };
@@ -324,6 +410,25 @@ export function buildAttractions(parent, world, effects) {
       },
       actName: 'Lever les bras',
       act(rider) { rider.cheer(); sound.voice('wouhou'); },
+      gestes: {
+        up: {
+          label: 'Tournoyer',
+          run: (g) => {
+            spins[g.riding === ride ? mine : mate] = 1;
+            sound.voice('wouhou');
+          },
+        },
+        down: {
+          label: 'Pousser le voisin',
+          run: (g) => {
+            const own = g.riding === ride ? mine : mate;
+            g.rider.move('pousse');
+            kicks[(own + 1) % chairs.length] = 1;
+            kicks[own] = -0.45;
+            sound.boing();
+          },
+        },
+      },
       size: { title: 'Hauteur', names: HEIGHTS.map((h) => `${h} m`), at: 1 },
       resize(k) { big = k; top.scale.setScalar(k); },
     };
@@ -375,6 +480,15 @@ export function buildAttractions(parent, world, effects) {
           c.rotation.set(h.sway * 0.55, h.twist, out + h.lean + gust * 0.22 + Math.sin(t * 1.7 + i) * 0.02);
         } else {
           c.rotation.set(Math.sin(t * 6 + i * 2) * 0.16 * wind.force, 0, out + gust * 0.2 + Math.sin(t * 1.7 + i) * 0.03);
+        }
+        // Un tour complet sur soi-même, ou la poussée d'un voisin qui s'amortit.
+        if (spins[i] > 0) {
+          spins[i] = Math.max(0, spins[i] - dt / 1.6);
+          c.rotation.y += (1 - spins[i]) ** 2 * (3 - 2 * (1 - spins[i])) * Math.PI * 4;
+        }
+        if (kicks[i]) {
+          c.rotation.x += Math.sin((1 - Math.abs(kicks[i])) * 13) * kicks[i] * 0.55;
+          kicks[i] = Math.sign(kicks[i]) * Math.max(0, Math.abs(kicks[i]) - dt * 0.45);
         }
       });
     });
@@ -447,6 +561,34 @@ export function buildAttractions(parent, world, effects) {
       act(rider) { extra = 9; rider.cheer(); sound.voice('youpi'); },
       tip: 'Manche à gauche ou à droite : vous faites tourner votre tasse.',
       size: { title: 'Ma tasse', names: ['petite', 'normale', 'géante'], at: 1 },
+      gestes: {
+        up: { label: 'Accélérer', run: (g) => { extra = Math.min(14, extra + 5); g.rider.move('penche-right'); sound.note(10, 0.14); } },
+        down: { label: 'Freiner', run: (g) => { extra = 0; spin *= 0.25; g.rider.move('freine'); sound.hiss(0.8, { freq: 1600, q: 1, gain: 0.2, to: 500 }); } },
+      },
+    };
+    // Le motif de sa propre tasse, posé autour d'elle.
+    const trim = new THREE.Group();
+    const WALL = 1.3;
+    const motifs = [
+      () => {},
+      () => { for (let i = 0; i < 24; i++) { const a = (i / 12) * Math.PI * 2 + (i >= 12 ? 0.26 : 0), y = i >= 12 ? 0.8 : 0.45; put(trim, ball(i >= 12 ? 0.1 : 0.13), white(), [Math.cos(a) * (i >= 12 ? 1.33 : 1.24), y, Math.sin(a) * (i >= 12 ? 1.33 : 1.24)]); } },
+      () => { for (const [y, r, c] of [[0.38, 1.22, '#fff7ef'], [0.62, 1.28, '#1d2150'], [0.86, 1.34, '#fff7ef']]) put(trim, ring(r, 0.055, 48), paint(c), [0, y, 0]); },
+      () => { for (const [y, r, t] of [[0.3, 1.2, 0.07], [0.98, 1.38, 0.1]]) put(trim, ring(r, t, 56), gold(), [0, y, 0]); for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; put(trim, ball(0.09), glow('#ffd23f', 0.8, 2.2), [Math.cos(a) * WALL, 0.64, Math.sin(a) * WALL]); } },
+      () => { for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; const cx = Math.cos(a) * 1.31, cz = Math.sin(a) * 1.31; put(trim, ball(0.08), gold(), [cx, 0.68, cz]); for (let k = 0; k < 5; k++) { const b = (k / 5) * Math.PI * 2; put(trim, ball(0.085), paint(i % 2 ? '#fff7ef' : '#ff8fc8'), [cx - Math.sin(a) * Math.cos(b) * 0.15, 0.68 + Math.sin(b) * 0.15, cz + Math.cos(a) * Math.cos(b) * 0.15]); } } },
+    ];
+    ride.options = [{
+      id: 'motif', title: 'Motif de ma tasse', names: ['unie', 'à pois', 'à rayures', 'dorée', 'fleurie'], at: 0, usual: 0,
+      set(i) {
+        trim.clear();
+        motifs[i]();
+        applyStyle(trim);
+        cups[mine].add(trim);
+      },
+    }];
+    const wear = ride.place;
+    ride.place = function (i) {
+      wear.call(this, i);
+      cups[mine].add(trim);
     };
     rides.push(ride);
     solids.push({ x, z, r: 7.4 });
@@ -741,6 +883,8 @@ export function buildAttractions(parent, world, effects) {
       level: 0, climb: 0,
       get name() { return `${Math.round(highOf(SLIDES[this.level]))} m`; },
       next() { rise((this.level = (this.level + 1) % SLIDES.length)); },
+      names: SLIDES.map((s) => `${Math.round(highOf(s))} m`),
+      set(i) { rise((this.level = i)); },
     };
     ride.lengthen = (n) => { times = n; rise(ride.lift.level); };
     ride.options = [{ id: 'virages', title: 'Virages', names: ['spirale', 'serpentin', 'grand large'], at: 0, usual: 0, set: (i) => { bends = i; rise(ride.lift.level); } }];
@@ -826,13 +970,15 @@ export function buildAttractions(parent, world, effects) {
     let hits = 0, mateHits = 0, quiet = 0, own = 0, honk = 0, mate = -1, mateSize = 1;
     let count = 10, wide = 1;
     const SIZES = [0.75, 1, 1.4, 1.95];
+    const WIDTHS = [0.8, 0.9, 1, 1.3, 1.6, 1.85];
     const world = new THREE.Vector3();
     const ride = {
       id: 'autos', name: 'Autos tamponneuses', pose: 'car', seat, distance: 9, boost: true, drives: true, spot: { x: x + w / 2 + 1.6, z },
       places: 10, placeName: 'Auto',
       cars, stage, // pour les étincelles au bout des perches et les jeux sur la piste
-      // Le relief de la piste, posé par les jeux : hauteur du sol sous un point.
+      // Le relief de la piste, posé par les étages : hauteur du sol sous un point, et ce qui barre.
       floor: () => 0,
+      blocked: () => false,
       clash: null,
       get count() { return count; },
       get wide() { return wide; },
@@ -847,14 +993,22 @@ export function buildAttractions(parent, world, effects) {
           const [many, k] = FIELDS[i];
           while (cars.length < many) makeCar(cars.length);
           count = many;
-          wide = k;
           cars.forEach((c, n) => (c.g.visible = n < count));
-          ride.lift.resize(k);
-          // Une piste plus grande a besoin de place : elle s'envole au-dessus du parc.
-          if (k > 1 && !ride.lift.level) ride.lift.level = 1;
-          if (k <= 1 && ride.lift.level === 1) ride.lift.level = 0;
+          // La piste suit le nombre d'autos, et se règle ensuite à part.
+          const track = ride.options.find((o) => o.id === 'piste');
+          track.at = WIDTHS.indexOf(k);
+          track.set(track.at);
           if (own >= count) ride.place(0);
           if (mate >= count) mate = -1;
+        },
+      }, {
+        id: 'piste', title: 'Taille de la piste', names: ['petite', 'moyenne-petite', 'normale', 'grande', 'immense', 'géante'], at: 2, usual: 2,
+        set(i) {
+          wide = WIDTHS[i];
+          ride.lift.resize(wide);
+          // Une piste plus grande a besoin de place : elle s'envole au-dessus du parc.
+          if (wide > 1 && !ride.lift.level) ride.lift.level = 1;
+          if (wide <= 1 && ride.lift.level === 1) ride.lift.level = 0;
         },
       }],
       board() {
@@ -947,6 +1101,7 @@ export function buildAttractions(parent, world, effects) {
         c.spin = Math.max(0, (c.spin ?? 0) - dt);
         c.v.x = ease(c.v.x, Math.sin(c.yaw) * gas * top, dt, 1.9);
         c.v.y = ease(c.v.y, Math.cos(c.yaw) * gas * top, dt, 1.9);
+        const fromX = c.g.position.x, fromZ = c.g.position.z;
         c.g.position.x += c.v.x * dt;
         c.g.position.z += c.v.y * dt;
         const [edgeX, edgeZ] = room(c);
@@ -958,13 +1113,22 @@ export function buildAttractions(parent, world, effects) {
             c.v[key] *= -0.65;
           }
         }
+        // Une rambarde ou le flanc d'une rampe : on glisse le long, ou l'on rebondit.
+        const h = c.h ?? 0;
+        if (ride.blocked(c.g.position.x - x, c.g.position.z - z, h) && !ride.blocked(fromX - x, fromZ - z, h)) {
+          if (!ride.blocked(c.g.position.x - x, fromZ - z, h)) (c.g.position.z = fromZ), (c.v.y *= -0.5);
+          else if (!ride.blocked(fromX - x, c.g.position.z - z, h)) (c.g.position.x = fromX), (c.v.x *= -0.5);
+          else (c.g.position.x = fromX), (c.g.position.z = fromZ), c.v.multiplyScalar(-0.5);
+        }
         // Le relief : l'auto suit la pente, qui la freine à la montée et la lance à la descente.
         const gx = c.g.position.x - x, gz = c.g.position.z - z;
-        const here = ride.floor(gx, gz);
-        const slopeX = (ride.floor(gx + 0.5, gz) - ride.floor(gx - 0.5, gz)), slopeZ = (ride.floor(gx, gz + 0.5) - ride.floor(gx, gz - 0.5));
-        c.v.x -= slopeX * 9 * dt;
-        c.v.y -= slopeZ * 9 * dt;
-        c.g.position.y = 0.12 + here;
+        const here = ride.floor(gx, gz, h);
+        c.h = here < h ? Math.max(here, h - 9 * dt) : here;
+        const lean = (a, b) => THREE.MathUtils.clamp(a - b, -0.9, 0.9);
+        const slopeX = lean(ride.floor(gx + 0.5, gz, h), ride.floor(gx - 0.5, gz, h)), slopeZ = lean(ride.floor(gx, gz + 0.5, h), ride.floor(gx, gz - 0.5, h));
+        c.v.x -= slopeX * 5 * dt;
+        c.v.y -= slopeZ * 5 * dt;
+        c.g.position.y = 0.12 + c.h;
         const sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
         c.g.rotation.order = 'YXZ';
         c.g.rotation.x = -Math.atan(slopeX * sin + slopeZ * cos);

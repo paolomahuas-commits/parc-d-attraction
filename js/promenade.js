@@ -613,6 +613,8 @@ export class Walk {
     this.live = active;
     if (active && !this.posing) ({ mx, my, jump, held, run, act = null } = input);
     if (this.mate) return this.carried(dt, time, act, active);
+    // Pendant un grand saut, on retombe là d'où l'on est parti.
+    if (this.rooted > 0) (this.rooted -= dt), (mx = my = 0);
     if (this.tether) return this.follow(dt, time, { mx, my, jump, act }, active);
     // À terre, plus rien ne répond le temps de se relever.
     if (this.hero.fall) mx = my = 0, jump = held = run = false, act = null;
@@ -626,8 +628,11 @@ export class Walk {
     }
     const swimming = this.stance?.kind === 'swim';
     if (swimming) {
-      if (act !== null) this.swimStyle(act);
+      if (act !== null) this.waterTrick(act);
       if (jump) this.dive();
+      // Faire la planche : on se laisse porter ; on repart dès que l'on pousse le manche.
+      if (this.stance.float && Math.hypot(mx, my) > 0.5) this.stance.float = false;
+      if (this.stance.float) mx = my = 0;
       act = null;
       jump = held = false;
     }
@@ -656,7 +661,11 @@ export class Walk {
     const onFoot = travel.id === 'walk';
     const gentle = this.slow ? 0.62 : this.level === 'enfant' ? 0.8 : 1;
     const stroke = swimming ? SWIMS.find((s) => s.id === this.stance.style) ?? SWIMS[0] : null;
-    const top = (swimming ? (run ? stroke.run : stroke.walk) : onFoot ? (run ? travel.sprint : travel.top) : travel.top * (run ? TURBO : 1)) * gentle;
+    // Les palmes font filer, la bouée freine ; « sprint » : le coup de reins d'une course.
+    const fins = swimming && this.gear?.fins ? 1.4 : 1;
+    const ring = swimming && this.gear?.buoy ? 0.72 : 1;
+    const kick = swimming ? 1 + (this.stance.sprint ?? 0) * 0.35 : 1;
+    const top = (swimming ? (run ? stroke.run : stroke.walk) * fins * ring * kick : onFoot ? (run ? travel.sprint : travel.top) : travel.top * (run ? TURBO : 1)) * gentle;
     if (run && !onFoot && my > -0.15) my = 1; // le bouton d'accélération suffit à rouler
     if (onFoot) {
       // À pied, on va dans la direction indiquée à l'écran.
@@ -967,8 +976,9 @@ export class Walk {
       if (before < 0.75 && s.dive >= 0.75) this.splash(0.5); // on refait surface
       if (s.dive >= 1) delete s.dive;
     }
+    this.waterTime(s, dt);
     this.stroke = (this.stroke ?? 0) - dt;
-    if (this.stroke > 0 || s.dive !== undefined) return;
+    if (this.stroke > 0 || s.dive !== undefined || s.leap !== undefined || s.under > 0 || s.float) return;
     const speed = Math.hypot(this.vel.x, this.vel.z);
     this.stroke = speed > 0.6 ? (s.style === 'brasse' ? 0.72 : 0.34) : 0.9;
     for (let i = 0; i < 3; i++) this.effects.spray.emit(tmp.set(this.pos.x + rand(-0.4, 0.4), 0.12, this.pos.z + rand(-0.4, 0.4)), drift.set(rand(-0.6, 0.6), rand(0.4, 1.4), rand(-0.6, 0.6)), '#dff6ff', 0.2);
@@ -1010,13 +1020,74 @@ export class Walk {
     for (let i = 0; i < 1 + size * 3; i++) this.effects.spray.emit(tmp.set(this.pos.x + rand(-0.5, 0.5), 0.3, this.pos.z + rand(-0.5, 0.5)), drift.set(rand(-1, 1), 2 + size * 2, rand(-1, 1)), '#cdf4ff', 0.3 + size * 0.2);
   }
 
-  // Y, X et B dans l'eau : la nage change.
-  swimStyle(slot) {
-    const style = SWIMS[slot];
-    if (!style) return;
+  // LB et RB dans l'eau : on passe d'une nage à l'autre.
+  swimStyle(side) {
+    if (this.stance?.kind !== 'swim') return;
+    const at = SWIMS.findIndex((s) => s.id === this.stance.style);
+    const style = SWIMS[(at + side + SWIMS.length) % SWIMS.length];
     this.style = this.stance.style = style.id;
+    this.stance.float = false;
     this.events.toast(style.name);
     sound.click(1);
+  }
+
+  // Y, X et B dans l'eau : éclabousser, faire la planche, tourner en vrille.
+  waterTrick(slot) {
+    const s = this.stance;
+    if (s?.kind !== 'swim' || s.leap !== undefined) return;
+    if (slot === 0) {
+      s.float = false;
+      s.splashing = 1.1;
+      this.splash(0.6);
+    } else if (slot === 1) {
+      s.float = !s.float;
+      s.under = 0;
+      this.events.toast(s.float ? 'Vous faites la planche.' : 'Vous repartez.');
+      sound.click(1);
+    } else if (s.roll === undefined) {
+      s.float = false;
+      s.roll = 0;
+      this.splash(0.4);
+    }
+  }
+
+  // Le grand plongeon : on jaillit de l'eau et l'on pique la tête la première.
+  leap() {
+    const s = this.stance;
+    if (s?.kind !== 'swim' || s.leap !== undefined || s.dive !== undefined) return;
+    Object.assign(s, { leap: 0, float: false, under: 0, splashing: 0 });
+    this.splash(1.2);
+  }
+
+  // Nager sous la surface, le temps d'une longue apnée.
+  goUnder() {
+    const s = this.stance;
+    if (s?.kind !== 'swim' || s.leap !== undefined) return;
+    s.float = false;
+    s.under = s.under > 0 ? 0 : 8;
+    this.splash(0.5);
+  }
+
+  waterTime(s, dt) {
+    s.sprint = Math.max(0, (s.sprint ?? 0) - dt * 0.9);
+    if (s.roll !== undefined && (s.roll += dt / 1.1) >= 1) delete s.roll;
+    if (s.leap !== undefined && (s.leap += dt / 1.5) >= 1) {
+      delete s.leap;
+      this.splash(2.5);
+    }
+    if (s.splashing > 0) {
+      s.splashing -= dt;
+      const sin = Math.sin(this.facing), cos = Math.cos(this.facing);
+      for (let i = 0; i < 4; i++) {
+        this.effects.spray.emit(tmp.set(this.pos.x + sin * 0.6 + rand(-0.3, 0.3), 0.2, this.pos.z + cos * 0.6 + rand(-0.3, 0.3)), drift.set(sin * rand(2, 4.5) + rand(-0.8, 0.8), rand(1.5, 3.6), cos * rand(2, 4.5) + rand(-0.8, 0.8)), '#cdf4ff', 0.3);
+      }
+      if (Math.random() < dt * 9) sound.hiss(0.15, { freq: 1600, q: 0.8, gain: 0.18, to: 600 });
+    }
+    if (s.under > 0) {
+      s.under -= dt;
+      if (Math.random() < dt * 14) this.effects.spray.emit(tmp.set(this.pos.x + rand(-0.4, 0.4), 0.1, this.pos.z + rand(-0.4, 0.4)), drift.set(0, rand(0.3, 0.9), 0), '#ffffff', 0.14);
+      if (s.under <= 0) this.splash(0.8);
+    }
   }
 
   // A dans l'eau : on pique sous la surface, puis on remonte.
@@ -1251,9 +1322,11 @@ export class Walk {
     // Sous un toit, on regarde d'en haut ; dans un dédale, les murs rapprochent seulement l'objectif.
     const free = indoor?.pitch ? flat : this.clearance(sin, cos, flat, high);
     if (free < flat) {
-      // On glisse le long de la visée, pour passer sous les auvents.
-      const near = Math.max(1.8, free - 0.3), eyes = this.pos.y + 1.7;
-      high = eyes + (high - eyes) * (near / flat) + (1 - near / flat) * 0.6;
+      // On glisse le long de la visée, pour passer sous les auvents. Dans un dédale, l'objectif
+      // reste toujours devant le mur et regarde d'un peu plus haut.
+      const tight = indoor?.squeeze;
+      const near = tight ? Math.max(0.45, free - 0.35) : Math.max(1.8, free - 0.3), eyes = this.pos.y + 1.7;
+      high = eyes + (high - eyes) * (near / flat) + (1 - near / flat) * (tight ? 1.8 : 0.6);
       flat = near;
     }
     out.pos.set(this.pos.x + sin * flat + cos * side, Math.max(0.4, high), this.pos.z + cos * flat - sin * side);

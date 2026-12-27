@@ -425,9 +425,9 @@ export class World {
     const spin = new THREE.Group();
     root.add(spin);
     mesh(new THREE.CylinderGeometry(1.2, 1.2, 6.4, 24), mat('#ffffff', { map: stripes('#12b5a5', '#fff7ef'), realColor: '#cfc6c0' }), { parent: spin, pos: [0, 4, 0] });
-    mesh(new THREE.ConeGeometry(9.2, 3.6, 48, 1, true), roof, { parent: spin, pos: [0, 9, 0] });
-    mesh(new THREE.CylinderGeometry(9.2, 9.2, 0.7, 48, 1, true), mat('#ffc531', { side: THREE.DoubleSide, glow: [0.05, 0.7] }), { parent: spin, pos: [0, 7, 0] });
-    mesh(new THREE.SphereGeometry(0.7, 16, 12), gold, { parent: spin, pos: [0, 11.3, 0], outline: 0.07 });
+    const cap = mesh(new THREE.ConeGeometry(9.2, 3.6, 48, 1, true), roof, { parent: spin, pos: [0, 9, 0] });
+    const frieze = mesh(new THREE.CylinderGeometry(9.2, 9.2, 0.7, 48, 1, true), mat('#ffc531', { side: THREE.DoubleSide, glow: [0.05, 0.7] }), { parent: spin, pos: [0, 7, 0] });
+    const knob = mesh(new THREE.SphereGeometry(0.7, 16, 12), gold, { parent: spin, pos: [0, 11.3, 0], outline: 0.07 });
     const lights = instanced(new THREE.SphereGeometry(0.17, 8, 6), mat('#fff1a8', { glow: [0.3, 2.6] }), 40, { parent: spin, cast: false });
     for (let i = 0; i < 40; i++) {
       const a = (i / 40) * Math.PI * 2;
@@ -458,6 +458,51 @@ export class World {
     this.spin = spin;
     this.turned = this.hopped = 0; // angle du manège et cadence des chevaux
     this.carouselRate = 1;
+
+    // L'étage, caché tant qu'on ne le demande pas : plancher vitré, balustrade, escalier en
+    // colimaçon et huit chevaux de plus.
+    const upper = new THREE.Group();
+    upper.visible = false;
+    spin.add(upper);
+    const glass = new THREE.MeshStandardMaterial({ color: '#bfe8ff', transparent: true, opacity: 0.34, roughness: 0.1, depthWrite: false, side: THREE.DoubleSide });
+    const pane = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.6, 0.16, 48), glass);
+    pane.position.y = 7.45;
+    upper.add(pane);
+    const rim = (radius, y, tube) => mesh(new THREE.TorusGeometry(radius, tube, 8, 64).rotateX(Math.PI / 2), gold, { parent: upper, pos: [0, y, 0] });
+    rim(8.6, 7.45, 0.18);
+    rim(8.45, 8.45, 0.09);
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 8), gold, { parent: upper, pos: [Math.cos(a) * 8.45, 7.95, Math.sin(a) * 8.45] });
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      mesh(new THREE.BoxGeometry(8.4, 0.12, 0.16), gold, { parent: upper, pos: [Math.cos(a) * 4.2, 7.36, Math.sin(a) * 4.2] }).rotation.y = -a;
+    }
+    mesh(new THREE.CylinderGeometry(1.05, 1.05, 6.6, 24), mat('#ffffff', { map: stripes('#ff4f8b', '#fff7ef'), realColor: '#cfc6c0' }), { parent: upper, pos: [0, 10.6, 0] });
+    for (let i = 0; i < 22; i++) {
+      const a = i * 0.42;
+      mesh(new THREE.BoxGeometry(1.5, 0.14, 0.62), mat(i % 2 ? '#ffc531' : '#fff7ef', { rough: 0.5 }), { parent: upper, pos: [Math.cos(a) * 2, 0.95 + i * 0.3, Math.sin(a) * 2] }).rotation.y = -a;
+      if (i % 2 === 0) mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 6), gold, { parent: upper, pos: [Math.cos(a) * 2.7, 1.45 + i * 0.3, Math.sin(a) * 2.7] });
+    }
+    this.upperHorses = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.3;
+      const holder = new THREE.Group();
+      holder.position.set(Math.cos(a) * 6, 0, Math.sin(a) * 6);
+      holder.rotation.y = -a;
+      upper.add(holder);
+      mesh(new THREE.CylinderGeometry(0.1, 0.1, 5.8, 8), gold, { parent: holder, pos: [0, 10.4, 0] });
+      const horse = new THREE.Group();
+      horse.position.y = 10;
+      holder.add(horse);
+      this.upperHorses.push({ horse, phase: i * 2.3 });
+    }
+    const roofs = [[cap, 9], [frieze, 7], [knob, 11.3], [lights, 0]];
+    this.carouselFloors = (n) => {
+      upper.visible = n === 2;
+      for (const [part, y] of roofs) part.position.y = y + (n === 2 ? 6.4 : 0);
+    };
   }
 
   buildTents() {
@@ -544,5 +589,6 @@ export class World {
     this.hopped += dt * 2.4 * (0.4 + 0.6 * this.carouselRate);
     this.spin.rotation.y = -this.turned;
     for (const { horse, phase } of this.horses) horse.position.y = 2.7 + Math.sin(this.hopped + phase) * 0.55;
+    for (const { horse, phase } of this.upperHorses) horse.position.y = 10 + Math.sin(this.hopped + phase) * 0.55;
   }
 }

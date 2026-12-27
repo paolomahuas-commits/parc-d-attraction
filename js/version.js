@@ -1,8 +1,14 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '4.5';
+export const VERSION = '4.6';
 export const DATE = '27 décembre 2026';
 
 export const NEWS = [
+  ['Trois défis par manège', 'La flèche de droite ouvre le menu « Défi » : élimination, réflexes, précision, courses et mémoire, chacun avec son record.'],
+  ['Une croix propre à chaque attraction', 'Gauche : personnaliser, avec RB et LB pour choisir. Haut et bas : deux gestes qui n’appartiennent qu’à ce lieu.'],
+  ['Des étages aux autos tamponneuses', 'Jusqu’à trois pistes en verre, reliées par des rampes ou des toboggans, avec une taille au choix.'],
+  ['Mer de balles, nage et labyrinthe', 'Profondeur, étage et compagnie dans les balles ; styles de nage, palmes et bouée dans l’eau ; huit univers dans le labyrinthe.'],
+  ['Plus haut, plus transparent', 'Sous un manège surélevé, le plancher devient de verre et laisse voir le parc.'],
+  ['Escalade et train fantôme', 'Une montagne avec cascade et une ambiance par voie ; un parcours plus long dans le noir, avec de nouvelles apparitions.'],
   ['Les voyages revus', 'Plus d’arbres qui flottent ni de muraille géante : sols habillés, visiteurs et maisons redessinés, rizières, et la rivière du Taj Mahal s’anime.'],
   ['La maison hantée fait peur', 'Il y fait noir, l’orage éclate, les portraits changent et ce qui dort se réveille quand on approche.'],
   ['Le train fantôme reconstruit', 'Voie plus longue en zigzag, lanterne, squelettes, araignées, crâne géant et une montée avant la chute.'],

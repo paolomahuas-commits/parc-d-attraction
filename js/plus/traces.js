@@ -57,7 +57,10 @@ export function fantome(way = 0) {
     wiggle(-1);
     b.glide(0.22, 0, 2.6);
   }
-  b.mark('jonction').glide(3, 1, 1.5).mark('sommet').bend(90, 2, 0, 1.6).mark('chute').glide(4, -1, 7).glide(1.5, 0, 2.8).bend(90, 2, 0, 2.4);
+  // Le détour : deux épingles dans la pièce du milieu, avant la montée et la chute.
+  b.mark('jonction').glide(0.6, 0, 2.2).bend(90, 1.15, 0, 2).bend(90, 1.15, 0, 2)
+    .mark('detour').glide(5.6, 0, 2.2).bend(-90, 1, 0, 2).bend(-90, 1, 0, 2)
+    .mark('retour').glide(5, 0, 2.2).glide(3, 1, 1.5).mark('sommet').bend(90, 2, 0, 1.6).mark('chute').glide(2.2, -1, 7).bend(90, 1, 0, 2.6).glide(1, 0, 2.6);
   return b.open(0.25);
 }
 

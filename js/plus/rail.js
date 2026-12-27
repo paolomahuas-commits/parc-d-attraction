@@ -415,7 +415,7 @@ function faucon(ctx) {
   const quai = station(ctx, still, track, 0.5, 11.5, 1, { name: 'Le Faucon suspendu', color: '#2fae5f', roof: false, level: -2.3 });
   trackRide(ctx, {
     id: 'faucon', name: 'Le Faucon suspendu', track, stop: 6, spot: { x: quai.x, z: quai.z }, cars: 3, gap: 2.1, lift: -2.05, distance: 9,
-    car: hangingCar('#2fae5f'), eyeHeight: 1.35, stretch: true, redraw,
+    car: hangingCar('#2fae5f'), eyeHeight: 1.35, stretch: true, redraw, sizes: [['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
   });
 }
 
@@ -788,8 +788,8 @@ function fantome(ctx) {
   }
   for (const [x, z] of [[-37.2, -7.6], [-37.2, -11.4]]) d.coffin(still, x, 0.1, z, -Math.PI / 2, z < -9);
   for (let i = 0; i < 7; i++) d.tombstone(still, -55 + i * 2.6 + (i % 2) * 0.4, -16.95, (i % 3 - 1) * 0.2, 0.8);
-  for (const [x, z, sc] of [[-37.4, -16.5, 1.4], [-57.6, -16.4, 1.2], [-37.3, -5.6, 0.9], [-42.6, -10.2, 1], [-53.5, -9.6, 0.9]]) d.pumpkin(still, x, 0.1, z, sc);
-  for (const [x, z] of [[-37.1, -9.4], [-37.1, -13.6], [-44.4, -11.2], [-50.2, -16.9], [-41, -16.9], [-57.8, -13.8], [-55.4, -8], [-46, -10], [-49, -9.9]]) {
+  for (const [x, z, sc] of [[-37.4, -16.5, 1.4], [-57.6, -16.4, 1.2], [-37.3, -5.6, 0.9], [-42.6, -10.2, 1], [-50.6, -8.7, 0.75]]) d.pumpkin(still, x, 0.1, z, sc);
+  for (const [x, z] of [[-37.1, -9.4], [-37.1, -13.6], [-44.4, -11.2], [-50.2, -16.9], [-41, -16.9], [-57.8, -13.8], [-57.9, -8.4], [-44.8, -7.3], [-48.4, -8.7]]) {
     d.candle(still, x, 0.1, z, 0.65);
     d.candle(still, x + 0.14, 0.1, z + 0.12, 0.4);
     d.candle(still, x - 0.1, 0.1, z + 0.18, 0.25);
@@ -836,8 +836,12 @@ function fantome(ctx) {
   lurk(1, m1.jonction - 2.2, 1, 'araignee', { off: 1.3, scale: 0.7, lunge: 0.2, hide: true, cry: shout(180, 1000) });
   // La fin, commune : l'armure avant la montée, le grand crâne au sommet, le dernier fantôme après la chute.
   lurk(null, m0.jonction + 1, -1, 'armure', { off: 1.6, lunge: 0.15, cry: clang });
-  lurk(null, m0.chute + 2.4, 1, 'fantome', { off: 1.45, lunge: 0.2, hide: true, cry: shout(460, 1500), tint: 'rgba(200, 230, 255, 0.6)' });
-  lurk(null, m0.chute + 4.8, 1, 'mains', { off: 1.3, lunge: 0.15, hide: true, cry: shout(110, 440) });
+  // Le détour a ses propres guetteurs, plus petits : la place est comptée entre les deux voies.
+  lurk(null, m0.detour + 1.6, -1, 'squelette', { off: 1.05, scale: 0.7, hide: true, cry: shout(170, 700) });
+  lurk(null, m0.detour + 5.2, 1, 'araignee', { off: 1.05, scale: 0.65, lunge: 0.2, hide: true, cry: shout(200, 1100), tint: 'rgba(255, 80, 60, 0.4)' });
+  lurk(null, m0.retour + 2.6, -1, 'sorciere', { off: 1.05, scale: 0.65, hide: true, cry: cackle, tint: 'rgba(120, 255, 130, 0.45)' });
+  lurk(null, m0.sommet + 1.6, -1, 'mains', { off: 1.1, lunge: 0.15, hide: true, cry: shout(110, 440) });
+  lurk(null, m0.chute + 0.8, 1, 'fantome', { off: 1.35, lunge: 0.2, hide: true, cry: shout(460, 1500), tint: 'rgba(200, 230, 255, 0.6)' });
   // Un convive attablé à gauche de l'entrée, et le grand crâne face à la montée.
   const skeleton = creature(live, 'squelette', d);
   skeleton.g.position.set(-37.7, -0.1, -14.6);
@@ -932,7 +936,8 @@ function fantome(ctx) {
     stare.scale.setScalar(1 + rush * 0.25);
     for (const l of lurkers) {
       l.age += dt;
-      const ahead = l.at - ride.s;
+      // Après la jonction, le couloir de droite est plus long : les guetteurs communs s'y décalent d'autant.
+      const ahead = l.at + (l.way === null && ride.way === 1 && l.at >= m0.jonction ? m1.jonction - m0.jonction : 0) - ride.s;
       if (mine && !l.done && ahead < (l.lead ?? 2.6) && ahead > -0.5 && (l.way === null || l.way === ride.way)) {
         l.done = true;
         l.age = 0;

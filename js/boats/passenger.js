@@ -1,6 +1,12 @@
 // Le promeneur, assis dans le bateau : il regarde le paysage et salue de temps en temps.
 import { Humanoid } from '../humanoid.js';
 
+// Les gestes à bord : leur durée en secondes.
+const MOVES = {
+  saisir: 0.45, lance: 0.5, bras: 1.8, baisse: 1.2, 'penche-left': 0.8, 'penche-right': 0.8, 'penche-up': 0.8, 'penche-down': 0.8,
+  secousse: 0.6, debout: 2, ecartes: 1.8, pousse: 0.9, salto: 1.1, vrille: 1, freine: 1.3, derape: 1.3, couche: 1.8, yeux: 2, lanterne: 2.4, jumelles: 3,
+};
+
 export class Passenger {
   constructor() {
     this.body = new Humanoid({ scale: 0.94, outline: 0.009 });
@@ -11,6 +17,8 @@ export class Passenger {
 
   // S'installe dans un manège : « pose » vaut sit, straddle (à califourchon), car, slide, hang ou fly.
   sitOn(seat, look, pose = 'sit') {
+    this.settle();
+    this.group.rotation.set(0, 0, 0);
     this.body.restyle(look);
     this.pose = pose;
     this.group.position.set(0, 0, 0);
@@ -29,6 +37,71 @@ export class Passenger {
 
   wave() { this.asked = true; }
   cheer() { this.hurray = true; }
+  move(name) { if (MOVES[name]) this.wanted = name; }
+
+  // Le geste en cours, appliqué par-dessus la position assise.
+  gesture(time) {
+    if (this.wanted) {
+      this.settle();
+      this.motion = { name: this.wanted, from: time, home: { p: this.group.position.clone(), r: this.group.rotation.clone() } };
+      this.wanted = null;
+    }
+    const m = this.motion;
+    if (!m) return;
+    const span = MOVES[m.name], k = (time - m.from) / span;
+    if (k >= 1 || k < 0) return this.settle();
+    const h = this.body, name = m.name, bump = Math.sin(Math.PI * k);
+    const both = (fn) => { for (let i = 0; i < 2; i++) fn(i, i ? 1 : -1); };
+    const seated = (lean, tilt = 0) => {
+      h.posture(0.5, 0, -0.06 + lean, 0, tilt);
+      both((i, s) => (h.foot(i, s * 0.13, 0.02, 0.46, 0.15), h.hold(i, s * 0.17, 0.66, 0.3)));
+    };
+    if (name === 'saisir') h.hand(1, 0.25, 1.05 + bump * 0.25, 0.3 + bump * 0.3);
+    else if (name === 'lance') h.hand(1, 0.3, 1.55 - k * 0.6, -0.15 + k * 0.8);
+    else if (name === 'bras') both((i, s) => h.hand(i, s * (0.3 + Math.sin(time * 11 + i) * 0.06), 1.45, 0.06));
+    else if (name === 'baisse' || name === 'penche-down') seated(0.95 * Math.min(1, bump * 1.8));
+    else if (name === 'penche-left') seated(0, -0.6 * bump);
+    else if (name === 'penche-right') seated(0, 0.6 * bump);
+    else if (name === 'penche-up') seated(-0.4 * bump);
+    else if (name === 'secousse') seated(-0.15 * bump, Math.sin(time * 32) * 0.25 * bump);
+    else if (name === 'debout') {
+      const up = Math.min(1, bump * 2.2);
+      h.posture(0.5 + 0.4 * up, 0.04 * up, 0.05, 0, 0);
+      both((i, s) => (h.foot(i, s * 0.24, 0.05, 0.18, 0.5), h.hand(i, s * (0.3 + 0.4 * up), 0.75 + 0.7 * up, 0.08)));
+    } else if (name === 'ecartes') both((i, s) => h.hand(i, s * (0.3 + 0.5 * Math.min(1, bump * 2)), 1.2, 0.08));
+    else if (name === 'pousse') h.hand(0, -(0.25 + 0.55 * bump), 0.95, 0.15);
+    else if (name === 'freine') {
+      seated(-0.45 * Math.min(1, bump * 2));
+      both((i, s) => h.hold(i, s * 0.2, 0.82, 0.42));
+    } else if (name === 'derape') seated(0.1, Math.sin(k * Math.PI * 3) * 0.55 * bump);
+    else if (name === 'couche') {
+      h.posture(0.45, 0, -0.95 * Math.min(1, bump * 2.4), 0, 0);
+      both((i, s) => (h.foot(i, s * 0.13, 0.22, 0.8, 0.1), h.hand(i, s * 0.3, 0.9, -0.2)));
+    } else if (name === 'yeux') both((i, s) => h.hand(i, s * 0.07, 1.34, 0.22));
+    else if (name === 'lanterne') h.hand(1, 0.3, 1.25, 0.45);
+    else if (name === 'jumelles') both((i, s) => h.hold(i, s * 0.08, 1.33, 0.26));
+    else if (name === 'salto' || name === 'vrille') {
+      const turn = (k * k * (3 - 2 * k)) * Math.PI * 2;
+      both((i, s) => h.hand(i, s * 0.55, 1.25, 0.1));
+      this.group.rotation.copy(m.home.r);
+      this.group.position.copy(m.home.p);
+      if (name === 'vrille') this.group.rotation.y += turn;
+      else {
+        // Autour du ventre, et non des pieds.
+        this.group.rotation.x += turn;
+        this.group.position.y += 0.75 * (1 - Math.cos(turn)) + bump * 0.7;
+        this.group.position.z -= 0.75 * Math.sin(turn);
+      }
+    }
+  }
+
+  settle() {
+    const m = this.motion;
+    if (!m) return;
+    this.group.position.copy(m.home.p);
+    this.group.rotation.copy(m.home.r);
+    this.motion = null;
+  }
   // Peur dans la chute, fou rire dans les tasses : le visage, et parfois les bras.
   react(kind) {
     this.body.express(kind, kind === 'rire' ? 3.2 : 2.4);
@@ -79,6 +152,7 @@ export class Passenger {
     // Les deux bras en l'air, le temps d'un cri de joie.
     if (time < (this.armsUp ?? 0)) for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * (0.34 + Math.sin(time * 11 + i) * 0.06), 1.34, 0.08);
     h.neck.rotation.set(Math.sin(time * 0.31) * 0.08, Math.sin(time * 0.23) * 0.55 + Math.sin(time * 0.57) * 0.2, 0);
-    h.blink(time, time < (this.armsUp ?? 0) || slide ? 1 : 0);
+    this.gesture(time);
+    h.blink(time, time < (this.armsUp ?? 0) || slide || this.motion ? 1 : 0);
   }
 }

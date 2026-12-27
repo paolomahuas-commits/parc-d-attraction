@@ -1,0 +1,367 @@
+// Les autos tamponneuses : jusqu'à trois étages vitrés avec leurs rampes, trois défis et deux gestes.
+import { THREE, applyStyle } from '../core.js';
+import { sound } from '../audio.js';
+import { paint, glow, ball, cyl, box, put, group, beam } from '../park/kit.js';
+import { prop } from './defis-objets.js';
+
+// Tout est mesuré sur la piste : un étage tous les trois mètres, des rampes de cinq mètres.
+const TOP = 3, RUN = 5, EDGE = 7;
+const STARTS = [-7, -2, 3];
+const DEPTHS = [3.4, 5, 6.6];
+// Les rampes montantes : la première sur toute la largeur, les suivantes sur une moitié, en quinconce.
+const HALF = [[-1, 1], [-1, 0], [0, 1]];
+
+export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
+  const cars = ride.cars;
+  const deck = group(ride.stage, x, 0.1, z);
+  let floors = 0, size = 1, slide = false;
+
+  const glass = new THREE.MeshStandardMaterial({ color: '#bfe8ff', transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
+  const tint = ['#8fd8ff', '#ffb8e0', '#c8ffb0'];
+  const gold = paint('#ffc531', { rough: 0.3, metal: 0.6 });
+
+  // Les hauteurs praticables au-dessus d'un point de la piste.
+  const surfaces = (gx, gz) => {
+    const out = [0], B = DEPTHS[size];
+    if (!floors || Math.abs(gz) > B) return out;
+    for (let k = 0; k < floors; k++) {
+      const from = STARTS[k];
+      if (gx >= from && gx <= EDGE) out.push(TOP * (k + 1));
+      if (gx >= from - RUN && gx < from && gz >= HALF[k][0] * B && gz <= HALF[k][1] * B) out.push(TOP * (k + (gx - from + RUN) / RUN));
+    }
+    if (gx > EDGE && gx <= EDGE + RUN) {
+      const u = (EDGE + RUN - gx) / RUN;
+      out.push(TOP * floors * (slide ? u ** 1.5 : u));
+    }
+    return out;
+  };
+  ride.floor = (gx, gz, h = 0) => Math.max(...surfaces(gx, gz).filter((y) => y <= h + 0.7));
+  // Une rambarde au bord du vide, et le flanc des rampes : on ne les traverse pas.
+  ride.blocked = (gx, gz, h) => floors > 0 && (h - ride.floor(gx, gz, h) > 0.9 || surfaces(gx, gz).some((y) => y > h + 0.7 && y < h + 2.2));
+
+  const plate = (w, d, color) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), glass.clone());
+    m.material.color.set(color);
+    deck.add(m);
+    return m;
+  };
+  const rail = (a, b) => {
+    beam(deck, [a[0], a[1] + 0.75, a[2]], [b[0], b[1] + 0.75, b[2]], 0.07, gold, 6);
+    const steps = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.6));
+    for (let i = 0; i <= steps; i++) {
+      const p = a.map((v, n) => v + (b[n] - v) * (i / steps));
+      beam(deck, p, [p[0], p[1] + 0.75, p[2]], 0.045, gold, 6);
+    }
+  };
+  // Une rampe : une plaque inclinée, des nez de marche peints et ses deux mains courantes.
+  const ramp = (x0, y0, x1, y1, z0, z1, color, curve) => {
+    const parts = curve ? 8 : 1;
+    for (let i = 0; i < parts; i++) {
+      const u = i / parts, v = (i + 1) / parts;
+      const at = (t) => [x0 + (x1 - x0) * t, y1 + (y0 - y1) * (1 - t) ** (curve ? 1.5 : 1)];
+      const [ax, ay] = at(u), [bx, by] = at(v);
+      const len = Math.hypot(bx - ax, by - ay);
+      const m = plate(len + 0.05, z1 - z0, color);
+      m.position.set((ax + bx) / 2, (ay + by) / 2 - 0.05, (z0 + z1) / 2);
+      m.rotation.z = Math.atan2(by - ay, bx - ax);
+      for (const s of [z0, z1]) rail([ax, ay, s], [bx, by, s]);
+      const treads = curve ? 1 : 9;
+      for (let n = 0; n < treads; n++) {
+        const t = (n + 0.5) / treads;
+        const tread = put(deck, box(0.18, 0.06, z1 - z0 - 0.25), paint(n % 2 ? '#ff5d97' : '#ffc531', { rough: 0.35 }), [ax + (bx - ax) * t, ay + (by - ay) * t + 0.05, (z0 + z1) / 2]);
+        tread.rotation.z = m.rotation.z;
+      }
+    }
+  };
+
+  const build = () => {
+    for (const part of [...deck.children]) {
+      deck.remove(part);
+      part.traverse?.((m) => m.geometry?.dispose());
+    }
+    if (!floors) return;
+    const B = DEPTHS[size];
+    for (let k = 0; k < floors; k++) {
+      const y = TOP * (k + 1), from = STARTS[k];
+      plate(EDGE - from, B * 2, tint[k]).position.set((from + EDGE) / 2, y - 0.08, 0);
+      for (const s of [-B, B]) rail([from, y, s], [EDGE, y, s]);
+      // Au bord gauche, la rambarde s'ouvre seulement là où la rampe arrive.
+      if (k && HALF[k][0] === -1) rail([from, y, 0], [from, y, B]);
+      if (k && HALF[k][0] === 0) rail([from, y, -B], [from, y, 0]);
+      if (k < floors - 1) rail([EDGE, y, -B], [EDGE, y, B]);
+      ramp(from - RUN, TOP * k, from, y, HALF[k][0] * B, HALF[k][1] * B, tint[k]);
+      for (const px of [from + 0.15, EDGE - 0.15]) for (const s of [-B, B]) put(deck, cyl(0.14, 0.18, y, 10), gold, [px, y / 2, s]);
+      for (let n = 0; n < 12; n++) put(deck, ball(0.11, 8, 6), glow(n % 2 ? '#8fe8ff' : '#ff8ae0', 1.2, 2.6), [from + ((EDGE - from) * n) / 11, y - 0.22, B]);
+    }
+    // La descente, à droite : en pente droite, ou en toboggan qui lance les autos.
+    ramp(EDGE, TOP * floors, EDGE + RUN, 0, -B, B, slide ? '#ffd23f' : '#b9c8ff', slide);
+    applyStyle(deck);
+  };
+
+  // Ce qui se trouvait là où l'on bâtit se range sur les côtés.
+  const tidy = () => {
+    const B = DEPTHS[size];
+    for (const c of cars) {
+      c.h = 0;
+      c.tour = null;
+      const gx = c.g.position.x - x, gz = c.g.position.z - z;
+      if (floors && ride.blocked(gx, gz, 0)) c.g.position.z = z + Math.sign(gz || 1) * (B + 1.6);
+      c.pole.visible = !floors; // les perches traverseraient les planchers
+    }
+  };
+
+  const update = () => {
+    build();
+    tidy();
+  };
+  const option = (id, title, names, set, usual = 0) => ride.options.push({ id, title, names, at: usual, usual, set });
+  option('etages', 'Étages', ['aucun', 'un étage', 'deux étages', 'trois étages'], (i) => {
+    floors = i;
+    update();
+    if (i) ctx.events.say(ride, 'Montez par la rampe de gauche, redescendez par la droite.');
+  });
+  option('palier', 'Taille de l’étage', ['petit', 'moyen', 'grand'], (i) => ((size = i), update()), 1);
+  option('descente', 'Descente', ['en rampe', 'en toboggan'], (i) => ((slide = i === 1), update()));
+
+  // ---------- Les autres autos visitent les étages, et le toboggan lance ----------
+  const trip = () => {
+    const B = DEPTHS[size], low = -B / 2, high = B / 2;
+    if (floors === 1) return [[-12.4, 0], [-6, 0], [6, 0], [12.4, 0]];
+    if (floors === 2) return [[-12.4, low], [-6.5, low], [-1, low], [6, 0], [12.4, 0]];
+    return [[-12.4, low], [-6.5, low], [-1.8, low], [-1, high], [4, high], [6, 0], [12.4, 0]];
+  };
+
+  // ---------- Les trois défis ----------
+  let duel = null;
+  const clash = ride.clash;
+  ride.clash = (hitter, hit, force) => (duel ? duel.hit?.(hitter, hit, force) : clash?.(hitter, hit, force));
+  const mineOf = (run) => (run.p.guest.riding === ride ? ride.mine : ride.theirs);
+  const burst = (c, color) => ctx.effects.confetti.burst(ride.toWorld(c.g.position.x, c.g.position.y + 1.2, c.g.position.z), 90, 6, 0.6, color, 2);
+  // Les autos en lice : la vôtre d'abord, puis quelques autres ; le reste quitte la piste.
+  const gather = (run, many) => {
+    restart();
+    const me = mineOf(run);
+    const list = [me, ...[ride.mine, ride.theirs].filter((c) => c && c !== me), ...cars.slice(0, ride.count).filter((c) => c !== ride.mine && c !== ride.theirs)].slice(0, many);
+    cars.slice(0, ride.count).forEach((c) => {
+      c.out = !list.includes(c);
+      c.g.visible = !c.out;
+      c.safe = 0;
+    });
+    return { me, list };
+  };
+  const drop = (run, state, car) => {
+    burst(car, '#ff8ab8');
+    sound.boing();
+    car.out = true;
+    car.g.visible = false;
+    state.list = state.list.filter((c) => c !== car);
+    if (car === state.me) {
+      // On ne retire pas votre auto de sous vos pieds : elle reste, à l'arrêt.
+      car.out = false;
+      car.g.visible = true;
+      return false;
+    }
+    run.score++;
+    return true;
+  };
+  const end = () => {
+    duel = null;
+    restart();
+  };
+  const result = (run) => `Autos éliminées : ${run.score}`;
+
+  ride.defis = [
+    {
+      id: 'vies', name: 'Trois vies', kind: 'monde', verb: 'Klaxonner', result,
+      rule: 'Chaque choc coûte une vie à l’auto tamponnée. Restez le dernier en piste.',
+      start(run) {
+        const state = gather(run, 6);
+        const lives = new Map(state.list.map((c) => [c, 3]));
+        run.lives = 3;
+        state.hit = (a, b, force) => {
+          if (force < 1.4 || b.safe > 0 || !lives.has(b)) return;
+          b.safe = 1.5;
+          const left = lives.get(b) - 1;
+          lives.set(b, left);
+          showHearts(b, left);
+          if (b === state.me) run.lives = left, run.flash();
+          if (left > 0) return;
+          lives.delete(b);
+          if (!drop(run, state, b)) run.end(false, 'Éliminé : touché trois fois');
+          else if (state.list.length === 1) run.end(true, 'Dernier en piste : gagné !');
+        };
+        state.tick = () => {
+          for (const c of state.list) showHearts(c, lives.get(c) ?? 0);
+          run.status(`Autos en lice : ${state.list.length}`);
+        };
+        duel = state;
+      },
+      action: () => sound.horn('poire'),
+      update: () => duel?.tick?.(),
+      stop: end,
+    },
+    {
+      id: 'dernier', name: 'Le dernier touché', kind: 'monde', verb: 'Klaxonner', result,
+      rule: 'Toutes les douze secondes, la dernière auto touchée est éliminée. Ne soyez pas celle-là.',
+      start(run) {
+        const state = gather(run, 6);
+        let left = 12, last = null;
+        const mark = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.8, 8), new THREE.MeshBasicMaterial({ color: '#ff2f55' }));
+        mark.rotation.x = Math.PI;
+        state.mark = mark;
+        state.hit = (a, b) => {
+          if (!state.list.includes(b)) return;
+          last = b;
+          b.g.add(mark);
+          mark.position.set(0, 2.6, 0);
+        };
+        state.tick = (dt) => {
+          left -= dt;
+          run.status(last === state.me ? 'Vous êtes visé !' : `Autos en lice : ${state.list.length}`, `${Math.max(0, Math.ceil(left))} s`);
+          if (left > 0) return;
+          left = 12;
+          const loser = last ?? state.list[1 + Math.floor(Math.random() * (state.list.length - 1))];
+          last = null;
+          mark.removeFromParent();
+          if (!drop(run, state, loser)) run.end(false, 'Éliminé : dernier touché');
+          else if (state.list.length === 1) run.end(true, 'Dernier en piste : gagné !');
+        };
+        duel = state;
+      },
+      action: () => sound.horn('poire'),
+      update: (run, dt) => duel?.tick?.(dt),
+      stop: () => {
+        duel?.mark?.removeFromParent();
+        end();
+      },
+    },
+    {
+      id: 'bombe', name: 'La bombe', kind: 'monde', verb: 'Klaxonner', result,
+      rule: 'La bombe passe à l’auto que l’on tamponne. Débarrassez-vous-en avant qu’elle n’explose.',
+      start(run) {
+        const state = gather(run, 6);
+        const bomb = prop('boulet');
+        bomb.scale.setScalar(1.8);
+        state.bomb = bomb;
+        let holder, left, safe = 0, beat = 0;
+        const give = (car) => {
+          holder = car;
+          car.g.add(bomb);
+          bomb.position.set(0, 2.5, 0);
+        };
+        const arm = () => {
+          left = 11 + Math.random() * 7;
+          give(state.list[1 + Math.floor(Math.random() * (state.list.length - 1))]);
+        };
+        arm();
+        state.hit = (a, b) => {
+          if (safe > 0 || (a !== holder && b !== holder)) return;
+          const next = a === holder ? b : a;
+          if (!state.list.includes(next)) return;
+          safe = 0.9;
+          give(next);
+          if (next === state.me) run.flash();
+          sound.tone(520, 0.2, { type: 'square', gain: 0.08 });
+        };
+        state.tick = (dt) => {
+          left -= dt;
+          safe -= dt;
+          if ((beat -= dt) <= 0) {
+            beat = Math.max(0.12, left / 14);
+            sound.tone(880, 0.05, { type: 'square', gain: 0.05 });
+          }
+          bomb.scale.setScalar(1.8 + Math.sin(left * (left < 4 ? 18 : 7)) * 0.2);
+          run.status(holder === state.me ? 'La bombe est chez vous !' : `Autos en lice : ${state.list.length}`);
+          if (left > 0) return;
+          const loser = holder;
+          burst(loser, '#ffb52e');
+          sound.boom();
+          bomb.removeFromParent();
+          if (!drop(run, state, loser)) run.end(false, 'Boum ! La bombe était chez vous');
+          else if (state.list.length === 1) run.end(true, 'Dernier en piste : gagné !');
+          else arm();
+        };
+        state.holder = () => holder;
+        duel = state;
+      },
+      action: () => sound.horn('poire'),
+      update: (run, dt) => duel?.tick?.(dt),
+      stop: () => {
+        duel?.bomb?.removeFromParent();
+        end();
+      },
+    },
+  ];
+
+  // ---------- Les gestes ----------
+  const carOf = (g) => (g.riding === ride ? ride.mine : ride.theirs);
+  ride.gestes = {
+    up: {
+      label: 'Bouclier',
+      run: (g) => {
+        const c = carOf(g);
+        if (c.guard > 0) return;
+        c.guard = 8;
+        c.shield = 3;
+        sound.tone(520, 0.6, { type: 'square', gain: 0.09, to: 1200 });
+      },
+    },
+    down: {
+      label: 'Tête-à-queue',
+      run: (g) => {
+        carOf(g).spin = 0.7;
+        g.rider.move('derape');
+        sound.hiss(0.7, { freq: 1800, q: 2, gain: 0.25, to: 900 });
+      },
+    },
+  };
+
+  ctx.updaters.push((dt, time, on) => {
+    const busy = on.has(ride);
+    // Sans passager, la piste reprend sa forme ordinaire.
+    if (!busy) {
+      if (duel) end();
+      if (floors) {
+        floors = 0;
+        ride.options.find((o) => o.id === 'etages').at = 0;
+        update();
+      }
+      return;
+    }
+    let tourists = 0;
+    for (const c of cars) if (c.tour != null) tourists++;
+    for (const c of cars.slice(0, ride.count)) {
+      c.guard = (c.guard ?? 0) - dt;
+      const gx = c.g.position.x - x, gz = c.g.position.z - z;
+      // Le toboggan lance les autos vers le bas.
+      if (slide && floors && c.h > 0.3 && gx > EDGE && Math.abs(gz) < DEPTHS[size]) c.v.x += 12 * dt;
+      if (c.out || c === ride.mine || c === ride.theirs) continue;
+      if (floors && !duel) {
+        if (c.tour == null && tourists < 4 && Math.random() < dt * 0.2) (c.tour = 0), tourists++, (c.stuck = 0);
+        if (c.tour != null) {
+          const way = trip();
+          const [wx, wz] = way[c.tour];
+          c.goal.set(wx, wz);
+          c.wait = 1;
+          if (Math.hypot(wx - gx, wz - gz) < 1.8) c.tour++, (c.stuck = 0);
+          if (c.tour >= way.length || (c.stuck = (c.stuck ?? 0) + dt) > 7) c.tour = null;
+        }
+      }
+      // Pendant un défi, chacun vise une auto : le porteur de la bombe poursuit, les autres fuient.
+      if (duel) {
+        c.tour = null;
+        const holder = duel.holder?.();
+        if (holder && holder !== c) {
+          c.goal.set(gx * 2 - (holder.g.position.x - x), gz * 2 - (holder.g.position.z - z)).clampScalar(-9, 9);
+          c.wait = 0.5;
+        } else if ((c.hunt = (c.hunt ?? 0) - dt) <= 0) {
+          c.hunt = 0.8 + Math.random() * 1.6;
+          const others = duel.list.filter((o) => o !== c);
+          const prey = others[Math.floor(Math.random() * others.length)];
+          if (prey) c.goal.set(prey.g.position.x - x, prey.g.position.z - z);
+          c.wait = 2;
+        }
+      }
+    }
+  });
+}

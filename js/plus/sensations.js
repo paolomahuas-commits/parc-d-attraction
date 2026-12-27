@@ -229,7 +229,8 @@ function catapulte(ctx) {
   const buddy = group(spin);
   neighbour(buddy, 0.42, -0.23, -0.05);
   const ropes = [-1, 1].map((s) => ({ set: rope(ctx.moving, 0.06, '#ff7ab8'), from: new THREE.Vector3(x + s * 6, H, z), s }));
-  let y = REST, v = 0, state = 'wait', t = 0, turn = 0, rate = 0;
+  let y = REST, v = 0, state = 'wait', t = 0, turn = 0, rate = 0, power = 1;
+  const POWERS = [{ pull: 2.1, top: H - 10 }, { pull: 2.9, top: H - 3.5 }, { pull: 4.2, top: H + 12 }];
   const ride = base('catapulte', 'La Catapulte', spot, {
     seat: seats[0], distance: 15, roll: 0.25, starts: true, actName: 'Lâchez tout !', speed: 0, eyeHeight: 1.35, pitch0: 0.05,
     board() { y = REST; v = 0; state = 'wait'; t = 0; turn = 0; this.done = false; return 0; },
@@ -249,6 +250,7 @@ function catapulte(ctx) {
     },
     hud: () => (state === 'wait' ? 'Appuyez pour lâcher la catapulte.' : ''),
   });
+  ride.options = [{ id: 'puissance', title: 'Puissance', names: ['douce', 'forte', 'vertigineuse'], at: 1, usual: 1, set: (i) => { power = i; sound.note(6 + i * 4, 0.14); } }];
   ctx.updaters.push((dt, time, on) => {
     const mine = on.has(ride);
     if (mine && state === 'wait') {
@@ -258,7 +260,7 @@ function catapulte(ctx) {
     if (mine && state === 'fly') {
       t += dt;
       for (let i = 0, h = dt / 4; i < 4; i++) {
-        v += (2.9 * Math.max(-3, H - 3.5 - y) - 9.8 - 0.24 * v) * h;
+        v += (POWERS[power].pull * Math.max(-3, POWERS[power].top - y) - 9.8 - 0.24 * v) * h;
         y += v * h;
         if (y < REST) (y = REST), (v = Math.abs(v) * 0.3);
       }
@@ -524,7 +526,9 @@ function karts(ctx) {
     const p = curve.getPointAt(i / N), t = curve.getTangentAt(i / N);
     return { p, t, side: new THREE.Vector3(t.z, 0, -t.x) };
   });
-  put(still, box(c.w + 2, 0.08, c.d + 2), paint('#4f9a4a', { rough: 1 }), [c.x, 0.03, c.z]);
+  // Le sol et la piste restent à part : le circuit choisi les repeint.
+  const ground = group(ctx.moving);
+  const field4 = put(ground, box(c.w + 2, 0.08, c.d + 2), paint('#4f9a4a', { rough: 1 }), [c.x, 0.03, c.z]);
   const ribbon = [], index = [];
   line.forEach(({ p, side }, i) => {
     for (const s of [-1, 1]) ribbon.push(p.x + side.x * s * (WIDTH / 2), 0.09, p.z + side.z * s * (WIDTH / 2));
@@ -536,7 +540,7 @@ function karts(ctx) {
   road.setIndex(index);
   road.computeVertexNormals();
   if (road.attributes.normal.getY(0) < 0) (road.index.array.reverse(), road.computeVertexNormals());
-  put(still, road, paint('#4a4658', { rough: 0.95, side: THREE.DoubleSide }), [0, 0, 0]);
+  const tar = put(ground, road, paint('#4a4658', { rough: 0.95, side: THREE.DoubleSide }), [0, 0, 0]);
   const tyres = [paint('#e2475f', { rough: 0.6 }), paint('#fff7ef', { rough: 0.6 }), paint('#26222e', { rough: 0.9 })];
   for (let i = 0; i < N; i += 3) {
     const { p, side } = line[i];
@@ -577,7 +581,7 @@ function karts(ctx) {
     bake(shape);
     const pilot = group(g);
     if (driver) neighbour(pilot, 0, 0.55, -0.34);
-    return { g, pilot, color, x: 0, z: 0, yaw: 0, v: 0, at: 0, lap: 0, done: 0, skill: 0, lane: 0 };
+    return { g, shape, pilot, color, x: 0, z: 0, yaw: 0, v: 0, at: 0, lap: 0, done: 0, skill: 0, lane: 0, turbo: 0, drift: 0 };
   };
   const field = COL.map((color, i) => makeKart(color, true));
   const [me, pal] = field;
@@ -629,6 +633,26 @@ function karts(ctx) {
       };
     },
     act() { sound.horn('auto'); },
+    gestes: {
+      up: {
+        label: 'Turbo',
+        run: (g) => {
+          const k = g.riding === ride ? me : pal;
+          if (k.turbo > -2.5) return; // le turbo se recharge
+          k.turbo = 1.6;
+          sound.hiss(1.2, { freq: 500, q: 0.8, gain: 0.3, to: 3000 });
+        },
+      },
+      down: {
+        label: 'Dérapage',
+        run: (g) => {
+          const k = g.riding === ride ? me : pal;
+          k.drift = 0.9;
+          g.rider.move('derape');
+          sound.hiss(0.8, { freq: 1800, q: 2, gain: 0.25, to: 900 });
+        },
+      },
+    },
     hud() {
       if (phase === 'count') return `Départ dans ${Math.ceil(clock)}. Manche vers l’avant pour accélérer.`;
       if (phase === 'finished') return board3;
@@ -636,6 +660,81 @@ function karts(ctx) {
     },
   });
   grid();
+  // Quatre modèles : on ajoute des pièces à la coque de son propre kart.
+  const extras = [null, 'bolide', 'buggy', 'fusee'].map((kind) => {
+    const g = group(me.g);
+    if (kind === 'bolide') {
+      put(g, box(0.5, 0.12, 1, 0.05), paint('#ffd23f', { rough: 0.3 }), [0, 0.6, 0.9]);
+      put(g, box(1.8, 0.07, 0.4), paint('#26222e', { rough: 0.7 }), [0, 1.3, -0.95]);
+      for (const s of [-0.6, 0.6]) put(g, box(0.08, 0.5, 0.2), paint('#26222e', { rough: 0.7 }), [s, 1.05, -0.95]);
+      for (const s of [-0.8, 0.8]) put(g, box(0.2, 0.14, 1.2, 0.05), paint('#ffd23f', { rough: 0.3 }), [s, 0.42, 0]);
+    } else if (kind === 'buggy') {
+      const bar = paint('#d5dae4', { rough: 0.2, metal: 0.85 });
+      for (const s of [-0.58, 0.58]) {
+        beam(g, [s, 0.45, -0.7], [s, 1.85, -0.6], 0.05, bar);
+        beam(g, [s, 1.85, -0.6], [s, 1.85, 0.15], 0.05, bar);
+        beam(g, [s, 1.85, 0.15], [s, 0.55, 0.75], 0.05, bar);
+      }
+      for (const z of [-0.6, 0.15]) beam(g, [-0.58, 1.85, z], [0.58, 1.85, z], 0.05, bar);
+      for (const [wx, wz] of [[-0.9, 0.62], [0.9, 0.62], [-0.94, -0.6], [0.94, -0.6]]) put(g, new THREE.TorusGeometry(0.28, 0.12, 8, 18), paint('#26222e', { rough: 1 }), [wx, 0.36, wz], [0, Math.PI / 2, 0]);
+      for (const s of [-0.3, 0.3]) put(g, ball(0.11), glow('#fff6c8', 1.2, 2.6), [s, 1.95, 0.15]);
+    } else if (kind === 'fusee') {
+      put(g, cone(0.42, 1, 20), paint('#e2475f', { rough: 0.25, metal: 0.4 }), [0, 0.52, 1.45], [Math.PI / 2, 0, 0]);
+      for (const s of [-0.62, 0.62]) {
+        put(g, cyl(0.2, 0.26, 0.9, 14).rotateX(Math.PI / 2), paint('#d5dae4', { rough: 0.2, metal: 0.85 }), [s, 0.66, -0.9]);
+        put(g, cone(0.17, 0.55, 12), glow('#ff9a3c', 1.6, 3), [s, 0.66, -1.6], [-Math.PI / 2, 0, 0]);
+        put(g, box(0.08, 0.6, 0.6), paint('#e2475f', { rough: 0.3 }), [s, 1.05, -0.75]);
+      }
+    }
+    g.visible = !kind;
+    return g;
+  });
+  const CIRCUITS = [
+    { grass: '#4f9a4a', road: '#4a4658', deco: null },
+    { grass: '#d9b26a', road: '#8a6a50', deco: 'cactus' },
+    { grass: '#eef4ff', road: '#9fb8d8', deco: 'sapin' },
+    { grass: '#1a1440', road: '#2c2552', deco: 'neon' },
+  ];
+  const decos = CIRCUITS.map(({ deco }) => {
+    const g = group(ctx.moving);
+    g.visible = false;
+    if (!deco) return g;
+    // Posés au bord de la piste, à l'extérieur : jamais sur le passage.
+    line.forEach(({ p, side }, i) => {
+      if (i % (deco === 'neon' ? 6 : 11)) return;
+      const out = (p.x - c.x) * side.x + (p.z - c.z) * side.z > 0 ? 1 : -1;
+      const q = [p.x + side.x * out * (WIDTH / 2 + 1.2), 0, p.z + side.z * out * (WIDTH / 2 + 1.2)];
+      if (line.some((o) => (o.p.x - q[0]) ** 2 + (o.p.z - q[2]) ** 2 < (WIDTH / 2 + 0.6) ** 2)) return;
+      if (deco === 'cactus') {
+        const green = paint('#3f8a4a', { rough: 0.9 });
+        put(g, cyl(0.2, 0.24, 1.7, 10), green, [q[0], 0.85, q[2]]);
+        put(g, ball(0.2, 10, 8), green, [q[0], 1.7, q[2]]);
+        beam(g, [q[0], 0.8, q[2]], [q[0] + 0.5, 1.05, q[2]], 0.11, green);
+        beam(g, [q[0] + 0.5, 1.05, q[2]], [q[0] + 0.5, 1.5, q[2]], 0.11, green);
+      } else if (deco === 'sapin') {
+        for (let k = 0; k < 3; k++) put(g, cone(0.75 - k * 0.18, 0.8, 12), paint(k % 2 ? '#1f7a4a' : '#26925a', { rough: 0.9 }), [q[0], 0.55 + k * 0.45, q[2]]);
+        put(g, ball(0.16), paint('#ffffff', { rough: 1 }), [q[0], 1.9, q[2]]);
+      } else {
+        put(g, cyl(0.09, 0.09, 1.3, 8), glow(['#3ee8ff', '#ff4fd8', '#5aff9a'][(i / 6) % 3 | 0], 1.4, 3), [q[0], 0.65, q[2]]);
+      }
+    });
+    return g;
+  });
+  ride.options = [
+    {
+      id: 'kart', title: 'Mon kart', names: ['classique', 'bolide', 'buggy', 'fusée'], at: 0, usual: 0,
+      set: (i) => { extras.forEach((g, k) => (g.visible = k === i)); applyStyle(extras[i]); },
+    },
+    {
+      id: 'circuit', title: 'Circuit', names: ['campagne', 'désert', 'neige', 'nuit néon'], at: 0, usual: 0,
+      set: (i) => {
+        field4.userData.pair = paint(CIRCUITS[i].grass, { rough: 1 });
+        tar.userData.pair = paint(CIRCUITS[i].road, { rough: 0.95, side: THREE.DoubleSide });
+        decos.forEach((g, k) => (g.visible = k === i));
+        for (const part of [field4, tar, decos[i]]) applyStyle(part);
+      },
+    },
+  ];
   ctx.updaters.push((dt, time, on) => {
     const mine = on.has(ride), entry = on.get(ride);
     if (!mine) phase = 'idle';
@@ -653,10 +752,10 @@ function karts(ctx) {
       const q = line[k.at];
       if (human) {
         const ctl = i === 0 ? entry.main : entry.duo;
-        const gas = moving && !k.done ? (ctl?.boost || (ctl?.y ?? 0) > 0.15 ? 1 : (ctl?.y ?? 0) < -0.15 ? -1 : 0) : 0;
-        const top = ctl?.boost ? 15 : 12;
-        k.v += (gas > 0 ? (top - k.v) * 1.3 : gas < 0 ? -12 : -k.v * 1.4) * dt;
-        k.v = clamp(k.v, -4, 15);
+        const gas = moving && !k.done ? (k.turbo > 0 || ctl?.boost || (ctl?.y ?? 0) > 0.15 ? 1 : (ctl?.y ?? 0) < -0.15 ? -1 : 0) : 0;
+        const top = k.turbo > 0 ? 20 : ctl?.boost ? 15 : 12;
+        k.v += (gas > 0 ? (top - k.v) * (k.turbo > 0 ? 3 : 1.3) : gas < 0 ? -12 : -k.v * 1.4) * dt;
+        k.v = clamp(k.v, -4, k.turbo > 0 ? 20 : Math.max(15, k.v - 6 * dt));
         k.yaw -= (ctl?.x ?? 0) * dt * 2.5 * clamp(Math.abs(k.v) / 5, 0, 1) * Math.sign(k.v || 1);
         // Une petite aide garde le volant dans l'axe quand on ne le touche pas.
         if (Math.abs(ctl?.x ?? 0) < 0.1 && k.v > 2) k.yaw += wrap(Math.atan2(line[(k.at + 9) % N].p.x - k.x, line[(k.at + 9) % N].p.z - k.z) - k.yaw) * dt * 0.7;
@@ -714,8 +813,15 @@ function karts(ctx) {
           }
         }
       } else if (back && phase !== 'idle') k.lap--;
+      k.turbo -= dt;
+      k.drift = Math.max(0, k.drift - dt);
       k.g.position.set(k.x, 0, k.z);
-      k.g.rotation.y = k.yaw;
+      // En dérapage, l'arrière chasse et la gomme fume.
+      k.g.rotation.y = k.yaw + Math.sin(Math.min(1, k.drift / 0.9) * Math.PI) * 0.75;
+      if (human && (k.drift > 0 || k.turbo > 0) && Math.random() < 0.7) {
+        tmp.set(k.x - Math.sin(k.yaw) * 1.2, 0.3, k.z - Math.cos(k.yaw) * 1.2);
+        ctx.effects.spray.emit(tmp, tmp2.set((Math.random() - 0.5) * 2, 0.6 + Math.random(), (Math.random() - 0.5) * 2), k.turbo > 0 ? '#ffb52e' : '#e9e6f0', 0.4, 0.8);
+      }
     }
     ride.yaw = me.yaw;
     ride.speed = Math.abs(me.v);
@@ -830,16 +936,47 @@ function etoiles(ctx) {
   const sleighs = Array.from({ length: 6 }, (_, n) => {
     const arm = group(wheel, 0, 0, 0, (n / 6) * Math.PI * 2);
     const rise = group(arm, R, 1, 0);
-    sleigh(rise, n % 2 ? '#d8304c' : '#2f66c8');
+    const body = group(rise);
+    sleigh(body, n % 2 ? '#d8304c' : '#2f66c8');
     // Deux rennes attelés devant, et leurs rênes.
     const deer = [-0.45, 0.45].map((dx) => reindeer(rise, dx, 2.15, n === 0 && dx < 0));
-    for (const dx of [-0.45, 0.45]) beam(rise, [dx * 0.6, 0.62, 0.85], [dx, 0.82, 2.3], 0.015, paint('#e2475f'), 4);
-    beam(rise, [0, 0.3, 0.85], [0, 0.55, 2], 0.03, gold(), 6);
+    const reins = group(rise);
+    for (const dx of [-0.45, 0.45]) beam(reins, [dx * 0.6, 0.62, 0.85], [dx, 0.82, 2.3], 0.015, paint('#e2475f'), 4);
+    beam(reins, [0, 0.3, 0.85], [0, 0.55, 2], 0.03, gold(), 6);
     const mate = group(rise);
     neighbour(mate, n ? -0.32 : 0.32, 0.72, -0.4);
     if (n) neighbour(mate, 0.32, 0.72, -0.4);
-    return { arm, rise, mate, deer, puff: 0 };
+    return { arm, rise, mate, deer, body, reins, puff: 0 };
   });
+  // Les autres montures, à la place du traîneau et des rennes du promeneur.
+  const shapes = [null, 'fusee', 'soucoupe', 'comete'].map((kind) => {
+    const g = group(sleighs[0].rise);
+    g.visible = false;
+    if (kind === 'fusee') {
+      const hull = paint('#e2e6f0', { rough: 0.2, metal: 0.6 }), red = paint('#e2475f', { rough: 0.25, metal: 0.3 });
+      put(g, box(1.45, 0.5, 2.1, 0.22), hull, [0, 0.2, -0.1]);
+      put(g, cone(0.72, 1.5, 24), red, [0, 0.3, 1.65], [Math.PI / 2, 0, 0]);
+      put(g, box(1.45, 0.9, 0.2, 0.09), red, [0, 0.75, -0.9]);
+      for (const s of [-0.95, 0.95]) put(g, box(0.5, 0.1, 0.9, 0.04), red, [s, 0.2, -0.7], [0, 0, s > 0 ? -0.35 : 0.35]);
+      put(g, box(0.1, 0.8, 0.7, 0.04), red, [0, 1.35, -1]);
+      for (const s of [-0.35, 0.35]) put(g, cone(0.2, 0.7, 12), glow('#ff9a3c', 1.8, 3.2), [s, 0.2, -1.5], [-Math.PI / 2, 0, 0]);
+    } else if (kind === 'soucoupe') {
+      put(g, ball(1.6, 36, 18), paint('#9aa6c8', { rough: 0.15, metal: 0.8 }), [0, 0.05, 0], null, [1, 0.24, 1]);
+      put(g, ring(1.45, 0.11, 48), paint('#7c5cd6', { rough: 0.3 }), [0, 0.12, 0]);
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; put(g, ball(0.11), glow(i % 2 ? '#5aff9a' : '#3ee8ff', 1.6, 3), [Math.cos(a) * 1.55, 0.08, Math.sin(a) * 1.55]); }
+    } else if (kind === 'comete') {
+      put(g, ball(0.85, 24, 18), glow('#fff1a8', 1.1, 2.4), [0, -0.35, 0.3], null, [1, 0.75, 1.3]);
+      for (let i = 1; i <= 9; i++) put(g, ball(0.62 - i * 0.055, 14, 10), glow(i % 2 ? '#8fe8ff' : '#ff9ad8', 1.3 - i * 0.08, 2.6), [Math.sin(i * 1.7) * 0.2, -0.3 + Math.sin(i) * 0.12, -0.35 - i * 0.42]);
+    }
+    return g;
+  });
+  const wear = (i) => {
+    const s = sleighs[0];
+    s.body.visible = s.reins.visible = i === 0;
+    s.deer.forEach((d) => (d.g.visible = i === 0));
+    shapes.forEach((g, k) => (g.visible = k === i && i > 0));
+    applyStyle(shapes[i]);
+  };
   const seat = seatAt(sleighs[0].rise, -0.32, 0.25, -0.4);
   let turn = 0, speed = 0.3, height = 0;
   const ride = base('etoiles', 'Le Manège des Étoiles', spot, {
@@ -879,6 +1016,7 @@ function etoiles(ctx) {
     });
     ride.speed = speed * R;
   });
+  ride.options = [{ id: 'traineau', title: 'Ma monture', names: ['traîneau', 'fusée', 'soucoupe', 'comète'], at: 0, usual: 0, set: wear }];
   ctx.rides.push(ride);
   ctx.rare = ride;
 }

@@ -1,212 +1,355 @@
-// La croix selon l'endroit. Sur un manège : un défi à gauche (les ballons), une chasse en bas (la
-// mascotte cachée) et la photo à droite. Près d'un animal : de quoi s'occuper de lui. Ailleurs, la
-// croix garde ses usages habituels.
-import { THREE } from '../core.js';
+// La croix selon l'endroit. Sur un manège, toujours la même règle : la flèche gauche personnalise
+// (on choisit la valeur avec LB et RB), la flèche droite ouvre les défis, et les flèches haut et bas
+// font deux gestes propres à l'attraction. Ailleurs, chaque lieu propose les siens.
+import { THREE, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
+import { Defis } from './defis.js';
+import { DEFIS, GESTES } from './manege-defis.js';
 
-const DUREE = 30;
-const COULEURS = ['#ff4f6a', '#3ee8ff', '#5aff9a', '#b07cff', '#ff8a3c', '#ff6ad5'];
-const eye = new THREE.Vector3(), at = new THREE.Vector3(), dir = new THREE.Vector3(), turned = new THREE.Quaternion(), screen = new THREE.Vector3();
+const at = new THREE.Vector3(), dir = new THREE.Vector3(), screen = new THREE.Vector3(), seatAt = new THREE.Vector3(), push = new THREE.Vector3();
 const rand = (a, b) => a + Math.random() * (b - a);
+// Les réglages d'un manège qui relèvent de la personnalisation, dans l'ordre où on les propose.
+const PERSO = ['etages', 'palier', 'descente', 'motif', 'decor', 'kart', 'circuit', 'puissance', 'traineau', 'teinte', 'wagons', 'plancher', 'virages', 'taille', 'parcours', 'pilotes', 'cabine', 'piste', 'bosses', 'train', 'bache', 'largage', 'bras', 'jumelles', 'sommet'];
 
-// ---------- Les objets à viser ----------
-const sphere = new THREE.SphereGeometry(1, 18, 14);
-const tip = new THREE.ConeGeometry(0.14, 0.2, 8);
-const thread = new THREE.CylinderGeometry(0.012, 0.012, 1.1, 5);
-const paints = new Map();
-function mesh(parent, geometry, color, x, y, z, sx = 1, sy = sx, sz = sx) {
-  if (!paints.has(color)) paints.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.35, emissive: color, emissiveIntensity: 0.3 }));
-  const m = new THREE.Mesh(geometry, paints.get(color));
-  m.position.set(x, y, z);
-  m.scale.set(sx, sy, sz);
-  parent.add(m);
-  return m;
-}
-function balloon(color) {
-  const g = new THREE.Group();
-  g.name = 'ballon-defi';
-  mesh(g, sphere, color, 0, 0, 0, 0.5, 0.62, 0.5);
-  mesh(g, tip, color, 0, -0.66, 0);
-  mesh(g, thread, '#f4f1ea', 0, -1.3, 0, 1, 1, 1);
-  return g;
-}
-// La mascotte : un canard doré suspendu à un petit ballon rouge.
+// ---------- La mascotte : un canard doré suspendu à un petit ballon rouge ----------
 function mascot() {
   const g = new THREE.Group();
   g.name = 'canard-dore';
-  mesh(g, sphere, '#ffcf2e', 0, 0, 0, 0.42, 0.34, 0.52);
-  mesh(g, sphere, '#ffcf2e', 0, 0.42, 0.3, 0.25);
-  mesh(g, tip, '#ff7a1c', 0, 0.38, 0.58, 1.1).rotation.x = Math.PI / 2;
-  for (const s of [-1, 1]) mesh(g, sphere, '#1d2150', s * 0.11, 0.49, 0.5, 0.045);
-  mesh(g, thread, '#f4f1ea', 0, 1, 0, 1, 1, 1);
-  mesh(g, sphere, '#e2475f', 0, 1.95, 0, 0.42, 0.52, 0.42);
+  const sphere = new THREE.SphereGeometry(1, 18, 14), tip = new THREE.ConeGeometry(0.14, 0.2, 8), thread = new THREE.CylinderGeometry(0.012, 0.012, 1.1, 5);
+  const paints = new Map();
+  const mesh = (geometry, color, x, y, z, sx = 1, sy = sx, sz = sx) => {
+    if (!paints.has(color)) paints.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.35, emissive: color, emissiveIntensity: 0.3 }));
+    const m = new THREE.Mesh(geometry, paints.get(color));
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    g.add(m);
+    return m;
+  };
+  mesh(sphere, '#ffcf2e', 0, 0, 0, 0.42, 0.34, 0.52);
+  mesh(sphere, '#ffcf2e', 0, 0.42, 0.3, 0.25);
+  mesh(tip, '#ff7a1c', 0, 0.38, 0.58, 1.1).rotation.x = Math.PI / 2;
+  for (const s of [-1, 1]) mesh(sphere, '#1d2150', s * 0.11, 0.49, 0.5, 0.045);
+  mesh(thread, '#f4f1ea', 0, 1, 0, 1, 1, 1);
+  mesh(sphere, '#e2475f', 0, 1.95, 0, 0.42, 0.52, 0.42);
   return g;
 }
 
+const CANARD = {
+  id: 'canard', name: 'Le canard doré', kind: 'monde', verb: 'Regarder', low: true,
+  rule: 'Un canard doré est caché autour du manège : cherchez-le avec le stick droit.',
+  result: (run) => `Trouvé en ${Math.round(run.score)} s`,
+  start(run) {
+    const ride = run.p.guest.riding, centre = ride.centre ?? at.set(ride.spot.x, 0, ride.spot.z);
+    const a = rand(0, Math.PI * 2), r = rand(7, 7 + Math.min(14, ride.distance ?? 9));
+    const thing = mascot();
+    thing.position.set(centre.x + Math.sin(a) * r, rand(2.5, 9), centre.z + Math.cos(a) * r);
+    run.add(thing, {});
+    run.held = 0;
+    run.sight.hidden = false;
+    run.stage.innerHTML = '<i class="vers" hidden></i>';
+  },
+  update(run, dt, cam) {
+    const t = run.things[0];
+    t.mesh.rotation.y += dt * 0.8;
+    cam.getWorldDirection(dir);
+    screen.copy(t.mesh.position).project(cam);
+    at.copy(t.mesh.position).sub(cam.position);
+    const angle = at.angleTo(dir);
+    run.held = angle < 0.11 && at.length() < 90 ? run.held + dt : 0;
+    run.sight.classList.toggle('sur', run.held > 0);
+    run.sight.style.setProperty('--plein', String(Math.min(1, run.held / 0.6)));
+    run.status(angle < 0.35 ? 'Vous brûlez' : angle < 1 ? 'C’est tiède' : 'C’est froid', `${Math.round(run.time)} s`);
+    // Au bout d'un moment, une flèche vient en aide.
+    const arrow = run.stage.firstElementChild;
+    const out = run.time > 25 && (angle > 1.4 || Math.abs(screen.x) > 1 || Math.abs(screen.y) > 1);
+    arrow.hidden = !out;
+    if (out) {
+      const sign = angle < 1.4 ? 1 : -1, a = Math.atan2(screen.y * sign, screen.x * sign * cam.aspect);
+      arrow.style.transform = `translate(-50%, -50%) rotate(${(-a).toFixed(3)}rad) translateX(150px)`;
+    }
+    if (run.held >= 0.6) {
+      run.score = Math.max(1, Math.round(run.time));
+      run.end(true, 'Canard trouvé !');
+    }
+  },
+};
+// Pour un manège qui n'aurait pas les siens.
+const GENERIC = [{ id: 'ballons', name: 'Les ballons', rule: 'Visez les ballons et lancez.', kind: 'viser', prop: 'balle' }];
+
 export class Croix {
-  constructor({ scene, toast, store, recall, rectOf, zone }) {
-    Object.assign(this, { scene, toast, store, recall, rectOf, zone });
-    this.runs = new Map(); // joueur → l'épreuve en cours
+  constructor({ scene, toast, store, recall, rectOf, zone, effects }) {
+    Object.assign(this, { scene, toast, rectOf, zone, effects });
+    this.defis = new Defis({ scene, toast, store, recall, rectOf });
+    this.panels = new Map(); // joueur → le réglage qu'il est en train de choisir
+    this.nudges = new Map(); // manège → le temps pendant lequel un geste change son allure
+  }
+
+  // ---------- Ce dont se servent les gestes ----------
+  // Accélère (k > 1) ou freine (k < 1) le manège quelques instants.
+  nudge(base, k, seconds) {
+    const nudge = this.nudges.get(base);
+    if (nudge) base.rate = nudge.keep;
+    const keep = base.rate ?? 1;
+    base.rate = keep * k;
+    this.nudges.set(base, { keep, set: keep * k, left: seconds });
+  }
+  sparks(g, color) {
+    g.riding.seat.getWorldPosition(seatAt);
+    this.effects?.confetti.burst(seatAt.setY(seatAt.y + 1.2), 60, 3.5, 0.45, color, 2);
+  }
+  spray(g, color) {
+    g.riding.seat.getWorldPosition(seatAt);
+    for (let i = 0; i < 70; i++) {
+      push.set((Math.random() - 0.5) * 6, 2 + Math.random() * 4, (Math.random() - 0.5) * 6);
+      this.effects?.spray.emit(seatAt, push, color, 0.3, 1);
+    }
+  }
+
+  // Le manège, vu par les défis : ses épreuves, et de quoi revenir ensuite à la vue d'avant.
+  host(p) {
+    const g = p.guest, base = g.base;
+    let view = null;
+    return {
+      id: base.id, name: base.name, list: base.defis ?? DEFIS[base.id] ?? GENERIC,
+      extras: [
+        { label: 'Photo souvenir', run: () => g.photo() },
+        { label: 'Canard doré', run: () => this.defis.play(p, this.host(p), CANARD) },
+      ],
+      valid: () => Boolean(g.riding) && g.base === base,
+      // On vise mieux depuis son siège.
+      enter: () => {
+        view = g.view;
+        if (g.view !== 'bord') g.nextView();
+      },
+      exit: () => {
+        if (g.riding && g.base === base && view && g.view !== view) g.nextView();
+      },
+    };
+  }
+
+  // ---------- Les lieux à pied ----------
+  // Un lieu (mer de balles, labyrinthe, eau…) se décrit comme un manège : { id, name, settings,
+  // defis, gestes }. Il est rendu par sa zone dans « place ».
+  here(p) { return p.guest.riding ? null : this.zone(p)?.place ?? null; }
+  placeHost(p, place) {
+    return {
+      id: place.id, name: place.name, list: place.defis,
+      extras: [{ label: 'Photo souvenir', run: () => p.guest.photo() }],
+      valid: () => this.here(p)?.id === place.id,
+      enter: () => place.enter?.(p),
+      exit: () => place.exit?.(p),
+    };
   }
 
   // Ce que font les quatre flèches pour ce joueur ; « null » : leurs usages habituels.
   actions(p) {
-    const g = p.guest;
-    if (!g.riding) return this.zone(p);
-    if (g.riding.rest) return null;
-    const run = this.runs.get(p)?.kind;
-    return {
-      left: { label: run === 'ballons' ? 'Arrêter' : 'Défi', run: () => this.toggle(p, 'ballons') },
-      down: { label: run === 'mascotte' ? 'Arrêter' : 'Trouver', run: () => this.toggle(p, 'mascotte') },
-      right: { label: 'Photo', run: () => g.photo() },
+    const g = p.guest, state = this.defis.state(p);
+    const label = (text) => ({ label: text });
+    if (state === 'menu') return { left: label('‹ Choisir'), right: label('Choisir ›'), up: label('Cartes'), down: label('Autres') };
+    if (state) {
+      if (this.defis.usesArrows(p)) return { left: label('Gauche'), right: label('Droite'), up: label('Haut'), down: label('Bas') };
+      return { left: label('—'), right: label('Arrêter'), up: label('—'), down: label('—') };
+    }
+    if (g.riding?.rest) return null;
+    if (this.panels.has(p)) return { left: label('Réglage suivant'), right: label('Fermer'), up: label('Précédent'), down: label('Suivant') };
+    if (!g.riding) {
+      const zone = this.zone(p), place = zone?.place;
+      if (!place) return zone;
+      const out = { ...zone };
+      if (place.settings?.length) out.left = { label: 'Personnaliser', run: () => this.personalise(p) };
+      if (place.defis?.length) out.right = { label: 'Défi', run: () => this.defis.open(p, this.placeHost(p, place)) };
+      for (const way of ['up', 'down']) {
+        const geste = place.gestes?.[way];
+        if (geste) out[way] = { label: geste.label, run: () => geste.run(p, this) };
+      }
+      return out;
+    }
+    const base = g.base, gestes = base.gestes ?? GESTES[base.id];
+    const out = {
+      right: { label: 'Défi', run: () => this.defis.open(p, this.host(p)) },
     };
+    if (this.items(p).length) out.left = { label: 'Personnaliser', run: () => this.personalise(p) };
+    // Là où la croix se tient enfoncée pour monter et descendre, elle ne fait que cela.
+    if (base.climbs) Object.assign(out, { up: label('Monter'), down: label('Descendre') });
+    else for (const way of ['up', 'down']) {
+      const geste = gestes?.[way];
+      if (geste) out[way] = { label: geste.label, run: () => geste.run(g, this) };
+    }
+    out.down ??= { label: 'Photo', run: () => g.photo() };
+    if (!out.left) out.left = { label: 'Photo', run: () => g.photo() };
+    return out;
   }
 
   press(p, way) {
+    const state = this.defis.state(p);
+    if (state) {
+      if (state === 'jeu' && !this.defis.usesArrows(p)) {
+        if (way === 'right') this.defis.close(p);
+        return true;
+      }
+      return this.defis.press(p, way);
+    }
+    const panel = this.panels.get(p);
+    if (panel) {
+      const n = this.items(p).length;
+      if (way === 'rb' || way === 'rt') return this.bumper(p, 1);
+      if (way === 'right') this.shut(p);
+      else {
+        panel.at = (panel.at + (way === 'up' ? n - 1 : 1)) % n;
+        panel.left = 9;
+        this.draw(p);
+        sound.click(1);
+      }
+      return true;
+    }
     const action = this.actions(p)?.[way];
-    action?.run();
+    action?.run?.();
     return Boolean(action);
   }
 
-  // ---------- Les épreuves à bord ----------
-  toggle(p, kind) {
-    const current = this.runs.get(p);
-    if (current) this.stop(p, false);
-    if (current?.kind === kind) return;
-    const g = p.guest;
-    const hud = document.createElement('div');
-    hud.className = 'defi';
-    hud.innerHTML = '<p></p><i class="viseur"></i><b class="vers" hidden></b>';
-    document.body.append(hud);
-    const run = { kind, hud, time: 0, score: 0, held: 0, ride: g.base, view: g.view, things: [], wait: 0 };
-    this.runs.set(p, run);
-    // On vise mieux depuis son siège.
-    if (g.view !== 'bord') g.nextView();
-    if (kind === 'mascotte') {
-      const ride = g.riding, centre = ride.centre ?? at.set(ride.spot.x, 0, ride.spot.z);
-      const a = rand(0, Math.PI * 2), r = rand(7, 7 + Math.min(14, ride.distance ?? 9));
-      const thing = mascot();
-      thing.position.set(centre.x + Math.sin(a) * r, rand(2.5, 9), centre.z + Math.cos(a) * r);
-      this.scene.add(thing);
-      run.things.push({ mesh: thing });
-      this.toast('Un canard doré est caché autour du manège. Cherchez-le avec le stick droit.');
-    } else this.toast(`Défi : en ${DUREE} secondes, regardez les ballons pour les éclater.`);
-    sound.star();
-  }
-
-  stop(p, done = true) {
-    const run = this.runs.get(p);
-    if (!run) return;
-    this.runs.delete(p);
-    run.hud.remove();
-    for (const t of run.things) t.mesh.removeFromParent();
-    const g = p.guest;
-    if (g.riding && g.base === run.ride && g.view !== run.view) g.nextView();
-    if (!done) return;
-    const key = `${run.kind === 'ballons' ? 'defi' : 'canard'}-${run.ride.id}`, best = Number(this.recall(key)) || 0;
-    sound.star();
-    if (run.kind === 'ballons') {
-      const record = run.score > best;
-      if (record) this.store(key, String(run.score));
-      p.walk.score += run.score * 20;
-      this.toast(`Défi terminé : ${run.score} points de ballons. ${record ? 'C’est votre record !' : `Votre record : ${best}.`}`);
-    } else {
-      const seconds = Math.max(1, Math.round(run.time)), record = !best || seconds < best;
-      if (record) this.store(key, String(seconds));
-      p.walk.score += 150;
-      this.toast(`Canard trouvé en ${seconds} secondes ! ${record ? 'C’est votre record !' : `Votre record : ${best} s.`}`);
+  // ---------- La personnalisation ----------
+  items(p) {
+    const g = p.guest, ride = g.riding;
+    if (!ride) {
+      return (this.here(p)?.settings ?? []).map((option) => ({
+        title: option.title, names: option.names, at: () => option.at,
+        step: (d) => {
+          option.at = (option.at + d + option.names.length) % option.names.length;
+          option.set(option.at, p);
+          sound.note(5 + option.at * 2, 0.12);
+        },
+      }));
     }
+    const base = g.base, items = [];
+    if (ride.size) items.push({ title: ride.size.title, names: ride.size.names, at: () => ride.size.at, step: (d) => g.cycleSize(d) });
+    const lift = base.lift;
+    if (lift?.names && !base.climbs) {
+      items.push({
+        title: 'Hauteur', names: lift.names, at: () => lift.level,
+        step: (d) => {
+          lift.set((lift.level + d + lift.names.length) % lift.names.length);
+          applyStyle(this.scene);
+          sound.note(6 + lift.level * 2, 0.14);
+        },
+      });
+    }
+    for (const id of PERSO) {
+      const option = base.options?.find((o) => o.id === id);
+      if (!option) continue;
+      items.push({
+        title: option.title, names: option.names, at: () => option.at,
+        step: (d) => {
+          option.at = (option.at + d + option.names.length) % option.names.length;
+          option.set(option.at, g);
+          applyStyle(this.scene);
+          sound.note(5 + option.at * 2, 0.12);
+        },
+      });
+    }
+    return items;
   }
 
-  // Un ballon apparaît devant le siège, à droite ou à gauche : il faut tourner la tête pour le voir.
-  spawn(run, seat) {
-    const gold = Math.random() < 0.18;
-    const thing = balloon(gold ? '#ffcf2e' : COULEURS[Math.floor(Math.random() * COULEURS.length)]);
-    this.scene.add(thing);
-    run.things.push({ mesh: thing, gold, az: rand(-1.2, 1.2), el: rand(-0.06, 0.5), far: rand(7, 11), age: 0, held: 0 });
+  personalise(p) {
+    const root = document.createElement('div');
+    root.className = 'perso';
+    root.innerHTML = '<div class="feuille"><h3>Personnaliser</h3><ul></ul><p class="aide">Flèche gauche : réglage suivant · LB et RB : changer · B : fermer</p></div>';
+    root.addEventListener('click', (e) => {
+      const row = e.target.closest('li'), step = Number(e.target.closest('button')?.dataset.step);
+      const panel = this.panels.get(p);
+      if (!row || !panel) return;
+      panel.at = [...row.parentNode.children].indexOf(row);
+      panel.left = 9;
+      if (step) this.items(p)[panel.at]?.step(step);
+      this.draw(p);
+    });
+    document.body.append(root);
+    this.panels.set(p, { root, at: 0, left: 9, base: p.guest.base ?? this.here(p)?.id });
+    this.draw(p);
+    sound.click(2);
+  }
+
+  draw(p) {
+    const panel = this.panels.get(p);
+    if (!panel) return;
+    const items = this.items(p), list = panel.root.querySelector('ul');
+    while (list.children.length > items.length) list.lastChild.remove();
+    items.forEach((item, i) => {
+      let row = list.children[i];
+      if (!row) {
+        row = document.createElement('li');
+        row.innerHTML = '<small></small><button type="button" data-step="-1">‹</button><strong></strong><button type="button" data-step="1">›</button>';
+        list.append(row);
+      }
+      row.classList.toggle('choisi', i === panel.at);
+      const title = row.querySelector('small'), value = row.querySelector('strong'), now = item.names[item.at()];
+      if (title.textContent !== item.title) title.textContent = item.title;
+      if (value.textContent !== now) value.textContent = now;
+    });
+  }
+
+  shut(p) {
+    const panel = this.panels.get(p);
+    if (!panel) return;
+    panel.root.remove();
+    this.panels.delete(p);
+    sound.click(0);
+  }
+
+  // LB et RB, tant que le choix est ouvert.
+  bumper(p, step) {
+    const panel = this.panels.get(p);
+    if (!panel) return Boolean(this.defis.state(p));
+    this.items(p)[panel.at]?.step(step);
+    panel.left = 9;
+    this.draw(p);
+    return true;
+  }
+
+  barLabel(p) {
+    const panel = this.panels.get(p), item = panel && this.items(p)[panel.at];
+    return item ? `${item.title} : ${item.names[item.at()]}` : null;
+  }
+
+  // ---------- A et B ----------
+  confirm(p) {
+    return this.defis.confirm(p);
+  }
+
+  back(p) {
+    if (this.panels.has(p)) {
+      this.shut(p);
+      return true;
+    }
+    return this.defis.back(p);
+  }
+
+  // Pendant qu'on choisit une carte, ou que les flèches servent au jeu, le personnage ne bouge pas.
+  freezes(p) {
+    const state = this.defis.state(p);
+    return state === 'menu' || (Boolean(state) && this.defis.usesArrows(p));
+  }
+
+  verb(p) {
+    return this.defis.verb(p);
   }
 
   update(dt, camera, players, shown) {
-    for (const [p, run] of this.runs) {
-      const g = p.guest, ride = g.riding;
-      if (!ride || g.base !== run.ride) {
-        this.stop(p, false);
+    for (const [base, nudge] of this.nudges) {
+      if ((nudge.left -= dt) > 0) continue;
+      // Si l'allure a été changée entre-temps, on la laisse.
+      if (base.rate === nudge.set) base.rate = nudge.keep;
+      this.nudges.delete(base);
+    }
+    this.defis.update(dt, camera, shown);
+    for (const [p, panel] of this.panels) {
+      panel.left -= dt;
+      if (panel.left <= 0 || (p.guest.base ?? this.here(p)?.id) !== panel.base || this.defis.state(p)) {
+        this.shut(p);
         continue;
       }
-      run.hud.hidden = !shown;
-      if (!shown) continue;
-      run.time += dt;
-      const cam = p.camera ?? camera, rect = this.rectOf(p);
-      cam.updateMatrixWorld();
-      cam.getWorldDirection(dir);
-      Object.assign(run.hud.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` });
-      const text = run.hud.querySelector('p'), arrow = run.hud.querySelector('.vers'), sight = run.hud.querySelector('.viseur');
-      let aimed = 0, guide = null;
-      if (run.kind === 'ballons') {
-        const left = DUREE - run.time;
-        if (left <= 0) {
-          this.stop(p);
-          continue;
-        }
-        run.wait -= dt;
-        if (run.things.length < 3 && run.wait <= 0) {
-          this.spawn(run, ride.seat);
-          run.wait = 0.55;
-        }
-        ride.seat.updateWorldMatrix(true, false);
-        ride.seat.getWorldQuaternion(turned);
-        eye.set(0, ride.eyeHeight ?? 1.38, ride.eyeAhead ?? 0.16).applyMatrix4(ride.seat.matrixWorld);
-        for (let i = run.things.length - 1; i >= 0; i--) {
-          const t = run.things[i];
-          t.age += dt;
-          const az = t.az + (ride.turn ?? 0);
-          at.set(Math.sin(az) * Math.cos(t.el), Math.sin(t.el), Math.cos(az) * Math.cos(t.el)).applyQuaternion(turned);
-          t.mesh.position.copy(eye).addScaledVector(at, t.far);
-          t.mesh.position.y += t.age * 0.16;
-          t.mesh.scale.setScalar(Math.min(1, t.age * 4));
-          screen.copy(t.mesh.position).project(cam);
-          const front = at.copy(t.mesh.position).sub(cam.position).dot(dir) > 0;
-          const off = Math.hypot(screen.x * cam.aspect, screen.y);
-          t.held = front && off < 0.2 ? t.held + dt : 0;
-          aimed = Math.max(aimed, t.held / 0.18);
-          if (!guide || t.age > guide.age) guide = { age: t.age, front, x: screen.x, y: screen.y };
-          const popped = t.held >= 0.18;
-          if (popped || t.age > 8) {
-            t.mesh.removeFromParent();
-            run.things.splice(i, 1);
-            if (popped) {
-              run.score += t.gold ? 3 : 1;
-              sound.pop();
-              sound.note(t.gold ? 14 : 9, 0.1);
-            }
-          }
-        }
-        text.textContent = `Ballons : ${run.score} points. Encore ${Math.ceil(left)} s.`;
-      } else {
-        const t = run.things[0];
-        t.mesh.rotation.y += dt * 0.8;
-        screen.copy(t.mesh.position).project(cam);
-        at.copy(t.mesh.position).sub(cam.position);
-        const angle = at.angleTo(dir);
-        run.held = angle < 0.11 && at.length() < 90 ? run.held + dt : 0;
-        aimed = run.held / 0.6;
-        if (run.held >= 0.6) {
-          this.stop(p);
-          continue;
-        }
-        // Au bout d'un moment, une flèche vient en aide.
-        if (run.time > 25) guide = { front: angle < 1.4, x: screen.x, y: screen.y };
-        text.textContent = `Canard doré : ${angle < 0.35 ? 'vous brûlez' : angle < 1 ? 'c’est tiède' : 'c’est froid'}.`;
-      }
-      sight.classList.toggle('sur', aimed > 0);
-      sight.style.setProperty('--plein', String(Math.min(1, aimed)));
-      // La flèche, au bord, vers ce qui est hors de l'écran.
-      const out = guide && (!guide.front || Math.abs(guide.x) > 1 || Math.abs(guide.y) > 1);
-      arrow.hidden = !out;
-      if (out) {
-        const sign = guide.front ? 1 : -1, a = Math.atan2(guide.y * sign, guide.x * sign * cam.aspect);
-        arrow.style.transform = `translate(-50%, -50%) rotate(${(-a).toFixed(3)}rad) translateX(${Math.round(Math.min(rect.w, rect.h) * 0.36)}px)`;
-      }
+      panel.root.hidden = !shown;
+      const rect = this.rectOf(p);
+      Object.assign(panel.root.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` });
     }
   }
 }

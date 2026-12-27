@@ -189,7 +189,13 @@ export class Park {
     this.plus.update(dt, time, on);
     this.fete.update(dt, time);
     guests.forEach((g, i) => g.seek(Boolean(ctls[i]?.active)));
-    for (const s of this.spots) s.mark.scale.setScalar(guests.some((g) => g.spot === s) ? 1.15 + Math.sin(time * 8) * 0.08 : 1 + Math.sin(time * 2 + s.x) * 0.04);
+    for (const s of this.spots) {
+      // Près d'un manège, un seul cercle jaune : celui où l'on monte. La cabine, le musicien ou le
+      // médaillon voisins s'utilisent toujours, sans anneau au sol.
+      s.hush ??= s.kind !== 'ride' && /^(Forain|Interroger|Applaudir|Ramasser)/.test(s.label) && this.spots.some((o) => o.kind === 'ride' && Math.hypot(o.x - s.x, o.z - s.z) < 16);
+      if (s.hush) s.mark.visible = false;
+      s.mark.scale.setScalar(guests.some((g) => g.spot === s) ? 1.15 + Math.sin(time * 8) * 0.08 : 1 + Math.sin(time * 2 + s.x) * 0.04);
+    }
     for (const g of guests) g.after(dt, time);
   }
 
@@ -371,8 +377,9 @@ export class Guest {
   }
 
   // Le bouton d'action : chaque manège a son geste.
-  get actName() { return this.waiting ? 'Partir' : this.riding?.actName ?? 'Saluer'; }
+  get actName() { return this.park.defiVerb?.(this) ?? (this.waiting ? 'Partir' : this.riding?.actName ?? 'Saluer'); }
   act() {
+    if (this.park.defiAct?.(this)) return;
     if (this.riding && this.park.plus.experience.press(this)) return;
     if (this.waiting) this.base.waiting = false; // tant pis, on part sans attendre
     else if (this.riding?.act) {

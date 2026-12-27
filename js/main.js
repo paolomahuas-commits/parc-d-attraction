@@ -387,6 +387,9 @@ $('play').addEventListener('click', (e) => { sound.unlock(); useSpot(); e.curren
 
 const VERBS = { stand: 'Jouer', ride: 'Monter', snack: 'Goûter', bench: 'S’asseoir' };
 let deckShown = '';
+// Dans l'eau : ce que font Y, X et B, et la nage en cours (changée par LB et RB).
+const WATER_ACTS = ['Éclabousser', 'Faire la planche', 'Vrille'];
+const strokeName = (w) => `Nage : ${(SWIMS.find((s) => s.id === w.stance?.style) ?? SWIMS[0]).name}`;
 function showDeck() {
   const ride = me.riding, spot = me.spot, landing = !ride && walk.landing;
   const car = !ride && !walk.mate && seatFor(players[0]);
@@ -396,15 +399,18 @@ function showDeck() {
   const cross = croix.actions(players[0]);
   const labels = !ride && walk.stance?.kind === 'vendor' ? [...walk.stance.labels, walk.stance.a]
     : ride
-    ? [me.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', `Vitesse : ${me.speedName}`, ride.rest ? 'Se lever' : 'Descendre', me.actName]
+    ? [me.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', `Vitesse : ${me.speedName}`, ride.rest ? 'Se lever' : croix.verb(players[0]) ? 'Arrêter' : 'Descendre', me.actName]
     : walk.mate ? [...walk.hero.actions.map((a) => a.name), 'Descendre', 'Prendre le volant']
-      : swimming ? [...SWIMS.map((s) => s.name), spot ? spot.verb ?? VERBS[spot.kind] : DIVE]
+      : swimming ? [...WATER_ACTS, spot ? spot.verb ?? VERBS[spot.kind] : DIVE]
         : [...(walk.trampolining ? cross?.tricks ?? walk.hero.actions.map((a) => a.name) : walk.hero.actions.map((a) => a.name)), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? 'Lâcher la main' : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.stance?.kind === 'pony' ? 'Descendre' : walk.stance?.kind === 'golf' ? (walk.stance.ready ? 'Frapper' : 'Jauge') : walk.stance?.kind === 'buried' ? 'Sortir' : walk.stance?.kind === 'vendor' ? walk.stance.a : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
   const run = ride ? 'Plus vite' : cross?.rt ? cross.rt.label : swimming ? 'Nager vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
+  if (!ride && !walk.mate && cross?.y) labels[0] = cross.y.label;
   // La croix vers le haut : la hauteur sur un manège, sinon les boutons du haut à la manette, le ciel au clavier.
   const above = cross?.up?.label ?? (me.heightName ? `Hauteur\u00a0: ${me.heightName.replaceAll(' ', '\u00a0')}` : padActive ? 'Haut de l’écran' : walk.lookingUp ? 'Baisser' : 'Ciel');
   const ways = [cross?.left?.label ?? 'Confettis', cross?.right?.label ?? 'Personnage', cross?.down?.label ?? 'Feu d\'artifice'];
-  const key = `${labels.join('|')}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}|${cross?.rb?.label}|${ways.join('|')}`;
+  if (!ride && croix.verb(players[0])) labels[3] = croix.verb(players[0]);
+  const bar = croix.barLabel(players[0]);
+  const key = `${labels.join('|')}|${bar}|${swimming && strokeName(walk)}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}|${cross?.rb?.label}|${ways.join('|')}`;
   if (key === deckShown) return;
   deckShown = key;
   $('look-up').querySelector('span').textContent = above;
@@ -417,9 +423,9 @@ function showDeck() {
   $('do').classList.toggle('land', Boolean(landing));
   $('do').classList.remove('wait');
   document.body.classList.toggle('sizing', Boolean(ride?.size));
-  $('travel-name').textContent = me.sizeName ?? (!ride && cross?.rb ? cross.rb.label : swimming ? 'À la nage' : TRAVELS.find((t) => t.id === walk.hero.id).name);
-  $('travel-prev').setAttribute('aria-label', ride ? 'Réglage précédent' : 'Moyen de transport précédent');
-  $('travel-next').setAttribute('aria-label', ride ? 'Réglage suivant' : 'Moyen de transport suivant');
+  $('travel-name').textContent = bar ?? me.sizeName ?? (!ride && cross?.rb ? cross.rb.label : swimming ? strokeName(walk) : TRAVELS.find((t) => t.id === walk.hero.id).name);
+  $('travel-prev').setAttribute('aria-label', ride ? 'Réglage précédent' : swimming ? 'Nage précédente' : 'Moyen de transport précédent');
+  $('travel-next').setAttribute('aria-label', ride ? 'Réglage suivant' : swimming ? 'Nage suivante' : 'Moyen de transport suivant');
   $('play').hidden = Boolean(ride) || !spot;
   $('play').querySelector('span').textContent = spot?.label ?? '';
   document.body.classList.toggle('riding', Boolean(ride));
@@ -645,6 +651,8 @@ function setTravel(id) {
 // Les véhicules rares n'apparaissent qu'une fois obtenus à la boutique.
 const myTravels = (p) => TRAVELS.filter((t) => !t.rare || t.id === p.walk.hero.id || envie?.owns(`véhicule:${t.id}`));
 function cycleTravel(side, p = players[0]) {
+  // Dans l'eau, LB et RB changent de nage.
+  if (p.walk.stance?.kind === 'swim' && !p.walk.mate) return p.walk.swimStyle(side);
   const list = myTravels(p);
   const now = p.walk.ashore ?? p.walk.hero.id;
   pickTravel(p, list[(list.findIndex((t) => t.id === now) + side + list.length) % list.length].id);
@@ -1142,6 +1150,14 @@ function wheelPad(p, dt, cross, on) {
     if (!wheel.isOpen) p.stickLock = true;
     return true;
   }
+  // Pendant qu'on personnalise un lieu, LB et RB changent la valeur et B referme.
+  if (croix.panels.has(p)) {
+    if (on('rb')) croix.bumper(p, 1);
+    if (on('lb')) croix.bumper(p, -1);
+    if (on('b')) return croix.back(p);
+    p.pressing = null;
+    return false;
+  }
   // Certains lieux prennent RB et RT pour leurs réglages (taille, profondeur, hauteur…).
   const place = p.walk.mate ? null : croix.actions(p);
   if (place?.rb && on('rb')) place.rb.run();
@@ -1254,6 +1270,16 @@ function playerPad(p, dt) {
   const turner = together() ? players[0].walk : walk;
   const lookOf = isSplit() ? p.look : look;
 
+  if (mode === 'walk' && !guest.riding && croix.verb(p)) {
+    // Un défi à pied : A, B et la croix lui appartiennent.
+    const way = ['up', 'down', 'left', 'right'].find(on) || (croix.freezes(p) ? stickDir : '');
+    if (way) croix.press(p, way);
+    if (on('a')) croix.confirm(p);
+    if (on('b')) croix.back(p);
+    if (rx || ry) turner.turn(-rx * 2.6 * dt, ry * 1.7 * dt);
+    return;
+  }
+
   if (mode === 'walk') {
     if (on('view')) return void plus.view(p);
     if (show.director.model) {
@@ -1263,14 +1289,14 @@ function playerPad(p, dt) {
       return;
     }
     if (guest.riding) {
-      if (on('b')) guest.leave();
+      if (on('b') && !croix.back(p)) guest.leave();
       if (on('a')) guest.act();
-      if (bumper) guest.cycleSize(bumper);
+      if (bumper && !croix.bumper(p, bumper)) guest.cycleSize(bumper);
       if (on('y')) (guest.nextView(), (lead = p));
       if (on('x')) guest.cycleSpeed(1);
       if (on('rt')) guest.cycleSpeed(1, true);
       if (on('lt')) guest.cycleSpeed(-1, true);
-      if (on('up') && !guest.cycleHeight()) openTop(p);
+      if (on('up') && !croix.press(p, 'up') && !guest.cycleHeight()) openTop(p);
       if (on('right')) croix.press(p, 'right');
       if (on('rs')) envie.zoom.cycle(p);
     } else {
@@ -1279,7 +1305,12 @@ function playerPad(p, dt) {
       // A joue, monte ou goûte quand on est dans un rond ; ailleurs il saisit, grimpe, saute ou rattrape la figure.
       if (on('a') && !carAction(p) && !gestes.action(p) && !walk.land() && !useSpot(p)) p.padJump = true;
       if (app.mode !== mode) return;
-      if (on('y')) p.queuedAct = 0;
+      // Certains lieux prennent Y pour leur geste (le fanion du labyrinthe).
+      if (on('y')) {
+        const own = croix.actions(p)?.y;
+        if (own) own.run();
+        else p.queuedAct = 0;
+      }
       if (on('x')) p.queuedAct = 1;
       if (on('b')) walk.mate ? hopOut(p) : (p.queuedAct = 2);
       // (Pour lever les yeux : le stick droit.)
@@ -1502,12 +1533,27 @@ window.addEventListener('keydown', (raw) => {
     else if (show.director.model) setModel(false);
     else if (wardrobe.open) wardrobe.toggle(false);
     else if (meet) cancelMeet();
+    else if (app.mode === 'walk' && croix.back(players[0])) return;
     else if (fullElement()) toggleBig();
     else if (me.riding) me.leave();
     else goBack();
   }
   // Sur le plan, à l'atelier ou dans les réglages d'un manège, le clavier sert à l'écran ouvert.
   if (plus.blocks(players[0]) || fete?.blocks()) return;
+  // Un défi prend les flèches (quand il s'en sert), Entrée et la barre d'espace.
+  if (app.mode === 'walk' && croix.verb(players[0])) {
+    const way = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.code];
+    if (way && croix.freezes(players[0])) {
+      e.preventDefault();
+      keys.delete(e.code);
+      return void croix.press(players[0], way);
+    }
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      keys.delete(e.code);
+      return void (e.repeat || croix.confirm(players[0]));
+    }
+  }
   if (app.mode === 'walk' && !e.repeat) {
     // Sur un bouton sélectionné au clavier, Entrée active déjà ce bouton.
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !(e.target instanceof HTMLButtonElement)) (meet?.by === players[0] ? go() : playOrLeave());
@@ -1515,7 +1561,7 @@ window.addEventListener('keydown', (raw) => {
     if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !me.riding) croix.press(players[0], 'rt');
     if (e.code === 'KeyJ') rejoin(players[0]);
     if (e.code === 'KeyK') envie.zoom.cycle(players[0]);
-    if (me.riding && (e.code === 'BracketLeft' || e.code === 'BracketRight' || e.code === 'PageUp' || e.code === 'PageDown')) me.cycleSize(e.code === 'BracketLeft' || e.code === 'PageDown' ? -1 : 1);
+    if (me.riding && (e.code === 'BracketLeft' || e.code === 'BracketRight' || e.code === 'PageUp' || e.code === 'PageDown')) (croix.bumper(players[0], e.code === 'BracketLeft' || e.code === 'PageDown' ? -1 : 1) || me.cycleSize(e.code === 'BracketLeft' || e.code === 'PageDown' ? -1 : 1));
     if (e.code === 'KeyC' && !croix.press(players[0], 'left')) celebrate(players[0], 'confetti');
     if (e.code === 'KeyX' && !croix.press(players[0], 'down')) celebrate(players[0], 'fire');
     if (e.code === 'KeyL' && !croix.press(players[0], 'up')) me.cycleHeight() || walk.lookUp();
@@ -1701,7 +1747,7 @@ function readInput(p) {
   p.padJump = false;
   if (first) jumpQueued = false;
   // Pendant qu'on choisit, rien ne bouge.
-  if (settingsOpen() || topBar.p === p || (wardrobe.open && dresser !== p) || plus.blocks(p) || fete?.blocks() || ensemble?.watching(p) || gestes?.wheelOf(p).isOpen) Object.assign(input, { mx: 0, my: 0, jump: false, held: false, run: false, act: null });
+  if (settingsOpen() || topBar.p === p || (wardrobe.open && dresser !== p) || plus.blocks(p) || fete?.blocks() || ensemble?.watching(p) || gestes?.wheelOf(p).isOpen || croix.freezes(p)) Object.assign(input, { mx: 0, my: 0, jump: false, held: false, run: false, act: null });
 }
 
 document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
@@ -1736,7 +1782,10 @@ function hold(button, down, up) {
   button.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 function deckPress(slot) {
-  if (!me.riding) walk.mate && slot === 2 ? hopOut(players[0]) : (players[0].queuedAct = slot);
+  if (slot === 2 && app.mode === 'walk' && croix.back(players[0])) return;
+  const own = slot === 0 && !me.riding && !walk.mate && app.mode === 'walk' ? croix.actions(players[0])?.y : null;
+  if (own) own.run();
+  else if (!me.riding) walk.mate && slot === 2 ? hopOut(players[0]) : (players[0].queuedAct = slot);
   else if (slot === 0) (me.nextView(), (lead = players[0]));
   else if (slot === 1) me.cycleSpeed(1);
   else me.leave();
@@ -1744,11 +1793,12 @@ function deckPress(slot) {
 [0, 1, 2].forEach((slot) => hold($(`act-${slot}`), () => deckPress(slot)));
 hold($('do'), () => {
   if (me.riding) me.act();
+  else if (croix.confirm(players[0])) return;
   else if (!carAction(players[0]) && !gestes.action(players[0]) && !walk.land() && !useSpot()) jumpQueued = touchJump = true;
 }, () => (touchJump = false));
 hold($('run'), () => (croix.press(players[0], 'rt') || (runHeld = true)), () => (runHeld = false));
-$('travel-prev').addEventListener('click', (e) => { sound.unlock(); (me.riding ? me.cycleSize(-1) : cycleTravel(-1)); e.currentTarget.blur(); });
-$('travel-next').addEventListener('click', (e) => { sound.unlock(); (me.riding ? me.cycleSize(1) : croix.press(players[0], 'rb') || cycleTravel(1)); e.currentTarget.blur(); });
+$('travel-prev').addEventListener('click', (e) => { sound.unlock(); (me.riding || croix.panels.has(players[0]) ? croix.bumper(players[0], -1) || me.cycleSize(-1) : cycleTravel(-1)); e.currentTarget.blur(); });
+$('travel-next').addEventListener('click', (e) => { sound.unlock(); (me.riding ? croix.bumper(players[0], 1) || me.cycleSize(1) : croix.press(players[0], 'rb') || cycleTravel(1)); e.currentTarget.blur(); });
 $('gestes').addEventListener('click', (e) => { sound.unlock(); e.currentTarget.blur(); if (!me.riding) gestes.openWheel(players[0]); });
 $('travel-name').addEventListener('click', () => { sound.unlock(); if (!me.riding && !walk.mate) vehicleWheel(players[0]); });
 $('stand-level').addEventListener('click', (e) => { sound.unlock(); stands.cycleLevel(1); e.currentTarget.blur(); });
@@ -1855,10 +1905,15 @@ plus = createLiaison({
 });
 // La croix selon l'endroit : défi, chasse et photo sur les manèges, soins aux animaux à la ferme.
 const croix = new Croix({
-  scene, toast, store, recall,
+  scene, toast, store, recall, effects,
   rectOf: (p) => (views.length > 1 ? views.find((v) => v.p === p)?.rect : null) ?? { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight },
   zone: (p) => park.fete.zones.reduce((found, zone) => found ?? zone(p), null),
 });
+// Pendant un défi sur un manège, le bouton A du personnage joue l'épreuve.
+const playerOf = (guest) => players.find((p) => p.guest === guest);
+park.defiVerb = (guest) => playerOf(guest) && croix.verb(playerOf(guest));
+park.defiAct = (guest) => Boolean(playerOf(guest)) && croix.confirm(playerOf(guest));
+park.croix = croix;
 fete = createFete({
   app, park, players, scene, camera, renderer, world, hub, courses, show, walk, focus, wardrobe, stands, arena, plus, toast, store, recall,
   confetti, spray, fireworks, canvas: renderer.domElement, rides: RIDES, rivers: RIVERS,
@@ -2508,9 +2563,10 @@ function card(p) {
       ]
       : w.stance?.kind === 'swim'
         ? [
-          ...SWIMS.map((s, i) => chip('yxb'[i], s.name, 'yxb'[i])),
+          ...WATER_ACTS.map((name, i) => chip('yxb'[i], name, 'yxb'[i])),
           chip('a', spot ? spot.verb ?? VERBS[spot.kind] : DIVE, 'a'),
           chip('rt', 'Nager vite'),
+          chip('rb', strokeName(w)),
         ]
       : [
         ...(comfort.level === 'enfant' ? [] : (w.trampolining && place?.tricks ? place.tricks.map((name) => ({ name })) : w.hero.actions).map((a, i) => chip('yxb'[i], a.name, 'yxb'[i]))),
@@ -2518,6 +2574,10 @@ function card(p) {
         chip('rt', place?.rt?.label ?? (w.hero.id === 'walk' ? 'Courir' : 'Accélérer')),
         chip('rb', place?.rb?.label ?? 'Véhicule · tenir : gestes'),
       ];
+  if (place?.y && !ride && !w.mate) {
+    const at = actions.findIndex((c) => c[1] === 'y');
+    actions.splice(Math.max(0, at), at < 0 ? 0 : 1, chip('y', place.y.label, 'y'));
+  }
   // La croix, quand elle sert à autre chose qu'à la fête.
   for (const way of ['left', 'up', 'right', 'down']) if (place?.[way]) actions.push(chip(way, place[way].label));
   let hint = '';

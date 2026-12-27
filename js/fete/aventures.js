@@ -119,9 +119,20 @@ export function ropeCourse(ctx) {
         const n = Math.max(1, Math.round((d1 - d0) / 0.42));
         for (let k = 0; k < n; k++) slab(still, d0 + ((k + 0.5) * (d1 - d0)) / n, H - 0.07, (d1 - d0) / n - 0.06, width, 0.12, plank(k + i));
       };
-      // Une corde haute au-dessus du passage, d'un arbre à l'autre : l'assurance des grimpeurs.
-      const [s0x, s0z] = at(0), [s1x, s1z] = at(len);
-      beam(still, [s0x, H + 2.9, s0z], [s1x, H + 2.9, s1z], 0.03, dark(), 5);
+      // Les passages suspendus pendent à une poutre de bois, portée par deux portiques.
+      if (kind === 'rondins' || kind === 'mobile') {
+        const [s0x, s0z] = at(0), [s1x, s1z] = at(len);
+        beam(still, [s0x, H + 2.9, s0z], [s1x, H + 2.9, s1z], 0.11, bark(), 8);
+        for (const d of [0.02, len - 0.02]) {
+          for (const s of [-0.98, 0.98]) {
+            const [x, z] = at(d, s);
+            beam(still, [x, H - 0.2, z], [x, H + 2.9, z], 0.09, bark(), 7);
+            next.push({ x, z, r: 0.1, from: H - 0.5, h: H + 2.9 });
+          }
+          const [x0, z0] = at(d, -1.1), [x1, z1] = at(d, 1.1);
+          beam(still, [x0, H + 2.9, z0], [x1, H + 2.9, z1], 0.1, bark(), 7);
+        }
+      }
 
       if (kind === 'pont' || kind === 'filet') {
         const width = kind === 'pont' ? 1.4 : 1.8;
@@ -195,7 +206,7 @@ export function ropeCourse(ctx) {
     put(still, cyl(0.05, 0.05, 1.4, 6), gold(), [lx + 0.9, H + 1.6, lz + HALF - 0.2]);
     put(still, cone(0.3, 0.45, 14), gold(), [lx + 0.9, H + 2.5, lz + HALF - 0.2]);
     const start = new THREE.Vector3(lx - HALF + 0.3, H, lz), end = new THREE.Vector3(FOOT, 0, lz);
-    beam(still, [lx - 0.2, H + 2.35, lz], [FOOT - 0.5, 2.3, lz], 0.035, dark(), 6);
+    beam(still, [lx - 0.2, H + 2.35, lz], [FOOT - 0.5, 2.3, lz], 0.035, paint('#cfd6e2', { rough: 0.3, metal: 0.7 }), 6);
     for (const s of [-0.8, 0.8]) beam(still, [FOOT - 0.5, 0, lz + s], [FOOT - 0.5, 2.3, lz], 0.11, bark(), 8);
     put(still, box(1.6, 0.16, 2, 0.04), paint('#3f7fd8', { rough: 0.9 }), [FOOT, 0.08, lz]);
     put(still, box(0.1, 0.5, 0.9), glow(L.color, 0.8, 2.2), [lx - HALF + 0.05, H + 2.3, lz]);
@@ -308,46 +319,220 @@ export function ropeCourse(ctx) {
 
 // ---------- 140. Le mur d'escalade ----------
 export const ROUTES = [
-  { name: 'Facile', h: 9, color: '#2fae5f', rock: '#b9a98a', every: 2.4, fall: 4.5, prize: 10 },
-  { name: 'Moyen', h: 14, color: '#3f7fd8', rock: '#9a9db0', every: 1.6, fall: 6, prize: 20 },
-  { name: 'Difficile', h: 20, color: '#e2475f', rock: '#a57a6a', every: 1.1, fall: 7.5, prize: 35 },
+  { name: 'Facile', h: 9, color: '#2fae5f', rock: '#9fa57f', every: 2.4, fall: 4.5, prize: 10, theme: 'mousse' },
+  { name: 'Moyen', h: 14, color: '#3f7fd8', rock: '#a9c6e2', every: 1.6, fall: 6, prize: 20, theme: 'glace' },
+  { name: 'Difficile', h: 20, color: '#e2475f', rock: '#5a444c', every: 1.1, fall: 7.5, prize: 35, theme: 'volcan' },
 ];
-const rockFace = (base) => mat('#ffffff', {
+// La paroi peinte : des strates, des éclats et des fissures, sur toute la hauteur de la voie.
+const rockFace = (base, H, crack) => mat('#ffffff', {
   rough: 1,
-  map: canvasTexture(256, 512, (g, w, h) => {
+  map: canvasTexture(256, Math.round(H * 64), (g, w, h) => {
     g.fillStyle = base;
     g.fillRect(0, 0, w, h);
-    const r = rng(908);
-    for (let i = 0; i < 260; i++) {
-      g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.11)' : 'rgba(255,255,255,0.11)';
+    const r = rng(908 + H);
+    for (let y = 0; y < h; y += 46 + r() * 60) {
+      g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.13)' : 'rgba(255,255,255,0.12)';
       g.beginPath();
-      const x = r() * w, y = r() * h, s = 6 + r() * 26;
-      g.moveTo(x, y);
-      for (let k = 1; k < 5; k++) g.lineTo(x + Math.cos(k * 1.4) * s * (0.5 + r()), y + Math.sin(k * 1.4) * s * (0.5 + r()));
+      g.moveTo(0, y);
+      for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x * 0.05 + y) * 9 + r() * 10);
+      g.lineTo(w, y + 24 + r() * 20);
+      for (let x = w; x >= 0; x -= 32) g.lineTo(x, y + 20 + r() * 24);
       g.fill();
+    }
+    for (let i = 0; i < H * 24; i++) {
+      g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.11)' : 'rgba(255,255,255,0.13)';
+      g.beginPath();
+      const x = r() * w, y = r() * h, size = 6 + r() * 22;
+      g.moveTo(x, y);
+      for (let k = 1; k < 5; k++) g.lineTo(x + Math.cos(k * 1.4) * size * (0.5 + r()), y + Math.sin(k * 1.4) * size * (0.5 + r()));
+      g.fill();
+    }
+    g.strokeStyle = crack;
+    g.lineWidth = 2.4;
+    for (let i = 0; i < H * 2; i++) {
+      let x = r() * w, y = r() * h;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let k = 0; k < 5; k++) g.lineTo((x += (r() - 0.5) * 34), (y += 8 + r() * 18));
+      g.stroke();
     }
   }),
 });
+
+// Un pic rocheux : un cône dont on a bousculé les arêtes, à facettes franches.
+const crag = (radius, height, seed, sides = 9) => {
+  const cut = new THREE.ConeGeometry(radius, height, sides, 6);
+  const p = cut.attributes.position, r = rng(seed), moved = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (y > height / 2 - 0.01) continue;
+    const key = `${x.toFixed(2)} ${y.toFixed(2)} ${z.toFixed(2)}`;
+    if (!moved.has(key)) moved.set(key, [0.74 + r() * 0.46, (r() - 0.5) * height / 13]);
+    const [k, lift] = moved.get(key);
+    p.setXYZ(i, x * k, y < -height / 2 + 0.01 ? y : y + lift, z * k);
+  }
+  const flat = cut.toNonIndexed();
+  flat.computeVertexNormals();
+  cut.dispose();
+  return flat;
+};
+
+// La montagne derrière les trois voies : pics enneigés, sapins, rochers sur les côtés et cascade.
+function cliff(ctx, still, c, front) {
+  const r = rng(611);
+  const rock = (color) => paint(color, { rough: 1 });
+  const snow = paint('#f4f8ff', { rough: 0.8 });
+  // [x, z, rayon, hauteur, teinte, neige]
+  const peaks = [
+    [-3.6, 3.4, 4, 25.5, '#6f6470', true], [0.6, 4, 4.4, 20.5, '#85798a', true], [4.4, 3.3, 3.5, 13.5, '#938a7c', false],
+    [-6.7, 2.8, 2.7, 15, '#7a6e78', true], [6.4, 3.1, 2.4, 9, '#877f70', false], [-1.4, 3.1, 2.6, 12, '#968a96', false], [2.6, 3, 2.5, 11, '#776c7a', false],
+  ];
+  peaks.forEach(([dx, dz, radius, tall, color, capped], i) => {
+    put(still, crag(radius, tall, 30 + i), rock(color), [c.x + dx, tall / 2, front + dz]);
+    if (capped) put(still, crag(radius * 0.36, tall * 0.3, 60 + i, 9), snow, [c.x + dx, tall * 0.855, front + dz]);
+  });
+  ctx.solids.push({ x: c.x - 1, z: front + 3.6, hw: 8.4, hd: 2.7, tall: 24 });
+  // Les éboulis des deux côtés.
+  for (const [side, top] of [[1, 6], [-1, 11]]) {
+    for (let k = 0; k < top * 2.4; k++) {
+      const y = (k / (top * 2.4)) * top;
+      put(still, new THREE.DodecahedronGeometry(0.5 + r() * 0.55, 0), rock(k % 3 ? '#8b808c' : '#6f6570'), [c.x + side * (6 + r() * 0.8 - (y / top) * 0.4), y + 0.3, front + 0.7 + r() * 0.9], [r() * 3, r() * 3, r() * 3]);
+    }
+    ctx.solids.push({ x: c.x + side * 6.4, z: front + 0.7, r: 0.9, tall: top });
+  }
+  // Des sapins au pied et sur les corniches.
+  const green = [paint('#2f6e47', { rough: 0.95 }), paint('#3f8a58', { rough: 0.95 })];
+  for (const [dx, y, dz, size] of [[7.6, 0, 1.8, 1.2], [8.4, 0, 3.6, 0.9], [-8.6, 0, 3.4, 1.3], [5.6, 4.6, 1.7, 0.6], [-5.8, 8.4, 1.5, 0.7], [1.9, 14.4, 2.3, 0.7], [-1.6, 16.2, 2.6, 0.6]]) {
+    const tree = group(still, c.x + dx, y, front + dz);
+    put(tree, cyl(0.12 * size, 0.16 * size, size, 7), wood(), [0, size / 2, 0]);
+    for (let k = 0; k < 3; k++) put(tree, cone((1 - k * 0.22) * size, size * 1.2, 9), green[k % 2], [0, size * (1.2 + k * 0.62), 0]);
+    if (!y) ctx.solids.push({ x: c.x + dx, z: front + dz, r: 0.3 * size, tall: 4 });
+  }
+  // La cascade, du côté du grand mur, et son bassin.
+  const water = canvasTexture(64, 256, (g, w, h) => {
+    g.fillStyle = '#4fa9e6';
+    g.fillRect(0, 0, w, h);
+    const rand = rng(77);
+    for (let i = 0; i < 90; i++) {
+      g.fillStyle = `rgba(255,255,255,${0.25 + rand() * 0.55})`;
+      const x = rand() * w, y = rand() * h, long = 14 + rand() * 46;
+      g.fillRect(x, y, 2 + rand() * 3, long);
+      if (y + long > h) g.fillRect(x, y - h, 2, long);
+    }
+  }, [1, 3]);
+  const fx = c.x - 7.4, pool = group(ctx.moving);
+  const fall = put(pool, new THREE.PlaneGeometry(1.3, 10.4), mat('#ffffff', { map: water, rough: 0.25, side: THREE.DoubleSide }), [fx, 5.2, front + 0.2], [0, Math.PI, 0]);
+  for (let k = 0; k < 9; k++) put(still, new THREE.DodecahedronGeometry(0.42 + r() * 0.3, 0), rock('#6f6570'), [fx - 1.1 + k * 0.27, 10.4 + r() * 0.4, front + 0.6], [r() * 3, r() * 3, r()]);
+  put(still, box(1.7, 10.6, 0.5), rock('#5d5462'), [fx, 5.3, front + 0.5]);
+  put(still, cyl(1.45, 1.45, 0.08, 32), paint('#3f9ad8', { rough: 0.15 }), [fx, 0.06, front - 0.9]);
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    put(still, new THREE.DodecahedronGeometry(0.22 + r() * 0.12, 0), rock('#a59aa6'), [fx + Math.cos(a) * 1.55, 0.15, front - 0.9 + Math.sin(a) * 1.55], [r() * 3, r() * 3, 0]);
+  }
+  ctx.solids.push({ x: fx, z: front - 0.9, r: 1.6, tall: 0.5 });
+  const foam = Array.from({ length: 9 }, (_, k) => put(pool, ball(0.2, 8, 6), white(), [fx - 0.7 + k * 0.17, 0.14, front - 0.05 - (k % 3) * 0.18]));
+  // Nuages accrochés aux sommets, et des choucas qui tournent.
+  const sky = group(ctx.moving);
+  const clouds = [[-8, 19, 4.6], [3, 16, 5.6], [-1, 23.5, 5]].map(([dx, y, dz], i) => {
+    const cloud = group(sky, c.x + dx, y, front + dz);
+    for (let k = 0; k < 5; k++) put(cloud, ball(0.55 + ((k * 7) % 3) * 0.22, 10, 8), white(), [k * 0.62 - 1.3, ((k * 5) % 3) * 0.16, ((k % 2) - 0.5) * 0.5], null, [1.2, 0.7, 1]);
+    return { cloud, from: c.x + dx, i };
+  });
+  const birds = [0, 1, 2].map((i) => {
+    const bird = group(sky);
+    const wings = [-1, 1].map((side) => {
+      const wing = group(bird);
+      put(wing, box(0.55, 0.04, 0.2), dark(), [side * 0.28, 0, 0]);
+      return { wing, side };
+    });
+    return { bird, wings, i };
+  });
+  ctx.updaters.push((dt, time) => {
+    fall.material.map.offset.y = (time * 0.9) % 1;
+    foam.forEach((f, k) => f.scale.setScalar(0.6 + Math.abs(Math.sin(time * 5 + k * 1.7)) * 0.8));
+    for (const { cloud, from, i } of clouds) cloud.position.x = from + Math.sin(time * 0.09 + i * 2) * 2.5;
+    for (const { bird, wings, i } of birds) {
+      const a = time * (0.5 + i * 0.08) + i * 2.1;
+      bird.position.set(c.x - 2 + Math.cos(a) * (6 + i), 27 + Math.sin(time + i) * 0.8, front + 3 + Math.sin(a) * 4);
+      bird.rotation.y = -a;
+      for (const { wing, side } of wings) wing.rotation.z = side * Math.sin(time * 9 + i) * 0.55;
+    }
+  });
+}
+
+// Ce qui habille la face d'une voie, à plat contre la paroi pour ne jamais cacher le grimpeur.
+function dress(still, route, x, H, front, r) {
+  const flat = front - 0.1;
+  if (route.theme === 'mousse') {
+    const moss = [paint('#5f9e4a', { rough: 1 }), paint('#79b556', { rough: 1 })];
+    for (let k = 0; k < H * 2.2; k++) put(still, ball(0.24 + r() * 0.2, 8, 6), moss[k % 2], [x - 1.35 + r() * 2.7, 0.6 + r() * (H - 1), flat + 0.06], [0, 0, r() * 3], [1.3, 0.55, 0.22]);
+    for (const edge of [-1.38, 1.34, 0.2]) {
+      for (let y = H - 0.3; y > H * 0.25; y -= 0.22) put(still, ball(0.09, 7, 5), moss[1], [x + edge + Math.sin(y * 2.4 + edge) * 0.17, y, flat - 0.02], [0, 0, Math.sin(y * 7)], [1.5, 0.8, 0.4]);
+    }
+    const petals = ['#ff7ab8', '#ffd23a', '#ffffff'].map((color) => paint(color, { rough: 0.7 }));
+    for (let k = 0; k < H * 1.4; k++) put(still, ball(0.06, 7, 5), petals[k % 3], [x - 1.3 + r() * 2.6, 0.7 + r() * (H - 1.2), flat - 0.08]);
+  } else if (route.theme === 'glace') {
+    const ice = glow('#cfeaff', 0.3, 0.9), snow = paint('#f4f8ff', { rough: 0.8 });
+    for (let y = 2.6, k = 0; y < H - 0.6; y += 2.1, k++) {
+      const at = x + (k % 2 ? 1 : -1) * (0.65 + r() * 0.3);
+      put(still, box(1.05, 0.16, 0.34, 0.06), snow, [at, y, flat - 0.02]);
+      for (let i = 0; i < 6; i++) {
+        const long = 0.22 + r() * 0.42;
+        put(still, cone(0.06, long, 6), ice, [at - 0.42 + i * 0.17, y - 0.08 - long / 2, flat - 0.08], [Math.PI, 0, 0]);
+      }
+    }
+    for (let k = 0; k < H; k++) put(still, new THREE.OctahedronGeometry(0.16 + r() * 0.12, 0), ice, [x + (k % 2 ? 1.38 : -1.38), 0.8 + k * 0.95, flat], [r(), r(), r()], [0.8, 1.8, 0.6]);
+  } else {
+    const lava = glow('#ff7a1a', 1.5, 2.6), ember = glow('#ffb52e', 1.2, 2.4);
+    for (let k = 0; k < H * 0.7; k++) {
+      let px = x - 1.2 + r() * 2.4, py = 0.8 + r() * (H - 3);
+      for (let i = 0; i < 4; i++) {
+        const nx = Math.max(x - 1.4, Math.min(x + 1.4, px + (r() - 0.5) * 0.9)), ny = py + 0.25 + r() * 0.45;
+        beam(still, [px, py, flat + 0.03], [nx, ny, flat + 0.03], 0.035 - i * 0.005, lava, 5);
+        px = nx;
+        py = ny;
+      }
+    }
+    for (let k = 0; k < H * 1.2; k++) put(still, new THREE.OctahedronGeometry(0.07, 0), ember, [x - 1.35 + r() * 2.7, 0.5 + r() * (H - 1), flat - 0.04]);
+  }
+}
 
 export function climbingWalls(ctx) {
   const c = FETE.escalade, front = c.z + 0.9;
   const still = group(ctx.still);
   const star = new THREE.OctahedronGeometry(0.24);
+  cliff(ctx, still, c, front);
   const towers = ROUTES.map((route, i) => {
     // Vus de face, de gauche à droite : facile, moyen, difficile.
     const x = c.x + (1 - i) * 3.5, H = route.h, r = rng(4040 + i);
     put(still, box(3.3, H, 0.8, 0.12), paint('#6d6470', { rough: 1 }), [x, H / 2, front + 0.4]);
-    put(still, box(3.1, H - 0.2, 0.1, 0.02), rockFace(route.rock), [x, H / 2, front - 0.02]);
+    put(still, box(3.1, H - 0.2, 0.1, 0.02), rockFace(route.rock, H, route.theme === 'glace' ? 'rgba(255,255,255,0.75)' : route.theme === 'volcan' ? 'rgba(0,0,0,0.5)' : 'rgba(60,45,25,0.45)'), [x, H / 2, front - 0.02]);
+    dress(still, route, x, H, front, rng(880 + i));
     for (let k = 0; k < H * 2; k++) put(still, new THREE.DodecahedronGeometry(0.24 + r() * 0.26, 0), paint(route.rock, { rough: 1, flat: true }), [x - 1.4 + r() * 2.8, 0.5 + r() * (H - 1.2), front], [r() * 3, r() * 3, r() * 3], [1, 0.7, 0.35]);
     for (let k = 0; k < H * 5; k++) {
       const mine = k % 3 !== 0;
-      put(still, ball(0.09 + r() * 0.07, 8, 6), paint(mine ? route.color : '#ffd23a', { rough: 0.5 }), [x - 1.3 + r() * 2.6, 0.4 + (k / (H * 5)) * (H - 0.8), front - 0.12], null, [1.4, 0.8, 0.9]);
+      // Des prises de plusieurs formes : galets, anses et plots.
+      const size = 0.09 + r() * 0.07;
+      const grip = k % 5 === 0 ? new THREE.TorusGeometry(size * 1.15, size * 0.45, 6, 12, Math.PI) : k % 7 === 0 ? cone(size * 1.2, size * 2, 7).rotateX(-Math.PI / 2) : ball(size, 8, 6);
+      put(still, grip, paint(mine ? route.color : '#ffd23a', { rough: 0.5 }), [x - 1.3 + r() * 2.6, 0.4 + (k / (H * 5)) * (H - 0.8), front - 0.16], null, [1.4, 0.8, 0.9]);
     }
     for (const s of [-1.66, 1.66]) put(still, box(0.16, H + 0.4, 0.95), paint(route.color), [x + s, (H + 0.4) / 2, front + 0.4]);
     put(still, box(3.6, 0.3, 1.5, 0.04), wood(), [x, H + 0.15, front + 0.2]);
     put(still, cyl(0.05, 0.05, 1.8, 6), gold(), [x + 1.2, H + 1.2, front + 0.3]);
     put(still, box(1, 0.6, 0.05, 0.01), paint(route.color), [x + 0.68, H + 1.8, front + 0.3]);
-    put(still, cone(0.28, 0.4, 14), gold(), [x - 0.7, H + 0.75, front]);
+    for (const side of [-0.45, 0.45]) put(still, cyl(0.06, 0.06, 1.2, 7), wood(), [x - 0.7 + side, H + 0.9, front]);
+    put(still, box(1.1, 0.12, 0.14), wood(), [x - 0.7, H + 1.52, front]);
+    const bell = group(ctx.moving, x - 0.7, H + 1.45, front);
+    put(bell, cyl(0.1, 0.34, 0.46, 16), gold(), [0, -0.34, 0]);
+    put(bell, ball(0.1), gold(), [0, -0.08, 0]);
+    put(bell, ball(0.09), dark(), [0, -0.6, 0]);
+    // La hauteur, marquée tous les cinq mètres.
+    for (let m = 5; m < H; m += 5) {
+      const mark = board(`${m} m`, route.color, 0.78, 0.34);
+      mark.position.set(x + 1.5, m, front - 0.22);
+      mark.rotation.y = Math.PI;
+      ctx.root.add(mark);
+    }
     // La corde d'assurance et le tapis de réception.
     beam(still, [x - 0.7, H, front - 0.3], [x - 0.9, 0.3, front - 1], 0.025, paint('#f4e3b0'), 5);
     put(still, box(3.3, 0.3, 2.4, 0.1), paint(route.color, { rough: 0.9 }), [x, 0.15, front - 1.2]);
@@ -370,7 +555,7 @@ export function climbingWalls(ctx) {
       const m = put(moving, star, glow('#ffd23a', 1.2, 2.8), [x - 1.1 + r() * 2.2, ((k + 1) / 5) * (H - 1) + 1.2, front - 0.35]);
       return m;
     });
-    return { route, x, H, rocks, stars, wait: 1, who: null };
+    return { route, x, H, rocks, stars, bell, ringing: 0, wait: 1, who: null };
   });
   ctx.solids.push({ x: c.x, z: front + 0.45, hw: 5.2, hd: 0.45, tall: 20 });
   banner(ctx, c.x + 7.2, c.z - 0.6, 'Escalade', '#ff7a45', -Math.PI / 2, 3.6);
@@ -409,6 +594,8 @@ export function climbingWalls(ctx) {
               this.down = 0.01;
               this.top = true;
               sound.voice('youpi');
+              tower.ringing = 1;
+              for (const [i, f] of [880, 1318, 880, 1318].entries()) setTimeout(() => sound.tone(f, 0.7, { type: 'sine', gain: 0.16, to: f * 0.985 }), i * 240);
               ctx.effects.confetti.burst(tmp.set(this.x, H + 0.8, front - 0.6), 130, 5, 0.6);
               ctx.open('wall', guest, { time: Math.round(this.time * 10) / 10, route: route.name, n: route.prize + this.got * 3, stars: this.got, hard: route === ROUTES[2] });
             }
@@ -436,6 +623,8 @@ export function climbingWalls(ctx) {
       const climb = tower.who?.stance?.kind === 'climb' ? tower.who.stance : null;
       if (!climb) tower.who = null;
       const { route, x, H, rocks, stars } = tower;
+      tower.ringing = Math.max(0, tower.ringing - dt * 0.45);
+      tower.bell.rotation.z = Math.sin(time * 11) * 0.7 * tower.ringing;
       for (const s of stars) {
         s.rotation.y = time * 2;
         if (climb && s.visible && Math.abs(s.position.x - climb.x) < 0.7 && Math.abs(s.position.y - (climb.y + 1.2)) < 0.8) {

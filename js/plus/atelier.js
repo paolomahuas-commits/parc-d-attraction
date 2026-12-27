@@ -139,6 +139,7 @@ export function buildWorkshop(ctx) {
   const spot = { x, z: z + 3.6 };
   const { ride } = trackRide(ctx, {
     id: 'atelier', name: 'Votre grand huit', track, tracks, stop: 7, spot, cars: 4, gap: 2.2, distance: 10, car, wait: 5, pitch0: 0.2,
+    sizes: [['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
   });
   ride.built = true;
 

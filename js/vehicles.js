@@ -160,10 +160,11 @@ function emote(h, s, a) {
 // Les nages : le crawl, le dos crawlé, la brasse et le plongeon.
 function swimPose(h, s) {
   const p = s.stance, t = s.time, moving = Math.min(1, s.k * 6);
-  const style = p.style ?? 'crawl', back = style === 'dos', dive = p.dive;
+  const style = p.style ?? 'crawl', back = style === 'dos' || Boolean(p.float), dive = p.dive;
   h.posture(HIP, 0, 0.05);
   // Couché sur l'eau quand on avance, debout quand on flotte : sur le dos, on fait aussi la planche.
-  p.lie = (p.lie ?? 0) + ((dive !== undefined || back ? 1 : moving > 0.3 ? 1 : 0) - (p.lie ?? 0)) * Math.min(1, s.dt * 4);
+  // Avec une bouée, on reste droit dans son rond.
+  p.lie = (p.lie ?? 0) + ((dive !== undefined || p.float ? 1 : p.buoy ? 0 : back || moving > 0.3 ? 1 : 0) - (p.lie ?? 0)) * Math.min(1, s.dt * 4);
   const lie = p.lie;
   for (let i = 0; i < 2; i++) {
     const side = i ? 1 : -1;
@@ -172,7 +173,7 @@ function swimPose(h, s) {
       h.foot(i, side * 0.08, 0.04, Math.sin(t * 12 + i * Math.PI) * 0.14);
       h.hand(i, side * 0.09, 1.92, 0.08);
     } else if (back) {
-      const a = t * 3.8 + i * Math.PI, push = moving > 0.3 ? 1 : 0;
+      const a = t * 3.8 + i * Math.PI, push = moving > 0.3 && !p.float ? 1 : 0;
       h.foot(i, side * 0.12, 0.06 + Math.sin(t * 8 + i * Math.PI) * 0.06, Math.sin(t * 8 + i * Math.PI) * 0.18);
       // Le bras passe par-dessus, hors de l'eau, et revient le long du corps.
       if (push) h.hand(i, side * 0.34, 1.2 + Math.cos(a) * 0.74, 0.06 - Math.sin(a) * (Math.sin(a) < 0 ? 0.6 : 0.24));
@@ -212,6 +213,29 @@ function swimPose(h, s) {
     s.move.dy = -1.22 + lie * 0.43 + bob;
     h.neck.rotation.x -= lie * flat * 0.95;
   }
+  // Les acrobaties : grand plongeon, vrille, éclaboussures, et la nage sous la surface.
+  if (p.leap !== undefined) {
+    const up = Math.sin(p.leap * Math.PI);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * 0.08, 0.04, 0);
+      h.hand(i, side * 0.1, 1.95, 0.08);
+    }
+    s.move.ry = 0;
+    s.move.rx = p.leap * 3.6;
+    s.move.dy = -1.15 + up * 2.9 - (p.leap > 0.8 ? (p.leap - 0.8) * 4 : 0);
+  } else if (p.splashing > 0) {
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, k = Math.sin(t * 15 + i * Math.PI);
+      h.hand(i, side * (0.26 + k * 0.06), 1.3 + k * 0.28, 0.5 - k * 0.1);
+    }
+    s.move.ry = 0;
+    s.move.rx = 0.05;
+    s.move.dy = -1.05 + Math.abs(Math.sin(t * 15)) * 0.07;
+  }
+  if (p.roll !== undefined) s.move.ry += p.roll * Math.PI * 2;
+  p.sunk = (p.sunk ?? 0) + ((p.under > 0 ? 1 : 0) - (p.sunk ?? 0)) * Math.min(1, s.dt * 5);
+  s.move.dy -= p.sunk * 0.6;
   // Une vague passe : elle soulève un instant.
   if (p.bob > 0) {
     s.move.dy += Math.sin(p.bob * Math.PI) * 0.34;

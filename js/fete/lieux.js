@@ -13,7 +13,9 @@ import {
 } from './outils.js';
 import { maze, icePalace } from './dedales.js';
 import { ropeCourse, climbingWalls } from './aventures.js';
-import { ballPool, trampolinePark } from './jouer.js';
+import { trampolinePark } from './jouer.js';
+import { ballPool } from './balles.js';
+import { swimming } from './nage.js';
 import { sandPlay } from './sable.js';
 import { farm } from './ferme.js';
 import { miniGolf } from './golf.js';
@@ -750,6 +752,7 @@ export function buildFete(park, world, effects) {
   posters(ctx);
   figures(ctx);
   medals(ctx);
+  swimming(ctx);
   // Ce que l'on promène à la main : la croix croque, lâche le ballon ou range.
   ctx.zones.push((p) => {
     const guest = p.guest, held = guest.held;

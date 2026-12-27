@@ -42,6 +42,7 @@ function buildTrain(park, walk, events) {
   const length = curve.getLength();
   const root = group(park.group);
   const cars = [];
+  const floors = [], tops = []; // ce que les réglages changent : planchers et toitures des wagons
   const red = paint('#e2475f', { rough: 0.4 }), cream = paint('#fff3df'), dark = paint('#2b2b33', { rough: 0.6 }), gold = paint('#ffc531', { rough: 0.35, metal: 0.5 });
   const wheels = (g, half) => { for (const x of [-0.72, 0.72]) for (const z of [-half, half]) put(g, cyl(0.26, 0.26, 0.14, 14).rotateZ(Math.PI / 2), dark, [x, 0.26, z]); };
   for (let i = 0; i <= WAGONS; i++) {
@@ -56,19 +57,48 @@ function buildTrain(park, walk, events) {
       put(g, box(1.5, 0.12, 1.05, 0.05), gold, [0, 2.32, -0.72]);
       wheels(g, 0.75);
     } else {
-      put(g, box(1.5, 0.28, 2.25, 0.08), i % 2 ? red : paint('#3f7fd8', { rough: 0.4 }), [0, 0.56, 0]);
       for (const z of [-0.55, 0.55]) {
         put(g, box(1.3, 0.14, 0.45, 0.05), cream, [0, 0.98, z]);
         put(g, box(1.3, 0.55, 0.1, 0.04), cream, [0, 1.3, z - 0.26]);
       }
-      for (const x of [-0.68, 0.68]) for (const z of [-1, 1]) put(g, cyl(0.04, 0.04, 1.75, 8), gold, [x, 1.55, z]);
-      put(g, box(1.7, 0.12, 2.4, 0.06), i % 2 ? paint('#ffc531') : cream, [0, 2.48, 0]);
       wheels(g, 0.72);
     }
     bake(g);
+    if (i) dressCar(g, i);
     applyStyle(g);
     cars.push(g);
   }
+  // Un wagon : un plancher de bois ou de verre, et quatre toitures au choix.
+  function dressCar(g, i) {
+    const wood = put(g, box(1.5, 0.28, 2.25, 0.08), i % 2 ? red : paint('#3f7fd8', { rough: 0.4 }), [0, 0.56, 0]);
+    const glass = group(g);
+    const pane = new THREE.Mesh(box(1.4, 0.06, 2.15), new THREE.MeshStandardMaterial({ color: '#bfe8ff', transparent: true, opacity: 0.28, roughness: 0.08, depthWrite: false }));
+    pane.position.y = 0.66;
+    glass.add(pane);
+    for (const x of [-0.72, 0.72]) put(glass, box(0.08, 0.16, 2.25), gold, [x, 0.66, 0]);
+    for (const z of [-1.1, 0, 1.1]) put(glass, box(1.5, 0.16, 0.08), gold, [0, 0.66, z]);
+    glass.visible = false;
+    floors.push({ wood, glass });
+    tops.push(['classique', 'fete', 'neige', 'decouvert'].map((kind) => {
+      const top = group(g);
+      top.visible = kind === 'classique';
+      if (kind === 'decouvert') return top;
+      for (const x of [-0.68, 0.68]) for (const z of [-1, 1]) put(top, cyl(0.04, 0.04, 1.75, 8), gold, [x, 1.55, z]);
+      if (kind === 'classique') put(top, box(1.7, 0.12, 2.4, 0.06), i % 2 ? paint('#ffc531') : cream, [0, 2.48, 0]);
+      if (kind === 'fete') {
+        for (let k = 0; k < 6; k++) put(top, box(1.72, 0.14, 0.4, 0.04), k % 2 ? cream : red, [0, 2.48, -1 + k * 0.4]);
+        for (const x of [-0.8, 0.8]) for (const z of [-1.1, 1.1]) put(top, ball(0.22), paint(['#ff6ad5', '#3ee8ff', '#ffd23f', '#5aff9a'][(x > 0) * 2 + (z > 0)], { rough: 0.2 }), [x, 3, z]);
+        for (let k = 0; k < 9; k++) for (const x of [-0.87, 0.87]) put(top, ball(0.05, 8, 6), glow('#ffe9a8', 1.4, 2.8), [x, 2.36, -1.15 + k * 0.29]);
+      }
+      if (kind === 'neige') {
+        put(top, box(1.75, 0.2, 2.45, 0.1), paint('#ffffff', { rough: 1 }), [0, 2.52, 0]);
+        for (let k = 0; k < 11; k++) for (const x of [-0.84, 0.84]) put(top, cone(0.045, 0.14 + (k % 3) * 0.08, 6).rotateX(Math.PI), paint('#cfe8ff', { rough: 0.2 }), [x, 2.34 - (k % 3) * 0.04, -1.15 + k * 0.23]);
+      }
+      return top;
+    }));
+    applyStyle(g);
+  }
+
   const seatIn = (car, x) => { const s = new THREE.Group(); s.position.set(x, 0.55, 0.55); cars[car].add(s); return s; };
   const seat = seatIn(1, -0.32), other = seatIn(1, 0.32);
 
@@ -99,7 +129,17 @@ function buildTrain(park, walk, events) {
   const ride = {
     id: 'petit-train', name: 'Le petit train', pose: 'sit', seat, distance: 7, eyeHeight: 1.32, places: 2, follow: true, yaw: 0, pitch0: 0.07, done: false,
     spot: stations[0].at, actName: 'Siffler',
-    station: stations[0], options: [],
+    station: stations[0],
+    options: [
+      {
+        id: 'wagons', title: 'Wagons', names: ['classiques', 'de fête', 'de neige', 'découverts'], at: 0, usual: 0,
+        set: (i) => { for (const top of tops) top.forEach((g, k) => (g.visible = k === i)); },
+      },
+      {
+        id: 'plancher', title: 'Plancher', names: ['de bois', 'vitré'], at: 0, usual: 0,
+        set: (i) => { for (const f of floors) (f.wood.visible = i === 0), (f.glass.visible = i === 1); },
+      },
+    ],
     board() {
       // On part de la gare où l'on monte.
       const g = park.guests.find((q) => q.riding === ride);

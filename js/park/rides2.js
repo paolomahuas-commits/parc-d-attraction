@@ -1,6 +1,6 @@
 // Les nouveaux manèges : la tour de chute, la pieuvre et le petit grand huit de la mine.
 // Chacun se règle depuis son siège : la taille ou l'allure de la monture (LB / RB) et un geste (A).
-import { THREE } from '../core.js';
+import { THREE, applyStyle } from '../core.js';
 import { TOWER, OCTOPUS, COASTER } from '../layout.js';
 import { sound } from '../audio.js';
 import { paint, glow, cloth, box, cyl, ball, cone, ring, put, group, beam, bake, board, lamps, swag, bakeByArea } from './kit.js';
@@ -423,6 +423,33 @@ export function buildRides2(parent, effects) {
     }
     let way = 0;
 
+    // Le décor au bord de la voie, au choix : des filons d'or, des cristaux ou des coulées de lave.
+    const DECORS = ['or', 'cristaux', 'lave'].map((kind, k) => {
+      const g = group(moving);
+      g.visible = k === 0;
+      const rock = paint(kind === 'lave' ? '#2b2024' : '#6a5a52', { rough: 1 });
+      for (let i = 6; i < SAMPLES; i += 13) {
+        const u = i / SAMPLES;
+        if (u < 0.13) continue; // la gare reste dégagée
+        const { p, side } = frames[i];
+        const s = i % 2 ? 1 : -1;
+        const q = new THREE.Vector3(p.x + side.x * s * 2.4, 0, p.z + side.z * s * 2.4);
+        if (frames.some((f) => (f.p.x - q.x) ** 2 + (f.p.z - q.z) ** 2 < 2.6 && f.p.y < 2.5)) continue;
+        put(g, new THREE.DodecahedronGeometry(0.9), rock, [q.x, 0.35, q.z], [i, i * 2, 0]);
+        if (kind === 'or') {
+          for (let n = 0; n < 6; n++) put(g, new THREE.DodecahedronGeometry(0.22 + (n % 3) * 0.07), glow('#ffc531', 0.9, 2.2), [q.x + Math.cos(n * 2.1) * 0.7, 0.3 + (n % 3) * 0.45, q.z + Math.sin(n * 2.1) * 0.7], [n, i, 0]);
+        } else if (kind === 'cristaux') {
+          const hue = ['#7ff0ff', '#ff8ae0', '#9dff8a', '#c3a0ff'][i % 4];
+          for (let n = 0; n < 5; n++) put(g, cone(0.24, 1.2 + (n % 3) * 0.6, 5), glow(hue, 1.2, 2.6), [q.x + Math.cos(n * 1.3) * 0.55, 0.9 + (n % 3) * 0.3, q.z + Math.sin(n * 1.3) * 0.55], [Math.sin(n) * 0.45, 0, Math.cos(n) * 0.45]);
+        } else {
+          put(g, cyl(1.35, 1.35, 0.1, 18), glow('#ff5a1f', 1.3, 2.6), [q.x, 0.14, q.z]);
+          put(g, cyl(0.7, 0.7, 0.12, 14), glow('#ffd23f', 1.4, 2.8), [q.x + 0.2, 0.16, q.z - 0.1]);
+          for (let n = 0; n < 4; n++) put(g, ball(0.14 + (n % 2) * 0.08, 8, 6), glow('#ff8a1f', 1.6, 3), [q.x + Math.cos(n * 1.7) * 0.8, 0.9 + n * 0.35, q.z + Math.sin(n * 1.7) * 0.8]);
+        }
+      }
+      return g;
+    });
+
     const STATION = 0.052; // position du quai le long de la piste
     let s = STATION * length, pause = 2;
     const place = (n) => {
@@ -459,6 +486,10 @@ export function buildRides2(parent, effects) {
       },
       act(rider) { rider.cheer(); sound.voice('youhou'); },
     };
+    ride.options = [{
+      id: 'decor', title: 'Décor', names: ['filons d’or', 'cristaux', 'lave'], at: 0, usual: 0,
+      set: (i) => { DECORS.forEach((g, k) => (g.visible = k === i)); applyStyle(DECORS[i]); },
+    }];
     rides.push(ride);
     solids.push({ x, z: z + 1, hw: 37.5, hd: 17 }, { x: x - 6, z: z - 16.4, hw: 12.4, hd: 1.5 });
     updaters.push((dt, time, on) => {

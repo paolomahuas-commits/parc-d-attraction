@@ -1,6 +1,7 @@
 // Les manèges d'origine gagnent de nouveaux jeux : ballon et bonus aux autos (65, 66), anneau du
 // carrousel (68), pompom des chaises (70), jumelles, cabines et arrêt au sommet (71 à 74).
 import { THREE, mat, applyStyle } from '../core.js';
+import { bumperPlus } from './autos.js';
 import { sound } from '../audio.js';
 import { ATTRACTIONS, CAROUSEL, WHEELS, PLUS, TOWER, OCTOPUS } from '../layout.js';
 import { glow, ball, cone, ring, beam } from '../park/kit.js';
@@ -444,36 +445,8 @@ function bumpers(ctx, byId) {
     }
   };
 
-  // ---------- L'étage : une butte à quatre rampes au milieu de la piste ----------
-  const TOP = 1.5, A = Math.min(5, HW * 0.34), B = Math.min(3.4, HD * 0.32), RUN = 3.6;
-  const deck = group(stage, x, 0.1, z);
-  const hill = (() => {
-    const c = [[-A - RUN, 0, -B - RUN], [A + RUN, 0, -B - RUN], [A + RUN, 0, B + RUN], [-A - RUN, 0, B + RUN]];
-    const t = [[-A, TOP, -B], [A, TOP, -B], [A, TOP, B], [-A, TOP, B]];
-    const tones = ['#ffc531', '#e2475f', '#3f7fd8', '#2fbf6a'];
-    const face = (pts, color) => {
-      const g = new THREE.BufferGeometry();
-      const [p, q, r, s] = pts;
-      g.setAttribute('position', new THREE.Float32BufferAttribute([...p, ...r, ...q, ...p, ...s, ...r], 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12), 2));
-      g.computeVertexNormals();
-      put(deck, g, paint(color, { rough: 0.35, metal: 0.3, side: THREE.DoubleSide }), [0, 0, 0]);
-    };
-    for (let k = 0; k < 4; k++) face([c[k], c[(k + 1) % 4], t[(k + 1) % 4], t[k]], tones[k]);
-    face(t, '#8b4fc4');
-    for (let k = 0; k < 4; k++) beam(deck, t[k], t[(k + 1) % 4], 0.07, gold(), 8);
-    applyStyle(deck);
-    return deck;
-  })();
-  hill.visible = false;
-  addOption(ride, {
-    id: 'relief', title: 'Relief', names: ['piste plate', 'avec un étage'], usual: 0,
-    set(i) {
-      hill.visible = i === 1;
-      ride.floor = i === 1 ? (px, pz) => TOP * clamp(Math.min((A + RUN - Math.abs(px)) / RUN, (B + RUN - Math.abs(pz)) / RUN), 0, 1) : () => 0;
-      if (i) ctx.events.say(ride, 'Un étage au milieu : prenez une rampe et tamponnez d’en haut !');
-    },
-  });
+  // ---------- Les étages, les défis et les gestes ----------
+  bumperPlus(ctx, ride, { x, z, restart, showHearts });
 
   // ---------- Les pièges : flaques d'huile, flèches d'élan et plots à ressort ----------
   const traps = group(stage);
@@ -527,7 +500,7 @@ function bumpers(ctx, byId) {
     if (mode() === 3) return `Vos cœurs : ${match.hearts.get(ride.mine) ?? 3}. Autos en piste : ${cars.slice(0, ride.count).filter((c) => !c.out).length}.`;
     return 'Attrapez les bonus : turbo, bouclier, toupie.';
   };
-  ride.tip = 'Options : jusqu’à 50 autos, concours, élimination, étage et pièges.';
+  ride.tip = 'Jusqu’à 50 autos, trois étages, concours, élimination et pièges.';
   ctx.updaters.push((dt, time, on) => {
     const mine = on.has(ride), game = mine && mode() === 1;
     const live = cars.slice(0, ride.count).filter((c) => !c.out);

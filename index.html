@@ -533,6 +533,75 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 .defi .viseur::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--sun); transform: scale(var(--plein, 0)); opacity: 0.85; }
 .defi .viseur.sur { border-color: var(--sun); }
 .defi .vers { position: absolute; left: 50%; top: 50%; width: 0; height: 0; border-left: 26px solid var(--sun); border-top: 16px solid transparent; border-bottom: 16px solid transparent; filter: drop-shadow(0 0 3px var(--ink)); }
+.defi { z-index: 5; }
+.defi [hidden] { display: none !important; }
+.defi p.bandeau { display: flex; gap: 14px; align-items: center; }
+.bandeau b { color: var(--sun); }
+.bandeau .vies { color: #ff6b85; letter-spacing: 2px; }
+.bandeau .vies:empty, .bandeau .reste:empty { display: none; }
+.defi p.consigne { top: 45%; width: max-content; max-width: min(720px, 88%); white-space: normal; text-align: center; font-size: 1.15rem; padding: 10px 22px; border-radius: 22px; background: var(--candy); animation: defi-pop 0.3s ease-out; }
+.defi button { pointer-events: auto; font: inherit; font-weight: 800; cursor: pointer; color: var(--ink); background: var(--sugar); border: 3px solid var(--ink); border-radius: 999px; }
+.defi .quitter { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); padding: 2px 14px; font-size: 0.78rem; }
+.defi .agir { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); min-width: 150px; padding: 12px 22px; font-size: 1.05rem; background: var(--sun); box-shadow: 0 5px 0 var(--ink); }
+.defi .agir:active { transform: translateX(-50%) translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+.defi.touche::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 90px 30px #ff2f55; animation: defi-flash 0.55s ease-out forwards; }
+.defi .jauge { position: absolute; left: 50%; top: 64%; width: min(420px, 70%); height: 26px; transform: translateX(-50%); border-radius: 999px; background: var(--sugar); border: 4px solid var(--ink); box-shadow: 0 5px 0 var(--candy); }
+.defi .jauge i { position: absolute; top: 0; bottom: 0; background: #2fbf6a; border-radius: 8px; }
+.defi .jauge u { position: absolute; top: -9px; bottom: -9px; width: 8px; margin-left: -4px; border-radius: 4px; background: var(--ink); }
+.defi .couloirs { position: absolute; left: 50%; top: 150px; width: min(460px, 86%); transform: translateX(-50%); padding: 10px 14px; border-radius: 18px; background: #1d2150e6; color: var(--sugar); }
+.couloirs div { display: flex; align-items: center; gap: 10px; margin: 5px 0; }
+.couloirs b { width: 52px; font-size: 0.85rem; }
+.couloirs span { flex: 1; height: 12px; border-radius: 8px; background: #ffffff33; overflow: hidden; }
+.couloirs i { display: block; height: 100%; width: 0; background: #3f9ce8; border-radius: 8px; }
+.couloirs .moi b { color: var(--sun); }
+.couloirs .moi i { background: var(--sun); }
+.couloirs .battement { display: block; width: 26px; height: 26px; margin: 8px auto 2px; border-radius: 50%; border: 4px solid var(--sugar); transition: transform 0.08s, background 0.08s; }
+.couloirs .battement.bat { background: var(--sun); transform: scale(1.5); }
+.defi .duel { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); width: min(340px, 86%); padding: 12px 16px; border-radius: 20px; background: #1d2150e6; color: var(--sugar); text-align: center; }
+.duel p.signal { position: static; transform: none; box-shadow: none; display: block; font-size: 1.5rem; background: #5a5480; padding: 10px; border-radius: 14px; }
+.duel p.signal.go { background: #2fbf6a; animation: defi-pop 0.2s ease-out; }
+.duel ol { list-style: none; margin: 10px 0 0; padding: 0; }
+.duel li { display: flex; justify-content: space-between; padding: 3px 8px; }
+.duel li.dehors { opacity: 0.45; text-decoration: line-through; }
+.defi .suite { position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%); display: grid; grid-template: repeat(3, 74px) / repeat(3, 74px); gap: 8px; grid-template-areas: '. up .' 'left . right' '. down .'; }
+.suite [data-way='up'] { grid-area: up; } .suite [data-way='left'] { grid-area: left; } .suite [data-way='right'] { grid-area: right; } .suite [data-way='down'] { grid-area: down; }
+.defi .suite button { font-size: 1.7rem; border-radius: 22px; opacity: 0.86; }
+.defi .suite button.allume { background: var(--sun); opacity: 1; transform: scale(1.14); }
+.defi .suite button.faux { background: #ff4f6a; opacity: 1; }
+.defi .fin, .defi-menu .feuille, .perso .feuille { pointer-events: auto; background: var(--sugar); color: var(--ink); border: 4px solid var(--ink); border-radius: 26px; box-shadow: 0 8px 0 var(--candy); }
+.defi .fin { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(420px, 90%); padding: 16px 20px 20px; text-align: center; animation: defi-carte 0.25s ease-out; }
+.fin h3 { margin: 0 0 6px; font-size: 1.25rem; }
+.fin p { position: static !important; transform: none !important; background: none !important; color: var(--ink) !important; box-shadow: none !important; margin: 2px 0; padding: 0 !important; white-space: normal !important; }
+.fin .record { color: var(--candy) !important; }
+.fin div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.defi-menu, .perso { position: fixed; z-index: 6; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.defi-menu[hidden], .perso[hidden] { display: none; }
+.defi-menu .feuille { width: min(780px, calc(100% - 24px)); margin-bottom: max(120px, 17%); padding: 14px 16px 10px; text-align: center; animation: defi-carte 0.22s ease-out; }
+.defi-menu h3 { margin: 0 0 10px; font-size: 1.1rem; }
+.defi-menu .cartes { display: flex; gap: 10px; }
+.defi-menu .carte { flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 10px; font: inherit; color: var(--ink); cursor: pointer; background: #fff; border: 3px solid var(--ink); border-radius: 18px; transition: transform 0.12s; }
+.defi-menu .carte strong { font-size: 1rem; }
+.defi-menu .carte span { font-size: 0.8rem; line-height: 1.3; flex: 1; }
+.defi-menu .carte small { font-weight: 800; color: var(--candy); }
+.defi-menu .carte.choisi { background: var(--sun); transform: translateY(-7px) scale(1.03); box-shadow: 0 6px 0 var(--ink); }
+.defi-menu .carte.choisi small { color: var(--ink); }
+.defi-menu .extras { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.defi-menu .extras .choisi { background: var(--sun); box-shadow: 0 4px 0 var(--ink); }
+.defi-menu .aide, .perso .aide { margin: 8px 0 0; font-size: 0.74rem; opacity: 0.75; }
+.perso .feuille { width: min(360px, calc(100% - 24px)); margin: 0 0 max(120px, 12%) 16px; padding: 10px 14px; text-align: center; animation: defi-carte 0.2s ease-out; }
+/* À gauche, pour voir ce que l'on change. */
+.perso { align-items: flex-start; }
+@media (max-width: 700px) { .perso { align-items: center; } .perso .feuille { margin-left: 0; } }
+.perso h3 { margin: 0 0 6px; font-size: 1rem; }
+.perso ul { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow: auto; }
+.perso li { display: grid; grid-template-columns: 1fr 30px minmax(110px, auto) 30px; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 14px; border: 3px solid transparent; }
+.perso li.choisi { border-color: var(--ink); background: var(--sun); }
+.perso small { text-align: left; font-weight: 800; }
+.perso button { font: inherit; font-weight: 800; cursor: pointer; border: 2px solid var(--ink); border-radius: 50%; width: 28px; height: 28px; background: #fff; color: var(--ink); }
+@media (max-width: 640px) { .defi-menu .cartes { flex-direction: column; } .defi-menu .carte span { display: none; } }
+@keyframes defi-pop { from { scale: 0.6; opacity: 0; } to { scale: 1; opacity: 1; } }
+@keyframes defi-flash { from { opacity: 1; } to { opacity: 0; } }
+@keyframes defi-carte { from { opacity: 0; translate: 0 18px; } to { opacity: 1; } }
 #plan .legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; }
 #plan .legende button { display: flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; border: 2px solid rgba(29, 33, 80, 0.2); background: #fff; font-weight: 800; font-size: 0.72rem; }
 #plan .legende i { width: 11px; height: 11px; border-radius: 50%; background: var(--c); }
