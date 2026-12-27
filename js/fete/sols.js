@@ -4,7 +4,13 @@ export const trampolines = [];
 
 // « h(x, z) » : la hauteur du dessus ; on n'y monte que si l'on est déjà presque à cette hauteur.
 export function addSurface(x0, z0, x1, z1, h, step = 0.55) {
-  surfaces.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), h: typeof h === 'function' ? h : () => h, step });
+  const surface = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), h: typeof h === 'function' ? h : () => h, step };
+  surfaces.push(surface);
+  return surface;
+}
+export function removeSurface(surface) {
+  const i = surfaces.indexOf(surface);
+  if (i >= 0) surfaces.splice(i, 1);
 }
 export function surfaceAt(x, z, y = 0) {
   let top = 0;

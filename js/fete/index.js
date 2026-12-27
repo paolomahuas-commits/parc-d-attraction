@@ -366,6 +366,10 @@ class Fete {
   // ---------- Ce que demandent les lieux ----------
   handle(what, guest, data) {
     const { walk } = guest, pos = walk.pos, event = this.vie.event.id;
+    // Les demandes communes à tous les lieux : un choix, un message, une récompense.
+    if (what === 'menu') return this.show({ ...data, items: data.items.map((item) => ({ ...item, run: () => { this.screen.close(); item.run(); } })) });
+    if (what === 'toast') return this.game.toast(data);
+    if (what === 'reward') return this.reward(data.n, data.text);
     if (what === 'ticket') return this.ticket();
     if (what === 'chest') {
       if (!this.once(`coffre-${data}`)) return this.game.toast('Le coffre est vide. Revenez demain.');
@@ -394,7 +398,10 @@ class Fete {
       this.game.confetti.burst(tmp.set(pos.x, 1.6, pos.z), 40, 4, 0.5);
       return this.game.toast(`But ! ${data[0]} à ${data[1]}.`);
     }
-    if (what === 'sand') { sound.hiss(0.3, { freq: 900, gain: 0.2 }); return this.game.toast(data ? `Votre château de sable s’élève : étage ${data}.` : 'La marée a repris le château. À reconstruire !'); }
+    if (what === 'sand') {
+      this.saw('plage');
+      return this.game.toast(`${data.name} posé. ${data.total} œuvres sur la plage.`);
+    }
     if (what === 'taste') {
       const tasted = this.read('gouts', []);
       const name = SPECIALITES.find(([kind]) => kind === data)?.[1] ?? data;
@@ -424,17 +431,28 @@ class Fete {
       sound.action(() => { for (let i = 0; i < 4; i++) sound.tone(392, 1.4, { type: 'sine', gain: 0.12, delay: i * 0.75 }); });
       return this.say(STORIES.bell);
     }
-    if (what === 'climbed') { this.saw('branches'); this.applause(pos); return this.reward(this.once('branches') ? 20 : 0, 'Vous voilà au sommet de l’accrobranche !'); }
+    if (what === 'climbed') {
+      this.saw('branches');
+      this.applause(pos);
+      const first = this.once(`branches-${data.name}`);
+      return this.reward(first ? data.n : 5, `La cloche ! Parcours ${data.name.toLowerCase()} en ${data.time} secondes.`);
+    }
     if (what === 'maze') {
-      if (data.start) return this.say('Le labyrinthe végétal : trouvez la sortie. Le temps est compté !');
+      if (data.start) return this.say('Le labyrinthe : trouvez la sortie rouge. Le temps est compté !');
       const s = Math.round(data.time * 10) / 10;
-      const best = this.photo.score('labyrinthe', s);
+      const best = this.photo.score('labyrinthe', s) || data.record;
       this.saw('labyrinthe');
       this.applause(pos);
       return this.reward(this.once('labyrinthe') ? 30 : 5, `Sorti en ${s.toLocaleString('fr-FR')} s${best ? ', un record !' : '.'}`);
     }
     if (what === 'rustle') return sound.hiss(0.18, { freq: 2400, gain: 0.12 });
-    if (what === 'climb') { this.saw('escalade'); return this.jeux.climb(); }
+    if (what === 'wall') {
+      this.saw('escalade');
+      this.applause(pos);
+      // Le record affiché est celui de la voie difficile.
+      const best = data.hard && this.photo.score('escalade', data.time);
+      return this.reward(this.once(`escalade-${data.route}`) ? data.n : 5, `Au sommet en ${data.time} secondes !${best ? ' Nouveau record !' : ''}`);
+    }
     if (what === 'arcade') { this.saw('arcade'); return this.jeux.arcade(data); }
     if (what === 'stage') {
       this.saw('concert');

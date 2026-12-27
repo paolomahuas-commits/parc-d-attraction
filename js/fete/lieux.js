@@ -1,6 +1,6 @@
 // Les nouveaux lieux : entrée monumentale (104), île et grotte secrètes (131), ferme et plage (133),
 // marché gourmand (134), boutique (135), concert (136), accrobranche (137), labyrinthe (138),
-// piscine à balles (139), mur d'escalade (140), trampolines (141), arcade (142), chantier (148).
+// piscine à balles (139), mur d'escalade (140, dans aventures.js), trampolines (141), arcade (142), chantier (148).
 import { THREE, applyStyle, rng, canvasTexture, instanced, setInstance, mat, rocky } from '../core.js';
 import { FETE, ILE, PASSERELLE, MER } from '../layout.js';
 import { water } from '../world.js';
@@ -9,8 +9,12 @@ import { addSurface, trampolines } from './sols.js';
 import { drawLogo, drawPoster, POSTERS } from './identite.js';
 import {
   paint, box, cyl, ball, cone, ring, put, group, beam, board, cloth, sheet, glow, gold, white, dark, wood, stone, leaf, sand, COLORS,
-  actor, poses, stall, spot, railing, patch, disc,
+  actor, poses, stall, spot, railing, patch, disc, banner as banner2,
 } from './outils.js';
+import { maze, icePalace } from './dedales.js';
+import { ropeCourse, climbingWalls } from './aventures.js';
+import { ballPool, trampolinePark } from './jouer.js';
+import { sandPlay } from './sable.js';
 
 const tmp = new THREE.Vector3();
 const flat = (texture, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
@@ -326,23 +330,6 @@ function farm(ctx) {
   ctx.points.ferme = { x: x1 + 3, z: c.z };
 }
 
-// L'enseigne d'un lieu : deux mâts et un panneau lisible des deux côtés.
-function banner2(ctx, x, z, name, color, facing = 0, width = 5) {
-  const c = Math.cos(facing), s = Math.sin(facing);
-  for (const side of [-1, 1]) {
-    put(ctx.still, cyl(0.12, 0.15, 3.6, 10), dark(), [x + c * side * (width / 2), 1.8, z - s * side * (width / 2)]);
-    put(ctx.still, ball(0.2), gold(), [x + c * side * (width / 2), 3.7, z - s * side * (width / 2)]);
-    ctx.solids.push({ x: x + c * side * (width / 2), z: z - s * side * (width / 2), r: 0.2 });
-  }
-  for (const turn of [0, Math.PI]) {
-    const plate = board(name, color, width, width * 0.24);
-    plate.position.set(x, 3.9, z);
-    plate.rotation.y = facing + turn;
-    plate.translateZ(0.06);
-    ctx.root.add(plate);
-  }
-}
-
 // Une crête d'écume : des milliers de bulles serrées du côté du rivage, qui s'effilochent au large.
 function foamTexture(r) {
   const c = document.createElement('canvas');
@@ -515,23 +502,6 @@ function beach(ctx) {
   put(ctx.still, box(1.6, 1.3, 1.6), paint('#e2475f'), [tx, 3.6, tz]);
   put(ctx.still, cone(1.5, 0.8, 4), white(), [tx, 4.65, tz], [0, Math.PI / 4, 0]);
   ctx.solids.push({ x: tx, z: tz, r: 1.6 });
-  // Le château de sable : on le bâtit à coups de seau.
-  const castle = group(ctx.moving, c.x - 3, 0, c.z + 3);
-  const stages = [
-    () => { put(castle, box(2.2, 0.5, 2.2), sand(), [0, 0.3, 0]); },
-    () => { for (const sx of [-0.9, 0.9]) for (const sz of [-0.9, 0.9]) put(castle, cyl(0.32, 0.38, 0.9, 10), sand(), [sx, 0.75, sz]); },
-    () => { put(castle, cyl(0.5, 0.6, 1, 12), sand(), [0, 1.05, 0]); },
-    () => { for (const sx of [-0.9, 0.9]) for (const sz of [-0.9, 0.9]) put(castle, cone(0.36, 0.5, 10), paint('#d8476a'), [sx, 1.45, sz]); },
-    () => { put(castle, cone(0.6, 0.8, 12), paint('#3f7fd8'), [0, 1.95, 0]); beam(castle, [0, 2.3, 0], [0, 3, 0], 0.025, dark(), 5); put(castle, box(0.55, 0.3, 0.03), gold(), [0.28, 2.85, 0]); },
-  ];
-  let built = 0;
-  ctx.solids.push({ x: c.x - 3, z: c.z + 3, r: 1.4 });
-  spot(ctx, c.x - 5.4, c.z + 3, 'Bâtir le château de sable', 'Bâtir', (guest) => {
-    if (built >= stages.length) { castle.clear(); built = 0; return ctx.open('sand', guest, 0); }
-    stages[built++]();
-    applyStyle(castle);
-    ctx.open('sand', guest, built);
-  }, 1.3);
   const ballGeo = group(ctx.moving, c.x - 7, 0.55, c.z - 14);
   for (let i = 0; i < 6; i++) put(ballGeo, new THREE.SphereGeometry(0.55, 6, 10, (i / 6) * Math.PI * 2, Math.PI / 3), paint(i % 2 ? '#e2475f' : '#fff7ef'), [0, 0, 0]);
   const vel = new THREE.Vector2();
@@ -611,242 +581,6 @@ function station(ctx) {
   banner2(ctx, c.x, c.z - 2.6, 'Gare des lointains', '#2fae5f', 0, 5.6);
   spot(ctx, c.x + 3.2, c.z - 0.6, 'Partir en excursion', 'Embarquer', (guest) => ctx.open('excursions', guest), 1.4);
   ctx.points.station = { x: c.x + 3.2, z: c.z - 0.6 };
-}
-
-// ---------- 137. L'accrobranche ----------
-function branches(ctx) {
-  const c = FETE.branches, H = 2.6;
-  patch(ctx, c.x, c.z, 34, 20, paint('#6a8a46', { rough: 1 }), 0.02);
-  // Quatre plateformes dans les arbres, reliées par des ponts de cordes ; une rampe pour monter, une pour descendre.
-  const decks = [[c.x - 12, c.z - 4], [c.x - 4, c.z + 4], [c.x + 6, c.z - 3], [c.x + 13, c.z + 4]];
-  const heights = [H, H + 0.4, H + 0.8, H + 0.4];
-  const rail = (x0, z0, x1, z1, y0, y1) => {
-    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(len / 0.55);
-    beam(ctx.still, [x0, y0 + 0.95, z0], [x1, y1 + 0.95, z1], 0.04, paint('#caa86a'), 5);
-    for (let i = 0; i <= n; i++) {
-      const k = i / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k, y = y0 + (y1 - y0) * k;
-      if (i % 3 === 0) put(ctx.still, cyl(0.04, 0.04, 0.95, 5), wood(), [x, y + 0.47, z]);
-      ctx.solids.push({ x, z, r: 0.14, from: y - 0.4, h: y + 1.2 });
-    }
-  };
-  // Un passage incliné, droit le long de l'axe x, du point A au point B.
-  const walkway = (ax, ay, bx, z, by, sway = false) => {
-    const n = Math.ceil(Math.abs(bx - ax) / 0.6);
-    for (let i = 0; i < n; i++) {
-      const k = (i + 0.5) / n;
-      put(ctx.still, box(Math.abs(bx - ax) / n - 0.08, 0.1, 1.5), wood(), [ax + (bx - ax) * k, ay + (by - ay) * k - 0.05 - (sway ? Math.sin(Math.PI * k) * 0.12 : 0), z]);
-    }
-    addSurface(Math.min(ax, bx), z - 0.75, Math.max(ax, bx), z + 0.75, (x) => ay + ((x - ax) / (bx - ax)) * (by - ay));
-    // 257. Depuis le sol, on ne passe plus à travers la rampe : elle arrête qui n'est pas dessus.
-    // La butée reste un mètre sous les planches : qui monte la touche en étant encore plus bas qu'elle.
-    for (let i = 0; i < n; i++) {
-      const k = (i + 0.5) / n, y = ay + (by - ay) * k;
-      if (y > 1.05 && y < 1.9) ctx.solids.push({ x: ax + (bx - ax) * k, z, hw: Math.abs(bx - ax) / n / 2, hd: 0.75, h: y - 1 });
-    }
-    rail(ax, z - 0.82, bx, z - 0.82, ay, by);
-    rail(ax, z + 0.82, bx, z + 0.82, ay, by);
-  };
-  decks.forEach(([x, z], i) => {
-    const y = heights[i];
-    put(ctx.still, box(3.2, 0.2, 3.2), wood(), [x, y - 0.1, z]);
-    addSurface(x - 1.6, z - 1.6, x + 1.6, z + 1.6, y);
-    // Le tronc longe le bord de la plateforme : le passage reste libre d'un pont à l'autre.
-    put(ctx.still, cyl(0.35, 0.45, y + 3, 9), paint('#7a5232', { rough: 1 }), [x, (y + 3) / 2, z - 1.3]);
-    put(ctx.still, ball(2.5, 12, 10), paint(i % 2 ? '#3f8a4a' : '#4f9a4f', { rough: 1 }), [x, y + 4.4, z - 1.3]);
-    ctx.solids.push({ x, z: z - 1.3, r: 0.35 });
-  });
-  // Les ponts en dents de scie : un bout droit, puis un couloir en z.
-  const link = (i, j) => {
-    const [x0, z0] = decks[i], [x1, z1] = decks[j], mid = (x0 + x1) / 2;
-    walkway(x0 + 1.6, heights[i], mid - 0.75, z0, (heights[i] + heights[j]) / 2, true);
-    walkway(mid + 0.75, (heights[i] + heights[j]) / 2, x1 - 1.6, z1, heights[j], true);
-    const h = (heights[i] + heights[j]) / 2, a = Math.min(z0, z1) - 0.75, b = Math.max(z0, z1) + 0.75;
-    for (let z = a; z < b; z += 0.6) put(ctx.still, box(1.5, 0.1, 0.52), wood(), [mid, h - 0.05, z + 0.3]);
-    addSurface(mid - 0.75, a, mid + 0.75, b, h);
-    for (const [side, keep] of [[-0.82, z0], [0.82, z1]]) {
-      for (let z = a; z <= b; z += 0.5) if (Math.abs(z - keep) > 0.9) ctx.solids.push({ x: mid + side, z, r: 0.14, from: h - 0.4, h: h + 1.2 });
-      beam(ctx.still, [mid + side, h + 0.95, side < 0 ? a + (z0 < z1 ? 1.7 : 0) : a], [mid + side, h + 0.95, side < 0 ? b - (z0 < z1 ? 0 : 1.7) : b - (z0 < z1 ? 1.7 : 0)], 0.04, paint('#caa86a'), 5);
-    }
-  };
-  link(0, 1); link(1, 2); link(2, 3);
-  walkway(c.x - 17.5, 0, decks[0][0] - 1.6, decks[0][1], heights[0]);
-  walkway(decks[3][0] + 1.6, heights[3], c.x + 17.5, decks[3][1], 0);
-  // La cloche du dernier arbre.
-  const [lx, lz] = decks[3];
-  put(ctx.still, cone(0.22, 0.34, 12), gold(), [lx, heights[3] + 1.8, lz + 1.1]);
-  banner2(ctx, c.x - 19.5, c.z + 1, 'L’Accrobranche', '#2fae5f', -Math.PI / 2, 5.4);
-  let rung = new Set();
-  ctx.updaters.push(() => {
-    for (const { walk, guest } of ctx.walkers()) {
-      const there = Math.abs(walk.pos.x - lx) < 1.6 && Math.abs(walk.pos.z - lz) < 1.6 && walk.pos.y > H - 0.3;
-      if (there && !rung.has(walk)) ctx.open('climbed', guest, 'branches');
-      there ? rung.add(walk) : rung.delete(walk);
-    }
-  });
-  ctx.points.branches = { x: c.x - 19, z: decks[0][1] };
-}
-
-// ---------- 138. Le labyrinthe végétal ----------
-function maze(ctx) {
-  const c = FETE.labyrinthe, N = 7, S = 3.4, x0 = c.x - (N * S) / 2, z0 = c.z - (N * S) / 2;
-  const r = rng(20261);
-  // Un labyrinthe « parfait » : un seul chemin entre deux cases.
-  const open = Array.from({ length: N * N }, () => new Set()), seen = new Set([0]), stack = [0];
-  while (stack.length) {
-    const k = stack[stack.length - 1], i = k % N, j = Math.floor(k / N);
-    const next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [i + a, j + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N && !seen.has(b * N + a));
-    if (!next.length) { stack.pop(); continue; }
-    const [a, b] = next[Math.floor(r() * next.length)], m = b * N + a;
-    open[k].add(m);
-    open[m].add(k);
-    seen.add(m);
-    stack.push(m);
-  }
-  patch(ctx, c.x, c.z, N * S + 0.6, N * S + 0.6, paint('#c9b48f', { rough: 1 }), 0.03);
-  const hedge = (ax, az, bx, bz) => {
-    const w = Math.abs(bx - ax) + 0.6, d = Math.abs(bz - az) + 0.6;
-    put(ctx.still, box(w, 1.9, d, 0.25), leaf(), [(ax + bx) / 2, 0.95, (az + bz) / 2]);
-    ctx.solids.push({ x: (ax + bx) / 2, z: (az + bz) / 2, hw: w / 2, hd: d / 2, h: 1.9, tall: 1.9 });
-  };
-  const gate = 3; // la case d'entrée, au nord
-  for (let j = 0; j <= N; j++) {
-    for (let i = 0; i < N; i++) {
-      const wall = j === 0 ? i !== gate : j === N ? true : !open[(j - 1) * N + i].has(j * N + i);
-      if (wall) hedge(x0 + i * S, z0 + j * S, x0 + (i + 1) * S, z0 + j * S);
-    }
-  }
-  for (let i = 0; i <= N; i++) {
-    for (let j = 0; j < N; j++) {
-      const wall = i === 0 || i === N || !open[j * N + i - 1].has(j * N + i);
-      if (wall) hedge(x0 + i * S, z0 + j * S, x0 + i * S, z0 + (j + 1) * S);
-    }
-  }
-  const goal = { x: x0 + 3.5 * S, z: z0 + 6.5 * S }, start = { x: x0 + (gate + 0.5) * S, z: z0 - 1.6 };
-  put(ctx.still, cyl(0.5, 0.65, 0.8, 14), stone(), [goal.x, 0.4, goal.z]);
-  const prize = put(ctx.moving, new THREE.OctahedronGeometry(0.42), glow('#ffd23a', 1.2, 2.8), [goal.x, 1.4, goal.z]);
-  banner2(ctx, start.x - 6, z0 - 1.4, 'Le Labyrinthe', '#2fae5f', 0, 4.6);
-  const timers = new Map();
-  ctx.updaters.push((dt, time) => {
-    prize.rotation.y = time * 1.6;
-    for (const { walk, guest } of ctx.walkers()) {
-      const p = walk.pos, inside = p.x > x0 && p.x < x0 + N * S && p.z > z0 && p.z < z0 + N * S;
-      // La caméra reste derrière l'épaule, un peu plus près : elle ne monte plus au-dessus.
-      if (inside) walk.indoor = { dist: 5, by: 'labyrinthe' };
-      else if (walk.indoor?.by === 'labyrinthe') walk.indoor = null;
-      const t = timers.get(walk);
-      if (inside && t === undefined) { timers.set(walk, 0); ctx.open('maze', guest, { start: true }); }
-      else if (t >= 0) {
-        timers.set(walk, t + dt);
-        if (Math.hypot(p.x - goal.x, p.z - goal.z) < 1.2) { ctx.open('maze', guest, { time: t + dt }); timers.set(walk, -1); }
-      }
-      if (!inside) timers.delete(walk);
-    }
-  });
-  ctx.points.labyrinthe = start;
-}
-
-// ---------- 139. La piscine à balles géante ----------
-function balls(ctx) {
-  const c = FETE.balles, R = 7.5, n = 1500;
-  for (let a = 0; a < Math.PI * 2; a += 0.13) {
-    const x = c.x + Math.cos(a) * R, z = c.z + Math.sin(a) * R;
-    if (Math.abs(a - Math.PI * 1.5) < 0.3) continue; // l'entrée, au nord
-    put(ctx.still, cyl(0.45, 0.45, 1.1, 12), paint(COLORS[Math.round(a / 0.13) % 6]), [x, 0.55, z]);
-    ctx.solids.push({ x, z, r: 0.45, h: 1.1 });
-  }
-  const geo = new THREE.SphereGeometry(0.24, 8, 6);
-  const pool = instanced(geo, mat('#ffffff', { realColor: '#ffffff', rough: 0.45 }), n, { parent: ctx.moving, cast: false });
-  const r = rng(808), color = new THREE.Color();
-  const items = Array.from({ length: n }, (_, i) => {
-    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * (R - 0.6), layer = i % 3;
-    const item = { x: c.x + Math.cos(a) * d, y: 0.2 + layer * 0.24, z: c.z + Math.sin(a) * d, vx: 0, vy: 0, vz: 0, rest: 0.2 + layer * 0.24 };
-    pool.setColorAt(i, color.set(COLORS[i % 6]));
-    setInstance(pool, i, item.x, item.y, item.z, 1);
-    return item;
-  });
-  pool.instanceMatrix.needsUpdate = true;
-  let awake = 0;
-  ctx.updaters.push((dt) => {
-    let stir = false;
-    for (const { walk, guest } of ctx.walkers()) {
-      const p = walk.pos, inside = Math.hypot(p.x - c.x, p.z - c.z) < R - 0.4;
-      if (!inside) continue;
-      walk.vel.multiplyScalar(Math.exp(-2.6 * dt)); // on s'enfonce : on avance moins vite
-      const pace = Math.hypot(walk.vel.x, walk.vel.z) + Math.abs(walk.vy);
-      if (pace < 0.4) continue;
-      stir = true;
-      for (const b of items) {
-        const dx = b.x - p.x, dz = b.z - p.z, d = dx * dx + dz * dz;
-        if (d > 0.8 || p.y > 1) continue;
-        const k = (1 - d / 0.8) * (0.6 + pace * 0.35), l = Math.sqrt(d) || 0.1;
-        b.vx += (dx / l) * k + walk.vel.x * 0.04;
-        b.vz += (dz / l) * k + walk.vel.z * 0.04;
-        b.vy = Math.max(b.vy, k * (1.4 + Math.random()));
-      }
-      if (Math.random() < dt * 6) ctx.open('rustle', guest);
-    }
-    if (stir) awake = 3;
-    if (awake <= 0) return;
-    awake -= dt;
-    items.forEach((b, i) => {
-      b.vy -= 9 * dt;
-      b.x += b.vx * dt;
-      b.z += b.vz * dt;
-      b.y += b.vy * dt;
-      if (b.y < b.rest) { b.y = b.rest; b.vy = 0; }
-      const k = Math.exp(-3 * dt);
-      b.vx *= k;
-      b.vz *= k;
-      const dx = b.x - c.x, dz = b.z - c.z, d = Math.hypot(dx, dz);
-      if (d > R - 0.55) { b.x = c.x + (dx / d) * (R - 0.55); b.z = c.z + (dz / d) * (R - 0.55); b.vx = b.vz = 0; }
-      setInstance(pool, i, b.x, b.y, b.z, 1);
-    });
-    pool.instanceMatrix.needsUpdate = true;
-  });
-  banner2(ctx, c.x, c.z - R - 2.4, 'La Mer de Balles', '#3f7fd8', 0, 5);
-  ctx.points.balles = { x: c.x, z: c.z - R - 1.2 };
-}
-
-// ---------- 140. Le mur d'escalade ----------
-function climbing(ctx) {
-  const c = FETE.escalade;
-  put(ctx.still, box(8, 9, 0.8), paint('#c9b9a0', { rough: 1 }), [c.x, 4.5, c.z + 1.4]);
-  for (let i = 0; i < 3; i++) put(ctx.still, box(2.5, 9, 0.1), paint(['#e2475f', '#3f7fd8', '#2fae5f'][i], { rough: 0.9 }), [c.x - 2.65 + i * 2.65, 4.5, c.z + 0.96]);
-  const r = rng(4040);
-  for (let i = 0; i < 90; i++) put(ctx.still, ball(0.13 + r() * 0.07, 7, 5), paint(COLORS[i % 6]), [c.x - 3.6 + r() * 7.2, 0.6 + r() * 8, c.z + 0.85], null, [1.3, 0.8, 0.8]);
-  put(ctx.still, cone(0.3, 0.45, 12), gold(), [c.x, 9.4, c.z + 1.4]);
-  // Le dos du mur, vu depuis le parc : des sommets peints et leur soleil.
-  [[-1.1, 2.7, 6.4, '#6d7fb8'], [1.9, 2.1, 4.6, '#8a9ad0'], [-2.4, 1.6, 3.2, '#4f5f96']].forEach(([x, w, h, color], i) => {
-    put(ctx.still, cone(w, h, 4), paint(color, { rough: 0.9 }), [c.x + x, h / 2, c.z + 1.84 + i * 0.06], null, [1, 1, 0.03]);
-    put(ctx.still, cone(w * 0.32, h * 0.32, 4), white(), [c.x + x, h * 0.845, c.z + 1.86 + i * 0.06], null, [1.04, 1, 0.14]);
-  });
-  put(ctx.still, ball(0.8, 18, 12), paint('#ffc531'), [c.x + 2.3, 7.3, c.z + 1.82], null, [1, 1, 0.08]);
-  put(ctx.still, box(8, 0.35, 2.6), paint('#3f7fd8'), [c.x, 0.18, c.z - 0.5]);
-  ctx.solids.push({ x: c.x, z: c.z + 1.4, hw: 4.1, hd: 0.55, tall: 9 });
-  banner2(ctx, c.x + 6.4, c.z, 'Escalade', '#ff7a45', -Math.PI / 2, 3.6);
-  spot(ctx, c.x, c.z - 2.6, 'Escalader le mur', 'Grimper', (guest) => ctx.open('climb', guest), 1.5);
-  ctx.wall = { x: c.x, z: c.z + 0.6 };
-  ctx.points.escalade = { x: c.x, z: c.z - 3 };
-}
-
-// ---------- 141. L'aire de trampolines ----------
-function jumpers(ctx) {
-  const c = FETE.trampolines;
-  patch(ctx, c.x, c.z, 22, 18, paint('#2e2a45', { rough: 1 }), 0.03);
-  const spots = [[-7, -4.5], [0, -4.5], [7, -4.5], [-7, 4.5], [0, 4.5], [7, 4.5]];
-  spots.forEach(([sx, sz], i) => {
-    const x = c.x + sx, z = c.z + sz, color = COLORS[i];
-    put(ctx.still, ring(2.75, 0.3, 40), paint(color), [x, 0.66, z]);
-    put(ctx.still, cyl(2.55, 2.55, 0.08, 40), dark(), [x, 0.68, z]);
-    put(ctx.still, ring(1.2, 0.05, 30), paint(color), [x, 0.73, z]);
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      put(ctx.still, cyl(0.07, 0.07, 0.66, 7), white(), [x + Math.cos(a) * 2.7, 0.33, z + Math.sin(a) * 2.7]);
-    }
-    trampolines.push({ x, z, r: 2.6 });
-  });
-  banner2(ctx, c.x, c.z - 10.6, 'Les Trampolines', '#f0559d', 0, 5.2);
-  ctx.points.trampolines = { x: c.x, z: c.z - 10 };
 }
 
 // ---------- 136. La scène du concert ----------
@@ -1083,7 +817,7 @@ function medals(ctx) {
   const lab = FETE.labyrinthe;
   const at = {
     grotte: [FETE.grotte.x - 1, 0, FETE.grotte.z - 5.6], ferme: [FETE.ferme.x - 3, 0, FETE.ferme.z + 0.5], plage: [FETE.plage.x - 8, 0, FETE.plage.z + 34],
-    ile: [ILE.x - 1.5, 0, ILE.z + 4.6], labyrinthe: [lab.x - 10.2, 0, lab.z + 10.2], branches: [FETE.branches.x + 6, 3.4, FETE.branches.z - 3 + 0.9], arcade: [FETE.arcade.x + 6, 0, FETE.arcade.z + 3],
+    ile: [ILE.x - 1.5, 0, ILE.z + 4.6], labyrinthe: [lab.x + 9, 0, lab.z - 15.8], branches: [FETE.branches.x, 0, FETE.branches.z + 0.3], arcade: [FETE.arcade.x + 6, 0, FETE.arcade.z + 3],
   };
   ctx.medals = {};
   for (const id of MEDAILLONS) {
@@ -1114,14 +848,16 @@ export function buildFete(park, world, effects) {
   grotto(ctx);
   farm(ctx);
   beach(ctx);
+  sandPlay(ctx);
   market(ctx);
   shop(ctx);
   station(ctx);
-  branches(ctx);
+  ropeCourse(ctx);
   maze(ctx);
-  balls(ctx);
-  climbing(ctx);
-  jumpers(ctx);
+  icePalace(ctx);
+  ballPool(ctx);
+  climbingWalls(ctx);
+  trampolinePark(ctx);
   concert(ctx);
   arcade(ctx);
   worksite(ctx);

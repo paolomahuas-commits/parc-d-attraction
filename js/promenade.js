@@ -40,6 +40,12 @@ const SOLIDS = [
 
 export const TOTAL_STARS = 12;
 
+// Vrille, étoile et salto : Y, X et B pendant un rebond.
+const TRICKS = [
+  { id: 'dance', name: 'Vrille', twice: 'Double vrille', time: 0.8, spin: [0, Math.PI * 2, 0], points: 40 },
+  { id: 'etoile', name: 'Étoile', time: 0.6, points: 25 },
+  { id: 'salto', name: 'Salto', twice: 'Double salto', time: 0.85, spin: [Math.PI * 2, 0, 0], points: 60 },
+];
 const WALKER = { walker: true };
 
 // Dans l'eau, les quatre boutons ont leur propre rôle : trois nages et le plongeon.
@@ -444,6 +450,31 @@ export class Walk {
   }
 
   // Un geste : certains font un petit bond, les figures se font en l'air.
+  // Les figures au trampoline : de vraies rotations, comptées à la retombée.
+  trick(slot) {
+    const def = TRICKS[slot];
+    if (!def || this.hero.act || this.hero.fall) return;
+    const high = this.vy > 9 && def.spin;
+    this.hero.act = { ...def, name: high && def.twice ? def.twice : def.name, spin: high && def.twice ? def.spin.map((v) => v * 2) : def.spin, t: 0 };
+    this.tricking = this.hero.act;
+    sound.hiss(0.3, { freq: 900, to: 2400, gain: 0.14 });
+  }
+
+  landTrick() {
+    const done = this.tricking;
+    if (!done) return;
+    this.tricking = null;
+    // Retombé avant la fin : la figure est manquée, et la série repart de zéro.
+    if (this.hero.act === done && done.t < done.time * 0.85) {
+      this.hero.act = null;
+      this.comboLeft = 0;
+      return this.events.toast('Trop tard ! Lancez la figure plus tôt.');
+    }
+    if (this.hero.act === done) this.hero.act = null;
+    // Les figures enchaînées d'un rebond à l'autre multiplient les points.
+    this.reward(done.name, done.points);
+  }
+
   perform(slot, grounded = (this.course ? this.onGround : this.pos.y < 0.9) && this.vy <= 0) {
     const def = this.hero.actions[slot];
     if (!def || this.hero.act || this.hero.fall || this.stance?.kind === 'swim') return;
@@ -585,6 +616,7 @@ export class Walk {
     if (this.tether) return this.follow(dt, time, { mx, my, jump, act }, active);
     // À terre, plus rien ne répond le temps de se relever.
     if (this.hero.fall) mx = my = 0, jump = held = run = false, act = null;
+    if (this.stance?.drive) return this.driven(dt, time, { mx, my, jump }, active);
     if (this.stance?.kind === 'climb') return this.climb(dt, time, my, jump, active);
     if (this.stance?.kind === 'sit') {
       // Assis : on se relève dès que l'on pousse franchement, ou d'un saut.
@@ -704,12 +736,13 @@ export class Walk {
     else if (far > WORLD_RADIUS) { this.pos.x *= WORLD_RADIUS / far; this.pos.z *= WORLD_RADIUS / far; }
 
     // Saut, gravité, trampoline.
-    const near = (t) => Math.hypot(this.pos.x - t.x, this.pos.z - t.z) < (t.r ?? 3.1);
+    // Une toile haute ne compte que si l'on est déjà à sa hauteur : sinon, on passe dessous.
+    const near = (t) => Math.hypot(this.pos.x - t.x, this.pos.z - t.z) < (t.r ?? 3.1) && ((t.h ?? 0.78) <= 0.9 || this.pos.y >= t.h - 0.6);
     const tr = this.course ? ACTIVITIES.trampoline : trampolines.find(near) ?? ACTIVITIES.trampoline;
     const onTr = !this.course && near(tr);
     const tl = ACTIVITIES.tiles;
     const onTiles = Math.abs(this.pos.x - tl.x) < 4.75 && Math.abs(this.pos.z - tl.z) < 4.75;
-    const floor = this.stance?.kind === 'top' ? ROCHER.h : onTr ? 0.78 : onTiles ? 0.2 : this.floorAt(this.pos.x, this.pos.z);
+    const floor = this.stance?.kind === 'top' ? ROCHER.h : onTr ? tr.h ?? 0.78 : onTiles ? 0.2 : this.floorAt(this.pos.x, this.pos.z);
     // Les rampes : on les descend sans quitter le sol, et leur bord fait décoller.
     if (this.onGround && this.vy <= 0) {
       const rolling = Math.hypot(this.vel.x, this.vel.z);
@@ -738,7 +771,9 @@ export class Walk {
       this.perform(2, false);
     }
     if (grounded && !this.vy) this.airDone = false;
-    if (act !== null) this.perform(act);
+    // Au-dessus d'un trampoline, les boutons des gestes lancent des figures.
+    if (act !== null && this.trampolining) this.trick(act);
+    else if (act !== null) this.perform(act);
     this.vy -= 25 * dt;
     if (travel.fly) {
       // Tant que le bouton est tenu, on monte ; lâché, on redescend en douceur.
@@ -753,14 +788,18 @@ export class Walk {
       // Une berge haute se grimpe en un instant, sans saut brusque.
       this.pos.y = floor - this.pos.y > 0.35 && (this.climbOut > 0 || (this.onGround && this.vy <= 0)) ? Math.min(floor, this.pos.y + 7 * dt) : floor;
       if (onTr && active) {
-        this.bounce = held ? Math.min(19.5, Math.max(13, this.bounce + 2.4)) : 12;
+        // En tenant le bouton, chaque rebond monte un peu plus, jusqu'au réglage de la toile.
+        const most = tr.power ?? 19.5;
+        this.bounce = held ? Math.min(most, Math.max(Math.min(most, 13), this.bounce + 2.4)) : Math.min(most, 12);
         this.vy = this.bounce;
         this.squash = 1;
         sound.boing();
-        this.effects.confetti.burst(new THREE.Vector3(tr.x, 1, tr.z), 18, 5, 0.8);
+        this.effects.confetti.burst(new THREE.Vector3(tr.x, (tr.h ?? 0.78) + 0.2, tr.z), 18, 5, 0.8);
+        this.landTrick();
       } else this.vy = 0;
     }
     if (!onTr) this.bounce = 0;
+    this.trampolining = !this.course && this.hero.id === 'walk' && Boolean(tr.h) && onTr && this.pos.y > floor + 0.35;
     const landed = !this.onGround && this.pos.y <= floor + 0.02 && falling < -5;
     this.onGround = this.pos.y <= floor + 0.02 && this.vy <= 0;
     this.haptics(dt, travel, landed, -falling, my);
@@ -1016,6 +1055,20 @@ export class Walk {
       this.stance = null;
       this.onGround = true;
     }
+    this.carriedPose(dt, time);
+  }
+
+  // Un lieu conduit le promeneur : une voie d'escalade, la tyrolienne de l'accrobranche.
+  driven(dt, time, input, active) {
+    if (this.hero.id !== 'walk') this.wear('walk');
+    this.stance.drive(dt, input, this);
+    this.vel.set(0, 0, 0);
+    this.speed = this.vy = 0;
+    this.onGround = !this.stance;
+    this.carriedPose(dt, time);
+  }
+
+  carriedPose(dt, time) {
     if (!this.host) this.world(dt, time);
     this.steerView(dt);
     this.turnHead(dt, 0);

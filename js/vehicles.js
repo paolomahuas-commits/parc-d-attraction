@@ -243,6 +243,27 @@ function stance(h, s) {
       h.hold(i, side * 0.22, 1.56 + Math.max(0, -swing) * 0.36, 0.34);
     }
     h.neck.rotation.x -= 0.35;
+  } else if (p.kind === 'buried') {
+    // Sur le dos, les bras le long du corps : le sable recouvre tout sauf la tête.
+    h.posture(HIP, 0, 0);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * 0.13, 0.02, 0.04);
+      h.hand(i, side * 0.26, 0.86, 0);
+    }
+    h.neck.rotation.x += 0.35;
+    h.neck.rotation.y += Math.sin(t * 0.5) * 0.4;
+    s.move.rx = -1.5;
+    s.move.py = 0;
+    s.move.dy = 0.1;
+  } else if (p.kind === 'zip') {
+    // Suspendu à la poulie, les jambes ramenées devant.
+    h.posture(HIP, 0, 0.1);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * 0.13, 0.3 + Math.sin(t * 5 + i) * 0.06, 0.3);
+      h.hold(i, side * 0.13, 1.95, 0.08);
+    }
   } else if (p.kind === 'carry') {
     for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * p.wide, 1.04, 0.34);
   } else if (p.kind === 'hand') {
@@ -252,6 +273,16 @@ function stance(h, s) {
 
 // Saluer, danser, saluer de loin, salto : les gestes à pied, partagés avec l'ami qui vous accompagne.
 export function actPose(h, s, a) {
+  if (a.id === 'etoile') {
+    // Au trampoline : bras et jambes en croix.
+    const e = env(a.k);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * lerp(0.13, 0.55, e), lerp(0.02, 0.24, e), 0);
+      h.hand(i, side * lerp(0.27, 0.72, e), lerp(0.86, 1.82, e), 0.05);
+    }
+    return;
+  }
   if (a.id !== 'wave' && a.id !== 'dance' && a.id !== 'salto') return emote(h, s, a);
   if (a.id === 'wave') {
     const e = env(a.k);
@@ -936,7 +967,7 @@ export class Traveller {
     this.rider.anchored = ANCHORED.has(this.id);
     this.seat();
     this.current.pose(this.rider, { ...state, act, move, distance: this.distance, place: this.place, crank: this.crank });
-    if (this.id !== 'jetpack' && this.rider.bag) this.rider.bag.visible = state.stance?.kind !== 'swim'; // on ne nage pas avec son sac
+    if (this.id !== 'jetpack' && this.rider.bag) this.rider.bag.visible = !['swim', 'buried'].includes(state.stance?.kind); // ni à l'eau ni sous le sable
     this.tilt.rotation.set(move.rx, move.ry, move.rz);
     pivot.set(move.px, move.py, move.pz);
     this.tilt.position.copy(pivot).sub(pivot.applyEuler(this.tilt.rotation));

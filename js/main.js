@@ -388,17 +388,18 @@ function showDeck() {
   const car = !ride && !walk.mate && seatFor(players[0]);
   const gesture = !ride && !car && gestes?.label(players[0]);
   const swimming = !ride && walk.stance?.kind === 'swim';
+  // Ce que l'endroit propose : la croix, RB, RT, les figures.
+  const cross = croix.actions(players[0]);
   const labels = ride
     ? [me.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', `Vitesse : ${me.speedName}`, ride.rest ? 'Se lever' : 'Descendre', me.actName]
     : walk.mate ? [...walk.hero.actions.map((a) => a.name), 'Descendre', 'Prendre le volant']
       : swimming ? [...SWIMS.map((s) => s.name), spot ? spot.verb ?? VERBS[spot.kind] : DIVE]
-        : [...walk.hero.actions.map((a) => a.name), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? 'Lâcher la main' : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
-  const run = ride ? 'Plus vite' : swimming ? 'Nager vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
+        : [...(walk.trampolining ? cross?.tricks ?? walk.hero.actions.map((a) => a.name) : walk.hero.actions.map((a) => a.name)), landing ? 'Réception !' : car ? 'Monter à deux' : gesture || (spot ? spot.verb ?? VERBS[spot.kind] : walk.tether ? 'Lâcher la main' : walk.stance?.kind === 'climb' ? 'Lâcher' : walk.hero.id === 'auto' ? 'Frein à main' : 'Sauter')];
+  const run = ride ? 'Plus vite' : cross?.rt ? cross.rt.label : swimming ? 'Nager vite' : walk.hero.id === 'walk' ? 'Courir' : 'Accélérer';
   // La croix vers le haut : la hauteur sur un manège, sinon les boutons du haut à la manette, le ciel au clavier.
-  const cross = croix.actions(players[0]);
   const above = cross?.up?.label ?? (me.heightName ? `Hauteur\u00a0: ${me.heightName.replaceAll(' ', '\u00a0')}` : padActive ? 'Haut de l’écran' : walk.lookingUp ? 'Baisser' : 'Ciel');
   const ways = [cross?.left?.label ?? 'Confettis', cross?.right?.label ?? 'Personnage', cross?.down?.label ?? 'Feu d\'artifice'];
-  const key = `${labels.join('|')}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}|${ways.join('|')}`;
+  const key = `${labels.join('|')}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}|${cross?.rb?.label}|${ways.join('|')}`;
   if (key === deckShown) return;
   deckShown = key;
   $('look-up').querySelector('span').textContent = above;
@@ -411,7 +412,7 @@ function showDeck() {
   $('do').classList.toggle('land', Boolean(landing));
   $('do').classList.remove('wait');
   document.body.classList.toggle('sizing', Boolean(ride?.size));
-  $('travel-name').textContent = me.sizeName ?? (swimming ? 'À la nage' : TRAVELS.find((t) => t.id === walk.hero.id).name);
+  $('travel-name').textContent = me.sizeName ?? (!ride && cross?.rb ? cross.rb.label : swimming ? 'À la nage' : TRAVELS.find((t) => t.id === walk.hero.id).name);
   $('travel-prev').setAttribute('aria-label', ride ? 'Réglage précédent' : 'Moyen de transport précédent');
   $('travel-next').setAttribute('aria-label', ride ? 'Réglage suivant' : 'Moyen de transport suivant');
   $('play').hidden = Boolean(ride) || !spot;
@@ -1122,7 +1123,11 @@ function wheelPad(p, dt, cross, on) {
     if (!wheel.isOpen) p.stickLock = true;
     return true;
   }
-  const key = pad.held.has('rb') ? 'rb' : pad.held.has('lb') ? 'lb' : null;
+  // Certains lieux prennent RB et RT pour leurs réglages (taille, profondeur, hauteur…).
+  const place = p.walk.mate ? null : croix.actions(p);
+  if (place?.rb && on('rb')) place.rb.run();
+  if (place?.rt && on('rt')) place.rt.run();
+  const key = pad.held.has('rb') && !place?.rb ? 'rb' : pad.held.has('lb') ? 'lb' : null;
   if (p.pressing && key !== p.pressing) {
     // Relâché tout de suite : on passe simplement au véhicule suivant ou précédent.
     if (p.pressed < HOLD_WHEEL && !p.walk.mate) cycleTravel(p.pressing === 'rb' ? 1 : -1, p);
@@ -1484,7 +1489,8 @@ window.addEventListener('keydown', (raw) => {
   if (app.mode === 'walk' && !e.repeat) {
     // Sur un bouton sélectionné au clavier, Entrée active déjà ce bouton.
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !(e.target instanceof HTMLButtonElement)) (meet?.by === players[0] ? go() : playOrLeave());
-    if (e.code === 'KeyV') me.riding ? (me.nextView(), (lead = players[0])) : cycleTravel(1);
+    if (e.code === 'KeyV') me.riding ? (me.nextView(), (lead = players[0])) : croix.press(players[0], 'rb') || cycleTravel(1);
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !me.riding) croix.press(players[0], 'rt');
     if (e.code === 'KeyJ') rejoin(players[0]);
     if (e.code === 'KeyK') envie.zoom.cycle(players[0]);
     if (me.riding && (e.code === 'BracketLeft' || e.code === 'BracketRight' || e.code === 'PageUp' || e.code === 'PageDown')) me.cycleSize(e.code === 'BracketLeft' || e.code === 'PageDown' ? -1 : 1);
@@ -1663,7 +1669,7 @@ function readInput(p) {
   input.my = (has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0) - (first ? stick.y : 0) - (walking ? gamepad.ly : 0) + pedals;
   input.jump = (first && jumpQueued) || p.padJump;
   input.held = has('Space') || (first && touchJump) || (walking && gamepad.held.has('a'));
-  input.run = (first && (runHeld || Boolean(floating?.far))) || has('ShiftLeft', 'ShiftRight') || (walking && gamepad.rt > 0.35);
+  input.run = (first && (runHeld || Boolean(floating?.far))) || has('ShiftLeft', 'ShiftRight') || (walking && gamepad.rt > 0.35 && !croix.actions(p)?.rt);
   if (p.stickLock) {
     if (!walking || Math.hypot(gamepad.lx, gamepad.ly) < 0.25) p.stickLock = false;
     else input.mx = input.my = 0;
@@ -1718,9 +1724,9 @@ hold($('do'), () => {
   if (me.riding) me.act();
   else if (!gestes.action(players[0]) && !carAction(players[0]) && !walk.land() && !useSpot()) jumpQueued = touchJump = true;
 }, () => (touchJump = false));
-hold($('run'), () => (runHeld = true), () => (runHeld = false));
+hold($('run'), () => (croix.press(players[0], 'rt') || (runHeld = true)), () => (runHeld = false));
 $('travel-prev').addEventListener('click', (e) => { sound.unlock(); (me.riding ? me.cycleSize(-1) : cycleTravel(-1)); e.currentTarget.blur(); });
-$('travel-next').addEventListener('click', (e) => { sound.unlock(); (me.riding ? me.cycleSize(1) : cycleTravel(1)); e.currentTarget.blur(); });
+$('travel-next').addEventListener('click', (e) => { sound.unlock(); (me.riding ? me.cycleSize(1) : croix.press(players[0], 'rb') || cycleTravel(1)); e.currentTarget.blur(); });
 $('gestes').addEventListener('click', (e) => { sound.unlock(); e.currentTarget.blur(); if (!me.riding) gestes.openWheel(players[0]); });
 $('travel-name').addEventListener('click', () => { sound.unlock(); if (!me.riding && !walk.mate) vehicleWheel(players[0]); });
 $('stand-level').addEventListener('click', (e) => { sound.unlock(); stands.cycleLevel(1); e.currentTarget.blur(); });
@@ -2457,6 +2463,8 @@ function label(p, key) {
 function card(p) {
   const g = p.guest, w = p.walk, ride = g.riding, spot = g.spot, other = players[2 - p.n];
   const chip = (key, text, letter = '') => [label(p, key), letter, text];
+  // Ce que l'endroit propose à pied : la croix, RB, RT, les figures.
+  const place = ride || w.mate ? null : croix.actions(p);
   const actions = ride
     ? [
       chip('y', g.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', 'y'),
@@ -2479,13 +2487,13 @@ function card(p) {
           chip('rt', 'Nager vite'),
         ]
       : [
-        ...(comfort.level === 'enfant' ? [] : w.hero.actions.map((a, i) => chip('yxb'[i], a.name, 'yxb'[i]))),
+        ...(comfort.level === 'enfant' ? [] : (w.trampolining && place?.tricks ? place.tricks.map((name) => ({ name })) : w.hero.actions).map((a, i) => chip('yxb'[i], a.name, 'yxb'[i]))),
         chip('a', w.landing ? 'Réception !' : seatFor(p) ? 'Monter à deux' : gestes?.label(p) ?? (spot ? spot.verb ?? VERBS[spot.kind] : w.tether ? 'Lâcher la main' : w.hero.id === 'auto' ? 'Frein à main' : 'Sauter'), 'a'),
-        chip('rt', w.hero.id === 'walk' ? 'Courir' : 'Accélérer'),
-        chip('rb', 'Véhicule · tenir : gestes'),
+        chip('rt', place?.rt?.label ?? (w.hero.id === 'walk' ? 'Courir' : 'Accélérer')),
+        chip('rb', place?.rb?.label ?? 'Véhicule · tenir : gestes'),
       ];
   // La croix, quand elle sert à autre chose qu'à la fête.
-  for (const [way, action] of Object.entries(croix.actions(p) ?? {})) actions.push(chip(way, action.label));
+  for (const way of ['left', 'up', 'right', 'down']) if (place?.[way]) actions.push(chip(way, place[way].label));
   let hint = '';
   const a = label(p, 'a'), b = label(p, 'b'), y = label(p, 'y');
   if (meet) {

@@ -17,6 +17,9 @@ export class SolidGrid {
     this.pass = 0;
   }
 
+  // Un lieu qui se reconstruit en cours de partie demande à tout reclasser.
+  dirty() { this.seen = -1; }
+
   // La liste grandit au fil de la construction du parc : on reclasse alors tout.
   sync() {
     if (this.seen === this.source.length) return;

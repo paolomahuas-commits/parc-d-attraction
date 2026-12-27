@@ -1,4 +1,4 @@
-// Les trois bornes de la salle d'arcade (142) et le mur d'escalade (140), jouables à la manette,
+// Les trois bornes de la salle d'arcade (142), jouables à la manette,
 // au clavier ou au doigt. Tous les jeux et leurs dessins sont propres au parc.
 import { sound } from '../audio.js';
 import { el, clamp, COLORS } from './outils.js';
@@ -187,65 +187,6 @@ function pluie() {
   };
 }
 
-// ---------- Le mur d'escalade : la bonne main sur la bonne prise ----------
-function escalade() {
-  const TOP = 24;
-  const holds = Array.from({ length: TOP }, (_, i) => (i < 2 ? i % 2 : Math.random() < 0.5 ? 0 : 1));
-  let at = 0, time = 0, slip = 0, view = 0;
-  return {
-    title: 'Le mur d’escalade', help: 'Gauche ou droite : la main qui attrape la prise suivante. Une erreur et vous glissez.', score: 0, over: false, climb: true,
-    get time() { return Math.round(time * 10) / 10; },
-    press(d) {
-      if (this.over || slip > 0 || (d !== 'left' && d !== 'right')) return;
-      if ((d === 'right' ? 1 : 0) === holds[at]) {
-        at++;
-        sound.note(2 + (at % 10), 0.12);
-        if (at >= TOP) { this.over = true; sound.cheer(); this.score = this.time; }
-      } else {
-        at = Math.max(0, at - 2);
-        slip = 0.5;
-        sound.hiss(0.35, { freq: 700, to: 200, gain: 0.25 });
-      }
-    },
-    step(dt) {
-      if (this.over) return;
-      if (at > 0 || time > 0) time += dt;
-      slip = Math.max(0, slip - dt);
-      view += (at - view) * Math.min(1, dt * 8);
-    },
-    draw(g) {
-      back(g, '#8fd4ff', '#e8cf94');
-      g.fillStyle = '#c98a5a';
-      g.fillRect(70, 0, W - 140, H);
-      for (let i = 0; i < 90; i++) disc(g, 80 + ((i * 131) % (W - 160)), ((i * 71 + view * 62) % (H + 20)) - 10, 3, 'rgba(0,0,0,0.12)');
-      const Y = (i) => H - 110 - (i - view) * 62;
-      holds.forEach((side, i) => {
-        const y = Y(i);
-        if (y < -20 || y > H + 20) return;
-        const x = W / 2 + (side ? 62 : -62);
-        pill(g, x - 24, y - 11, 48, 22, COLORS[i % 6]);
-        if (i === at) { g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 34, 0, 7); g.stroke(); }
-      });
-      if (Y(TOP) > -40) { g.fillStyle = '#ffc531'; g.fillRect(70, Y(TOP) - 30, W - 140, 16); star(g, W / 2, Y(TOP) - 46, 20, '#ff4f8b'); }
-      // Le grimpeur.
-      const py = H - 96 + (view - at) * 62 + slip * 40, px = W / 2 + (at ? (holds[at - 1] ? 18 : -18) : 0);
-      g.strokeStyle = '#1d2150';
-      g.lineWidth = 9;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(px, py + 8); g.lineTo(px, py + 44);
-      g.moveTo(px, py + 44); g.lineTo(px - 22, py + 76);
-      g.moveTo(px, py + 44); g.lineTo(px + 22, py + 76);
-      const hand = at && holds[at - 1];
-      g.moveTo(px, py + 14); g.lineTo(px - (hand ? 34 : 44), py + (hand ? 14 : -26));
-      g.moveTo(px, py + 14); g.lineTo(px + (hand ? 44 : 34), py + (hand ? -26 : 14));
-      g.stroke();
-      disc(g, px, py - 6, 16, '#f2b98f');
-      disc(g, px, py - 14, 14, '#e2475f');
-    },
-  };
-}
-
 export class Jeux {
   constructor(fete) {
     this.fete = fete;
@@ -283,16 +224,14 @@ export class Jeux {
     if (!this.game) return;
     this.game.point?.(x);
     if (!down) return;
-    if (this.game.climb) this.game.press(x < W / 2 ? 'left' : 'right');
-    else if (this.id === 'ver') this.game.press(Math.abs(x - W / 2) > Math.abs(y - H / 2) ? (x < W / 2 ? 'left' : 'right') : y < H / 2 ? 'up' : 'down');
+    if (this.id === 'ver') this.game.press(Math.abs(x - W / 2) > Math.abs(y - H / 2) ? (x < W / 2 ? 'left' : 'right') : y < H / 2 ? 'up' : 'down');
     else this.game.press('act');
   }
 
   arcade(id) { this.music = 'arcade'; this.start(id); }
-  climb() { this.music = null; this.start('escalade'); }
   start(id) {
     this.id = id;
-    this.game = { ver, mur, pluie, escalade }[id]();
+    this.game = { ver, mur, pluie }[id]();
     this.done = false;
     this.held = {};
     this.box.hidden = false;
@@ -329,11 +268,7 @@ export class Jeux {
       if (this.game.over) this.start(this.id);
       else this.game.press('act');
     }
-    if (this.game?.climb) {
-      // Sur le mur, on peut aussi utiliser X et B... ou les gâchettes, une par main.
-      if (on('left') || on('lb') || on('lt')) this.game.press('left');
-      if (on('right') || on('rb') || on('rt')) this.game.press('right');
-    } else if (direction) this.game.press(direction);
+    if (direction) this.game.press(direction);
     const held = gamepad.held;
     this.padHeld = { left: held.has('left') || gamepad.lx < -0.4, right: held.has('right') || gamepad.lx > 0.4 };
     return true;
@@ -345,10 +280,10 @@ export class Jeux {
     game.hold?.({ left: this.held.left || this.padHeld?.left, right: this.held.right || this.padHeld?.right });
     game.step(Math.min(dt, 0.05));
     game.draw(this.g);
-    let line = game.climb ? `${game.time.toLocaleString('fr-FR')} s` : `${t('Score')} : ${game.score}`;
+    let line = `${t('Score')} : ${game.score}`;
     if (game.left !== undefined) line += ` · ${game.left} s`;
     const best = this.fete.photo.mine()[this.id];
-    if (best !== undefined) line += ` · ${t('Record')} : ${best.toLocaleString('fr-FR')}${game.climb ? ' s' : ''}`;
+    if (best !== undefined) line += ` · ${t('Record')} : ${best.toLocaleString('fr-FR')}`;
     if (this.scoreLine.textContent !== line) this.scoreLine.textContent = line;
     if (game.over && !this.done) this.finish(game);
     if (game.over) {
@@ -358,17 +293,17 @@ export class Jeux {
       g.fillStyle = '#fff7ef';
       g.textAlign = 'center';
       g.font = '400 36px Shrikhand, cursive';
-      g.fillText(t(game.climb ? 'Au sommet !' : 'Partie terminée'), W / 2, H / 2 - 6);
+      g.fillText(t('Partie terminée'), W / 2, H / 2 - 6);
       g.font = '800 20px Figtree, sans-serif';
       g.fillText(this.note, W / 2, H / 2 + 34);
     }
   }
   finish(game) {
     this.done = true;
-    const value = game.climb ? game.time : game.score;
+    const value = game.score;
     const first = this.fete.photo.mine()[this.id] === undefined;
     const record = value > 0 && this.fete.photo.score(this.id, value);
-    const won = game.climb ? (this.fete.once('escalade') ? 25 : 5) : Math.min(30, Math.floor(game.score / 40));
+    const won = Math.min(30, Math.floor(game.score / 40));
     this.fete.jetons += won;
     this.note = `${record ? `${t('Nouveau record')} ! ` : first ? '' : ''}+ ${won} ${t('jetons')}`;
     if (record) sound.cheer();

@@ -12,6 +12,7 @@ export const wood = () => paint('#9a6a3c', { rough: 0.9 });
 export const stone = () => paint('#9c94ae', { rough: 0.95 });
 export const leaf = () => paint('#3f8a4a', { rough: 0.95 });
 export const sand = () => paint('#e8cf94', { rough: 1 });
+export const chrome = () => paint('#d5dae4', { rough: 0.2, metal: 0.85 });
 export const COLORS = ['#e2475f', '#3f7fd8', '#ffb52e', '#2fbf6a', '#8b4fc4', '#ff7ab8'];
 export const pick = (list) => list[Math.floor(Math.random() * list.length)];
 export const clamp = THREE.MathUtils.clamp;
@@ -172,6 +173,23 @@ export function stall(ctx, x, z, ry, { name, color, width = 4, keeper = true, ro
   }
   // Le point où le client se tient, devant le comptoir.
   return { x: x + s * 2.4, z: z + c * 2.4, keeper: who, plate };
+}
+
+// L'enseigne d'un lieu : deux mâts et un panneau lisible des deux côtés.
+export function banner(ctx, x, z, name, color, facing = 0, width = 5) {
+  const c = Math.cos(facing), s = Math.sin(facing);
+  for (const side of [-1, 1]) {
+    put(ctx.still, cyl(0.12, 0.15, 3.6, 10), dark(), [x + c * side * (width / 2), 1.8, z - s * side * (width / 2)]);
+    put(ctx.still, ball(0.2), gold(), [x + c * side * (width / 2), 3.7, z - s * side * (width / 2)]);
+    ctx.solids.push({ x: x + c * side * (width / 2), z: z - s * side * (width / 2), r: 0.2 });
+  }
+  for (const turn of [0, Math.PI]) {
+    const plate = board(name, color, width, width * 0.24);
+    plate.position.set(x, 3.9, z);
+    plate.rotation.y = facing + turn;
+    plate.translateZ(0.06);
+    ctx.root.add(plate);
+  }
 }
 
 // Un rond doré au sol, et ce qu'on peut y faire.
