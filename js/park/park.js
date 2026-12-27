@@ -334,7 +334,15 @@ export class Guest {
       this.walk.hero.group.visible = false;
       if (this.riding.done) {
         this.finished += dt;
-        if (this.finished > 1.4) this.leave();
+        if (this.finished > 1.4) {
+          // Un défi en cours, ou son résultat à l'écran : le manège repart pour un tour au lieu de
+          // vous faire descendre.
+          if (this.park.defiBusy?.(this)) {
+            this.riding.board?.(time);
+            this.finished = 0;
+            this.cut = true;
+          } else this.leave();
+        }
       }
     }
     this.level(dt);

@@ -1912,6 +1912,7 @@ const croix = new Croix({
 // Pendant un défi sur un manège, le bouton A du personnage joue l'épreuve.
 const playerOf = (guest) => players.find((p) => p.guest === guest);
 park.defiVerb = (guest) => playerOf(guest) && croix.verb(playerOf(guest));
+park.defiBusy = (guest) => Boolean(playerOf(guest) && croix.defis.state(playerOf(guest)));
 park.defiAct = (guest) => Boolean(playerOf(guest)) && croix.confirm(playerOf(guest));
 park.croix = croix;
 fete = createFete({
