@@ -23,6 +23,7 @@ import { miniGolf } from './golf.js';
 import { CARTES, compose } from './comptoir.js';
 import { bigWaves, waveDesk, seaPower } from './vagues.js';
 import { beachLife, gear } from './baigneurs.js';
+import { volleyball, COURT } from './volley.js';
 
 const tmp = new THREE.Vector3();
 const flat = (texture, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
@@ -452,6 +453,8 @@ function beach(ctx) {
   palm(ctx, 160, 85, 0.2);
   palm(ctx, 160, 112, -0.25);
   beachLife(ctx, c);
+  volleyball(ctx);
+  banner2(ctx, COURT.x - COURT.half - 1.8, COURT.z, 'Volley', '#e2475f', Math.PI / 2, 3.4);
   palm(ctx, x0 + 1.5, z0 + 4, 0.25);
   palm(ctx, x0 + 1.5, z1 - 4, -0.2);
   palm(ctx, x0 + 2.5, c.z + 9, 0.2);
@@ -777,7 +780,7 @@ export const MEDAILLONS = ['grotte', 'ferme', 'plage', 'ile', 'labyrinthe', 'bra
 function medals(ctx) {
   const lab = FETE.labyrinthe;
   const at = {
-    grotte: [FETE.grotte.x - 1, 0, FETE.grotte.z - 5.6], ferme: [FETE.ferme.x + 7, 0, FETE.ferme.z + 4.2], plage: [FETE.plage.x - 8, 0, FETE.plage.z + 34],
+    grotte: [FETE.grotte.x - 1, 0, FETE.grotte.z - 5.6], ferme: [FETE.ferme.x + 7, 0, FETE.ferme.z + 4.2], plage: [FETE.plage.x - 12.5, 0, FETE.plage.z + 31],
     ile: [ILE.x - 1.5, 0, ILE.z + 4.6], labyrinthe: [lab.x + 9, 0, lab.z - 15.8], branches: [FETE.branches.x, 0, FETE.branches.z + 0.3], arcade: [FETE.arcade.x + 6, 0, FETE.arcade.z + 3],
   };
   ctx.medals = {};

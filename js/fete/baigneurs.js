@@ -1,4 +1,4 @@
-// La plage habitée : des baigneurs, des joueurs, des bâtisseurs et des vacanciers ; des transats et
+// La plage habitée : des baigneurs, des bâtisseurs et des vacanciers ; des transats et
 // des serviettes où s'allonger, et les objets de plage que l'on pose soi-même.
 import { THREE, applyStyle, mat } from '../core.js';
 import { MER } from '../layout.js';
@@ -344,35 +344,6 @@ export function beachLife(ctx, c) {
   });
   // Les serviettes libres, pour vous.
   for (const [dx, dz, teinte, motif] of [[4.5, -22, 2, 0], [4.7, 8.5, 3, 4], [4.5, 27, 0, 2]]) gear(ctx, root, 3, c.x + dx, c.z + dz, Math.PI / 2, teinte, motif);
-
-  // --- Le volley ---
-  const court = { x: c.x - 7, z: c.z + 36.5 };
-  for (const s of [-2.6, 2.6]) {
-    put(root, cyl(0.06, 0.08, 2.3, 8), white(), [court.x + s, 1.15, court.z]);
-    ctx.solids.push({ x: court.x + s, z: court.z, r: 0.2 });
-  }
-  for (let i = 0; i < 6; i++) put(root, box(5.2, 0.015, 0.015), white(), [court.x, 1.55 + i * 0.13, court.z]);
-  for (let i = 0; i <= 20; i++) put(root, box(0.015, 0.68, 0.015), white(), [court.x - 2.6 + i * 0.26, 1.87, court.z]);
-  const players = [[-1.3, -2.1], [1.3, -2.3], [-1.3, 2.1], [1.3, 2.3]];
-  const rally = { from: 0, to: 2, k: 0 };
-  players.forEach(([dx, dz], i) => add(court.x + dx, court.z + dz, dz < 0 ? 0 : Math.PI, (v, t) => {
-    const hit = (rally.to === i && rally.k > 0.75) || (rally.from === i && rally.k < 0.2);
-    v.group.position.y = hit ? 0.22 : 0;
-    v.arms.forEach((arm, k) => arm.rotation.set(hit ? -2.7 : -0.9, 0, (k ? 1 : -1) * (hit ? 0.25 : 0.35)));
-    v.legs.forEach((leg, k) => (leg.rotation.x = hit ? 0 : (k ? 1 : -1) * Math.sin(t * 3 + i) * 0.12));
-  }));
-  const volley = balls('#ffc531');
-  people.push({ run: (dt, t) => {
-    rally.k += dt / 1.2;
-    if (rally.k >= 1) {
-      rally.k = 0;
-      rally.from = rally.to;
-      rally.to = (rally.from < 2 ? 2 : 0) + Math.floor(Math.random() * 2);
-    }
-    const a = players[rally.from], b = players[rally.to], k = rally.k;
-    volley.position.set(court.x + a[0] + (b[0] - a[0]) * k, 2 + Math.sin(k * Math.PI) * 1.5, court.z + a[1] + (b[1] - a[1]) * k);
-    volley.rotation.x = t * 5;
-  } });
 
   // --- Les promeneurs du bord de l'eau, et deux enfants qui se poursuivent ---
   [[6.5, -38, -6, 1.1], [6.8, -24, 14, 0.9], [6.4, -2, 32, 1], [6.9, 18, 40, 1.25], [-13, -18, 24, 0.95]].forEach(([dx, a, b, speed], i) => {

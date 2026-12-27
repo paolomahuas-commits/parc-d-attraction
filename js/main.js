@@ -2052,6 +2052,11 @@ park.defiVerb = (guest) => playerOf(guest) && croix.verb(playerOf(guest));
 park.defiBusy = (guest) => Boolean(playerOf(guest) && croix.defis.state(playerOf(guest)));
 park.defiAct = (guest) => Boolean(playerOf(guest)) && croix.confirm(playerOf(guest));
 park.croix = croix;
+// Le rond doré du volley lance la partie tout de suite.
+park.fete.playVolley = (guest) => {
+  const p = playerOf(guest), place = p && croix.here(p);
+  if (place?.id === 'volley') croix.defis.play(p, croix.placeHost(p, place), place.defis[0]);
+};
 fete = createFete({
   app, park, players, scene, camera, renderer, world, hub, courses, show, walk, focus, wardrobe, stands, arena, plus, toast, store, recall,
   confetti, spray, water, effects, fireworks, canvas: renderer.domElement, rides: RIDES, rivers: RIVERS,
