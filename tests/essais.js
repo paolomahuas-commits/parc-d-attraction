@@ -274,7 +274,7 @@ const results = [];
         tenues: () => e.boutique.outfits(), véhicules: () => e.boutique.vehicles(), effets: () => e.boutique.effects(), parcelle: () => e.boutique.parcels(),
         compagnons: () => e.compagnons.home(), chambre: () => e.monde.room(), carte: () => e.monde.map(), album: () => e.escales.album(),
         aquarium: () => e.escales.aquarium(), ateliers: () => e.ateliers.home(), créateur: () => e.ateliers.creator(),
-        énigmes: () => e.ateliers.puzzles(), machine: () => e.ateliers.machineHome(), service: () => e.quetes.openShop(),
+        énigmes: () => e.ateliers.puzzles(), machine: () => e.ateliers.machineHome(),
       };
       for (const [name, open] of Object.entries(screens)) {
         open();
@@ -286,6 +286,19 @@ const results = [];
       return out;
     });
     if (empty.length) return `écrans muets : ${empty.join(', ')}`;
+  });
+  await test('envie', 'tenir son stand : ouvrir, préparer, fermer', async () => {
+    await walkMode();
+    const seen = await envie(() => {
+      const p = window.__parc, shop = p.envie.quetes.shop;
+      shop.open();
+      p.advance(1);
+      const out = [p.walk.stance?.kind, Boolean(shop.shift), document.body.classList.contains('vendeur')];
+      shop.close();
+      p.advance(0.3);
+      return [...out, p.walk.stance, document.body.classList.contains('vendeur')];
+    });
+    if (JSON.stringify(seen) !== JSON.stringify(['vendor', true, true, null, false])) return JSON.stringify(seen);
   });
   await test('envie', 'les énigmes de dominos ont leur solution', async () => {
     await walkMode();
