@@ -9,7 +9,7 @@ import { addSurface, removeSurface } from './sols.js';
 import { swapSolids } from './dedales.js';
 import { sound } from '../audio.js';
 
-const onFoot = (p) => p.walk.hero.id === 'walk' && !p.guest.riding && !p.walk.stance;
+const onFoot = (p) => p.walk.hero.id === 'walk' && !p.guest.riding && (!p.walk.stance || p.walk.stance.kind === 'balls');
 
 const SIZES = [5, 10, 20]; // en mètres de large
 const DEPTHS = [{ name: 'aux chevilles', said: 'jusqu’aux chevilles', h: 0.45, drag: 0.8 }, { name: 'à la taille', said: 'jusqu’à la taille', h: 0.95, drag: 2.2 }, { name: 'aux épaules', said: 'jusqu’aux épaules', h: 1.4, drag: 3.6 }];
@@ -25,7 +25,8 @@ export function ballPool(ctx) {
   for (let i = 0; i < MOST; i++) pool.setColorAt(i, color.set(COLORS[i % 6]));
   pool.frustumCulled = false;
   const all = group(ctx.root), stage = group(ctx.root), friends = group(ctx.moving);
-  let size = 1, depth = 1, floor = 0, crowd = 1, items = [], solids = [], surfaces = [], awake = 0, bury = null;
+  let size = 1, depth = 1, floor = 0, crowd = 1, items = [], solids = [], surfaces = [], awake = 0;
+  const hidden = new Map(); // les promeneurs enfouis, et les balles qui les recouvrent
   const radius = () => SIZES[size] / 2;
 
   // Huit visiteurs au plus, créés une fois pour toutes.
@@ -115,22 +116,23 @@ export function ballPool(ctx) {
       surfaces.push(addSurface(c.x - 0.7, tip, c.x + 0.7, head, BOARD));
       for (const s of [-0.62, 0.62]) beam(stage, [c.x + s, 0, head + 0.2], [c.x + s, BOARD - 0.1, head + 0.2], 0.09, gold(), 8);
     } else {
-      const from = c.x - R - 4, head = c.x - R - 0.2, mid = c.x, end = c.x + Math.min(3.6, R - 0.3);
+      // La passerelle part de l'est : de l'autre côté, le labyrinthe prendrait l'escalier.
+      const from = c.x + R + 4, head = c.x + R + 0.2, mid = c.x, end = c.x - Math.min(3.6, R - 0.3);
       steps(from, c.z, head, c.z, BRIDGE, 1.4);
-      surfaces.push(addSurface(from, c.z - 0.7, head, c.z + 0.7, (x) => ((x - from) / (head - from)) * BRIDGE));
-      put(stage, box(mid - head, 0.14, 1.5, 0.04), wood(), [(head + mid) / 2, BRIDGE - 0.07, c.z]);
-      surfaces.push(addSurface(head, c.z - 0.75, mid, c.z + 0.75, BRIDGE));
+      surfaces.push(addSurface(head, c.z - 0.7, from, c.z + 0.7, (x) => ((from - x) / (from - head)) * BRIDGE));
+      put(stage, box(head - mid, 0.14, 1.5, 0.04), wood(), [(head + mid) / 2, BRIDGE - 0.07, c.z]);
+      surfaces.push(addSurface(mid, c.z - 0.75, head, c.z + 0.75, BRIDGE));
       for (const s of [-0.74, 0.74]) {
-        beam(stage, [head, BRIDGE + 0.85, c.z + s], [mid, BRIDGE + 0.85, c.z + s], 0.05, gold(), 6);
-        for (let x = head; x <= mid + 0.01; x += Math.max(1, (mid - head) / 5)) beam(stage, [x, BRIDGE, c.z + s], [x, BRIDGE + 0.85, c.z + s], 0.035, paint('#e2475f'), 6);
+        beam(stage, [mid, BRIDGE + 0.85, c.z + s], [head, BRIDGE + 0.85, c.z + s], 0.05, gold(), 6);
+        for (let x = mid; x <= head + 0.01; x += Math.max(1, (head - mid) / 5)) beam(stage, [x, BRIDGE, c.z + s], [x, BRIDGE + 0.85, c.z + s], 0.035, paint('#e2475f'), 6);
         beam(stage, [mid, 0, c.z + s], [mid, BRIDGE, c.z + s], 0.09, gold(), 8);
       }
       // Le toboggan, tout lisse, qui finit sous les balles.
-      const drop = BRIDGE - (deep.h - 0.2), len = Math.hypot(end - mid, drop);
+      const drop = BRIDGE - (deep.h - 0.2), len = Math.hypot(mid - end, drop);
       const chute = put(stage, box(len, 0.1, 1.3, 0.04), paint('#ff5d97', { rough: 0.15, metal: 0.2 }), [(mid + end) / 2, BRIDGE - drop / 2 - 0.05, c.z]);
-      chute.rotation.z = -Math.atan2(drop, end - mid);
+      chute.rotation.z = Math.atan2(drop, mid - end);
       for (const s of [-0.66, 0.66]) beam(stage, [mid, BRIDGE + 0.25, c.z + s], [end, deep.h + 0.05, c.z + s], 0.09, paint('#ffd23f', { rough: 0.25 }), 8);
-      surfaces.push(addSurface(mid, c.z - 0.65, end, c.z + 0.65, (x) => BRIDGE - ((x - mid) / (end - mid)) * drop));
+      surfaces.push(addSurface(end, c.z - 0.65, mid, c.z + 0.65, (x) => BRIDGE - ((mid - x) / (mid - end)) * drop));
       surfaces.chute = { from: mid, to: end };
     }
     applyStyle(stage);
@@ -162,6 +164,50 @@ export function ballPool(ctx) {
     }
     awake = 3;
   };
+  // Trois couronnes de balles autour du cou, de la plus serrée à la plus large.
+  const nestFor = (walk) => {
+    const d2 = (b) => (b.x - walk.pos.x) ** 2 + (b.z - walk.pos.z) ** 2, top = DEPTHS[depth].h;
+    const free = items.filter((b) => !b.still && !b.nest && d2(b) < 6).sort((a, b) => d2(a) - d2(b));
+    const spots = [[0.27, 9, 0], [0.55, 14, -0.1], [0.86, 20, -0.2], [0.42, 9, -0.34], [0.7, 14, -0.42]]
+      .flatMap(([r, n, off]) => Array.from({ length: n }, (_, i) => ({ dx: Math.cos((i / n) * 6.283 + r * 9) * r, dz: Math.sin((i / n) * 6.283 + r * 9) * r, y: Math.max(R_BALL, top + off - 0.08) })));
+    const balls = spots.slice(0, free.length).map((spot, i) => ((free[i].nest = true), { b: free[i], ...spot }));
+    return { balls, items };
+  };
+  const release = (walk) => {
+    for (const { b } of hidden.get(walk)?.balls ?? []) (b.nest = false), (b.vy = 1 + Math.random() * 2);
+    hidden.delete(walk);
+    awake = Math.max(awake, 4);
+  };
+  // S'enfouir : on s'accroupit sous les balles, seule la tête dépasse ; on ressort en bougeant.
+  const hide = (p) => {
+    const walk = p.walk;
+    if (walk.stance?.kind === 'balls') return void (walk.stance.out = true);
+    // On plonge là où il y a des balles, pas contre le rebord.
+    const R = radius(), d = Math.hypot(walk.pos.x - c.x, walk.pos.z - c.z), k = d > R - 0.9 ? (R - 0.9) / d : 1;
+    const x = c.x + (walk.pos.x - c.x) * k, z = c.z + (walk.pos.z - c.z) * k;
+    const splash = () => {
+      for (const b of near(walk.pos, 2.2, 40)) {
+        if (b.nest) continue;
+        b.y = Math.max(b.y, DEPTHS[depth].h);
+        b.vy = 2 + Math.random() * 3;
+      }
+      awake = 4;
+      sound.hiss(0.9, { freq: 900, q: 0.7, gain: 0.3, to: 250 });
+    };
+    walk.stance = {
+      kind: 'balls', deep: DEPTHS[depth].h,
+      drive(dt, input, w) {
+        this.t = (this.t ?? 0) + dt;
+        w.pos.set(x, 0, z);
+        w.vel.set(0, 0, 0);
+        if (this.t > 0.5 && (input.jump || this.out || Math.hypot(input.mx, input.my) > 0.6)) (w.stance = null, splash());
+      },
+    };
+    walk.pos.set(x, 0, z);
+    splash();
+    hidden.set(walk, nestFor(walk));
+    ctx.open('toast', p.guest, 'Vous voilà enfoui : bougez pour ressortir.');
+  };
   const gestes = {
     up: {
       label: 'Lancer des balles',
@@ -170,14 +216,7 @@ export function ballPool(ctx) {
         sound.hiss(0.4, { freq: 1500, q: 0.8, gain: 0.25, to: 500 });
       },
     },
-    down: {
-      label: 'S’enfouir',
-      run: (p) => {
-        bury = { walk: p.walk, left: 4 };
-        awake = 5;
-        sound.hiss(0.9, { freq: 900, q: 0.7, gain: 0.28, to: 250 });
-      },
-    },
+    down: { label: 'S’enfouir', run: hide },
   };
 
   // ---------- Les réglages ----------
@@ -330,7 +369,7 @@ export function ballPool(ctx) {
   ctx.zones.push((p) => {
     const at = p.walk.pos, R = radius();
     // La zone englobe le plongeoir et la passerelle.
-    const inside = Math.hypot(at.x - c.x, at.z - c.z) <= R + 2.2 || (floor === 1 && Math.abs(at.x - c.x) < 1 && at.z > c.z && at.z < c.z + R + 4.6) || (floor === 2 && Math.abs(at.z - c.z) < 1 && at.x < c.x && at.x > c.x - R - 4.4);
+    const inside = Math.hypot(at.x - c.x, at.z - c.z) <= R + 2.2 || (floor === 1 && Math.abs(at.x - c.x) < 1 && at.z > c.z && at.z < c.z + R + 4.6) || (floor === 2 && Math.abs(at.z - c.z) < 1 && at.x > c.x && at.x < c.x + R + 4.4);
     if (!onFoot(p) || !inside) return null;
     return { place };
   });
@@ -342,9 +381,13 @@ export function ballPool(ctx) {
       const p = walk.pos;
       // La glissade : la pente emporte.
       const chute = surfaces.chute;
-      if (floor === 2 && chute && Math.abs(p.z - c.z) < 0.7 && p.x > chute.from && p.x < chute.to && p.y > deep.h - 0.1) {
-        walk.vel.x += 11 * dt;
-        walk.facing = Math.PI / 2;
+      if (floor === 2 && chute && Math.abs(p.z - c.z) < 0.7 && p.x < chute.from && p.x > chute.to && p.y > deep.h - 0.1) {
+        walk.vel.x -= 11 * dt;
+        walk.facing = -Math.PI / 2;
+      }
+      if (walk.stance?.kind === 'balls') {
+        walk.stance.deep = deep.h;
+        continue; // enfoui : on ne repousse pas les balles
       }
       if (Math.hypot(p.x - c.x, p.z - c.z) > R || p.y > deep.h + 0.4) {
         if (p.y > deep.h + 0.4) air.set(walk, Math.max(air.get(walk) || 0, p.y));
@@ -388,13 +431,25 @@ export function ballPool(ctx) {
       if (pace) pushers.push({ x: m.x, z: m.z, pace, fell: 0, vx: 0, vz: 0 });
     }
 
-    if (bury && (bury.left -= dt) <= 0) bury = null;
-    if (pushers.length || bury) awake = Math.max(awake, 2.5);
+    for (const [walk, nest] of hidden) {
+      if (walk.stance?.kind !== 'balls') release(walk);
+      else if (nest.items !== items) hidden.set(walk, nestFor(walk)); // la mer vient d'être refaite
+      else {
+        const k = Math.min(1, dt * 5);
+        for (const { b, dx, dz, y } of nest.balls) {
+          b.x += (walk.pos.x + dx - b.x) * k;
+          b.z += (walk.pos.z + dz - b.z) * k;
+          b.y += (y - b.y) * k;
+          b.vx = b.vy = b.vz = 0;
+        }
+      }
+    }
+    if (pushers.length || hidden.size) awake = Math.max(awake, 2.5);
     if (awake <= 0) return;
     awake -= dt;
     const home = Math.min(1, dt * 0.9), drag = Math.exp(-2.4 * dt), limit = R - R_BALL * 0.8;
     for (const b of items) {
-      if (b.still) continue;
+      if (b.still || b.nest) continue;
       for (const w of pushers) {
         const dx = b.x - w.x, dz = b.z - w.z, d2 = dx * dx + dz * dz;
         if (d2 > (w.fell ? 5 : 0.9)) continue;
@@ -416,18 +471,11 @@ export function ballPool(ctx) {
           b.z = w.z + (dz / d) * 0.4;
         }
       }
-      let rest = b.rest;
-      if (bury) {
-        const p = bury.walk.pos, dx = b.x - p.x, dz = b.z - p.z, d2 = dx * dx + dz * dz;
-        if (d2 < 1.3) rest = Math.max(b.rest, b.rest + (1 - d2 / 1.3) * 0.95);
-      }
+      const rest = b.rest;
       if (b.vy || b.y !== rest) {
-        if (b.y < rest && bury) b.y = Math.min(rest, b.y + dt * 1.6), (b.vy = 0);
-        else {
-          b.vy -= 9 * dt;
-          b.y += b.vy * dt;
-          if (b.y <= rest) (b.y = rest), (b.vy = b.vy < -1.6 ? -b.vy * 0.35 : 0);
-        }
+        b.vy -= 9 * dt;
+        b.y += b.vy * dt;
+        if (b.y <= rest) (b.y = rest), (b.vy = b.vy < -1.6 ? -b.vy * 0.35 : 0);
       }
       b.x += b.vx * dt;
       b.z += b.vz * dt;

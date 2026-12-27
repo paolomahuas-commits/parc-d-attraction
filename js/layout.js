@@ -184,7 +184,7 @@ export const ATTRACTIONS = {
 export const occupied = (x, z, margin = 0) =>
   (Math.abs(x - MIDWAY.x) < MIDWAY.half + margin && z < MIDWAY.z0 + margin && z > MIDWAY.z1 - margin) ||
   WHEELS.some((w) => Math.hypot(x - w.x, z - w.z) < w.deck + margin) ||
-  [...Object.values(ATTRACTIONS), ...Object.values(THEMES), ...Object.values(PLUS), ...Object.values(FETE), SKATE, PLAGE_LAGON, { x: ROCHER.x, z: ROCHER.z, r: 4.5 }].some((a) => (a.r
+  [...Object.values(ATTRACTIONS), ...Object.values(THEMES), ...Object.values(PLUS), ...Object.values(FETE), SKATE, PLAGE_LAGON, { x: ROCHER.x, z: ROCHER.z, r: 4.5 }, { x: 128, z: 148, w: 14, d: 5 }].some((a) => (a.r
     ? Math.hypot(x - a.x, z - a.z) < a.r + margin
     : Math.abs(x - a.x) < a.w / 2 + margin && Math.abs(z - a.z) < a.d / 2 + margin)) ||
   nearCycle(x, z, margin);

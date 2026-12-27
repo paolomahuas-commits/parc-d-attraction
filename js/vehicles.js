@@ -258,6 +258,16 @@ export function stance(h, s) {
       h.hand(i, side * (seat ? 0.25 : 0.31), seat ? seat + 0.05 : 0.08, seat ? -0.3 : -0.24);
     }
     h.neck.rotation.y += Math.sin(t * 0.37) * 0.35;
+  } else if (p.kind === 'balls') {
+    // Accroupi dans la mer de balles : la tête seule dépasse, et l'on regarde alentour.
+    h.posture(HIP - 0.25, 0, 0.08);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      h.foot(i, side * 0.16, 0.02, 0.06);
+      h.hand(i, side * 0.3, 0.8, 0.24);
+    }
+    h.neck.rotation.y += Math.sin(t * 0.9) * 0.55;
+    s.move.dy = p.deep - 1.2 + Math.sin(t * 2.2) * 0.015;
   } else if (p.kind === 'swim') {
     swimPose(h, s);
   } else if (p.kind === 'climb') {

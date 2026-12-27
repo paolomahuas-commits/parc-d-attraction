@@ -3,6 +3,7 @@
 const DEAD = 0.24; // zone morte : un stick usé ne fait pas dériver le personnage
 
 export const ACTIONS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'menu', 'ls', 'rs', 'up', 'down', 'left', 'right'];
+const CROSS = ['up', 'down', 'left', 'right'];
 export const STICKS = ['lx', 'ly', 'rx', 'ry'];
 // Les manettes qui ne passent pas par le navigateur : le téléphone (123).
 export const virtualPads = [];
@@ -158,12 +159,37 @@ export class Gamepads {
         if (!before.has(name)) this.pressed.add(name);
       }
     }
+    this.steady();
     [this.lx, this.ly] = radial(this.stick(gp, this.map.lx), this.stick(gp, this.map.ly));
     [this.rx, this.ry] = radial(this.stick(gp, this.map.rx), this.stick(gp, this.map.ry));
     this.lt = Math.max(0, this.value(gp, this.map.lt));
     this.rt = Math.max(0, this.value(gp, this.map.rt));
     if (this.oneHand !== 'non') this.single();
     return busy(gp);
+  }
+
+  // La croix ne donne qu'une direction à la fois : un pouce qui roule sur la voisine ne doit rien
+  // déclencher. Le haut et le bas passent devant ; la gauche et la droite attendent un bref instant,
+  // au cas où le pouce finisse par appuyer en haut ou en bas.
+  steady() {
+    const now = CROSS.filter((d) => this.held.has(d));
+    const tapped = !now.length && !this.way ? this.waiting?.dir : null;
+    if (!now.length) this.way = this.waiting = null;
+    else if (!this.way) {
+      const vertical = now.find((d) => d === 'up' || d === 'down');
+      if (!vertical) this.waiting ??= { dir: now[0], since: performance.now() };
+      if (vertical || performance.now() - this.waiting.since > 70) {
+        this.way = vertical ?? this.waiting.dir;
+        this.waiting = null;
+        this.fresh = true;
+      }
+    }
+    for (const d of CROSS) (this.held.delete(d), this.pressed.delete(d));
+    const dir = this.way ?? tapped;
+    if (!dir) return;
+    this.held.add(dir);
+    if (this.fresh || tapped) this.pressed.add(dir);
+    this.fresh = false;
   }
 
   // D'une seule main : la gâchette haute agit, la basse court, le clic du stick tient lieu de RB.
