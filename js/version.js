@@ -1,8 +1,13 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '4.8';
+export const VERSION = '4.9';
 export const DATE = '27 décembre 2026';
 
 export const NEWS = [
+  ['Des défis pour deux', 'Les deux joueurs participent à chaque défi. Celui qui est éliminé suit l’autre en spectateur.'],
+  ['Des gestes à deux', 'Câlin, porter sur les épaules, check secret, pierre-feuille-ciseaux, chat perché, valse, ronde et danse miroir.'],
+  ['Les passants vous répondent', 'Donnez-leur la main, discutez, dansez et emmenez-les sur les manèges et en bateau.'],
+  ['De vraies images entre les lieux', 'Chaque voyage, chaque balade et chaque lieu s’annonce par sa propre vue et un petit dessin animé.'],
+  ['Une ambiance plus calme', 'Les voix qui revenaient sans cesse dans le fond sonore ont été retirées.'],
   ['Quatre parcours de mini-golf', 'Classique, pirates, espace et bonbons : vingt-quatre trous, trois difficultés, des parties de trois ou six trous, des balles et des clubs au choix.'],
   ['Des châteaux de sable entiers', 'Médiéval, oriental, conte de fées ou pirate, en trois tailles, avec décorations et décor autour.'],
   ['Neuf lieux à personnaliser', 'Accrobranche, escalade, trampolines, maison hantée, ferme, château de sable, mini-golf, parc des pistes et bateaux : réglages à gauche, défi à droite.'],
