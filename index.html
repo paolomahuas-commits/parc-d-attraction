@@ -552,19 +552,47 @@ body.pad #plan .manette { display: block; }
 #plan .notes b { white-space: nowrap; color: #b4560a; }
 #plan footer, #atelier footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 #plan footer strong, #atelier footer strong { margin-right: auto; font-size: 0.86rem; }
-#atelier .corps > canvas { width: min(52vw, 520px); height: auto; border-radius: 14px; border: 2px solid var(--ink); }
-#atelier .cote { overflow-y: auto; max-height: min(64vh, 520px); display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
-#atelier .palette, #atelier .outils { display: flex; flex-wrap: wrap; gap: 8px 6px; padding-bottom: 4px; }
-#atelier .palette .chip, #atelier .outils .chip { padding: 6px 11px; font-size: 0.78rem; }
-#atelier .titre { font-weight: 800; font-size: 0.82rem; }
-#atelier .suite { list-style-position: inside; columns: 2; font-size: 0.78rem; font-weight: 700; }
+#atelier { grid-template-columns: minmax(0, 1fr); }
+#atelier .feuille { width: min(1100px, 100%); min-width: 0; }
+#atelier .etapes { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.8rem; font-weight: 800; }
+#atelier .etapes b { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; margin-right: 4px; border-radius: 50%; background: var(--ink); color: var(--sugar); }
+#atelier .corps { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+#atelier .maquette { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+#atelier canvas { display: block; width: 100%; height: 46vh; min-height: 0; border-radius: 14px; border: 2px solid var(--ink); background: #bfe4ff; }
+#atelier .dit { padding: 5px 12px; border-radius: 999px; background: var(--sun); text-align: center; font-size: 0.8rem; font-weight: 800; }
+#atelier .palette { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 7px; min-height: 0; overflow-y: auto; padding: 3px; }
+#atelier .piece { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 5px 4px; border-radius: 14px; border: 2px solid var(--ink); background: #fff; box-shadow: 0 3px 0 var(--ink); text-align: center; line-height: 1.15; }
+#atelier .piece svg { width: 62px; max-width: 80%; height: auto; max-height: 6vh; }
+#atelier svg path { fill: none; stroke: var(--candy); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+#atelier .piece strong { font-size: 0.78rem; }
+#atelier .piece small { font-size: 0.66rem; font-weight: 600; opacity: 0.7; }
+#atelier .piece:hover, #atelier .piece.pad-focus { background: var(--sun); outline: 4px solid var(--ink); outline-offset: 1px; }
+#atelier .ruban { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#atelier .titre { flex: none; font-weight: 800; font-size: 0.82rem; }
+#atelier .suite { display: flex; gap: 6px; min-width: 0; flex: 1; overflow-x: auto; list-style: none; padding: 5px 4px; scrollbar-width: thin; }
+#atelier .suite li { flex: none; display: flex; align-items: center; }
+#atelier .suite li + li::before { content: '›'; margin-right: 6px; font-weight: 800; opacity: 0.5; }
+#atelier .suite .bout { padding: 4px 0; font-size: 0.74rem; font-weight: 800; opacity: 0.7; }
+#atelier .suite button { display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; border: 2px solid var(--ink); background: #fff; font-size: 0.74rem; font-weight: 800; white-space: nowrap; }
+#atelier .suite button.neuve { background: var(--sun); }
+#atelier .suite button.pad-focus { outline: 4px solid var(--ink); outline-offset: 1px; }
+#atelier .suite svg { width: 26px; height: 18px; }
+#atelier .suite i { font-style: normal; opacity: 0.55; }
+#atelier footer .chip { padding: 6px 12px; font-size: 0.8rem; }
+#atelier footer .chip.big { font-size: 1rem; padding: 9px 20px; }
+#atelier footer strong { margin-left: auto; margin-right: 8px; }
 @media (max-width: 720px) {
   #plan .corps, #atelier .corps { grid-template-columns: 1fr; overflow-y: auto; justify-items: center; }
   #plan .vue { width: min(100%, 42vh); }
-  #plan .liste, #atelier .cote { max-height: none; overflow: visible; width: 100%; }
-  #atelier .corps > canvas { width: 100%; }
+  #plan .liste { max-height: none; overflow: visible; width: 100%; }
+  #atelier .feuille { overflow-y: auto; }
+  #atelier .feuille > * { flex: none; }
+  #atelier .corps { display: flex; flex-direction: column; overflow: visible; }
+  #atelier .palette { overflow: visible; grid-auto-rows: auto; }
+  #atelier canvas { height: 32vh; flex: none; }
+  #atelier .ruban { flex-direction: column; align-items: stretch; gap: 2px; }
 }
-@media (max-height: 520px) { #plan .vue { width: 62vh; } #plan .manette { font-size: 0.66rem; } #plan .zooms { right: 4px; bottom: 4px; gap: 3px; padding: 2px; } #plan .zooms button { padding: 1px 8px; font-size: 0.68rem; } #plan .zooms b { font-size: 0.68rem; } #plan .liste, #atelier .cote { max-height: 62vh; } #atelier .corps > canvas { width: min(46vw, 70vh); } #plan h2, #atelier h2 { font-size: 1.1rem; } }
+@media (max-height: 520px) { #plan .vue { width: 62vh; } #plan .manette { font-size: 0.66rem; } #plan .zooms { right: 4px; bottom: 4px; gap: 3px; padding: 2px; } #plan .zooms button { padding: 1px 8px; font-size: 0.68rem; } #plan .zooms b { font-size: 0.68rem; } #plan .liste { max-height: 62vh; } #plan h2, #atelier h2 { font-size: 1.1rem; } #atelier .feuille { gap: 5px; padding: 8px 10px; } #atelier .etapes, #atelier .piece small, #atelier .dit { display: none; } #atelier canvas { height: 46vh; } #atelier .piece svg { max-height: 7vh; } }
 
 #album { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; padding: 14px; background: rgba(12, 10, 40, 0.62); }
 #album .feuille { display: flex; flex-direction: column; gap: 10px; width: min(900px, 100%); max-height: 100%; padding: 14px 16px; border-radius: 22px; background: var(--sugar); border: 3px solid var(--ink); box-shadow: 0 0 0 4px var(--sun); }

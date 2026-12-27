@@ -9,16 +9,17 @@ import { trackRide, buildTrack } from './rail.js';
 
 const GROUND = { x: 0, z: 2600 };
 export const PIECES = {
-  montee: { name: 'Montée', add: (b) => b.straight(26, Math.min(10, 44 - b.pos.y), FLAG.LIFT) },
-  descente: { name: 'Grande descente', add: (b) => b.straight(30, -Math.min(14, b.pos.y - 2)) },
-  gauche: { name: 'Virage à gauche', add: (b) => b.turn(90, 16, 0, 40) },
-  droite: { name: 'Virage à droite', add: (b) => b.turn(-90, 16, 0, 40) },
-  bosses: { name: 'Bosses', add: (b) => b.camel(42, Math.min(5, 46 - b.pos.y), 3) },
-  looping: { name: 'Looping', add: (b) => b.loop(8, 5) },
-  vrille: { name: 'Vrille', add: (b) => b.corkscrew(30, 3.2) },
-  spirale: { name: 'Spirale', add: (b) => b.turn(360, 12, -Math.min(8, b.pos.y - 2), 50) },
-  droit: { name: 'Ligne droite', add: (b) => b.straight(22, 0) },
+  montee: { name: 'Montée', what: 'Monte de dix mètres', icon: 'M6 34 L18 34 C30 34 34 10 46 10 L58 10', add: (b) => b.straight(26, Math.min(10, 44 - b.pos.y), FLAG.LIFT) },
+  descente: { name: 'Grande descente', what: 'On plonge !', icon: 'M6 6 L16 6 C32 6 32 36 48 36 L58 36', add: (b) => b.straight(30, -Math.min(14, b.pos.y - 2)) },
+  gauche: { name: 'Virage à gauche', what: 'Tourne à gauche', icon: 'M46 38 L46 22 C46 12 38 10 28 10 L12 10 M20 3 L11 10 L20 17', add: (b) => b.turn(90, 16, 0, 40) },
+  droite: { name: 'Virage à droite', what: 'Tourne à droite', icon: 'M18 38 L18 22 C18 12 26 10 36 10 L52 10 M44 3 L53 10 L44 17', add: (b) => b.turn(-90, 16, 0, 40) },
+  bosses: { name: 'Bosses', what: 'Trois sauts de lapin', icon: 'M4 34 C10 34 10 12 17 12 C24 12 23 34 30 34 C37 34 36 18 43 18 C49 18 48 34 54 34 L60 34', add: (b) => b.camel(42, Math.min(5, 46 - b.pos.y), 3) },
+  looping: { name: 'Looping', what: 'La tête en bas', icon: 'M4 36 L26 36 C50 36 50 4 32 4 C14 4 14 36 38 36 L60 36', add: (b) => b.loop(8, 5) },
+  vrille: { name: 'Vrille', what: 'Un tour sur soi', icon: 'M4 22 C10 2 18 2 24 22 C30 42 38 42 44 22 C48 9 54 8 60 16', add: (b) => b.corkscrew(30, 3.2) },
+  spirale: { name: 'Spirale', what: 'Un tour en descendant', icon: 'M32 22 C32 18 38 18 38 22 C38 30 24 30 24 20 C24 8 46 8 46 24 C46 40 16 40 14 22 C13 10 24 3 34 3', add: (b) => b.turn(360, 12, -Math.min(8, b.pos.y - 2), 50) },
+  droit: { name: 'Ligne droite', what: 'Tout droit', icon: 'M6 22 L58 22 M50 15 L59 22 L50 29', add: (b) => b.straight(22, 0) },
 };
+const picture = (d) => `<svg viewBox="0 0 64 44" aria-hidden="true"><path d="${d}" /></svg>`;
 const COLOURS = [['Cerise', '#e2475f', '#3f2a8e'], ['Lagon', '#17a8d8', '#0b3a5a'], ['Prairie', '#2fbf6a', '#0b4a3a'], ['Soleil', '#ffb52e', '#8a4a10']];
 const DEFAULT = ['descente', 'looping', 'gauche', 'bosses', 'gauche', 'vrille', 'droit', 'gauche'];
 
@@ -26,7 +27,12 @@ const DEFAULT = ['descente', 'looping', 'gauche', 'bosses', 'gauche', 'vrille', 
 export function compose(pieces) {
   const b = new Builder(GROUND.x, 2, GROUND.z, 90);
   b.mark('quai').straight(16, 0, FLAG.STATION).straight(40, 22, FLAG.LIFT).straight(6, 0);
-  for (const id of pieces) PIECES[id]?.add(b);
+  const parts = [];
+  for (const id of pieces) {
+    const from = b.pts.length - 1;
+    PIECES[id]?.add(b);
+    parts.push([from, b.pts.length - 1]);
+  }
   const start = b.p0.clone(), dir0 = new THREE.Vector3(1, 0, 0);
   const from = b.pos.clone(), dir = new THREE.Vector3(Math.sin(b.yaw), 0, Math.cos(b.yaw));
   const reach = Math.max(36, from.distanceTo(start) * 0.55);
@@ -40,7 +46,10 @@ export function compose(pieces) {
     b.v = u > 0.82 ? 7 : 14;
     b.push(p, UP, u > 0.9 ? FLAG.BRAKE : FLAG.GLIDE);
   }
-  return b.open();
+  const track = b.open();
+  track.raw = b.pts.map((o) => o.p);
+  track.parts = parts;
+  return track;
 }
 
 export function buildWorkshop(ctx) {
@@ -140,76 +149,159 @@ export function buildWorkshop(ctx) {
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'Atelier des grands huit');
   panel.innerHTML = `<div class="feuille">
-    <header><h2>Votre grand huit</h2><button type="button" class="chip" data-do="close">Fermer</button></header>
-    <div class="corps"><canvas width="520" height="420"></canvas>
-      <div class="cote"><p class="aide">Ajoutez des éléments : la gare, la première montée et le retour sont déjà prévus.</p>
-        <div class="palette"></div>
-        <p class="titre">Votre tracé</p><ol class="suite"></ol>
-        <div class="outils"><button type="button" class="chip" data-do="undo">Retirer le dernier</button><button type="button" class="chip" data-do="random">Au hasard</button><button type="button" class="chip" data-do="clear">Tout effacer</button><button type="button" class="chip" data-do="colour">Couleur</button></div>
-      </div>
+    <header><h2>Votre grand huit</h2>
+      <p class="etapes"><span><b>1</b> Choisissez une pièce</span><span><b>2</b> Elle s’ajoute au bout, en jaune</span><span><b>3</b> Construisez et montez</span></p></header>
+    <div class="corps">
+      <div class="maquette"><canvas role="img" aria-label="La maquette de votre grand huit"></canvas><p class="dit" role="status"></p></div>
+      <div class="palette"></div>
     </div>
-    <footer><strong class="resume"></strong><button type="button" class="chip big" data-do="ride">Construire et monter</button></footer>
+    <div class="ruban"><span class="titre"></span><ol class="suite"></ol></div>
+    <footer><button type="button" class="chip" data-do="close">Fermer</button><button type="button" class="chip" data-do="undo">Retirer la dernière</button><button type="button" class="chip" data-do="random">Au hasard</button><button type="button" class="chip" data-do="clear">Tout effacer</button><button type="button" class="chip" data-do="colour">Couleur</button><strong class="resume"></strong><button type="button" class="chip big" data-do="ride">Construire et monter</button></footer>
   </div>`;
   document.body.append(panel);
-  const canvas = panel.querySelector('canvas'), list = panel.querySelector('.suite'), palette = panel.querySelector('.palette');
+  const canvas = panel.querySelector('canvas'), list = panel.querySelector('.suite'), palette = panel.querySelector('.palette'), says = panel.querySelector('.dit');
+  const MOST = 18;
+  const say = (text) => (says.textContent = text);
   for (const [id, piece] of Object.entries(PIECES)) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'chip';
-    b.textContent = piece.name;
+    b.className = 'piece';
+    b.dataset.piece = id;
+    b.innerHTML = `${picture(piece.icon)}<strong>${piece.name}</strong><small>${piece.what}</small>`;
     b.addEventListener('click', () => {
-      if (pieces.length >= 18) return;
+      if (pieces.length >= MOST) return say('Le parcours est plein : retirez une pièce pour en ajouter une autre.');
       pieces.push(id);
       sound.note(4 + (pieces.length % 8), 0.12);
-      redraw();
+      redraw(pieces.length - 1);
+      say(`${piece.name} : pièce n° ${pieces.length}, en jaune sur la maquette.`);
     });
     palette.append(b);
   }
-  // Le plan vu de dessus, et le profil en hauteur.
-  const redraw = () => {
-    track = compose(pieces);
+  // La maquette en relief, qui tourne doucement, avec un petit train dessus.
+  let fresh = -1, turning = 0.6, frame = 0, last = 0, run = 0;
+  const paintModel = (time) => {
+    // Le dessin suit la taille du cadre, et la finesse de l'écran.
+    const W = canvas.clientWidth, H = canvas.clientHeight, fine = Math.min(2, devicePixelRatio || 1);
+    if (!W || !H) return;
+    if (canvas.width !== Math.round(W * fine) || canvas.height !== Math.round(H * fine)) (canvas.width = Math.round(W * fine)), (canvas.height = Math.round(H * fine));
     const g = canvas.getContext('2d');
-    g.clearRect(0, 0, 520, 420);
-    g.fillStyle = '#1f4a7a';
-    g.fillRect(0, 0, 520, 420);
-    g.strokeStyle = '#ffffff22';
-    g.lineWidth = 1;
-    for (let i = 0; i <= 520; i += 26) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 420); g.stroke(); }
-    for (let i = 0; i <= 420; i += 26) { g.beginPath(); g.moveTo(0, i); g.lineTo(520, i); g.stroke(); }
-    const xs = track.P.map((p) => p.x), zs = track.P.map((p) => p.z);
-    const lx = Math.min(...xs), hx = Math.max(...xs), lz = Math.min(...zs), hz = Math.max(...zs);
-    const k = Math.min(480 / Math.max(1, hx - lx), 270 / Math.max(1, hz - lz));
-    const at = (p) => [260 + (p.x - (lx + hx) / 2) * k, 150 + (p.z - (lz + hz) / 2) * k];
+    g.setTransform(fine, 0, 0, fine, 0, 0);
+    const pts = track.raw;
+    const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const top = Math.max(12, ...pts.map((p) => p.y));
+    const reach = Math.max(30, ...pts.map((p) => Math.hypot(p.x - cx, p.z - cz)));
+    const k = Math.min((W - 44) / (2 * reach), (H - 70) / (reach + top * 0.9));
+    const cos = Math.cos(turning), sin = Math.sin(turning);
+    const base = (H + top * 0.9 * k) / 2;
+    const at = (x, y, z) => {
+      const dx = x - cx, dz = z - cz;
+      return [W / 2 + (dx * cos - dz * sin) * k, base + ((dx * sin + dz * cos) * 0.5 - y * 0.9) * k, dx * sin + dz * cos];
+    };
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#8fd0ff');
+    sky.addColorStop(1, '#e8f7ff');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, W, H);
+    // La pelouse ronde sous le manège.
+    g.fillStyle = '#6fbf5a';
+    g.beginPath();
+    g.ellipse(W / 2, base, (reach + 8) * k, (reach + 8) * k * 0.5, 0, 0, Math.PI * 2);
+    g.fill();
     g.lineCap = g.lineJoin = 'round';
-    for (let i = 1; i < track.N; i++) {
-      g.strokeStyle = `hsl(${Math.max(0, 50 - track.P[i].y * 1.2)} 95% ${55 + track.P[i].y * 0.6}%)`;
-      g.lineWidth = 4;
+    const line = (a, b, color, width) => {
+      g.strokeStyle = color;
+      g.lineWidth = width;
       g.beginPath();
-      g.moveTo(...at(track.P[i - 1]));
-      g.lineTo(...at(track.P[i]));
+      g.moveTo(a[0], a[1]);
+      g.lineTo(b[0], b[1]);
+      g.stroke();
+    };
+    const step = 4, segments = [];
+    for (let i = 0; i < pts.length - 1; i += step) {
+      const p = pts[i], q = pts[Math.min(pts.length - 1, i + step)];
+      line(at(p.x, 0, p.z), at(q.x, 0, q.z), 'rgba(20, 60, 30, 0.25)', 5);
+      const a = at(p.x, p.y, p.z), b = at(q.x, q.y, q.z);
+      segments.push({ a, b, i, p, depth: a[2] + b[2] });
+    }
+    const [, rail, spine] = COLOURS[colour];
+    const mark = track.parts[fresh >= 0 ? fresh : track.parts.length - 1];
+    segments.sort((m, n) => m.depth - n.depth);
+    for (const s of segments) {
+      if ((s.i / step) % 7 === 0 && s.p.y > 1.5) line(s.a, at(s.p.x, 0, s.p.z), spine, 2);
+      const isNew = mark && s.i >= mark[0] && s.i < mark[1];
+      line(s.a, s.b, isNew ? '#ffd23f' : '#1d2150', isNew ? 11 : 7);
+      line(s.a, s.b, isNew ? (Math.sin(time * 6) > 0 ? '#fff7c0' : '#ffb000') : rail, isNew ? 6 : 4);
+    }
+    // La gare.
+    const gare = at(pts[0].x, pts[0].y, pts[0].z);
+    g.fillStyle = '#1d2150';
+    g.font = '800 17px Figtree, system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.fillRect(gare[0] - 28, gare[1] - 36, 56, 22);
+    g.fillStyle = '#ffd23f';
+    g.fillText('Gare', gare[0], gare[1] - 20);
+    line([gare[0], gare[1] - 14, 0], gare, '#1d2150', 3);
+    // Les wagons d'essai.
+    for (let n = 0; n < 4; n++) {
+      const i = Math.floor((((run - n * 2.2) % track.length) + track.length) % track.length / track.length * (track.N - 1));
+      const p = track.P[i], c = at(p.x, p.y, p.z);
+      g.fillStyle = n ? '#fff7ef' : '#ffc531';
+      g.strokeStyle = '#1d2150';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.arc(c[0], c[1] - 6, 7, 0, Math.PI * 2);
+      g.fill();
       g.stroke();
     }
-    const [sx, sz] = at(track.P[0]);
-    g.fillStyle = '#ffd23f';
-    g.fillRect(sx - 7, sz - 7, 14, 14);
-    const top = Math.max(...track.P.map((p) => p.y));
-    g.strokeStyle = '#ffd23f';
-    g.lineWidth = 3;
-    g.beginPath();
-    track.P.forEach((p, i) => (i ? g.lineTo : g.moveTo).call(g, 20 + (i / track.N) * 480, 402 - (p.y / Math.max(10, top)) * 92));
-    g.stroke();
-    g.fillStyle = '#ffffff';
-    g.font = '700 14px Figtree, system-ui, sans-serif';
-    g.fillText('Vu de dessus', 14, 22);
-    g.fillText(`Hauteur (sommet : ${Math.round(top)} m)`, 14, 300);
+    g.textAlign = 'left';
+    g.fillStyle = '#1d2150';
+    g.fillText(`Sommet : ${Math.round(top)} m`, 14, 26);
+  };
+  const animate = (now) => {
+    if (panel.hidden) return (frame = 0);
+    const dt = Math.min(0.05, (now - (last || now)) / 1000);
+    last = now;
+    turning += dt * 0.12;
+    const at = track.P[Math.floor((run % track.length) / track.length * (track.N - 1))];
+    run += dt * (10 + Math.max(0, 30 - (at?.y ?? 0)) * 0.9);
+    paintModel(now / 1000);
+    frame = requestAnimationFrame(animate);
+  };
+  const redraw = (added = -1) => {
+    track = compose(pieces);
+    fresh = added;
+    // Le ruban : la gare, vos pièces dans l'ordre, puis le retour.
     list.textContent = '';
-    pieces.forEach((id) => {
+    const end = (text) => {
       const li = document.createElement('li');
-      li.textContent = PIECES[id].name;
+      li.className = 'bout';
+      li.textContent = text;
+      list.append(li);
+    };
+    end('Gare et montée');
+    pieces.forEach((id, i) => {
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button';
+      b.className = i === (added >= 0 ? added : pieces.length - 1) ? 'neuve' : '';
+      b.innerHTML = `${picture(PIECES[id].icon)}<span>${i + 1}. ${PIECES[id].name}</span><i aria-hidden="true">✕</i>`;
+      b.setAttribute('aria-label', `Retirer la pièce ${i + 1} : ${PIECES[id].name}`);
+      b.addEventListener('click', () => {
+        pieces.splice(i, 1);
+        sound.note(2, 0.1);
+        redraw();
+        say(`${PIECES[id].name} retirée.`);
+      });
+      li.append(b);
       list.append(li);
     });
+    end('Retour automatique');
+    // La dernière pièce posée reste en vue.
+    list.scrollLeft = list.scrollWidth;
+    panel.querySelector('.titre').textContent = `Votre parcours : ${pieces.length} sur ${MOST}`;
     panel.querySelector('.resume').textContent = `${pieces.length} éléments, ${Math.round(track.length)} m de voie`;
     panel.querySelector('[data-do="colour"]').textContent = `Couleur : ${COLOURS[colour][0]}`;
+    paintModel(performance.now() / 1000);
   };
   const actions = {
     close: () => workshop.close(),
@@ -242,6 +334,9 @@ export function buildWorkshop(ctx) {
       this.who = who;
       panel.hidden = false;
       redraw();
+      say('Choisissez une pièce à droite. Touchez une pièce du ruban pour la retirer.');
+      last = 0;
+      if (!frame) frame = requestAnimationFrame(animate);
       this.onOpen?.();
     },
     close() {
