@@ -754,6 +754,12 @@ function setWord() {
   $('word').value = arena.word;
   store('word', arena.word);
 }
+function stopShow() {
+  if (arena.state === 'ready') return;
+  arena.chain = false;
+  arena.raise();
+  showArena();
+}
 function toppleNow() {
   if (arena.show.word && $('word').value.trim().toUpperCase() !== arena.word.toUpperCase()) setWord();
   arena.act();
@@ -897,8 +903,8 @@ const HINTS = {
     [[['← →'], 'Tenir la barre'], [['F'], 'Grand écran'], [['M'], 'Réglages'], [['Échap'], 'Retour']],
   ],
   domino: [
-    [[['left', 'right'], 'Spectacle'], [['up', 'down'], 'Famille'], [['a'], 'Faire tomber'], [['x'], 'Vitesse'], [['lb', 'rb'], 'Caméra'], [['view'], 'Réglages du spectacle'], [['b'], 'Retour'], [['menu'], 'Réglages']],
-    [[['← →'], 'Spectacle'], [['Espace'], 'Faire tomber'], [['C'], 'Caméra'], [['R'], 'Réglages du spectacle'], [['M'], 'Réglages']],
+    [[['lb', 'rb'], 'Famille'], [['Stick gauche'], 'Spectacle'], [['x'], 'Vitesse'], [['lt', 'rt'], 'Zoom'], [['b'], 'Retour'], [['menu'], 'Réglages']],
+    [[['← →'], 'Spectacle'], [['↑ ↓'], 'Famille'], [['Espace'], 'Faire tomber'], [['C'], 'Caméra'], [['R'], 'Réglages du spectacle'], [['M'], 'Réglages']],
   ],
   stands: [
     [[['Sticks'], 'Viser'], [['a'], 'Lancer'], [['left'], 'Personnaliser'], [['right'], 'Défi'], [['up', 'down'], 'Stand'], [['lb', 'rb'], 'Lots'], [['lt', 'rt'], 'Zoom'], [['y'], 'Recommencer'], [['b'], 'Retour']],
@@ -1403,18 +1409,16 @@ function playerPad(p, dt) {
   }
 
   if (mode === 'domino') {
-    const step = cross === 'left' || stickDir === 'left' ? -1 : cross === 'right' || stickDir === 'right' ? 1 : 0;
-    if (step && arena.state !== 'falling') arena.choose(arena.index + step);
-    const family = cross === 'up' || stickDir === 'up' ? -1 : cross === 'down' || stickDir === 'down' ? 1 : 0;
-    if (family && arena.state !== 'falling') stepChoice('show-cats', family, true);
+    // LB et RB : la famille ; le stick gauche : le spectacle ; la croix : les commandes. Tout répond aussi pendant la chute.
+    const step = stickDir === 'left' ? -1 : stickDir === 'right' ? 1 : 0;
+    if (step) panel.stepShow(step);
+    if (bumper) panel.stepFamily(bumper);
+    if (on('up')) arena.surprise();
+    if (on('left') || on('y')) stopShow();
+    if (on('right')) arena.setChain(!arena.chain);
+    if (on('down')) panel.cycle('view', 1);
     if (on('a')) toppleNow();
-    if (on('y') && arena.state === 'falling') {
-      arena.chain = false;
-      arena.raise();
-      showArena();
-    }
     if (on('x')) panel.cycle('speed', 1);
-    if (bumper) panel.cycle('view', bumper);
     if (on('view')) panel.toggle(true);
     look.zoom = clamp(look.zoom + zoom * 0.6 * dt, -0.45, 0.3);
     if (on('rs')) look.yaw = look.pitch = look.zoom = 0;
@@ -1681,7 +1685,9 @@ window.addEventListener('keydown', (raw) => {
   }
   if (app.mode === 'domino' && !e.repeat) {
     const side = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0;
-    if (side && arena.state !== 'falling') arena.choose(arena.index + side);
+    const family = e.code === 'ArrowUp' ? -1 : e.code === 'ArrowDown' ? 1 : 0;
+    if (side) (e.preventDefault(), panel.stepShow(side));
+    if (family) (e.preventDefault(), panel.stepFamily(family));
     if (e.code === 'Space') { e.preventDefault(); toppleNow(); }
     if (e.code === 'KeyC') panel.cycle('view', 1);
     if (e.code === 'KeyR') panel.toggle();
@@ -1945,7 +1951,7 @@ $('p2-toggle').addEventListener('click', (e) => {
   if (players[1]) leaveSecond();
   else toast('Branchez une seconde manette, puis appuyez sur son bouton A.');
 });
-$('stop').addEventListener('click', (e) => { arena.chain = false; arena.raise(); showArena(); e.currentTarget.blur(); });
+$('stop').addEventListener('click', (e) => { stopShow(); e.currentTarget.blur(); });
 $('domino-hide').addEventListener('click', (e) => { setClean(!document.body.classList.contains('clean')); e.currentTarget.blur(); });
 $('word').addEventListener('change', setWord);
 document.querySelectorAll('[data-music]').forEach((b) => b.addEventListener('click', () => { sound.unlock(); setMusic(!music.on); b.blur(); }));

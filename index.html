@@ -147,6 +147,8 @@ body.tuning .mode.domino .browse, body.tuning .mode.domino > .help { display: no
 .chip:disabled { opacity: 0.6; cursor: default; }
 #word { font: inherit; font-weight: 800; text-transform: uppercase; width: 12.5em; border: 2px solid var(--ink); border-radius: 999px; padding: 8px 14px; background: var(--sugar); color: var(--ink); -webkit-user-select: text; user-select: text; }
 body.falling .browse { display: none; }
+.browse .cats { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-width: 0; }
+body:not(.pad) .pk { display: none; }
 body.clean[data-mode='domino'] .mode.domino > :not(.row) { display: none !important; }
 body.clean[data-mode='domino'] .mode.domino .row > :not(#domino-hide) { display: none; }
 @media (max-width: 960px) { #domino-settings { top: 128px; bottom: 124px; width: 320px; } }
@@ -1071,19 +1073,19 @@ body.calme #hud, body.calme #carte { opacity: 0; }
       </div>
       <div class="meter" aria-hidden="true"><i id="progress"></i></div>
       <div class="browse">
-        <div class="seg" id="show-cats" role="group" aria-label="Famille de spectacles"></div>
+        <div class="cats"><b class="key pk" data-key="lb"></b><div class="seg" id="show-cats" role="group" aria-label="Famille de spectacles"></div><b class="key pk" data-key="rb"></b></div>
         <div class="showbar cards" id="show-pick" role="group" aria-label="Spectacle"></div>
         <p class="help" id="show-info"></p>
       </div>
       <div id="domino-settings" role="group" aria-label="Réglages"></div>
       <div class="row center">
         <input id="word" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Votre mot" aria-label="Votre mot ou prénom" hidden>
-        <button type="button" class="chip big" id="topple">Faire tomber</button>
-        <button type="button" class="chip" id="stop" hidden>Arrêter</button>
-        <button type="button" class="chip" id="surprise">Surprise</button>
-        <button type="button" class="chip" id="domino-chain" aria-pressed="false">Enchaîner les spectacles</button>
-        <button type="button" class="chip" id="domino-camera">Caméra : Réalisateur</button>
-        <button type="button" class="chip" id="domino-tune" aria-pressed="false">Réglages</button>
+        <button type="button" class="chip big" id="topple"><b class="key pk" data-key="a"></b> <span>Faire tomber</span></button>
+        <button type="button" class="chip" id="stop" hidden><b class="key pk" data-key="left"></b> <span>Arrêter</span></button>
+        <button type="button" class="chip" id="surprise"><b class="key pk" data-key="up"></b> <span>Surprise</span></button>
+        <button type="button" class="chip" id="domino-chain" aria-pressed="false"><b class="key pk" data-key="right"></b> <span>Enchaîner les spectacles</span></button>
+        <button type="button" class="chip" id="domino-camera"><b class="key pk" data-key="down"></b> <span>Caméra : Réalisateur</span></button>
+        <button type="button" class="chip" id="domino-tune" aria-pressed="false"><b class="key pk" data-key="view"></b> <span>Réglages</span></button>
         <button type="button" class="chip" id="domino-hide">Masquer le panneau</button>
       </div>
       <div class="tips" data-hints="domino"></div>

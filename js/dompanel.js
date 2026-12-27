@@ -5,6 +5,8 @@ import { PALETTES, MATTERS } from './dominoes.js';
 import { CAMERAS } from './arena.js';
 
 const $ = (id) => document.getElementById(id);
+// Le texte d'un bouton, sans effacer la pastille de la manette qui le précède.
+const write = (id, text) => ($(id).querySelector('span') ?? $(id)).textContent = text;
 const number = (n) => n.toLocaleString('fr-FR');
 
 // Tous les réglages tiennent dans ce tableau : en ajouter un tient en une ligne.
@@ -119,7 +121,7 @@ export class DomPanel {
     this.values[id] = value;
     s.apply(this.arena, value);
     pressed(this.groups[id], value);
-    if (id === 'view') $('domino-camera').textContent = `Caméra : ${s.options.find(([v]) => v === value)[1]}`;
+    if (id === 'view') write('domino-camera', `Caméra : ${s.options.find(([v]) => v === value)[1]}`);
     if (save) {
       this.store(`dom.${id}`, value);
       this.changed(id);
@@ -136,12 +138,38 @@ export class DomPanel {
     this.open = open;
     document.body.classList.toggle('tuning', open);
     $('domino-tune').setAttribute('aria-pressed', String(open));
-    $('domino-tune').textContent = open ? 'Fermer les réglages' : 'Réglages';
+    write('domino-tune', open ? 'Fermer les réglages' : 'Réglages');
   }
 
   // Le bouton d'un réglage à proposer en premier à la manette.
   first() {
     return this.groups.decor.querySelector('[aria-pressed="true"]');
+  }
+
+  // La famille voisine : son premier spectacle s'affiche aussitôt.
+  stepFamily(step) {
+    const n = CATEGORIES.length, at = CATEGORIES.findIndex((c) => c.id === this.category);
+    const id = CATEGORIES[(at + step + n) % n].id;
+    this.showCategory(id);
+    const first = this.cards.find((c) => c.show.cat === id);
+    if (first) this.arena.choose(first.i);
+    this.reveal();
+  }
+
+  // Le spectacle voisin, sans sortir de la famille affichée.
+  stepShow(step) {
+    const list = this.cards.filter((c) => c.show.cat === this.category);
+    const at = list.findIndex((c) => c.i === this.arena.index);
+    const next = at < 0 ? list[step > 0 ? 0 : list.length - 1] : list[(at + step + list.length) % list.length];
+    if (!next) return;
+    this.arena.choose(next.i);
+    this.reveal();
+  }
+
+  // La vignette choisie reste en vue.
+  reveal() {
+    const card = this.cards[this.arena.index].b, bar = $('show-pick');
+    bar.scrollLeft = card.offsetLeft - bar.offsetLeft - (bar.clientWidth - card.clientWidth) / 2;
   }
 
   showCategory(id) {
@@ -188,12 +216,12 @@ export class DomPanel {
     $('show-info').textContent = `${arena.show.info} ${number(arena.total)} dominos.`;
     $('total').textContent = number(arena.total);
     $('word').hidden = !arena.show.word || state === 'falling';
-    $('topple').textContent = state === 'done' ? 'Relever les dominos' : state === 'rising' ? 'Relevage…' : 'Faire tomber';
+    write('topple', state === 'done' ? 'Relever les dominos' : state === 'rising' ? 'Relevage…' : 'Faire tomber');
     $('topple').hidden = state === 'falling';
     $('topple').disabled = state === 'rising';
     $('stop').hidden = state !== 'falling';
     $('domino-chain').setAttribute('aria-pressed', String(arena.chain));
-    $('domino-chain').textContent = arena.chain ? 'Enchaînement activé' : 'Enchaîner les spectacles';
+    write('domino-chain', arena.chain ? 'Enchaînement activé' : 'Enchaîner les spectacles');
     document.body.classList.toggle('falling', visible && state === 'falling');
   }
 }
