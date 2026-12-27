@@ -111,6 +111,23 @@ export class Passenger {
     h.blink(time, 0);
   }
 
+  // Sur les skis et la planche : genoux pliés, en boule pour filer, ou couché sur l'air.
+  sliding(time) {
+    const h = this.body, pose = this.pose, tuck = pose === 'tuck', fly = pose === 'vol', surf = pose === 'surf';
+    h.posture(tuck ? 0.55 : fly ? 0.84 : 0.74, tuck ? 0.1 : 0.02, tuck ? 0.75 : fly ? 0.3 : surf ? 0.12 : 0.3, 0, 0);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1;
+      h.foot(i, s * (surf ? 0.3 : 0.16), 0.05, 0.03, surf ? 0.35 : 0.05);
+      if (tuck) h.hand(i, s * 0.16, 0.62, 0.46);
+      else if (fly) h.hand(i, s * 0.34, 0.74, -0.22);
+      else if (surf) h.hand(i, s * (0.56 + Math.sin(time * 3 + i) * 0.04), 1.05, 0.08);
+      else h.hand(i, s * 0.34, 0.86, 0.34);
+    }
+    if (time < (this.armsUp ?? 0)) for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * 0.4, 1.7, 0.08);
+    h.neck.rotation.set(tuck ? -0.5 : -0.15, 0, 0);
+    h.blink(time, 0);
+  }
+
   settle() {
     const m = this.motion;
     if (!m) return;
@@ -135,6 +152,7 @@ export class Passenger {
     if (this.giggle) { this.giggle = false; this.laughing = time + 3; }
     const shake = time < (this.laughing ?? 0) ? Math.sin(time * 14) * 0.07 : 0;
     if (pose === 'stand') return this.standing(time);
+    if (pose === 'ski' || pose === 'surf' || pose === 'tuck' || pose === 'vol') return this.sliding(time);
     h.posture(slide ? 0.42 : low ? 0.615 : bench ? 0.68 : 0.5, low ? 0.08 : 0, (slide ? -0.35 : pose === 'straddle' ? 0.08 : -0.06) + shake, 0, 0);
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1;

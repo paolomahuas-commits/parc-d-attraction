@@ -472,6 +472,12 @@ export class Defis {
     return run ? (run.over ? 'fin' : 'jeu') : this.menus.has(p) ? 'menu' : null;
   }
 
+  // Certaines épreuves mènent elles-mêmes le personnage : le stick ne le fait plus marcher.
+  holds(p) {
+    const run = this.runs.get(p);
+    return Boolean(run && !run.over && run.def.freeze);
+  }
+
   usesArrows(p) {
     const run = this.runs.get(p);
     return Boolean(run && !run.over && (run.kind.dirs || run.def.dir));

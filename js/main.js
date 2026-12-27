@@ -1885,8 +1885,10 @@ function readInput(p) {
   p.queuedAct = null;
   p.padJump = false;
   if (first) jumpQueued = false;
+  // Ce que le joueur demande, même quand un jeu lui retient les jambes.
+  p.steer = { x: input.mx, y: input.my };
   // Pendant qu'on choisit, rien ne bouge.
-  if (settingsOpen() || topBar.p === p || (wardrobe.open && dresser !== p) || plus.blocks(p) || fete?.blocks() || ensemble?.watching(p) || gestes?.wheelOf(p).isOpen || croix.freezes(p)) Object.assign(input, { mx: 0, my: 0, jump: false, held: false, run: false, act: null });
+  if (settingsOpen() || topBar.p === p || (wardrobe.open && dresser !== p) || plus.blocks(p) || fete?.blocks() || ensemble?.watching(p) || gestes?.wheelOf(p).isOpen || croix.freezes(p) || croix.defis.holds(p)) Object.assign(input, { mx: 0, my: 0, jump: false, held: false, run: false, act: null });
 }
 
 document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
@@ -3112,7 +3114,7 @@ function drawView(v, i) {
     if (app.mode === 'walk') {
       park.prepareView(v.p?.guest ?? null);
       // Pendant qu'on se change, l'autre ne se met pas devant le miroir.
-      for (const o of players) o.walk.hero.group.visible = !o.guest.riding && !(wardrobe.open && o !== dresser) && !fete?.cine.aloft;
+      for (const o of players) o.walk.hero.group.visible = !o.guest.riding && !o.walk.away && !(wardrobe.open && o !== dresser) && !fete?.cine.aloft;
     }
     // Sa propre pastille ne sert à rien sur sa propre image.
     marks.forEach((mark, n) => (mark.visible = app.mode === 'walk' && !wardrobe.open && !(views.length > 1 && v.p?.n === n + 1)));

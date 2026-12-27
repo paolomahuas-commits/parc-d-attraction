@@ -7,20 +7,15 @@ import { grain } from './effects.js';
 import { snowFace } from './saisons.js';
 import { compose } from './fete/comptoir.js';
 import { paint, glow, box, cyl, ball, cone, put, group, board, bake, lamps, swag } from './park/kit.js';
+import { NEIGES, RADIUS, HILL, floor } from './hiver/lieu.js';
+import { activities } from './hiver/index.js';
 
-export const NEIGES = { x: 0, z: -2000 };
-const O = NEIGES, RADIUS = 58;
+export { NEIGES };
+const O = NEIGES;
 const RINK = { x: O.x - 21, z: O.z - 3, rx: 15, rz: 11 };
-const HILL = { x: O.x + 24, z: O.z - 18, r: 17, h: 8 };
 const smooth = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b);
 
 export const onRink = (x, z) => ((x - RINK.x) / RINK.rx) ** 2 + ((z - RINK.z) / RINK.rz) ** 2 < 1;
-
-// La colline de luge : une bosse douce, que l'on peut aussi gravir à pied.
-function floor(x, z) {
-  const d = Math.hypot(x - HILL.x, z - HILL.z) / HILL.r;
-  return d >= 1 ? 0 : HILL.h * (0.5 + 0.5 * Math.cos(Math.PI * d));
-}
 
 export function buildNeiges(park, walk, { say, confetti, leave }) {
   const root = group(park.group);
@@ -53,7 +48,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
 
   // ---------- Le sol, la colline et les montagnes ----------
   {
-    const g = new THREE.PlaneGeometry(190, 190, 120, 120).rotateX(-Math.PI / 2);
+    const g = new THREE.PlaneGeometry(330, 330, 165, 165).rotateX(-Math.PI / 2);
     const p = g.attributes.position, colors = new Float32Array(p.count * 3), c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) + O.x, z = p.getZ(i) + O.z;
@@ -68,7 +63,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     ground.receiveShadow = true;
     root.add(ground);
     for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2 + rand() * 0.2, d = 92 + rand() * 18, h = 24 + rand() * 30;
+      const a = (i / 18) * Math.PI * 2 + rand() * 0.2, d = 150 + rand() * 18, h = 40 + rand() * 40;
       put(still, cone(h * 0.8, h, 7), paint('#8fa6c8', { rough: 1 }), [O.x + Math.sin(a) * d, h / 2 - 3, O.z + Math.cos(a) * d]);
       put(still, cone(h * 0.34, h * 0.42, 7), snow, [O.x + Math.sin(a) * d, h * 0.79 - 3 + 0.3, O.z + Math.cos(a) * d]);
     }
@@ -90,11 +85,11 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     }
     solids.push({ x, z, r: 0.75 * size });
   };
-  for (let i = 0; i < 90; i++) {
-    const a = rand() * Math.PI * 2, d = 40 + rand() * 30, x = O.x + Math.sin(a) * d, z = O.z + Math.cos(a) * d;
-    if (z > O.z + 16 && Math.abs(x - O.x) < 12) continue; // l'arrivée reste dégagée
-    if (onRink(x, z) || Math.hypot(x - HILL.x, z - HILL.z) < HILL.r - 2) continue;
-    fir(x, z, 0.9 + rand() * 0.9, i % 5 === 0);
+  // La forêt ferme le parc ; la piste des traîneaux passe juste devant.
+  for (let i = 0; i < 190; i++) {
+    const a = rand() * Math.PI * 2, d = 96 + rand() * 32, x = O.x + Math.sin(a) * d, z = O.z + Math.cos(a) * d;
+    if (z < O.z - 60 && Math.abs(x - O.x) < 52) continue; // la montagne reste dégagée
+    fir(x, z, 1 + rand() * 1.1, i % 6 === 0);
   }
   fir(O.x, O.z - 4, 2.4, true);
   put(still, ball(0.45), glow('#ffd23f', 1.4, 3), [O.x, 9.4, O.z - 4]);
@@ -266,6 +261,8 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     spot(x, z - 1.6, 'Reprendre le téléphérique', 'Rentrer', () => leave(), 1.5);
   }
 
+  const hiver = activities({ park, root, still, moving, solids, spot, floor, say, confetti, rand, fir });
+
   bake(still);
   applyStyle(root);
   area.grid = new SolidGrid(solids);
@@ -285,6 +282,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
   area.update = (dt, time, walkers) => {
     root.visible = walkers.length > 0;
     if (!walkers.length) return;
+    hiver.update(dt, time, walkers);
     const focus = walkers[0].pos, p = geo.attributes.position;
     flakes.forEach((f, i) => {
       f.y -= dt * 0.9;
