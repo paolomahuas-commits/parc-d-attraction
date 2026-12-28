@@ -620,7 +620,7 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 .defi .suite button { font-size: 1.7rem; border-radius: 22px; opacity: 0.86; }
 .defi .suite button.allume { background: var(--sun); opacity: 1; transform: scale(1.14); }
 .defi .suite button.faux { background: #ff4f6a; opacity: 1; }
-.defi .fin, .defi-menu .feuille, .perso .feuille { pointer-events: auto; background: var(--sugar); color: var(--ink); border: 4px solid var(--ink); border-radius: 26px; box-shadow: 0 8px 0 var(--candy); }
+.defi .fin, .defi-menu .feuille, .perso .feuille, .prep .feuille { pointer-events: auto; background: var(--sugar); color: var(--ink); border: 4px solid var(--ink); border-radius: 26px; box-shadow: 0 8px 0 var(--candy); }
 .defi .fin { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(420px, 90%); padding: 16px 20px 20px; text-align: center; animation: defi-carte 0.25s ease-out; }
 .fin h3 { margin: 0 0 6px; font-size: 1.25rem; }
 .fin p { position: static !important; transform: none !important; background: none !important; color: var(--ink) !important; box-shadow: none !important; margin: 2px 0; padding: 0 !important; white-space: normal !important; }
@@ -644,16 +644,27 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 /* À gauche, pour voir ce que l'on change. */
 .perso { align-items: flex-start; }
 @media (max-width: 700px) { .perso { align-items: center; } .perso .feuille { margin-left: 0; } }
+.prep { position: fixed; z-index: 6; display: grid; place-items: center; pointer-events: none; }
+.prep[hidden] { display: none; }
+.prep .feuille { width: min(430px, calc(100% - 24px)); max-height: calc(100% - 24px); box-sizing: border-box; padding: 12px 16px; text-align: center; display: flex; flex-direction: column; animation: defi-carte 0.2s ease-out; }
+.prep h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.35rem; }
+.prep .regle { margin: 2px 0 8px; font-size: 0.82rem; opacity: 0.8; }
+.prep ul { flex: 1 1 auto; min-height: 0; }
+.prep .feuille ul { max-height: 52vh; }
+.prep .bas { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.prep .bas [data-do='go'] { background: var(--sun); }
+.prep .aide { margin: 6px 0 0; font-size: 0.72rem; opacity: 0.7; }
+.prep .bas button.chip { width: auto; height: auto; border-radius: 99px; padding: 8px 16px; }
 .perso h3 { margin: 0 0 6px; font-size: 1rem; }
-.perso ul { list-style: none; margin: 0; padding: 0; max-height: 42vh; overflow: auto; position: relative; }
-.perso li { display: grid; grid-template-columns: 1fr 30px minmax(110px, auto) 30px; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 14px; border: 3px solid transparent; }
-.perso li.choisi { border-color: var(--ink); background: var(--sun); }
-.perso small { text-align: left; font-weight: 800; }
+.perso ul, .prep ul { list-style: none; margin: 0; padding: 0; max-height: 42vh; overflow: auto; position: relative; }
+.perso li, .prep li { display: grid; grid-template-columns: 1fr 30px minmax(110px, auto) 30px; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 14px; border: 3px solid transparent; }
+.perso li.choisi, .prep li.choisi { border-color: var(--ink); background: var(--sun); }
+.perso small, .prep small { text-align: left; font-weight: 800; }
 #stand-row #stand-custom .key:empty { display: none; }
 #stand-row.fini #stand-level, #stand-row.ralenti #stand-custom { display: none; }
 #stand-perso ul { max-height: 60vh; }
 #stand-perso li { padding: 2px 8px; }
-.perso button { font: inherit; font-weight: 800; cursor: pointer; border: 2px solid var(--ink); border-radius: 50%; width: 28px; height: 28px; background: #fff; color: var(--ink); }
+.perso button, .prep li button { font: inherit; font-weight: 800; cursor: pointer; border: 2px solid var(--ink); border-radius: 50%; width: 28px; height: 28px; background: #fff; color: var(--ink); }
 @media (max-width: 640px) { .defi-menu .cartes { flex-direction: column; } .defi-menu .carte span { display: none; } }
 @keyframes defi-pop { from { scale: 0.6; opacity: 0; } to { scale: 1; opacity: 1; } }
 @keyframes defi-flash { from { opacity: 1; } to { opacity: 0; } }

@@ -670,8 +670,12 @@ export class Defis {
     const lead = run.lead && !run.lead.over ? run.lead : run;
     // Sur la carte de fin, Y rouvre la liste des défis.
     if (lead.over) {
-      if (key !== 'y') return false;
-      if (run.time - run.over?.since > 0.8) this.open(p, run.host);
+      const prepare = key === 'x' && run.host.prepare;
+      if (key !== 'y' && !prepare) return false;
+      if (run.time - run.over?.since > 0.8) {
+        if (prepare) (this.close(p), prepare(run.def));
+        else this.open(p, run.host);
+      }
       return true;
     }
     if (!lead.def.buttons?.some((b) => b.key === key)) return false;
@@ -745,13 +749,15 @@ export class Defis {
       const line = (r) => `Joueur ${r.p.n} : ${low && !r.over.win && !r.score ? r.over.title : format(r)}`;
       detail = [run, other].sort((a, b) => a.p.n - b.p.n).map(line).join(' · ');
     }
-    const card = el('<div class="fin"><h3></h3><p class="detail"></p><p class="record"></p><div><button type="button" class="chip" data-do="again">Rejouer (A)</button><button type="button" class="chip" data-do="menu">Autres défis (Y)</button><button type="button" class="chip" data-do="close">Fermer (B)</button></div></div>');
+    const card = el('<div class="fin"><h3></h3><p class="detail"></p><p class="record"></p><div><button type="button" class="chip" data-do="again">Rejouer (A)</button><button type="button" class="chip" data-do="prep">Réglages (X)</button><button type="button" class="chip" data-do="menu">Autres défis (Y)</button><button type="button" class="chip" data-do="close">Fermer (B)</button></div></div>');
     write(card.querySelector('h3'), title);
     write(card.querySelector('.detail'), detail);
     write(card.querySelector('.record'), run.record ?? '');
+    if (!host.prepare) card.querySelector('[data-do="prep"]').remove();
     card.addEventListener('click', (e) => {
       const what = e.target.closest('button')?.dataset.do;
       if (what === 'again') this.play(p, host, def);
+      else if (what === 'prep') (this.close(p), host.prepare(def));
       else if (what === 'menu') this.open(p, host);
       else if (what === 'close') this.close(p);
     });
@@ -792,7 +798,10 @@ export class Defis {
     const menu = this.menus.get(p);
     if (menu) {
       const { host, at: i } = menu;
-      if (i < host.list.length) this.play(p, host, host.list[i]);
+      if (i < host.list.length) {
+        if (!host.prepare) this.play(p, host, host.list[i]);
+        else (this.close(p), host.prepare(host.list[i]));
+      }
       else {
         this.close(p);
         host.extras[i - host.list.length].run();

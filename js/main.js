@@ -1199,8 +1199,8 @@ function wheelPad(p, dt, cross, on) {
     if (!wheel.isOpen) p.stickLock = true;
     return true;
   }
-  // Pendant qu'on personnalise un lieu, LB et RB changent la valeur et B referme.
-  if (croix.panels.has(p)) {
+  // Pendant qu'on personnalise un lieu ou qu'on prépare une partie, LB et RB changent la valeur et B referme.
+  if (croix.panels.has(p) || croix.preparing(p)) {
     if (on('rb')) croix.bumper(p, 1);
     if (on('lb')) croix.bumper(p, -1);
     if (on('b')) return croix.back(p);
@@ -2070,7 +2070,8 @@ croix.defis.keyName = (p, key) => label(p, key);
 // Les ronds dorés du volley et des concours de sable lancent la partie tout de suite.
 park.fete.playPlace = (guest) => {
   const p = playerOf(guest), place = p && croix.here(p);
-  if (place?.defis?.length) croix.defis.play(p, croix.placeHost(p, place), place.defis[0]);
+  // Les réglages d'abord, la partie ensuite.
+  if (place?.defis?.length) croix.prepare(p, place.defis[0]);
 };
 fete = createFete({
   app, park, players, scene, camera, renderer, world, hub, courses, show, walk, focus, wardrobe, stands, arena, plus, toast, store, recall,

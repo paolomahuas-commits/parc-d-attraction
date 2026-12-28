@@ -82,6 +82,7 @@ export class Croix {
     this.defis = new Defis({ scene, toast, store, recall, rectOf });
     this.defis.mate = (p, host, def) => this.mate(p, host, def);
     this.panels = new Map(); // joueur → le réglage qu'il est en train de choisir
+    this.preps = new Map(); // joueur → l'écran de préparation d'une partie
     this.nudges = new Map(); // manège → le temps pendant lequel un geste change son allure
   }
 
@@ -150,6 +151,8 @@ export class Croix {
     return {
       id: place.id, name: place.name, list: place.defis,
       extras: [{ label: 'Photo souvenir', run: () => (place.photo ? place.photo() : p.guest.photo()) }, ...(place.extras ?? [])],
+      // La neige, le volley et les concours se préparent avant de commencer, d'où qu'on les lance.
+      prepare: place.settings?.length && /^(hiver-|volley$|vague$|concours$)/.test(place.id) ? (def) => this.prepare(p, def) : null,
       // Les lieux qui ont leur propre décor (les rivières) y font apparaître les objets du défi.
       scene: place.scene,
       valid: () => this.here(p)?.id === place.id,
@@ -162,6 +165,7 @@ export class Croix {
   actions(p) {
     const g = p.guest, state = this.defis.state(p);
     const label = (text) => ({ label: text });
+    if (this.preps.has(p)) return { left: label('Moins'), right: label('Plus'), up: label('Précédent'), down: label('Suivant') };
     if (state === 'menu') return { left: label('‹ Choisir'), right: label('Choisir ›'), up: label('Cartes'), down: label('Autres') };
     if (state) {
       if (this.defis.usesArrows(p)) return { left: label('Gauche'), right: label('Droite'), up: label('Haut'), down: label('Bas') };
@@ -200,6 +204,16 @@ export class Croix {
   press(p, way) {
     // Un jeu en cours peut se servir des flèches avant tout le reste (pierre-feuille-ciseaux).
     if (this.capture?.(p, way)) return true;
+    const prep = this.preps.get(p);
+    if (prep) {
+      const n = this.items(p).length;
+      if (way === 'up' || way === 'down') {
+        prep.at = (prep.at + (way === 'up' ? n - 1 : 1)) % n;
+        this.draw(p, prep);
+        sound.click(1);
+      } else this.bumper(p, way === 'left' || way === 'lb' ? -1 : 1);
+      return true;
+    }
     const state = this.defis.state(p);
     if (state) {
       if (state === 'jeu' && !this.defis.usesArrows(p)) {
@@ -287,8 +301,55 @@ export class Croix {
     sound.click(2);
   }
 
-  draw(p) {
-    const panel = this.panels.get(p);
+  // ---------- La préparation d'une partie : ses réglages, puis « C'est parti » ----------
+  preparing(p) { return this.preps.has(p); }
+
+  prepare(p, def) {
+    const place = this.here(p);
+    if (!place) return;
+    if (!place.settings?.length) return void this.defis.play(p, this.placeHost(p, place), def);
+    this.shut(p);
+    this.defis.close(p);
+    this.unprepare(p);
+    const root = document.createElement('div');
+    root.className = 'prep';
+    root.innerHTML = '<div class="feuille"><h3></h3><p class="regle"></p><ul></ul><div class="bas"><button type="button" class="chip" data-do="go">C’est parti (A)</button><button type="button" class="chip" data-do="no">Annuler (B)</button></div><p class="aide">Haut et bas : réglage · gauche et droite : valeur</p></div>';
+    root.querySelector('h3').textContent = def.name;
+    root.querySelector('.regle').textContent = def.rule ?? '';
+    root.addEventListener('click', (e) => {
+      const prep = this.preps.get(p), button = e.target.closest('button'), row = e.target.closest('li');
+      if (!prep) return;
+      if (button?.dataset.do === 'go') return void this.confirm(p);
+      if (button?.dataset.do === 'no') return void this.back(p);
+      if (!row) return;
+      prep.at = [...row.parentNode.children].indexOf(row);
+      const step = Number(button?.dataset.step);
+      if (step) this.items(p)[prep.at]?.step(step);
+      this.draw(p, prep);
+    });
+    document.body.append(root);
+    const prep = { root, def, at: 0, place: place.id };
+    this.preps.set(p, prep);
+    this.draw(p, prep);
+    sound.note(9, 0.12);
+  }
+
+  unprepare(p) {
+    this.preps.get(p)?.root.remove();
+    return this.preps.delete(p);
+  }
+
+  // « C'est parti » : la partie commence avec ce qui vient d'être choisi.
+  begin(p) {
+    const prep = this.preps.get(p), place = this.here(p);
+    this.unprepare(p);
+    if (!prep || place?.id !== prep.place) return;
+    // L'autre joueur, s'il préparait la même partie, est pris dedans.
+    for (const [q, other] of this.preps) if (other.place === prep.place) this.unprepare(q);
+    this.defis.play(p, this.placeHost(p, place), place.defis.find((d) => d.id === prep.def.id) ?? prep.def);
+  }
+
+  draw(p, panel = this.panels.get(p)) {
     if (!panel) return;
     const items = this.items(p), list = panel.root.querySelector('ul');
     while (list.children.length > items.length) list.lastChild.remove();
@@ -319,11 +380,11 @@ export class Croix {
 
   // LB et RB, tant que le choix est ouvert.
   bumper(p, step) {
-    const panel = this.panels.get(p);
+    const panel = this.panels.get(p) ?? this.preps.get(p);
     if (!panel) return Boolean(this.defis.state(p));
     this.items(p)[panel.at]?.step(step);
     panel.left = 9;
-    this.draw(p);
+    this.draw(p, panel);
     return true;
   }
 
@@ -345,10 +406,18 @@ export class Croix {
   }
 
   confirm(p) {
+    if (this.preps.has(p)) {
+      this.begin(p);
+      return true;
+    }
     return this.defis.confirm(p);
   }
 
   back(p) {
+    if (this.unprepare(p)) {
+      sound.click(0);
+      return true;
+    }
     if (this.panels.has(p)) {
       this.shut(p);
       return true;
@@ -358,12 +427,13 @@ export class Croix {
 
   // Pendant qu'on choisit une carte, ou que les flèches servent au jeu, le personnage ne bouge pas.
   freezes(p) {
+    if (this.preps.has(p)) return true;
     const state = this.defis.state(p);
     return state === 'menu' || (Boolean(state) && this.defis.usesArrows(p));
   }
 
   verb(p) {
-    return this.defis.verb(p);
+    return this.preps.has(p) ? 'Commencer' : this.defis.verb(p);
   }
 
   update(dt, camera, players, shown) {
@@ -374,6 +444,15 @@ export class Croix {
       this.nudges.delete(base);
     }
     this.defis.update(dt, camera, shown);
+    for (const [p, prep] of this.preps) {
+      if (this.here(p)?.id !== prep.place || this.defis.state(p)) {
+        this.unprepare(p);
+        continue;
+      }
+      prep.root.hidden = !shown;
+      const rect = this.rectOf(p);
+      Object.assign(prep.root.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` });
+    }
     for (const [p, panel] of this.panels) {
       panel.left -= dt;
       if (panel.left <= 0 || (p.guest.base ?? this.here(p)?.id) !== panel.base || this.defis.state(p)) {
