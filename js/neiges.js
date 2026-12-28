@@ -329,7 +329,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     spot(x, z - 1.6, 'Reprendre le téléphérique', 'Rentrer', () => leave(), 1.5);
   }
 
-  const hiver = activities({ park, root, still, moving, solids, spot, floor, say, confetti, rand, fir });
+  const hiver = activities({ park, root, still, moving, solids, spot, floor, say, confetti, rand, fir, dirty: () => area.grid?.dirty() });
 
   bake(still);
   applyStyle(root);
