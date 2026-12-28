@@ -3,6 +3,7 @@ import { THREE, RoundedBoxGeometry, mat, mesh, instanced, setInstance, rng, sign
 import { SPAWN, ACTIVITIES, LAGOON, CAROUSEL, WORLD_RADIUS, PASSERELLE, inBeach, ROCHER, waterAt, MER, onGreve } from './layout.js';
 import { surfaceAt, trampolines } from './fete/sols.js';
 import { fence, inPlaine } from './park/plaine.js';
+import { NEIGES, floor as snowFloor } from './hiver/lieu.js';
 import { sound } from './audio.js';
 import { Dominoes } from './dominoes.js';
 import { PLAZA_DOMINOES } from './shows.js';
@@ -1487,7 +1488,9 @@ export class Walk {
     if (this.posing) return this.portrait(out);
     if (this.firstPerson) return this.eyes(out);
     // Sur les pistes et en vol, la vue suit entièrement la hauteur.
-    const course = this.course, whole = course || this.hero.travel.fly || inPlaine(this.pos);
+    // Dans la neige, la montagne monte haut : la caméra doit monter avec le promeneur.
+    const snowy = !this.course && Math.hypot(this.pos.x - NEIGES.x, this.pos.z - NEIGES.z) < 260;
+    const course = this.course, whole = course || this.hero.travel.fly || inPlaine(this.pos) || snowy;
     const y = whole ? this.pos.y : Math.min(this.pos.y, 9);
     // Dans une maison, on regarde d'en haut, sans les murs devant l'objectif.
     const indoor = this.indoor;
@@ -1517,6 +1520,8 @@ export class Walk {
     }
     out.pos.set(this.pos.x + sin * flat + cos * side, Math.max(0.4, high), this.pos.z + cos * flat - sin * side);
     if (course) this.fitView(out.pos);
+    // Jamais sous la neige, même quand la pente monte derrière soi.
+    if (snowy) out.pos.y = Math.max(out.pos.y, snowFloor(out.pos.x, out.pos.z) + 2);
     this.lens.copy(out.pos);
     if (sky > 0) {
       const tilt = sky + Math.atan2(y * 0.15, dist) * (1 - low);

@@ -146,6 +146,11 @@ export function circuit(ctx) {
     s.items = items;
   };
 
+  // La distance qui sépare « from » d'un point du tracé, devant si elle est positive.
+  const ahead = (s, to, from) => {
+    const L = s.track.length;
+    return ((((to - from) % L) + L * 1.5) % L) - L / 2;
+  };
   const pose = (run, who, time) => {
     const s = run.s, p = at(s.track, who.u, who.lat), ahead = at(s.track, who.u + 1.2, who.lat);
     return { ...p, pitch: -Math.atan2(ahead.y - p.y, Math.hypot(ahead.x - p.x, ahead.z - p.z)) };
@@ -212,28 +217,59 @@ export function circuit(ctx) {
           const want = s.top * (s.boost > 0 ? 1.45 : 1) * (s.slow > 0 ? 0.55 : 1) * (1 + steer.y * 0.2);
           s.v += (want - s.v) * Math.min(1, 0.9 * dt);
           s.u += s.v * dt;
+          const lat0 = s.lat;
           s.lat = clamp(s.lat + steer.x * -5 * dt, -2.6, 2.6);
           for (const r of s.rivals) {
             // Les rivaux attendent un peu celui qui traîne, et se font moins faciles quand il file.
             const gap = clamp((s.u - r.u) / 60, -1, 1);
             r.u += r.pace * (1 + gap * 0.12) * Math.min(1, s.t / 2.5) * dt;
+            // Ils contournent les rochers et ne vous traversent pas.
+            const rock = s.items.find((it) => it.kind === 'rock' && ahead(s, it.u, r.u) < 9 && ahead(s, it.u, r.u) > -1 && Math.abs(r.lat - it.lat) < 1.4);
+            if (rock) r.lat += clamp(rock.lat + (rock.lat > 0 ? -1.6 : 1.6) - r.lat, -6 * dt, 6 * dt);
+            const du = r.u - s.u;
+            if (Math.abs(du) < 2.1 && Math.abs(r.lat - s.lat) < 1.05) {
+              // On se cogne : on s'écarte, et celui de derrière ne passe pas à travers.
+              const side = Math.sign(r.lat - s.lat) || 1;
+              r.lat = clamp(r.lat + side * 3 * dt, -2.6, 2.6);
+              s.lat = clamp(s.lat - side * 3 * dt, -2.6, 2.6);
+              if (du > 0) (s.u = r.u - 2.1), (s.v = Math.min(s.v, r.pace * 0.92));
+              else r.u = s.u - 2.1;
+              if (!s.knock) (s.knock = 0.5), sound.boing();
+            }
           }
+          s.knock = Math.max(0, (s.knock ?? 0) - dt);
           const lap = Math.floor(s.u / s.track.length), u = s.u % s.track.length;
           for (const it of s.items) {
-            if (it.lap === lap || Math.abs(u - it.u) > 1.4 || Math.abs(s.lat - it.lat) > (it.kind === 'flag' ? 1.1 : 1)) continue;
-            it.lap = lap;
-            if (it.kind === 'flag') {
-              s.flags++;
-              s.energy = Math.min(1, s.energy + 0.15);
-              sound.note(9 + (s.flags % 8), 0.1);
-              s.said = ['Fanion !', 0.6];
-            } else {
-              s.v *= 0.35;
-              s.boost = 0;
-              run.flash();
-              sound.boing();
-              s.said = ['Boum ! Un rocher', 0.9];
+            if (it.kind === 'rock') {
+              // Un rocher est solide : on bute devant, puis on glisse autour.
+              const d = ahead(s, it.u, s.u);
+              if (d < -0.6 || d > 1.9) continue;
+              if (it.lap !== lap) {
+                if (Math.abs(s.lat - it.lat) > 1.15) continue;
+                const side = Math.sign(s.lat - it.lat) || (it.lat > 0 ? -1 : 1);
+                it.way = Math.abs(it.lat + side * 1.25) > 2.6 ? -side : side;
+                it.lap = lap;
+                s.v *= 0.3;
+                s.boost = 0;
+                run.flash();
+                sound.boing();
+                ctx.confetti.burst(it.g.position.clone().setY(it.g.position.y + 0.9), 24, 3, 0.4, '#ffffff');
+                s.said = ['Boum ! Un rocher', 0.9];
+              }
+              // Après le choc, le manche ne ramène pas dans le rocher.
+              const was = (lat0 - it.lat) * it.way, now = (s.lat - it.lat) * it.way;
+              const k = Math.max(now, Math.min(1.25, was + 6 * dt));
+              s.lat = clamp(it.lat + it.way * k, -2.6, 2.6);
+              if (d > 0 && k < 1.15) s.u -= 1.9 - d;
+              s.v = Math.max(s.v, 2.5);
+              continue;
             }
+            if (it.lap === lap || Math.abs(u - it.u) > 1.4 || Math.abs(s.lat - it.lat) > 1.1) continue;
+            it.lap = lap;
+            s.flags++;
+            s.energy = Math.min(1, s.energy + 0.15);
+            sound.note(9 + (s.flags % 8), 0.1);
+            s.said = ['Fanion !', 0.6];
           }
           for (const it of s.items) if (it.kind === 'flag') it.g.visible = it.lap !== Math.floor(s.u / s.track.length);
           if (s.said && (s.said[1] -= dt) <= 0) s.said = null;
@@ -245,6 +281,14 @@ export function circuit(ctx) {
         s.ride.thing.rotation.z = isSled ? steer.x * 0.06 : steer.x * 0.22;
         s.ride.place(p.x, p.y, p.z, p.heading - steer.x * 0.12, run.time);
         animate(s.ride.thing, s.v, run.time);
+        // Les chiens sautent par-dessus les rochers au lieu de passer au travers.
+        for (const d of s.ride.thing.userData.dogs ?? []) {
+          for (const it of s.items) {
+            if (it.kind !== 'rock') continue;
+            const gap = ahead(s, it.u, s.u + d.position.z);
+            if (Math.abs(gap) < 1.3 && Math.abs(s.lat - d.position.x - it.lat) < 1.2) d.position.y = Math.max(d.position.y, Math.cos((gap / 1.3) * (Math.PI / 2)) * 1.05);
+          }
+        }
         for (const r of s.rivals) {
           const q = pose(run, r);
           r.thing.position.set(q.x, q.y, q.z);

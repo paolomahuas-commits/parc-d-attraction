@@ -52,7 +52,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
 
   // ---------- Le sol, la colline et les montagnes ----------
   {
-    const g = new THREE.PlaneGeometry(330, 330, 165, 165).rotateX(-Math.PI / 2);
+    const g = new THREE.PlaneGeometry(430, 430, 215, 215).rotateX(-Math.PI / 2);
     const p = g.attributes.position, colors = new Float32Array(p.count * 3), c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) + O.x, z = p.getZ(i) + O.z;
@@ -67,9 +67,10 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     ground.receiveShadow = true;
     root.add(ground);
     for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2 + rand() * 0.2, d = 150 + rand() * 18, h = 40 + rand() * 40;
-      put(still, cone(h * 0.8, h, 7), paint('#8fa6c8', { rough: 1 }), [O.x + Math.sin(a) * d, h / 2 - 3, O.z + Math.cos(a) * d]);
-      put(still, cone(h * 0.34, h * 0.42, 7), snow, [O.x + Math.sin(a) * d, h * 0.79 - 3 + 0.3, O.z + Math.cos(a) * d]);
+      // Les sommets restent au-delà des pistes : leur pied ne doit jamais empiéter sur le parc.
+      const a = (i / 18) * Math.PI * 2 + rand() * 0.2, h = 40 + rand() * 40, r = h * 0.62, d = 132 + r + rand() * 12;
+      put(still, cone(r, h, 7), paint('#8fa6c8', { rough: 1 }), [O.x + Math.sin(a) * d, h / 2 - 3, O.z + Math.cos(a) * d]);
+      put(still, cone(r * 0.425, h * 0.42, 7), snow, [O.x + Math.sin(a) * d, h * 0.79 - 3 + 0.3, O.z + Math.cos(a) * d]);
     }
   }
 
