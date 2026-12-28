@@ -4,6 +4,8 @@
 import { THREE, applyStyle, rng, canvasTexture, instanced, setInstance, mat, rocky } from '../core.js';
 import { FETE, ILE, PASSERELLE, MER, GREVE } from '../layout.js';
 import { water } from '../world.js';
+import { broadleaf, tinted, foliage, bark } from '../arbres.js';
+import { palm as palmTree, leafPair } from '../rides/props.js';
 import { lamps, swag, bakeByArea } from '../park/kit.js';
 import { addSurface, trampolines } from './sols.js';
 import { drawLogo, drawPoster, POSTERS } from './identite.js';
@@ -29,26 +31,20 @@ import { sandContests } from './concours.js';
 const tmp = new THREE.Vector3();
 const flat = (texture, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
 
-// Un arbre rond, peu coûteux : ceux des nouveaux lieux se soudent avec eux.
+// Les arbres des nouveaux lieux se soudent avec eux.
 function tree(ctx, x, z, s = 1, tone = '#3f8a4a') {
-  put(ctx.still, cyl(0.18 * s, 0.28 * s, 2.2 * s, 8), wood(), [x, 1.1 * s, z]);
-  put(ctx.still, ball(1.25 * s, 10, 8), paint(tone, { rough: 0.95 }), [x, 2.9 * s, z]);
-  put(ctx.still, ball(0.8 * s, 10, 8), paint(tone, { rough: 0.95 }), [x + 0.7 * s, 2.3 * s, z + 0.3 * s]);
+  const one = broadleaf(1 + (Math.abs(Math.round(x + z)) % 3)), k = s * 0.66, turn = (x * 5 + z * 11) % 6.28;
+  const green = '#' + new THREE.Color(tone).lerp(new THREE.Color('#8ac24a'), 0.45).getHexString();
+  put(ctx.still, one.trunk, bark(), [x, 0, z], [0, turn, 0], [k, k, k]);
+  put(ctx.still, tinted(one.crown, green), bark(), [x, 0, z], [0, turn, 0], [k, k, k]);
+  put(ctx.still, tinted(one.leaves, green), foliage(), [x, 0, z], [0, turn, 0], [k, k, k]);
 }
 function palm(ctx, x, z, lean = 0.2) {
-  let px = x, py = 0;
-  for (let i = 0; i < 6; i++) {
-    const nx = px + Math.sin(lean) * 0.35 * i * 0.4;
-    beam(ctx.still, [px, py, z], [nx, py + 0.75, z], 0.19 - i * 0.015, wood(), 7);
-    px = nx;
-    py += 0.75;
-  }
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2;
-    put(ctx.still, ball(0.3, 8, 6), leaf(), [px + Math.cos(a) * 1.1, py - 0.15, z + Math.sin(a) * 1.1], [0, -a, -0.35], [3.6, 0.22, 0.9]);
-  }
-  put(ctx.still, ball(0.2), paint('#8a5a2a'), [px, py - 0.2, z + 0.25]);
-  ctx.solids.push({ x, z, r: 0.35 });
+  const one = palmTree(), turn = lean > 0 ? 0 : Math.PI;
+  put(ctx.still, one.trunk, bark(), [x, 0, z], [0, turn, 0], [0.7, 0.7, 0.7]);
+  put(ctx.still, one.fronds, leafPair('frond'), [x, 0, z], [0, turn, 0], [0.7, 0.7, 0.7]);
+  const top = [x + Math.cos(turn) * 0.98, 4.4, z];
+  for (let i = 0; i < 3; i++) put(ctx.still, ball(0.19, 10, 8), paint('#8a5a2a'), [top[0] + Math.cos(i * 2.1) * 0.24, top[1], top[2] + Math.sin(i * 2.1) * 0.24]);
 }
 
 // ---------- 104. L'entrée monumentale, son guichet et ses tickets ----------

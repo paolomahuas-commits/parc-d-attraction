@@ -8,6 +8,8 @@ import { collect, copy, beacon, bit, squat } from './epreuves.js';
 import { paint, box, cyl, ball, ring, put, group, beam, glow, gold, white, dark, chrome, wood, banner, patch, disc, COLORS } from './outils.js';
 import { trampolines, addSurface } from './sols.js';
 import { sound } from '../audio.js';
+import { palm, leafPair } from '../rides/props.js';
+import { bark } from '../arbres.js';
 
 const onFoot = (p) => p.walk.hero.id === 'walk' && !p.guest.riding && !p.walk.stance;
 
@@ -129,12 +131,10 @@ export function trampolinePark(ctx) {
     } else {
       for (const [dx, dz, h] of [[-14, -8, 6], [-14.5, 3, 7.5], [-13.6, 10.5, 5.5], [-4, 11.2, 6.8], [6, 11.6, 7.2], [14.4, 9, 6], [15, -6, 7], [9, -11, 5]]) {
         const tree = group(g, c.x + dx, 0, c.z + dz);
-        for (let k = 0; k < 6; k++) put(tree, cyl(0.26 - k * 0.02, 0.3 - k * 0.02, h / 6 + 0.05, 8), paint(k % 2 ? '#7a5230' : '#8a6238', { rough: 1 }), [k * 0.06, (k + 0.5) * (h / 6), 0]);
-        for (let k = 0; k < 7; k++) {
-          const a = (k / 7) * Math.PI * 2 + dx;
-          put(tree, box(2.6, 0.07, 0.7, 0.02), paint(k % 2 ? '#2f8a45' : '#4aa84e', { rough: 1 }), [0.36 + Math.cos(a) * 1.15, h - 0.2, Math.sin(a) * 1.15], [0, -a, -0.3]);
-        }
-        for (let k = 0; k < 3; k++) put(tree, ball(0.22), paint('#8a5a2a'), [0.36 + Math.cos(k * 2) * 0.3, h - 0.45, Math.sin(k * 2) * 0.3]);
+        const one = palm(), k = h / 6.6;
+        put(tree, one.trunk, bark(), [0, 0, 0], [0, dx, 0], [k, k, k]);
+        put(tree, one.fronds, leafPair('frond'), [0, 0, 0], [0, dx, 0], [k, k, k]);
+        for (let k = 0; k < 3; k++) put(tree, ball(0.22), paint('#8a5a2a'), [Math.cos(dx) * h * 0.21 + Math.cos(k * 2) * 0.3, h - 0.45, -Math.sin(dx) * h * 0.21 + Math.sin(k * 2) * 0.3]);
       }
       for (let k = 0; k < 8; k++) {
         const x = c.x - 12 + k * 3.4, color = ['#e2475f', '#3f7fd8', '#ffd23a'][k % 3];

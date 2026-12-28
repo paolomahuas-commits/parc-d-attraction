@@ -297,27 +297,11 @@ export class World {
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (!this.blocked(x, z)) spots.push({ x, z, s: 0.75 + r() * 0.85, ry: r() * 6, c: r() });
     }
-    const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 2.6, 7).translate(0, 1.3, 0);
-    const trunks = instanced(trunkGeo, mat('#a8663f', { realColor: '#4a3526', rough: 1 }), spots.length, { parent: this.group });
-    const ball = (x, y, z, s) => new THREE.SphereGeometry(s, 11, 8).translate(x, y, z);
-    const roundGeo = mergeGeometries([ball(0, 3.6, 0, 1.75), ball(1.05, 3.0, 0.3, 1.1), ball(-0.95, 3.1, -0.4, 1.15), ball(0.1, 4.8, -0.1, 1.05)]);
-    const white = mat('#ffffff', { realColor: '#ffffff', rough: 0.95 });
-    const round = instanced(roundGeo, white, spots.length, { parent: this.group });
-    trunks.userData.toonOnly = round.userData.toonOnly = true;
-    const toonColors = ['#3fbf63', '#56cc58', '#2fae72', '#79d24f', '#ff9ac4', '#ffb23f'];
-    const c = new THREE.Color();
-    spots.forEach((p, i) => {
-      const k = p.c < 0.86 ? Math.floor((p.c / 0.86) * 4) : p.c < 0.94 ? 4 : 5;
-      setInstance(trunks, i, p.x, 0, p.z, p.s);
-      setInstance(round, i, p.x, 0, p.z, p.s, p.s, p.s, 0, p.ry, 0);
-      round.setColorAt(i, c.set(toonColors[k]));
-    });
     spots.forEach((p, i) => { if (Math.hypot(p.x, p.z) < WORLD_RADIUS + 2) this.solids.push({ x: p.x, z: p.z, r: 0.34 * p.s + 0.14, tree: i }); });
     // On ne marche pas sur la rivière de la balade.
     for (const p of this.river.getSpacedPoints(Math.ceil(this.river.getLength() / 3))) this.solids.push({ x: p.x, z: p.z, r: 6 });
     this.treeSpots = spots;
-    const all = spots.map((_, i) => i);
-    this.treeMeshes = [{ mesh: trunks, spots: all }, { mesh: round, spots: all }, ...realTrees(this.group, spots)];
+    this.treeMeshes = realTrees(this.group, spots);
   }
 
   // Retire les arbres qui boucheraient la vue d'une caméra.

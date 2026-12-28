@@ -1,45 +1,8 @@
-// Nature réaliste : arbres à feuillage découpé et touffes d'herbe.
-import { THREE, mergeGeometries, rng, canvasTexture, noise3, isTouch } from './core.js';
+// Nature : les arbres du parc et les touffes d'herbe.
+import { THREE, rng, canvasTexture, isTouch, settings } from './core.js';
+import { broadleaf, conifer, foliage, bark } from './arbres.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-
-// Textures en niveaux de gris : la teinte vient de la couleur de chaque arbre ou touffe.
-export function leafTexture() {
-  const r = rng(101);
-  return canvasTexture(256, 256, (g) => {
-    for (let i = 0; i < 190; i++) {
-      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 108;
-      const shade = 150 + Math.floor(r() * 105);
-      g.save();
-      g.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d);
-      g.rotate(r() * Math.PI * 2);
-      g.fillStyle = `rgb(${shade},${shade},${Math.floor(shade * 0.93)})`;
-      g.beginPath();
-      g.ellipse(0, 0, 9 + r() * 7, 4 + r() * 3, 0, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = 'rgba(0,0,0,0.28)';
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(-12, 0);
-      g.lineTo(12, 0);
-      g.stroke();
-      g.restore();
-    }
-  });
-}
-
-export function barkTexture() {
-  const r = rng(55);
-  return canvasTexture(128, 256, (g, w, h) => {
-    g.fillStyle = '#8a7a6a';
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 420; i++) {
-      const v = 40 + Math.floor(r() * 130);
-      g.fillStyle = `rgb(${v},${Math.floor(v * 0.85)},${Math.floor(v * 0.7)})`;
-      g.fillRect(r() * w, r() * h, 1 + r() * 3, 8 + r() * 34);
-    }
-  }, [2, 1]);
-}
 
 // Des cartes (rectangles texturés) visibles des deux côtés, éclairées d'après la forme d'ensemble.
 function cards(list) {
@@ -63,71 +26,37 @@ function cards(list) {
   return g;
 }
 
-export const SHAPES = [
-  [[0, 4.0, 0, 1.6], [1.15, 3.3, 0.4, 1.1], [-1.05, 3.4, -0.5, 1.15], [0.2, 5.25, -0.2, 1.05], [0.3, 3.5, -1.1, 0.9]],
-  [[0, 3.3, 0, 1.05], [0.15, 4.5, 0.1, 1.2], [-0.1, 5.8, 0, 0.95], [0, 6.85, 0, 0.6]],
-  [[0, 3.8, 0, 1.4], [1.75, 3.65, 0.2, 1.15], [-1.75, 3.75, -0.2, 1.15], [0.3, 3.8, 1.65, 1.05], [-0.3, 3.95, -1.65, 1.05], [0, 4.95, 0, 1.15]],
-];
-
-export function treeGeometry(lobes, seed) {
-  const r = rng(seed);
-  const center = lobes.reduce((c, [x, y, z]) => c.add(new THREE.Vector3(x, y, z)), new THREE.Vector3()).divideScalar(lobes.length);
-  const low = Math.min(...lobes.map(([, y, , s]) => y - s)), high = Math.max(...lobes.map(([, y, , s]) => y + s));
-  const list = [];
-  const dir = new THREE.Vector3(), n = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3();
-  for (const [x, y, z, s] of lobes) {
-    const count = Math.round(s * s * (isTouch ? 22 : 30));
-    for (let i = 0; i < count; i++) {
-      dir.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
-      const p = new THREE.Vector3(x, y, z).addScaledVector(dir, s * (0.5 + r() * 0.55));
-      n.copy(dir).add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.4)).normalize();
-      u.crossVectors(n, Math.abs(n.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : UP).normalize().applyAxisAngle(n, r() * 6.3);
-      v.crossVectors(n, u);
-      const h = (0.72 + r() * 0.5) / 2;
-      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => p.clone().addScaledVector(u, a * h).addScaledVector(v, b * h));
-      const shade = THREE.MathUtils.clamp(0.42 + 0.62 * ((p.y - low) / (high - low)) + (r() - 0.5) * 0.22, 0.35, 1.08);
-      list.push({ corners, normal: p.clone().sub(center).add(new THREE.Vector3(0, 0.6, 0)).normalize(), shades: [shade, shade, shade, shade] });
-    }
-  }
-  const branch = (a, b, r0, r1) => {
-    const d = b.clone().sub(a);
-    const g = new THREE.CylinderGeometry(r1, r0, d.length(), 7, 1, true).translate(0, d.length() / 2, 0);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()));
-    return g.translate(a.x, a.y, a.z);
-  };
-  const fork = new THREE.Vector3(0, 2.2, 0);
-  const wood = [
-    branch(new THREE.Vector3(0, -0.1, 0), fork, 0.36, 0.22),
-    ...lobes.map(([x, y, z]) => branch(fork.clone().setY(1.7 + r() * 0.6), new THREE.Vector3(x, y, z), 0.15, 0.04)),
-  ];
-  return { trunk: mergeGeometries(wood), leaves: cards(list) };
-}
-
+// Les arbres du parc : chênes, tilleuls, pommiers, bouleaux, sapins et cerisiers en fleurs.
 export function realTrees(group, spots) {
-  const leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), vertexColors: true, alphaTest: 0.42, alphaToCoverage: true, roughness: 0.85 });
-  const barkMat = new THREE.MeshStandardMaterial({ map: barkTexture(), roughness: 1 });
-  const colors = ['#5f8a2c', '#48732a', '#769a38', '#35602c', '#c4892a', '#e2a0b6'];
+  const greens = ['#6fb23c', '#55993a', '#8cbd3e', '#438c4a'];
+  const kindOf = (p, i) => (p.c >= 0.93 ? 'cerisier' : i % 8 === 0 ? 'sapin' : ['chene', 'tilleul', 'pommier', 'chene', 'bouleau', 'tilleul', 'pommier'][i % 7]);
+  const toneOf = (p, kind) => (kind === 'cerisier' ? '#f6a6c8' : kind === 'sapin' ? '#ffffff' : p.c >= 0.86 ? (p.c < 0.895 ? '#e6a02c' : '#d8632a') : kind === 'bouleau' ? '#a9c94a' : greens[Math.floor((p.c / 0.86) * 4) % 4]);
   const out = [];
   const m = new THREE.Object3D(), c = new THREE.Color();
-  SHAPES.forEach((lobes, v) => {
-    const mine = spots.map((_, i) => i).filter((i) => i % SHAPES.length === v);
-    const geo = treeGeometry(lobes, 300 + v);
-    const trunks = new THREE.InstancedMesh(geo.trunk, barkMat, mine.length);
-    const leaves = new THREE.InstancedMesh(geo.leaves, leafMat, mine.length);
-    mine.forEach((i, k) => {
-      const p = spots[i];
-      m.position.set(p.x, 0, p.z);
-      m.rotation.set(0, p.ry, 0);
-      m.scale.set(p.s, p.s * (1 + (p.c % 0.13) * 1.6), p.s);
-      m.updateMatrix();
-      trunks.setMatrixAt(k, m.matrix);
-      leaves.setMatrixAt(k, m.matrix);
-      const tone = p.c < 0.86 ? Math.floor((p.c / 0.86) * 4) : p.c < 0.93 ? 4 : 5;
-      leaves.setColorAt(k, c.set(colors[tone]).multiplyScalar(1.15));
-    });
-    for (const mesh of [trunks, leaves]) {
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.userData.realOnly = true;
+  ['chene', 'tilleul', 'pommier', 'bouleau', 'sapin', 'cerisier'].forEach((kind, v) => {
+    const mine = spots.map((_, i) => i).filter((i) => kindOf(spots[i], i) === kind);
+    if (!mine.length) return;
+    let parts;
+    if (kind === 'sapin') parts = [[conifer(false, 3), bark(), true, false]];
+    else {
+      const tree = broadleaf(v + 1, kind === 'cerisier' ? 'pommier' : kind);
+      parts = [[tree.trunk, bark(), true, false], [tree.crown, bark(), true, true], [tree.leaves, foliage(kind === 'cerisier' ? 'fleur' : 'feuille'), false, true]];
+    }
+    for (const [geo, pair, receive, dyed] of parts) {
+      const mesh = new THREE.InstancedMesh(geo, pair[settings.style], mine.length);
+      mine.forEach((i, k) => {
+        const p = spots[i], tall = 1 + (p.c % 0.13) * 1.4;
+        m.position.set(p.x, 0, p.z);
+        m.rotation.set(0, p.ry, 0);
+        m.scale.set(p.s, p.s * tall, p.s);
+        m.updateMatrix();
+        mesh.setMatrixAt(k, m.matrix);
+        if (dyed) mesh.setColorAt(k, c.set(toneOf(p, kind)));
+        else if (kind === 'sapin') mesh.setColorAt(k, c.set(['#ffffff', '#e2f2e0', '#f4ffe6'][i % 3]));
+      });
+      mesh.castShadow = true;
+      mesh.receiveShadow = receive;
+      mesh.userData.pair = pair;
       group.add(mesh);
       out.push({ mesh, spots: mine });
     }

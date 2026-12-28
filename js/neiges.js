@@ -5,6 +5,7 @@ import { sound } from './audio.js';
 import { SolidGrid } from './park/physics.js';
 import { grain } from './effects.js';
 import { snowFace } from './saisons.js';
+import { conifer, bark } from './arbres.js';
 import { compose } from './fete/comptoir.js';
 import { paint, glow, box, cyl, ball, cone, put, group, board, bake, lamps, swag } from './park/kit.js';
 import { NEIGES, RADIUS, HILL, floor, SNOW_ACTIVITIES } from './hiver/lieu.js';
@@ -135,18 +136,16 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
   }
 
   // ---------- Les sapins ----------
+  const firs = [1, 2, 3].map((seed) => conifer(true, seed));
   const fir = (x, z, size, lit = false) => {
-    const y = floor(x, z);
-    put(still, cyl(0.16 * size, 0.2 * size, 0.8 * size, 8), dark, [x, y + 0.4 * size, z]);
-    for (let k = 0; k < 3; k++) {
-      put(still, cone((1.45 - k * 0.33) * size, 1.5 * size, 10), paint('#2a6a4a', { rough: 0.9 }), [x, y + (1.3 + k * 0.85) * size, z]);
-      put(still, cone((0.78 - k * 0.18) * size, 0.45 * size, 10), snow, [x, y + (1.87 + k * 0.85) * size, z]);
-    }
+    const y = floor(x, z), k = size * 0.53, turn = (x * 7 + z * 13) % 6.28;
+    put(still, firs[Math.abs(Math.round(x + z * 3)) % 3], bark(), [x, y, z], [0, turn, 0], [k, k, k]);
     if (lit) {
-      for (let k = 0; k < 14; k++) {
-        const a = k * 2.4, h = 0.85 + k * 0.17, r = (1.25 - k * 0.075) * size;
-        put(still, ball(0.09 * size), glow(['#ff5d97', '#8fe0ff', '#ffd23f', '#9fff9a'][k % 4], 0.8, 2.6), [x + Math.sin(a) * r, y + h * size, z + Math.cos(a) * r]);
+      for (let i = 0; i < 26; i++) {
+        const a = i * 2.4, h = 1.45 + i * 0.25, r = Math.max(0.3, 2.5 - (h - 1.15) * 0.3) * k;
+        put(still, ball(0.09 * size), glow(['#ff5d97', '#8fe0ff', '#ffd23f', '#9fff9a'][i % 4], 0.8, 2.6), [x + Math.sin(a) * r, y + h * k, z + Math.cos(a) * r]);
       }
+      put(still, ball(0.2 * size), glow('#ffe27a', 1.6, 3), [x, y + 8.4 * k, z]);
     }
     solids.push({ x, z, r: 0.75 * size });
   };

@@ -4,6 +4,7 @@ import { RIVER_POINTS, RIVER_ZONES, nearCycle } from './layout.js';
 import { ribbon, water, worldUV, waterUniforms } from './world.js';
 import { BOATS } from './boats/boats.js';
 import { grain } from './effects.js';
+import { canopy, foliage, bark } from './arbres.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -94,11 +95,10 @@ export class Balade {
       new THREE.CylinderGeometry(0.15, 0.24, 3.0, 7).rotateZ(-0.7).translate(0.85, 4.0, 0),
       new THREE.CylinderGeometry(0.12, 0.2, 2.2, 7).rotateZ(0.6).translate(-0.5, 3.6, 0.2),
     ]);
-    const blob = (x, y, z, s, seed) => rocky(new THREE.IcosahedronGeometry(s, 3), 0.38, 2.4 / s, seed).translate(x, y, z);
-    const crown = mergeGeometries([blob(2.0, 5.3, 0, 1.9, 1), blob(3.7, 4.9, 0.6, 1.3, 2), blob(0.3, 5.6, -0.6, 1.6, 3), blob(-1.2, 4.7, 0.6, 1.3, 4), blob(1.6, 6.5, 0.3, 1.3, 5)]);
+    const bloom = canopy([[2.0, 5.3, 0, 1.75], [3.55, 4.85, 0.6, 1.2], [0.3, 5.6, -0.6, 1.45], [-1.15, 4.7, 0.6, 1.15], [1.6, 6.5, 0.3, 1.2]], 52, { density: 22, card: 1.05 });
     const trunks = instanced(trunkGeo, mat('#8a5570', { realColor: '#3e2c24', rough: 1 }), spots.length, { parent: this.group });
-    const pink = mat('#ffffff', { realColor: '#ffffff', rough: 0.9, glow: [0.08, 0.2], emissive: '#8a2a58' });
-    const crowns = instanced(crown, pink, spots.length, { parent: this.group });
+    const hearts = instanced(bloom.crown, bark(), spots.length, { parent: this.group });
+    const crowns = instanced(bloom.leaves, foliage('fleur'), spots.length, { parent: this.group });
     const c = new THREE.Color(), p = new THREE.Vector3(), mid = new THREE.Vector3();
     const tones = ['#ffa8d0', '#ffc4de', '#ff90c2', '#ffd9ea'];
     spots.forEach((o, i) => {
@@ -107,7 +107,10 @@ export class Balade {
       const yaw = Math.atan2(-(mid.z - p.z), mid.x - p.x);
       setInstance(trunks, i, p.x, 0, p.z, o.k, o.k, o.k, 0, yaw, 0);
       setInstance(crowns, i, p.x, 0, p.z, o.k, o.k, o.k, 0, yaw, 0);
-      crowns.setColorAt(i, c.set(tones[Math.floor(r() * tones.length)]));
+      setInstance(hearts, i, p.x, 0, p.z, o.k, o.k, o.k, 0, yaw, 0);
+      c.set(tones[Math.floor(r() * tones.length)]);
+      hearts.setColorAt(i, c);
+      crowns.setColorAt(i, c);
     });
   }
 

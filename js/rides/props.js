@@ -3,31 +3,13 @@ import { THREE, RoundedBoxGeometry, mergeGeometries, mat, mesh, rng, rocky, canv
 
 const UP = new THREE.Vector3(0, 1, 0);
 export { puffTexture } from './kit.js';
+import { broadleaf, conifer, foliage, forgetFoliage } from '../arbres.js';
 
 export function stripes(a, b, n = 16) {
   return canvasTexture(512, 64, (g, w, h) => {
     for (let i = 0; i < n; i++) {
       g.fillStyle = i % 2 ? a : b;
       g.fillRect((i * w) / n, 0, w / n + 1, h);
-    }
-  });
-}
-
-// Texture d'un bouquet de petites feuilles, découpé par transparence.
-function clusterTexture() {
-  const r = rng(61);
-  return canvasTexture(256, 256, (g) => {
-    for (let i = 0; i < 330; i++) {
-      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 112;
-      const shade = 150 + r() * 105;
-      g.save();
-      g.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d);
-      g.rotate(r() * Math.PI * 2);
-      g.fillStyle = `rgb(${shade * 0.95},${shade},${shade * 0.82})`;
-      g.beginPath();
-      g.ellipse(0, 0, 9 + r() * 8, 4 + r() * 4, 0, 0, Math.PI * 2);
-      g.fill();
-      g.restore();
     }
   });
 }
@@ -57,69 +39,28 @@ function frondTexture() {
   });
 }
 
-const cache = {};
+let fronds = null;
 // Matière des feuillages : couleurs par sommet, découpe par transparence.
 export function leafPair(kind = 'cluster') {
-  if (!cache[kind]) {
-    const map = kind === 'frond' ? frondTexture() : clusterTexture();
-    const pair = mat('#ffffff', { vertexColors: true, map, realColor: '#ffffff', rough: 0.85, side: THREE.DoubleSide });
-    for (const m of [pair.toon, pair.real]) {
+  if (kind !== 'frond') return foliage();
+  if (!fronds) {
+    fronds = mat('#ffffff', { vertexColors: true, map: frondTexture(), realColor: '#ffffff', rough: 0.85, side: THREE.DoubleSide });
+    for (const m of [fronds.toon, fronds.real]) {
       m.alphaTest = 0.42;
       m.alphaToCoverage = true;
     }
-    cache[kind] = pair;
   }
-  return cache[kind];
+  return fronds;
 }
 // Les mondes libèrent leurs matières en partant : on les recrée au besoin.
 export function forgetLeaves() {
-  for (const key of Object.keys(cache)) delete cache[key];
+  fronds = null;
+  forgetFoliage();
 }
 
-function shaded(geo, low, high, noise, r) {
-  const c = new Float32Array(geo.attributes.position.count * 3);
-  const p = geo.attributes.position;
-  for (let k = 0; k < p.count; k += 1) {
-    const v = 0.5 + 0.55 * THREE.MathUtils.clamp((p.getY(k) - low) / (high - low), 0, 1) + (r() - 0.5) * noise;
-    c.fill(v, k * 3, k * 3 + 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
-  return geo;
-}
-
-// Arbre feuillu : tronc ramifié, cœur dense et bouquets de feuilles tout autour.
+// Arbre feuillu : tronc ramifié, cœur dense et rameaux tout autour.
 export function leafy(seed = 1) {
-  const r = rng(40 + seed);
-  const lobes = [[0, 3.8, 0, 1.6], [1.2, 3.2, 0.3, 1.1], [-1.15, 3.3, -0.4, 1.15], [0.1, 5.0, -0.1, 1.1], [0.2, 3.4, -1.15, 0.95], [-0.3, 3.5, 1.15, 0.95]];
-  const wood = [new THREE.CylinderGeometry(0.2, 0.36, 2.7, 7).translate(0, 1.35, 0)];
-  const core = [], cards = [];
-  lobes.forEach(([x, y, z, size], i) => {
-    if (i) {
-      const to = new THREE.Vector3(x, y - 0.3, z), from = new THREE.Vector3(0, 2.2, 0);
-      const d = to.clone().sub(from);
-      wood.push(new THREE.CylinderGeometry(0.05, 0.13, d.length(), 5, 1, true).translate(0, d.length() / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize())).translate(0, 2.2, 0));
-    }
-    core.push(rocky(new THREE.IcosahedronGeometry(size * 0.72, 1), 0.45, 2.2, seed * 7 + i).translate(x, y, z));
-    const count = Math.round(size * size * 9);
-    for (let k = 0; k < count; k++) {
-      const dir = new THREE.Vector3(r() - 0.5, r() - 0.4, r() - 0.5).normalize();
-      const card = new THREE.PlaneGeometry(1.25, 1.25);
-      card.rotateZ(r() * 6.3).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5)).normalize()));
-      card.translate(x + dir.x * size * 0.92, y + dir.y * size * 0.85, z + dir.z * size * 0.92);
-      // Normales tournées vers l'extérieur : l'arbre s'éclaire comme un volume.
-      const n = card.attributes.normal;
-      const out = new THREE.Vector3(x, y - 3.4, z).addScaledVector(dir, size).add(new THREE.Vector3(0, 1.2, 0)).normalize();
-      for (let v = 0; v < n.count; v++) n.setXYZ(v, out.x, out.y, out.z);
-      cards.push(card);
-    }
-  });
-  const bark = mergeGeometries(wood);
-  paintFlat(bark, '#5a4130');
-  return {
-    trunk: bark,
-    crown: shaded(mergeGeometries(core), 2.2, 6, 0.1, r),
-    leaves: shaded(mergeGeometries(cards), 2, 6.2, 0.22, r),
-  };
+  return broadleaf(seed);
 }
 
 // Plante des arbres identiques aux emplacements donnés.
@@ -165,42 +106,9 @@ export function strata(geo, colors, bands = 3, seed = 0) {
   return g;
 }
 
-// Sapin aux branches déchiquetées, avec ou sans neige posée dessus.
+// Sapin à étages de branches, avec ou sans neige posée dessus.
 export function pine(snow = false) {
-  const parts = [colored(new THREE.CylinderGeometry(0.22, 0.34, 2.4, 7).translate(0, 1.2, 0), '#4a3526')];
-  const green = new THREE.Color(snow ? '#284438' : '#2f5a30'), white = new THREE.Color('#edf3ff'), c = new THREE.Color();
-  const tiers = [[2.35, 2.8, 2.8], [1.95, 2.6, 4.1], [1.5, 2.4, 5.4], [1.05, 2.1, 6.7], [0.65, 1.9, 7.9]];
-  tiers.forEach(([r, h, y], t) => {
-    const g = new THREE.ConeGeometry(r, h, 14, 2, true);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), py = p.getY(i), z = p.getZ(i);
-      const low = 0.5 - py / h; // 0 à la pointe, 1 au bord des branches
-      const a = Math.atan2(z, x);
-      const tooth = 1 + (Math.sin(a * 9.5 + t * 2) * 0.13 + (noise3(x * 2.3 + t, py * 3, z * 2.3) - 0.5) * 0.45) * low;
-      p.setXYZ(i, x * tooth, py - low * low * 0.25 * (1 + Math.sin(a * 6.3 + t)), z * tooth);
-    }
-    // Éclairage adouci : les normales suivent la forme générale de l'arbre.
-    const normals = g.attributes.normal;
-    const n3 = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      n3.set(p.getX(i), r * 0.75, p.getZ(i)).normalize();
-      normals.setXYZ(i, n3.x, n3.y, n3.z);
-    }
-    const col = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), py = p.getY(i), z = p.getZ(i);
-      const n = noise3(x * 2.6 + t * 3, py * 2.2, z * 2.6);
-      c.copy(green).multiplyScalar(0.75 + n * 0.55);
-      if (snow) c.lerp(white, THREE.MathUtils.smoothstep(n + (0.5 + py / h) * 0.34, 0.62, 0.82));
-      c.toArray(col, i * 3);
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.deleteAttribute('uv');
-    g.translate(0, y, 0);
-    parts.push(g.toNonIndexed());
-  });
-  return mergeGeometries(parts);
+  return conifer(snow);
 }
 
 function frond(width, length, lift, droop, color, up = UP) {

@@ -4,6 +4,7 @@ import { THREE, mat, mesh, instanced, setInstance, rng, canvasTexture } from '..
 import { WHEELS, PLAZA_RADIUS, LAGOON, WORLD_RADIUS, CYCLEWAY, inBeach } from '../layout.js';
 import { paint, glow, cloth, box, cyl, ball, cone, ring, put, group, beam, bake, board, lamps, swag, bakeByArea } from './kit.js';
 import { Visitor } from './crowd.js';
+import { canopy, tinted, foliage, bark } from '../arbres.js';
 
 const WOOD = () => paint('#b9793f', { rough: 0.75 }), DARK = () => paint('#3a3352', { rough: 0.6, metal: 0.3 });
 const WHITE = () => paint('#fbf6ee'), GOLD = () => paint('#ffc531', { rough: 0.3, metal: 0.6 }), STONE = () => paint('#d9d0c4', { rough: 0.9 });
@@ -105,19 +106,19 @@ export function buildDecor(parent, world, free, solids) {
     block(x, z, r, 0.55);
   };
   const bush = (x, z, s) => {
-    bushes.push([x, s * 0.45, z, s], [x + s * 0.55, s * 0.32, z + s * 0.2, s * 0.68], [x - s * 0.5, s * 0.3, z - s * 0.25, s * 0.62]);
+    bushes.push([x, z, s]);
     block(x, z, s * 0.8, s);
   };
   // Les arbres taillés : boules empilées, spirale ou cœur.
   const topiary = (x, z, kind) => {
     put(still, cyl(0.45, 0.36, 0.45, 10), STONE(), [x, 0.23, z]);
     put(still, cyl(0.07, 0.09, 1.2, 6), paint('#6b4a32'), [x, 0.9, z]);
-    if (kind === 0) for (const [y, s] of [[1.05, 0.6], [1.85, 0.42], [2.45, 0.27]]) put(still, ball(s, 14, 10), LEAF(), [x, y, z]);
-    else if (kind === 1) for (let i = 0; i < 9; i++) put(still, ball(0.55 - i * 0.045, 10, 8), LEAF(), [x + Math.cos(i * 1.7) * 0.12, 0.85 + i * 0.24, z + Math.sin(i * 1.7) * 0.12], null, [1, 0.55, 1]);
-    else {
-      for (const s of [-1, 1]) put(still, ball(0.45, 14, 10), LEAF(), [x + s * 0.32, 2.05, z]);
-      put(still, cone(0.72, 0.95, 14), LEAF(), [x, 1.45, z], [Math.PI, 0, 0], [1, 1, 0.62]);
-    }
+    const lobes = kind === 0 ? [[0, 1.05, 0, 0.6], [0, 1.85, 0, 0.43], [0, 2.45, 0, 0.29]]
+      : kind === 1 ? Array.from({ length: 7 }, (_, i) => [Math.cos(i * 1.7) * 0.13, 0.9 + i * 0.28, Math.sin(i * 1.7) * 0.13, 0.52 - i * 0.052])
+      : [[-0.32, 2.05, 0, 0.46], [0.32, 2.05, 0, 0.46], [0, 1.62, 0, 0.5], [0, 1.18, 0, 0.26]];
+    const leafy = canopy(lobes, 40 + kind, { density: 62, card: 0.34 });
+    put(still, tinted(leafy.crown, '#4c9440'), bark(), [x, 0, z]);
+    put(still, tinted(leafy.leaves, '#6ab04a'), foliage(), [x, 0, z]);
     block(x, z, 0.55);
   };
   const vendor = (x, z, ry) => visitors.push(new Visitor(moving, { scale: 1.12 }).stand(x, z, ry, 'vendor'));
@@ -526,10 +527,20 @@ export function buildDecor(parent, world, free, solids) {
     setInstance(petals, i, x, y, z, s, s, s, 0, i * 1.3, 0);
     petals.setColorAt(i, tint.set(PETALS[tone]));
   });
-  const greens = instanced(new THREE.IcosahedronGeometry(0.75, 1), mat('#ffffff', { realColor: '#ffffff', rough: 1 }), bushes.length, { parent: root });
-  bushes.forEach(([x, y, z, s], i) => {
-    setInstance(greens, i, x, y, z, s, s * 0.85, s, 0, i * 2.1, 0);
-    greens.setColorAt(i, tint.set(['#3f8a3f', '#4f9a45', '#2f7a46'][i % 3]));
+  // Les buissons : de vraies feuilles, et un sur trois en fleurs.
+  const shrub = canopy([[0, 0.5, 0, 0.66], [0.55, 0.36, 0.2, 0.46], [-0.5, 0.34, -0.24, 0.43], [0.05, 0.32, 0.5, 0.38]], 77, { density: 44, card: 0.44 });
+  const bloom = canopy([[0, 0.56, 0, 0.66], [0.55, 0.4, 0.2, 0.46], [-0.5, 0.38, -0.24, 0.43]], 78, { density: 9, card: 0.3 });
+  const hearts = instanced(shrub.crown, bark(), bushes.length, { parent: root });
+  const leaves = instanced(shrub.leaves, foliage(), bushes.length, { parent: root, cast: false });
+  const blooms = instanced(bloom.leaves, foliage('fleur'), Math.ceil(bushes.length / 3), { parent: root, cast: false });
+  bushes.forEach(([x, z, s], i) => {
+    for (const m of [hearts, leaves]) {
+      setInstance(m, i, x, 0, z, s, s, s, 0, i * 2.1, 0);
+      m.setColorAt(i, tint.set(['#55a03c', '#6aad3e', '#3f8f48', '#7db53c'][i % 4]));
+    }
+    if (i % 3) return;
+    setInstance(blooms, i / 3, x, s * 0.04, z, s * 1.04, s * 1.04, s * 1.04, 0, i * 0.9, 0);
+    blooms.setColorAt(i / 3, tint.set(['#ffffff', '#ffb3d1', '#ffe27a', '#d9c2ff'][(i / 3) % 4]));
   });
 
   bakeByArea(still);

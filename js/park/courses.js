@@ -3,6 +3,7 @@
 import { THREE, mergeGeometries, mat, mesh, instanced, setInstance, rng, rocky, noise3, canvasTexture } from '../core.js';
 import { COURSES, COURSES_GATE } from '../layout.js';
 import { SolidGrid } from './physics.js';
+import { broadleaf, foliage, bark } from '../arbres.js';
 import { paint, glow, box, cyl, ball, cone, put, group, beam, board, lamps, swag, bake, bakeByArea } from './kit.js';
 
 const ORIGIN = COURSES;
@@ -508,10 +509,11 @@ export class Courses {
   buildPres(still) {
     const track = this.tracks[0];
     const trees = this.scatter(track, 80, 11, { near: 2.4, far: 18, room: 1.6 });
-    this.plant(trees, cyl(0.22, 0.34, 2.6, 7).translate(0, 1.3, 0), mat('#a8663f', { realColor: '#4a3526', rough: 1 }), { r: 0.45 });
-    const blob = (x, y, z, s) => new THREE.SphereGeometry(s, 11, 8).translate(x, y, z);
-    this.plant(trees, mergeGeometries([blob(0, 3.6, 0, 1.6), blob(1, 3, 0.3, 1), blob(-0.9, 3.1, -0.4, 1.05), blob(0.1, 4.7, -0.1, 0.95)]),
-      mat('#ffffff', { rough: 0.95 }), { color: ['#3fbf63', '#56cc58', '#2fae72', '#79d24f', '#ff9ac4'] });
+    const one = broadleaf(1, 'chene'), greens = ['#6fb23c', '#55993a', '#8cbd3e', '#438c4a', '#f6a6c8'];
+    const blob = (x, y, z, s) => new THREE.SphereGeometry(s, 11, 8).translate(x, y, z); // pour les moutons
+    this.plant(trees, one.trunk, bark(), { r: 0.45 });
+    this.plant(trees, one.crown, bark(), { color: greens });
+    this.plant(trees, one.leaves, foliage(), { color: greens, cast: false });
     this.plant(this.scatter(track, 420, 12, { near: 0.4, far: 9, room: 0.25 }), new THREE.IcosahedronGeometry(0.2, 1).scale(1, 0.7, 1), mat('#ffffff', { rough: 0.7 }),
       { y: 0.14, color: ['#ff6fa5', '#ffd23f', '#ffffff', '#b99bff', '#ff8a4c'], cast: false });
     const sheep = this.scatter(track, 14, 13, { near: 3, far: 10, room: 2 });

@@ -10,6 +10,7 @@ import { paint, box, cyl, ball, cone, ring, put, group, beam, glow, gold, white,
 import { addSurface, removeSurface } from './sols.js';
 import { swapSolids } from './dedales.js';
 import { sound } from '../audio.js';
+import { canopy, conifer, tinted, foliage, bark as treeBark } from '../arbres.js';
 
 const tmp = new THREE.Vector3();
 const HALF = 1.3; // demi-côté d'une plateforme
@@ -92,7 +93,9 @@ export function ropeCourse(ctx) {
       for (let k = 0; k < 6; k++) {
         const a = (k / 6) * Math.PI * 2 + i * 0.7, d = k ? 1.3 : 0;
         const size = 1.15 + r() * 0.55, shade = Math.floor(r() * 4), y = top + r() * 1.1 - 0.2;
-        put(still, ball(size, 12, 10), paint(LEAVES[season][shade], { rough: 1 }), [x + Math.cos(a) * d, y, tz + Math.sin(a) * d]);
+        const at = [x + Math.cos(a) * d, y, tz + Math.sin(a) * d], clump = canopy([[0, 0, 0, size]], 11 + k, { density: 26, card: 0.8 });
+        put(still, tinted(clump.crown, LEAVES[season][shade]), treeBark(), at);
+        put(still, tinted(clump.leaves, LEAVES[season][shade]), foliage(season === 4 ? 'fleur' : 'feuille'), at);
         if (season === 2) put(still, ball(size * 0.82, 10, 8), snow(), [x + Math.cos(a) * d, y + size * 0.66, tz + Math.sin(a) * d], null, [1, 0.5, 1]);
       }
       next.push({ x, z: tz, r: 0.5 });
@@ -664,11 +667,9 @@ function cliff(ctx, still, c, front) {
     ctx.solids.push({ x: c.x + side * 6.4, z: front + 0.7, r: 0.9, tall: top });
   }
   // Des sapins au pied et sur les corniches.
-  const green = [paint('#2f6e47', { rough: 0.95 }), paint('#3f8a58', { rough: 0.95 })];
   for (const [dx, y, dz, size] of [[7.6, 0, 1.8, 1.2], [8.4, 0, 3.6, 0.9], [-8.6, 0, 3.4, 1.3], [5.6, 4.6, 1.7, 0.6], [-5.8, 8.4, 1.5, 0.7], [1.9, 14.4, 2.3, 0.7], [-1.6, 16.2, 2.6, 0.6]]) {
     const tree = group(still, c.x + dx, y, front + dz);
-    put(tree, cyl(0.12 * size, 0.16 * size, size, 7), wood(), [0, size / 2, 0]);
-    for (let k = 0; k < 3; k++) put(tree, cone((1 - k * 0.22) * size, size * 1.2, 9), green[k % 2], [0, size * (1.2 + k * 0.62), 0]);
+    put(tree, conifer(false, 1 + Math.round(y) % 3), treeBark(), [0, 0, 0], [0, dx, 0], [size * 0.4, size * 0.4, size * 0.4]);
     if (!y) ctx.solids.push({ x: c.x + dx, z: front + dz, r: 0.3 * size, tall: 4 });
   }
   // La cascade, du côté du grand mur, et son bassin.

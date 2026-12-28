@@ -2,6 +2,7 @@
 // chenille (63), karts (67) et le manège rare des jours de fête (97).
 import { THREE, mat, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
+import { conifer, canopy, tinted, foliage, bark } from '../arbres.js';
 import { PLUS, TOWER } from '../layout.js';
 import { glow, cloth, ball, cone, ring, beam, lamps, swag } from '../park/kit.js';
 import { signpost, fence } from '../park/attractions.js';
@@ -723,13 +724,12 @@ function karts(ctx) {
         beam(g, [q[0], 0.8, q[2]], [q[0] + 0.5, 1.05, q[2]], 0.11, green);
         beam(g, [q[0] + 0.5, 1.05, q[2]], [q[0] + 0.5, 1.5, q[2]], 0.11, green);
       } else if (deco === 'sapin') {
-        for (let k = 0; k < 3; k++) put(g, cone(0.75 - k * 0.18, 0.8, 12), paint(k % 2 ? '#1f7a4a' : '#26925a', { rough: 0.9 }), [q[0], 0.55 + k * 0.45, q[2]]);
-        put(g, ball(0.16), paint('#ffffff', { rough: 1 }), [q[0], 1.9, q[2]]);
+        put(g, conifer(true, 1 + (i % 3)), bark(), [q[0], 0, q[2]], [0, i, 0], [0.24, 0.24, 0.24]);
       } else if (deco === 'automne') {
-        const leaf = paint(['#e2642f', '#ffb52e', '#c8382f'][(i / 11) % 3 | 0], { rough: 0.9 });
+        const tone = ['#e2642f', '#ffb52e', '#c8382f'][(i / 11) % 3 | 0], clump = canopy([[0, 1.55, 0, 0.7], [0.4, 1.25, 0.2, 0.42]], 5 + (i % 3), { density: 44, card: 0.44 });
         put(g, cyl(0.12, 0.18, 1.1, 8), paint('#6a4a30', { rough: 1 }), [q[0], 0.55, q[2]]);
-        put(g, ball(0.7, 12, 10), leaf, [q[0], 1.55, q[2]]);
-        put(g, ball(0.42, 10, 8), leaf, [q[0] + 0.4, 1.25, q[2] + 0.2]);
+        put(g, tinted(clump.crown, tone), bark(), [q[0], 0, q[2]]);
+        put(g, tinted(clump.leaves, tone), foliage(), [q[0], 0, q[2]]);
       } else {
         put(g, cyl(0.09, 0.09, 1.3, 8), glow(['#3ee8ff', '#ff4fd8', '#5aff9a'][(i / 6) % 3 | 0], 1.4, 3), [q[0], 0.65, q[2]]);
       }
@@ -930,11 +930,7 @@ function etoiles(ctx) {
   ctx.solids.push({ x, z, r: R + 2.2, tall: 5 });
   // Au centre, un sapin et ses cadeaux, assez bas pour voir par-dessus une fois envolé.
   put(still, cyl(2.3, 2.6, 0.45, 32), paint('#24366e', { rough: 0.5 }), [x, 0.5, z]);
-  put(still, cyl(0.22, 0.32, 1.4, 10), wood(), [x, 1.3, z]);
-  for (let i = 0; i < 4; i++) {
-    put(still, cone(1.75 - i * 0.36, 1.25, 18), paint(i % 2 ? '#1f7a4a' : '#26925a', { rough: 0.9 }), [x, 2.1 + i * 0.72, z]);
-    put(still, ring(1.55 - i * 0.34, 0.06, 32), paint('#f4f8ff', { rough: 1 }), [x, 1.58 + i * 0.72, z]);
-  }
+  put(still, conifer(true, 2), bark(), [x, 0.7, z], null, [0.55, 0.55, 0.55]);
   put(still, ball(0.32), glow('#fff1a8', 1.8, 3.2), [x, 5.25, z]);
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2, size = 0.4 + (i % 3) * 0.14, color = ['#e2475f', '#3f7fd8', '#ffc531', '#2fbf6a', '#8b4fc4'][i % 5];
