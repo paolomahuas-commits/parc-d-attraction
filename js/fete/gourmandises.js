@@ -261,6 +261,7 @@ function strawberries(o, up, food) {
     return g;
   });
   food.userData.per = 1;
+  up.scale.setScalar(1.9);
   return '#d81f3c';
 }
 

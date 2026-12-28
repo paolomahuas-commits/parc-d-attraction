@@ -773,7 +773,8 @@ export class Gestes {
   react(p, kind, wait = 5) {
     if (p.thrill) p.thrill.wait = wait;
     p.guest.rider.react(kind);
-    p.walk.hero.say({ peur: 'peur', joie: 'youpi', rire: 'rire', surprise: 'oh' }[kind]);
+    // Sur un manège, le visage réagit sans un son : on ne crie que sur sa touche.
+    if (!p.guest.riding) p.walk.hero.say({ peur: 'peur', joie: 'youpi', rire: 'rire', surprise: 'oh' }[kind]);
   }
 
   // 217. Les deux manches ensemble, en l'air : la figure se compose.

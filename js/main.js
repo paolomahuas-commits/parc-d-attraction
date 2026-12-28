@@ -10,7 +10,7 @@ import { Hub } from './hub.js';
 import { Courses } from './park/courses.js';
 import { pistesPlace } from './envie/pistes-lieu.js';
 import { boatPlace } from './boats/lieu.js';
-import { TRAVELS, pitchOf } from './vehicles.js';
+import { TRAVELS } from './vehicles.js';
 import { createEnvie } from './envie/index.js';
 import { Focus } from './focus.js';
 import { Atmosphere } from './sky.js';
@@ -1325,7 +1325,7 @@ function playerPad(p, dt) {
     if (way) croix.press(p, way);
     if (on('a')) croix.confirm(p);
     for (const key of ['x', 'y']) if (on(key)) croix.button(p, key);
-    if (on('b')) croix.back(p);
+    if (on('b') && !croix.button(p, 'b')) croix.back(p);
     if (rx || ry) turner.turn(-rx * 2.6 * dt, ry * 1.7 * dt);
     return;
   }
@@ -1642,7 +1642,7 @@ window.addEventListener('keydown', (raw) => {
       return void (e.repeat || croix.confirm(players[0]));
     }
     // Les épreuves à plusieurs gestes : R et E, comme les boutons bleu et jaune affichés (ou X et Y).
-    const extra = { KeyR: 'x', KeyE: 'y', KeyX: 'x', KeyY: 'y' }[e.code];
+    const extra = { KeyR: 'x', KeyE: 'y', KeyX: 'x', KeyY: 'y', KeyT: 'b' }[e.code];
     if (extra && croix.button(players[0], extra)) {
       e.preventDefault();
       keys.delete(e.code);
@@ -2811,7 +2811,6 @@ function placeMusic({ x, z }) {
   if (!place || from(place) > 5) place = PLACE_MUSIC.find((p) => from(p) < 0) ?? null;
   return place?.track ?? 'promenade';
 }
-let lastHeight = 0, zoneTimer = 0;
 function update(dt) {
   hintTimer -= dt;
   document.body.classList.toggle('hints', hintTimer > 0);
@@ -2966,15 +2965,8 @@ function update(dt) {
 }
 
 // Compteurs, nom du lieu traversé, fondu au départ, vent et vibrations pendant un voyage.
-let yellRest = 0;
 function rideFrame(dt) {
   const w = voyages.world, y = w.at(w.s).p.y;
-  // Quand on décolle du siège, le personnage crie.
-  yellRest -= dt;
-  if (plus.voyage.air > 0.45 && yellRest <= 0) {
-    yellRest = 7;
-    sound.voice(Math.random() < 0.5 ? 'youhou' : 'cri', pitchOf(players[0].walk.hero.rider.look));
-  }
   $('speed').textContent = String(Math.round(w.speed * 3.6 * ridePace()));
   $('height').textContent = String(Math.max(0, Math.round(Math.abs(y))));
   $('height-label').textContent = y < -0.5 ? 'm de profondeur' : 'm de haut';
@@ -3016,8 +3008,6 @@ function updateMusic(dt) {
     const p = w.at(w.s).p, view = app.coasterView, amb = w.def.ambience ?? {};
     const speed = THREE.MathUtils.clamp((w.speed - 4) / 22, 0, 1);
     const underwater = w.def.id === 'ocean' && p.y < -1;
-    if (w.speed > 16 && dt > 0 && (p.y - lastHeight) / dt < -6) music.scream(view === 'bord' ? 1 : 0.6);
-    lastHeight = p.y;
     music.update(dt, {
       track: AMBIENT[w.def.id], energy: speed, dusk: app.dusk, rumble: view === 'panorama' ? 0 : speed * (view === 'bord' ? 1 : 0.5),
       water: underwater ? 0.14 : 0, birds: amb.birds && !underwater, bells: amb.bells,
@@ -3031,7 +3021,7 @@ function updateMusic(dt) {
   else if (mode === 'stands') music.update(dt, { track: 'kermesse', birds: false, whee: true });
   else if (mode === 'walk') {
     const aboardGuest = park.guests.find((g) => g.riding), ride = aboardGuest?.riding;
-    if (ride) music.update(dt, { track: plus.music ?? aboardGuest.base.music ?? RIDE_MUSIC[aboardGuest.base.id] ?? 'carrousel', whee: Boolean(ride.boost), dusk: app.dusk });
+    if (ride) music.update(dt, { track: plus.music ?? aboardGuest.base.music ?? RIDE_MUSIC[aboardGuest.base.id] ?? 'carrousel', whee: false, dusk: app.dusk });
     else {
       const track = walk.course ? walk.course.place(walk.pos).music : placeMusic(walk.pos), fair = track === 'foire' || track === 'gourmand';
       music.update(dt, { track, birds: !fair, whee: true, water: track === 'lagon' ? 0.07 : 0, dusk: app.dusk });

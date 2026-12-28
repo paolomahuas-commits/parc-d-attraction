@@ -213,16 +213,8 @@ class Sound {
     if (!this.ctx || this.muted) return;
     this.play(this.sample(`klaxon:${kind}:1`, (sr) => klaxon(sr, kind, 1)), { gain: 0.3 * gain, rate: this.vary(0.025) });
   }
-  // La grande descente : tout le wagon crie, chacun avec sa voix. « sure » : on est certain que ça tombe.
-  thrill(slope, speed, sure = false) {
-    if (!this.ctx || this.muted || (!sure && (slope > -0.42 || speed < 7))) return;
-    const now = this.ctx.currentTime;
-    if (now - (this.screamed ?? -99) < 7) return;
-    this.screamed = now;
-    this.voice('cri', this.throat, 0, 0.85);
-    this.voice('cri', 0.8 + Math.random() * 0.25, 0.14, 0.5);
-    this.voice(Math.random() < 0.5 ? 'youhou' : 'wouhou', 1.2 + Math.random() * 0.4, 0.55, 0.6);
-  }
+  // Les manèges ne font plus crier tout seuls : on ne crie que lorsqu’on le demande.
+  thrill() {}
   note(i, gain = 0.22) {
     const f = PENTA[((i % PENTA.length) + PENTA.length) % PENTA.length];
     this.tone(f, 0.9, { type: 'triangle', gain });
@@ -248,6 +240,12 @@ class Sound {
     const f = PENTA[((i % PENTA.length) + PENTA.length) % PENTA.length];
     this.tone(f, 0.42, { gain, delay });
     this.tone(f * 3.9, 0.07, { gain: gain * 0.35, delay });
+  }
+  // Le grignotage : quelques petits craquements serrés, jamais tout à fait les mêmes.
+  nibble() {
+    this.cue('Grignotage');
+    this.feel(0.05, 0.18, 40);
+    for (let i = 0; i < 4; i++) this.hiss(0.03 + Math.random() * 0.025, { freq: 1600 + Math.random() * 2600, q: 5, gain: 0.42 - i * 0.07, delay: i * 0.075 + Math.random() * 0.025 });
   }
   clack() { this.feel(0.05, 0.2, 40); this.hiss(0.04, { freq: 900, q: 4, gain: 0.35 }); }
   boing() { this.cue('Rebond'); this.feel(0.7, 0.4, 160); const v = this.vary(0.14); this.tone(160 * v, 0.35 * this.vary(), { to: 520 * v, type: 'triangle', gain: 0.3 }); }

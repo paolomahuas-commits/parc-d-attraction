@@ -668,6 +668,12 @@ export class Defis {
     const run = this.runs.get(p);
     if (!run || this.menus.has(p)) return false;
     const lead = run.lead && !run.lead.over ? run.lead : run;
+    // Sur la carte de fin, Y rouvre la liste des défis.
+    if (lead.over) {
+      if (key !== 'y') return false;
+      if (run.time - run.over?.since > 0.8) this.open(p, run.host);
+      return true;
+    }
     if (!lead.def.buttons?.some((b) => b.key === key)) return false;
     if (key === 'a') return this.confirm(p);
     if (!lead.over && !run.waiting) lead.def.button?.(lead, key, p);
@@ -739,7 +745,7 @@ export class Defis {
       const line = (r) => `Joueur ${r.p.n} : ${low && !r.over.win && !r.score ? r.over.title : format(r)}`;
       detail = [run, other].sort((a, b) => a.p.n - b.p.n).map(line).join(' · ');
     }
-    const card = el('<div class="fin"><h3></h3><p class="detail"></p><p class="record"></p><div><button type="button" class="chip" data-do="again">Rejouer (A)</button><button type="button" class="chip" data-do="menu">Autres défis</button><button type="button" class="chip" data-do="close">Fermer (B)</button></div></div>');
+    const card = el('<div class="fin"><h3></h3><p class="detail"></p><p class="record"></p><div><button type="button" class="chip" data-do="again">Rejouer (A)</button><button type="button" class="chip" data-do="menu">Autres défis (Y)</button><button type="button" class="chip" data-do="close">Fermer (B)</button></div></div>');
     write(card.querySelector('h3'), title);
     write(card.querySelector('.detail'), detail);
     write(card.querySelector('.record'), run.record ?? '');

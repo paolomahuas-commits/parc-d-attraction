@@ -10,7 +10,7 @@ body:has(#guide:not([hidden]):not(.away)) #notes { top: calc(230px + env(safe-ar
 #envie-voyage .chip { flex: none; padding: 5px 12px; font-size: 0.78rem; color: var(--ink); box-shadow: none; }
 #envie-zoom { position: fixed; right: calc(10px + env(safe-area-inset-right)); top: 42%; z-index: 2; padding: 8px 12px; font-size: 0.78rem; border: 2px solid var(--ink); }
 /* Quand un panneau occupe la droite (personnalisation, fiche du manège), le bouton passe à gauche. */
-body.dressing #envie-zoom, body[data-mode='walk']:not(.sky):has(#ride-panel:not([hidden])) #envie-zoom { right: auto; left: calc(14px + env(safe-area-inset-left)); }
+body.dressing #envie-zoom { right: auto; left: calc(14px + env(safe-area-inset-left)); }
 #envie-zoom .key { margin-right: 6px; }
 #envie-zoom .key[hidden] { display: none; }
 #envie-zoom { transition: opacity 0.5s; }

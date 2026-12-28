@@ -699,7 +699,7 @@ export class Guest {
   }
 
   crunch(held, h) {
-    sound.hiss(0.09, { freq: 1500 + Math.random() * 700, q: 2.5, gain: 0.28 });
+    sound.nibble();
     h.neck.getWorldPosition(eye);
     this.park.effects.confetti.burst(eye, 7, 1.2, 0.2, held.color);
   }

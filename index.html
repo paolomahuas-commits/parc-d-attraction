@@ -252,7 +252,7 @@ body.riding #gestes { visibility: hidden; }
 .roue[hidden] { display: none; }
 body.duo .roue[data-p='1'] { left: 25%; }
 body.duo .roue[data-p='2'] { left: 75%; }
-.roue::before { content: ''; position: absolute; left: calc(var(--r) * -1.45); top: calc(var(--r) * -1.45); width: calc(var(--r) * 2.9); height: calc(var(--r) * 2.9); border-radius: 50%; background: radial-gradient(closest-side, rgba(29, 33, 80, 0.86) 62%, rgba(29, 33, 80, 0)); }
+.roue:not(.dessin)::before { content: ''; position: absolute; left: calc(var(--r) * -1.45); top: calc(var(--r) * -1.45); width: calc(var(--r) * 2.9); height: calc(var(--r) * 2.9); border-radius: 50%; background: radial-gradient(closest-side, rgba(29, 33, 80, 0.86) 62%, rgba(29, 33, 80, 0)); }
 .roue button { position: absolute; left: calc(var(--x) * var(--r)); top: calc(var(--y) * var(--r)); transform: translate(-50%, -50%); width: min(112px, 23vmin); min-height: min(58px, 13vmin); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 5px; border-radius: 18px; background: var(--sugar); box-shadow: 0 4px 0 var(--ink); font-weight: 800; font-size: clamp(0.66rem, 2.3vmin, 0.86rem); line-height: 1.1; text-align: center; }
 .roue button small { font-weight: 700; font-size: 0.82em; opacity: 0.66; }
 .roue button.vise { background: var(--sun); transform: translate(-50%, -50%) scale(1.13); }
@@ -459,10 +459,12 @@ body.pad #stick { display: none !important; }
 #wardrobe, #domino-settings { border: 2px solid var(--sun); }
 #padscreen h2 { font-family: 'Rye', var(--display); }
 /* Les passages : une vraie vue du jeu en plein écran, le nom du lieu et un petit dessin, bien aérés. */
-#loading { place-content: end center; justify-items: center; gap: 16px; padding: 24px 24px clamp(26px, 7vh, 80px); background: linear-gradient(to bottom, rgba(13, 12, 40, 0) 38%, rgba(13, 12, 40, 0.55) 62%, rgba(13, 12, 40, 0.93)), var(--vue, url('img/lieux/walk.jpg')) center / cover no-repeat var(--ink); }
+#loading { place-content: center; justify-items: center; gap: 18px; padding: 24px; background: var(--vue, radial-gradient(ellipse 30% 9% at 18% 20%, #fff 40%, transparent 72%), radial-gradient(ellipse 24% 8% at 80% 13%, #fff 40%, transparent 72%), radial-gradient(ellipse 18% 6% at 62% 34%, rgba(255, 255, 255, 0.85) 40%, transparent 72%), radial-gradient(ellipse 80% 26% at 12% 104%, #6cc36a 69%, transparent 70%), radial-gradient(ellipse 90% 30% at 88% 108%, #57b35c 69%, transparent 70%), linear-gradient(to bottom, #55b4ee, #a8dcf8 55%, #ffe6b8)) center / cover no-repeat #8fd0f5; }
+#loading .carton { display: grid; justify-items: center; gap: 12px; max-width: min(92vw, 620px); padding: 20px 30px 18px; border-radius: 26px; border: 3px solid var(--ink); background: var(--sugar); box-shadow: 0 8px 0 var(--candy); color: var(--ink); }
 #loading strong, #wipe strong { font-family: 'Rye', var(--display); font-weight: 400; font-size: clamp(1.7rem, 6vw, 3.2rem); line-height: 1.15; color: var(--sugar); text-shadow: 0 3px 0 var(--candy), 0 4px 22px rgba(13, 12, 40, 0.85); }
-#loading p { justify-self: center; padding: 6px 18px; border-radius: 999px; background: var(--sugar); color: var(--ink); font-weight: 800; }
-#loading small { justify-self: center; max-width: 46ch; min-height: 2.8em; font-size: 0.9rem; font-weight: 600; line-height: 1.45; text-shadow: 0 2px 10px rgba(13, 12, 40, 0.9); }
+#loading strong { color: var(--ink); text-shadow: 0 3px 0 var(--sun); }
+#loading p { justify-self: center; padding: 6px 18px; border-radius: 999px; background: var(--sun); color: var(--ink); font-weight: 800; }
+#loading small { justify-self: center; max-width: 46ch; min-height: 2.8em; font-size: 0.9rem; font-weight: 600; line-height: 1.45; }
 .trajet { justify-self: center; }
 .dessin { position: relative; display: block; width: 250px; height: 80px; filter: drop-shadow(0 4px 8px rgba(13, 12, 40, 0.65)); }
 .dessin svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -493,7 +495,7 @@ body.pad #stick { display: none !important; }
 @keyframes tombe { 0%, 8% { transform: none; } 26%, 74% { transform: rotate(56deg); } 92%, 100% { transform: none; } }
 @keyframes flotte { from { transform: translateY(6px); } to { transform: translateY(-8px); } }
 @keyframes defile { to { transform: translateX(-80px); } }
-@media (max-height: 460px) { #loading { gap: 8px; padding-bottom: 14px; } .dessin { zoom: 0.75; } #loading strong, #wipe strong { font-size: 1.6rem; } }
+@media (max-height: 460px) { #loading { gap: 8px; padding: 12px; } #loading .carton { gap: 6px; padding: 10px 18px; } .dessin { zoom: 0.75; } #loading strong, #wipe strong { font-size: 1.6rem; } }
 @media (prefers-reduced-motion: reduce) { .dessin * { animation: none !important; } }
 
 /* Les nouveaux réglages. */
@@ -588,6 +590,7 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 .defi .touches i { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 5px; border-radius: 999px; font-style: normal; color: #fff; background: #3ea94f; }
 .defi .touches [data-key='x'] i { background: #2f6fd6; }
 .defi .touches [data-key='y'] i { background: #d98a00; }
+.defi .touches [data-key='b'] i { background: #e2475f; }
 @media (max-width: 700px) { .defi .touches { gap: 6px; } .defi .touches button { padding: 6px 10px 6px 6px; font-size: 0.8rem; } }
 .defi .agir { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); min-width: 150px; padding: 12px 22px; font-size: 1.05rem; background: var(--sun); box-shadow: 0 5px 0 var(--ink); }
 .defi .agir:active { transform: translateX(-50%) translateY(3px); box-shadow: 0 2px 0 var(--ink); }
@@ -744,25 +747,8 @@ body.duo[data-mode='walk'] #notes { top: calc(150px + env(safe-area-inset-top));
 @media (max-height: 520px) { #notes { top: calc(56px + env(safe-area-inset-top)); } #say, #catch, #tour { font-size: 0.74rem; } }
 
 /* ---------- À bord d'un manège ---------- */
-#ride-panel { position: fixed; right: calc(14px + env(safe-area-inset-right)); top: calc(66px + env(safe-area-inset-top)); z-index: 2; width: 258px; max-height: calc(100% - 300px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 11px 12px; border-radius: 18px; border: 2px solid var(--sun); background: rgba(29, 33, 80, 0.9); color: var(--sugar); scrollbar-width: thin; }
+#ride-panel { position: fixed; left: 50%; transform: translateX(-50%); top: calc(62px + env(safe-area-inset-top)); z-index: 2; padding: 6px 16px; border-radius: 999px; border: 2px solid var(--sun); background: rgba(29, 33, 80, 0.9); color: var(--sugar); font-weight: 800; font-size: 0.85rem; white-space: nowrap; pointer-events: none; }
 body:not([data-mode='walk']) #ride-panel, body.dressing #ride-panel, body.sky #ride-panel { display: none; }
-#ride-panel h3 { font-family: 'Rye', var(--display); font-weight: 400; font-size: 1rem; line-height: 1.2; color: var(--sun); }
-#ride-panel .stats { display: flex; justify-content: space-between; gap: 6px; }
-#ride-panel .stats span { display: flex; align-items: baseline; gap: 3px; }
-#ride-panel .stats b { font-family: var(--display); font-weight: 400; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
-#ride-panel .stats small { font-size: 0.68rem; font-weight: 700; opacity: 0.85; }
-#ride-panel .hud { font-weight: 800; font-size: 0.8rem; }
-#ride-panel .tip { font-size: 0.74rem; line-height: 1.35; opacity: 0.85; }
-#ride-panel .actions, #ride-panel .options { display: flex; flex-wrap: wrap; flex: none; gap: 6px; }
-#ride-panel .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 0.76rem; color: var(--ink); box-shadow: none; }
-#ride-panel .chip[aria-pressed='true'] { background: var(--sun); }
-#ride-panel .key { min-width: 19px; height: 19px; font-size: 0.62rem; }
-#ride-panel.filming { border-color: var(--candy); box-shadow: 0 0 0 2px var(--candy); }
-#ride-panel .option { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border-radius: 10px; background: var(--sugar); color: var(--ink); text-align: left; }
-#ride-panel .option small { font-weight: 700; font-size: 0.68rem; opacity: 0.75; }
-#ride-panel .option span { font-weight: 800; font-size: 0.76rem; text-align: right; }
-@media (max-width: 960px) { #ride-panel { top: calc(128px + env(safe-area-inset-top)); width: 220px; } }
-@media (max-height: 520px) { #ride-panel { top: calc(58px + env(safe-area-inset-top)); width: 210px; max-height: calc(100% - 210px); padding: 7px 9px; gap: 5px; } #ride-panel .stats b { font-size: 1rem; } #ride-panel .tip { display: none; } }
 #ride-game { position: fixed; left: 50%; bottom: calc(124px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3; width: min(440px, 86vw); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 #ride-game p { display: inline-flex; align-items: center; gap: 7px; padding: 5px 13px; border-radius: 999px; background: var(--sugar); box-shadow: 0 3px 0 var(--ink); font-weight: 800; font-size: 0.8rem; text-align: center; }
 #ride-game .bar { position: relative; width: 100%; height: 24px; border-radius: 99px; background: var(--ink); border: 3px solid var(--sugar); overflow: hidden; }
@@ -1190,9 +1176,11 @@ body.calme #hud, body.calme #carte { opacity: 0; }
 <div id="fade" aria-hidden="true"></div>
 <div id="loading">
   <div class="trajet" id="loading-art"><span class="dessin roue" aria-hidden="true"><span class="pied"><svg viewBox="0 0 80 80"><path d="M40 40L24 76M40 40L56 76M16 76H64" fill="none" stroke="#fff8f0" stroke-width="4" stroke-linecap="round"/></svg></span><span class="tourne"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="31" fill="none" stroke="#ffc531" stroke-width="3.5"/><path d="M40 40L71 40" stroke="#ffc531" stroke-width="2.5"/><circle cx="71" cy="40" r="5.5" fill="#ff4f8b"/><path d="M40 40L61.9 61.9" stroke="#ffc531" stroke-width="2.5"/><circle cx="61.9" cy="61.9" r="5.5" fill="#8fd4ff"/><path d="M40 40L40 71" stroke="#ffc531" stroke-width="2.5"/><circle cx="40" cy="71" r="5.5" fill="#5fe0cf"/><path d="M40 40L18.1 61.9" stroke="#ffc531" stroke-width="2.5"/><circle cx="18.1" cy="61.9" r="5.5" fill="#b69bff"/><path d="M40 40L9 40" stroke="#ffc531" stroke-width="2.5"/><circle cx="9" cy="40" r="5.5" fill="#ff4f8b"/><path d="M40 40L18.1 18.1" stroke="#ffc531" stroke-width="2.5"/><circle cx="18.1" cy="18.1" r="5.5" fill="#8fd4ff"/><path d="M40 40L40 9" stroke="#ffc531" stroke-width="2.5"/><circle cx="40" cy="9" r="5.5" fill="#5fe0cf"/><path d="M40 40L61.9 18.1" stroke="#ffc531" stroke-width="2.5"/><circle cx="61.9" cy="18.1" r="5.5" fill="#b69bff"/><circle cx="40" cy="40" r="5" fill="#fff8f0"/></svg></span></span></div>
+  <div class="carton">
   <strong id="loading-title">Parc Tourbillon</strong>
   <p id="loading-text">Construction du parc en cours…</p>
   <small id="loading-tip">Astuce : poinçonnez votre billet à l’entrée, vingt jetons vous attendent chaque jour.</small>
+  </div>
 </div>
 
 <script>

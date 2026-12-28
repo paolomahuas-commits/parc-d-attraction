@@ -30,16 +30,8 @@ export function createLiaison(game) {
   let tour = null;
 
   const hud = new Hud({
-    onOption: (guest, option) => {
-      if (option.size) return guest.cycleSize(1);
-      option.at = (option.at + 1) % option.names.length;
-      option.set?.(option.at, guest);
-      sound.note(5 + option.at * 2, 0.12);
-    },
-    onFilm: () => toggleFilm(),
     onTourStop: () => stopTour(),
     onSavePhoto: (data) => data?.photo?.url && souvenirs.download(`photo-${data.name}`, 'jpg', data.photo.url).then(toast),
-    onSaveFilm: () => souvenirs.saveFilm().then(toast),
   });
   souvenirs.ready.then(() => (hud.canSave = Boolean(souvenirs.save)));
 
@@ -187,20 +179,6 @@ export function createLiaison(game) {
     }
   }
 
-  // ---------- Le film ----------
-  function toggleFilm() {
-    if (souvenirs.filming) return souvenirs.stopFilm();
-    const guest = players.find((p) => p.guest.riding)?.guest;
-    if (!guest) return;
-    hud.film = false;
-    const started = souvenirs.startFilm(renderer.domElement, guest.base.name, (clip) => {
-      if (!clip) return toast('Le film n’a pas pu être gardé.');
-      hud.film = true;
-      hud.souvenir(hud.cardOpen ? hud.shown : { name: `Film : ${clip.name}`, photo: null });
-    });
-    toast(started ? 'Ça tourne ! Le film s’arrête à la descente.' : 'Cet appareil ne sait pas filmer le jeu.');
-  }
-
   // ---------- Ce que les manèges demandent au jeu ----------
   Object.assign(park.plus.hooks, {
     say(seen, text) {
@@ -243,7 +221,7 @@ export function createLiaison(game) {
   hud.onAlbumClose = () => focus.reset();
 
   const api = {
-    carte, hud, souvenirs, voyage, stopTour, startTour, travel, toggleFilm,
+    carte, hud, souvenirs, voyage, stopTour, startTour, travel,
     openAlbum: () => { hud.openAlbum(souvenirs, toast); screenOpened(); },
     music: null, // une musique imposée par le moment vécu (le sommet de la roue)
     get tour() { return tour; },
@@ -271,27 +249,26 @@ export function createLiaison(game) {
     },
 
     // Un écran de choix est-il ouvert ? Le promeneur attend pendant ce temps.
-    get busy() { return carte.isOpen || workshop.isOpen || hud.albumOpen || hud.open; },
+    get busy() { return carte.isOpen || workshop.isOpen || hud.albumOpen; },
     // Les réglages d'un manège n'arrêtent que celui qui est dedans.
-    blocks: (p) => carte.isOpen || workshop.isOpen || hud.albumOpen || (hud.open && hud.who === p.guest),
-    get selector() { return carte.isOpen ? '#plan button' : workshop.isOpen ? '#atelier button' : hud.albumOpen ? '#album button' : '#ride-panel button'; },
+    blocks: () => carte.isOpen || workshop.isOpen || hud.albumOpen,
+    get selector() { return carte.isOpen ? '#plan button' : workshop.isOpen ? '#atelier button' : '#album button'; },
     closeTop() {
       if (hud.albumOpen) hud.closeAlbum();
       else if (carte.isOpen) carte.close();
       else if (workshop.isOpen) workshop.close();
-      else if (hud.open) hud.toggleOptions(false);
       else return false;
       focus.reset();
       return true;
     },
 
-    // Le bouton « Affichage » : le plan à pied, les réglages du manège à bord.
+    // Le bouton « Affichage » : le plan à pied, la personnalisation du manège à bord.
     view(p) {
       if (app.mode !== 'walk') return carte.open(), true;
-      if (p.guest.riding && !p.guest.riding.rest) {
-        hud.who = p.guest;
-        hud.toggleOptions();
-        screenOpened();
+      const croix = park.croix;
+      if (p.guest.riding && !p.guest.riding.rest && croix?.items(p).length) {
+        if (croix.panels.has(p)) croix.shut(p);
+        else croix.personalise(p);
       } else carte.open();
       return true;
     },
@@ -326,18 +303,21 @@ export function createLiaison(game) {
       planMode = app.mode;
       if (!walking && workshop.isOpen) workshop.close();
       const seated = (p) => p.guest.riding && !p.guest.riding.rest;
-      const rider = walking ? players.find((p) => hud.open && p.guest === hud.who && seated(p)) ?? players.find(seated) : null;
+      const rider = walking ? players.find(seated) : null;
       const stats = rider ? experience.stats(rider.guest) : null;
-      hud.showRide(rider ? { guest: rider.guest, stats, filming: souvenirs.filming, canFilm: souvenirs.canFilm && Boolean(souvenirs.save) } : null);
+      hud.showRide(rider ? { guest: rider.guest } : null);
       hud.showGame(stats?.game);
-      if (souvenirs.filming && !souvenirs.onFoot && !rider) souvenirs.stopFilm();
       // Un nouveau tour range la photo du précédent.
       for (const p of players) {
         const now = seated(p) ? p.guest.base : null;
         if (now && p.aboard !== now && hud.cardOpen && hud.cardOf === p.guest) hud.closeCard();
         p.aboard = now;
       }
-      if (rider) hud.anchor(hud.ride, game.rectOf(rider.guest), 'right');
+      if (rider) {
+        // La pastille de score se centre au-dessus de la moitié de son joueur.
+        const rect = game.rectOf(rider.guest);
+        hud.ride.style.left = rect ? `${rect.x + rect.w / 2}px` : '';
+      }
       if (hud.cardOpen) hud.anchor(hud.card, game.rectOf(hud.cardOf), 'left');
 
       // Dans un grand voyage : ce qui est à portée, les étoiles, la pesanteur.

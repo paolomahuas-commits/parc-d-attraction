@@ -252,14 +252,14 @@ export class Croix {
         },
       });
     }
-    for (const id of PERSO) {
-      const option = base.options?.find((o) => o.id === id);
-      if (!option) continue;
+    // Tous les réglages du manège, ceux de fabrication d’abord.
+    const rank = (o) => (PERSO.indexOf(o.id) + 1 || PERSO.length + 1);
+    for (const option of [...(base.options ?? [])].sort((x, y) => rank(x) - rank(y))) {
       items.push({
         title: option.title, names: option.names, at: () => option.at,
         step: (d) => {
           option.at = (option.at + d + option.names.length) % option.names.length;
-          option.set(option.at, g);
+          option.set?.(option.at, g);
           applyStyle(this.scene);
           sound.note(5 + option.at * 2, 0.12);
         },

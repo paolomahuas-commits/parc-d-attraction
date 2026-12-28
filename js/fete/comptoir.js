@@ -4,7 +4,7 @@
 import { share } from './partage.js';
 
 // Les cinq tailles, et ce qu'elles font à la pièce.
-const TAILLES = [['Mini', 0.65], ['Petite', 0.85], ['Moyenne', 1.05], ['Grande', 1.4], ['Géante', 1.9]];
+const TAILLES = [['Mini', 0.6], ['Petite', 0.92], ['Moyenne', 1.3], ['Grande', 1.8], ['Géante', 2.7]];
 const GENS = [['Pour moi', 1], ['Pour deux', 2], ['Pour trois', 3], ['Pour quatre', 4], ['Pour la bande de six', 6]];
 const gens = { id: 'gens', q: 'Pour combien de personnes ?', choix: GENS };
 const taille = { id: 'size', q: 'Quelle taille ?', choix: TAILLES };
@@ -23,7 +23,7 @@ export const CARTES = {
     etapes: [
       { id: 'sel', q: 'Sucrée ou salée ?', choix: [['Sucrée', 'sucre'], ['Salée', 'sale'], ['Sucrée-salée', 'deux']] },
       { id: 'forme', q: 'Comment la plier ?', choix: [['En cornet', 'cornet'], ['En triangle', 'triangle'], ['En rouleau', 'rouleau'], ['En carré', 'carre'], ['À plat', 'plat']] },
-      { id: 'toppings', q: 'Jusqu’à trois garnitures.', plusieurs: 3, choix: (o) => (o.sel === 'sale' ? SALE : o.sel === 'deux' ? [...SUCRE.slice(1, 4), ...SALE.slice(0, 4)] : SUCRE) },
+      { id: 'toppings', q: 'Jusqu’à deux garnitures.', plusieurs: 2, choix: (o) => (o.sel === 'sale' ? SALE : o.sel === 'deux' ? [...SUCRE.slice(1, 4), ...SALE.slice(0, 4)] : SUCRE) },
       taille,
       combien(['Une crêpe', 'Deux crêpes', 'Trois crêpes', 'Quatre crêpes', 'Cinq crêpes']),
       gens,
@@ -60,8 +60,7 @@ export const CARTES = {
     etapes: [
       { id: 'gout', q: 'Sucré ou salé ?', choix: [['Sucré', 'sucre'], ['Salé', 'sale'], ['Caramel', 'caramel'], ['Au beurre', 'beurre'], ['Au chocolat', 'chocolat'], ['Arc-en-ciel', 'multi']] },
       { id: 'forme', q: 'Dans quoi ?', choix: [['Un cornet', 'cornet'], ['Un gobelet', 'gobelet'], ['Une boîte rayée', 'boite'], ['Un seau', 'seau'], ['Un sac en papier', 'sac']] },
-      { id: 'size', q: 'Quelle quantité ?', choix: [['Un petit creux', 0.75], ['Une portion', 1], ['Bien rempli', 1.25], ['Très grand', 1.55], ['Géant', 1.9]] },
-      { id: 'toppings', q: 'Jusqu’à deux suppléments.', plusieurs: 2, choix: () => [sur('Bonbons', 'multi', 'morceaux'), sur('Cacahuètes', '#c89a5a', 'morceaux'), sur('Sauce chocolat', '#4a2410', 'filet'), sur('Filet de caramel', '#d8891c', 'filet'), sur('Guimauves', '#ffffff', 'cube')] },
+      { id: 'size', q: 'Quelle quantité ?', choix: [['Un petit creux', 0.65], ['Une portion', 1], ['Bien rempli', 1.35], ['Très grand', 1.8], ['Géant', 2.4]] },
       gens,
     ],
   },
@@ -72,17 +71,15 @@ export const CARTES = {
       { id: 'toppings', q: 'Jusqu’à deux décors.', plusieurs: 2, choix: () => [sur('Vermicelles', 'multi', 'poudre'), sur('Noisettes', '#c89a5a', 'poudre'), sur('Noix de coco', '#fffdf6', 'poudre'), sur('Perles dorées', '#ffd23a', 'morceaux'), sur('Filet blanc', '#fff6e8', 'filet')] },
       { id: 'forme', q: 'Comment les présenter ?', choix: [['En brochettes', 'brochette'], ['En barquette', 'barquette'], ['En cornet', 'cornet'], ['En bouquet', 'bouquet'], ['En coupe', 'coupe']] },
       { id: 'size', q: 'Quelle quantité ?', choix: [['Trois fraises', 3], ['Cinq fraises', 5], ['Huit fraises', 8], ['Dix fraises', 10], ['Quinze fraises', 15]] },
-      gens,
     ],
   },
   pommes: {
     nom: 'Les pommes d’amour', un: 'La prendre et se promener', classique: { color: '#d81f3c', toppings: [], size: 1.05 },
     etapes: [
       { id: 'color', q: 'Quel enrobage ?', choix: [['Sucre rouge', '#d81f3c'], ['Caramel', '#d8891c'], ['Chocolat', '#4a2410'], ['Chocolat blanc', '#fff0d8'], ['Sucre bleu', '#3f7fd8'], ['Sucre vert', '#3fbf6a']] },
-      { id: 'toppings', q: 'Jusqu’à deux décors.', plusieurs: 2, choix: () => [sur('Vermicelles', 'multi', 'poudre'), sur('Noisettes', '#c89a5a', 'morceaux'), sur('Noix de coco', '#fffdf6', 'poudre'), sur('Perles dorées', '#ffd23a', 'morceaux'), sur('Mini guimauves', '#ffc8dc', 'cube')] },
+      { id: 'toppings', q: 'Quel décor ?', plusieurs: 1, choix: () => [sur('Vermicelles', 'multi', 'poudre'), sur('Noisettes', '#c89a5a', 'morceaux'), sur('Noix de coco', '#fffdf6', 'poudre'), sur('Perles dorées', '#ffd23a', 'morceaux'), sur('Mini guimauves', '#ffc8dc', 'cube')] },
       taille,
-      combien(['Une pomme', 'Deux pommes', 'Trois pommes']),
-      gens,
+      { id: 'number', q: 'Combien de pommes ?', choix: [['Une pomme', 1], ['Deux pommes', 2], ['Trois pommes', 3]] },
     ],
   },
   barbe: {

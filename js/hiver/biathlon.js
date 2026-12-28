@@ -2,7 +2,7 @@
 // mire tremble : le stick la corrige, A tire. Chaque cible manquée coûte du temps.
 import { THREE, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
-import { paint, box, cyl, put, group, board } from '../park/kit.js';
+import { paint, box, cyl, ball, put, group, board } from '../park/kit.js';
 import { O, clamp, chrono, COLOURS, activity, cue, mount } from './commun.js';
 
 const LOOP = [[-48, 44], [-39, 50], [-41, 62], [-54, 69], [-70, 58], [-76, 38], [-69, 26], [-58, 33]];
@@ -23,7 +23,8 @@ export function biathlon(ctx) {
     if (i % 5 === 0) for (const s of [-1, 1]) put(ctx.still, cyl(0.05, 0.05, 1, 6), paint(s > 0 ? '#e2475f' : '#3f7fd8'), [p.x - t.z * s * 1.8, 0.5, p.z + t.x * s * 1.8]);
   }
   // Le pas de tir : le panneau des cibles et l'auvent.
-  put(ctx.still, box(9.4, 2.6, 0.3, 0.06), wood, [O.x + RANGE.x, 1.5, O.z + RANGE.board - 0.2]);
+  // Derrière les cibles, un talus de neige : pas de mur.
+  for (let i = -4; i <= 4; i++) put(ctx.still, ball(0.75, 12, 9), snow, [O.x + RANGE.x + i * 1.15, 0.1 + (i % 2 ? 0 : 0.12), O.z + RANGE.board - 0.9], null, [1.25, 0.9, 0.8]);
   for (const s of [-1, 1]) {
     put(ctx.still, cyl(0.16, 0.18, 3.4, 8), wood, [O.x + RANGE.x + s * 4.9, 1.7, O.z + RANGE.board]);
     ctx.solids.push({ x: O.x + RANGE.x + s * 4.9, z: O.z + RANGE.board, r: 0.3 });
@@ -52,6 +53,16 @@ export function biathlon(ctx) {
     return { x, y, r, disc, hit: false };
   };
 
+  // Au repos, cinq cibles attendent sur leurs piquets ; pendant le tir, celles de la partie les remplacent.
+  const post = (parent, x) => {
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.35, 6), new THREE.MeshLambertMaterial({ color: '#8a5a3a' }));
+    stick.position.set(x, 0.7, O.z + RANGE.board - 0.05);
+    parent.add(stick);
+  };
+  const idle = new THREE.Group();
+  ctx.moving.add(idle);
+  for (let i = -2; i <= 2; i++) (target(idle, O.x + RANGE.x + i * 1.5, 1.6, 0.34), post(idle, O.x + RANGE.x + i * 1.5));
+
   const set = {};
   const aimAt = (run) => {
     const s = run.s;
@@ -60,7 +71,12 @@ export function biathlon(ctx) {
     s.root = new THREE.Group();
     ctx.moving.add(s.root);
     const n = s.shots, gap = Math.min(1.5, 7.8 / n);
-    s.targets = Array.from({ length: n }, (_, i) => target(s.root, O.x + RANGE.x + (i - (n - 1) / 2) * gap, 1.6, 0.34));
+    idle.visible = false;
+    s.targets = Array.from({ length: n }, (_, i) => {
+      const x = O.x + RANGE.x + (i - (n - 1) / 2) * gap;
+      post(s.root, x);
+      return target(s.root, x, 1.6, 0.34);
+    });
     const make = (geo) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ff2d55', depthTest: false, transparent: true }));
     s.sight = new THREE.Group();
     s.sight.add(make(new THREE.TorusGeometry(0.2, 0.035, 8, 28)), make(new THREE.BoxGeometry(0.62, 0.025, 0.01)), make(new THREE.BoxGeometry(0.025, 0.62, 0.01)));
@@ -71,6 +87,7 @@ export function biathlon(ctx) {
     s.ride.view(5.2, 0.2);
   };
   const leave = (s) => {
+    idle.visible = true;
     s.root?.removeFromParent();
     s.root = null;
   };
