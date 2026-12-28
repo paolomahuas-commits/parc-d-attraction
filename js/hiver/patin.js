@@ -13,19 +13,22 @@ const ICE = [['Glace lisse', { speed: 8, grip: 2 }], ['Glace rapide', { speed: 1
 const CROWDS = [['Personne', 0], ['Quelques curieux', 4], ['Un petit public', 8], ['Une foule', 14], ['Tout le parc', 22]];
 const MOVES = { a: ['Pirouette', 0.8, 2], x: ['Saut', 0.7, 3], y: ['Arabesque', 1.1, 2] };
 
+const SHIRTS = ['#e2475f', '#3f7fd8', '#2fbf6a', '#ffc531', '#7c5cd6'];
+
 export function patin(ctx) {
   const set = {};
-  // Le public, debout autour de la glace.
+  // Le public, assis sur les gradins côté montagne.
   const audience = group(ctx.moving);
   let fans = [];
   const gather = (n) => {
     audience.clear();
     fans = Array.from({ length: n }, (_, i) => {
-      const a = Math.PI + 0.25 + (i / Math.max(1, n)) * (Math.PI - 0.5) + (i % 2) * 0.05, far = 1.6 + (i % 3) * 0.7;
-      const g = group(audience, O.x + R.x + Math.cos(a) * (R.rx + far), 0, O.z + R.z + Math.sin(a) * (R.rz + far));
-      g.rotation.y = Math.atan2(O.x + R.x - g.position.x, O.z + R.z - g.position.z);
+      const row = i % 3, col = Math.floor(i / 3);
+      // On remplit à partir du milieu.
+      const x = R.x + (col % 2 ? -1 : 1) * Math.ceil(col / 2) * 2.2 + (row - 1) * 0.35;
+      const g = group(audience, O.x + x, 0.44 + row * 0.42, O.z + R.z - R.rz - 2.3 - row * 0.92);
       const rider = new Passenger();
-      rider.sitOn(g, { age: i % 3 ? 'adulte' : 'enfant', shirt: ['#e2475f', '#3f7fd8', '#2fbf6a', '#ffc531', '#7c5cd6'][i % 5], pants: '#31456b', cap: i % 2 === 0, capColor: ['#ffc531', '#e2475f', '#3f7fd8'][i % 3] }, 'idle');
+      rider.sitOn(g, { age: i % 3 ? 'adulte' : 'enfant', shirt: SHIRTS[i % 5], pants: '#31456b', cap: i % 2 === 0, capColor: SHIRTS[(i + 2) % 5] }, 'car');
       return rider;
     });
     applyStyle(audience);
@@ -171,6 +174,43 @@ export function patin(ctx) {
     sound.note(key === 'x' ? 14 : key === 'a' ? 11 : 8, 0.14);
   }
   gather(CROWDS[2][1]);
+
+  // La patinoire est ouverte au public : des patineurs tournent, chacun à son allure. Pendant un
+  // programme, ils se rangent le long de la bordure ; ils s'écartent aussi de qui marche sur la glace.
+  const public_ = Array.from({ length: 12 }, (_, i) => {
+    const g = skates(SHIRTS[i % 5]);
+    ctx.moving.add(g);
+    const rider = new Passenger();
+    rider.sitOn(g, { age: i % 4 === 3 ? 'enfant' : 'adulte', shirt: SHIRTS[(i * 2) % 5], pants: ['#31456b', '#23304e', '#4a3b5c'][i % 3], cap: i % 3 !== 0, capColor: SHIRTS[(i + 1) % 5] }, 'patin');
+    rider.group.position.y = 0.16;
+    applyStyle(g);
+    return { g, rider, a: (i / 12) * Math.PI * 2 + (i % 3) * 0.2, lane: 0.42 + (i % 5) * 0.11, r: 0.42 + (i % 5) * 0.11, speed: 2 + (i % 5) * 0.5, hop: 0 };
+  });
+  ctx.updaters.push((dt, time, walkers) => {
+    const near = walkers.some((w) => Math.hypot(w.pos.x - O.x - R.x, w.pos.z - O.z - R.z) < 80);
+    const busy = [...(ctx.park.croix?.defis.runs.values() ?? [])].some((run) => run.host.id === 'hiver-patin' && !run.over);
+    for (const [i, k] of public_.entries()) {
+      k.g.visible = near;
+      if (!near) continue;
+      let want = busy ? 0.95 : k.lane + Math.sin(time * 0.35 + i * 2.1) * 0.06;
+      const px = R.x + Math.cos(k.a) * R.rx * k.r, pz = R.z + Math.sin(k.a) * R.rz * k.r;
+      const other = walkers.find((w) => !w.away && Math.hypot(w.pos.x - O.x - px, w.pos.z - O.z - pz) < 2);
+      if (other) want = k.lane > 0.62 ? k.lane - 0.3 : k.lane + 0.3;
+      k.r += clamp(want - k.r, -0.35 * dt, 0.35 * dt);
+      const radius = Math.hypot(Math.sin(k.a) * R.rx, Math.cos(k.a) * R.rz) * k.r;
+      k.a += (k.speed * (busy ? 0.5 : 1) * dt) / Math.max(3, radius);
+      const x = R.x + Math.cos(k.a) * R.rx * k.r, z = R.z + Math.sin(k.a) * R.rz * k.r;
+      k.g.position.set(O.x + x, 0.04, O.z + z);
+      k.g.rotation.y = Math.atan2(-Math.sin(k.a) * R.rx, Math.cos(k.a) * R.rz);
+      // Les plus à l'aise tentent une petite pirouette de temps en temps.
+      k.hop -= dt;
+      if (k.hop < -9 - i && i % 4 === 1 && !busy) k.hop = 1;
+      if (k.hop > 0) k.g.rotation.y += (1 - k.hop) * Math.PI * 2;
+      k.rider.speed = k.speed;
+      k.rider.pose = busy ? 'idle' : 'patin';
+      k.rider.update(time + i);
+    }
+  });
   Object.assign(set, activity(ctx, {
     id: 'patin', name: 'Le patinage',
     inside: (x, z) => inside(x, z, -1.6) < 1,

@@ -109,13 +109,70 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
   {
     const ice = new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2).scale(RINK.rx, 1, RINK.rz);
     put(still, ice, paint('#a8dcf5', { rough: 0.08, metal: 0.25 }), [RINK.x, 0.03, RINK.z]);
-    for (let i = 0; i < 40; i++) {
-      const a = (i / 40) * Math.PI * 2;
-      if (Math.abs(Math.sin(a) - 1) < 0.06 || Math.abs(Math.cos(a) - 1) < 0.03) continue; // deux entrées
-      const x = RINK.x + Math.cos(a) * (RINK.rx + 0.6), z = RINK.z + Math.sin(a) * (RINK.rz + 0.6);
-      put(still, cyl(0.07, 0.07, 0.8, 8), i % 2 ? paint('#e2475f') : white, [x, 0.4, z]);
-      solids.push({ x, z, r: 0.2, h: 0.8 });
+    // Une vraie patinoire publique : bordure fermée à deux entrées, main courante, panneaux,
+    // vitres aux deux bouts, tapis tout autour, projecteurs et portique.
+    const rx = RINK.rx + 0.6, rz = RINK.rz + 0.6, round = (a) => [RINK.x + Math.cos(a) * rx, RINK.z + Math.sin(a) * rz];
+    const ADS = ['#2f6fb8', '#e2475f', '#2f9a6a', '#ffb52e'], glass = new THREE.MeshStandardMaterial({ color: '#cfeaff', transparent: true, opacity: 0.22, roughness: 0.1, depthWrite: false });
+    for (let i = 0; i < 96; i++) {
+      const [x0, z0] = round((i / 96) * Math.PI * 2), [x1, z1] = round(((i + 1) / 96) * Math.PI * 2);
+      const x = (x0 + x1) / 2, z = (z0 + z1) / 2, len = Math.hypot(x1 - x0, z1 - z0), turn = [0, Math.atan2(-(z1 - z0), x1 - x0), 0];
+      if ((z > RINK.z && Math.abs(x - RINK.x) < 1.9) || (x > RINK.x && Math.abs(z - RINK.z) < 1.9)) continue; // les deux entrées
+      put(still, box(len + 0.04, 0.98, 0.16, 0.02), white, [x, 0.5, z], turn);
+      put(still, box(len + 0.06, 0.1, 0.24, 0.02), paint('#e2475f'), [x, 1.04, z], turn);
+      put(still, box(len + 0.05, 0.16, 0.19, 0.02), paint('#ffc531'), [x, 0.09, z], turn);
+      if (i % 4 < 2) put(still, box(len + 0.02, 0.42, 0.18, 0.02), paint(ADS[Math.floor(i / 4) % ADS.length]), [x, 0.58, z], turn);
+      if (Math.abs(Math.cos((i / 96) * Math.PI * 2)) > 0.8) {
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(len, 0.8, 0.04), glass);
+        pane.position.set(x, 1.5, z);
+        pane.rotation.y = turn[1];
+        root.add(pane);
+        put(still, box(0.06, 0.85, 0.06), paint('#8fa0b8', { metal: 0.6, rough: 0.3 }), [x0, 1.5, z0]);
+      }
+      solids.push({ x, z, r: 0.45, h: 1.1 });
     }
+    put(still, new THREE.RingGeometry(1.01, 1.13, 96).rotateX(-Math.PI / 2).scale(rx, 1, rz), paint('#3b4256', { rough: 1 }), [RINK.x, 0.025, RINK.z]);
+    for (const [r0, r1, color] of [[2.1, 2.3, '#e2475f'], [0.3, 0.55, '#3f7fd8']]) put(still, new THREE.RingGeometry(r0, r1, 40).rotateX(-Math.PI / 2), paint(color), [RINK.x, 0.045, RINK.z]);
+    for (const s of [-1, 1]) put(still, box(0.16, 0.012, RINK.rz * 1.7, 0.004), paint('#3f7fd8'), [RINK.x + s * 6, 0.04, RINK.z]);
+    // Les quatre mâts à projecteurs, reliés par des guirlandes.
+    const masts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => [RINK.x + sx * (rx * 0.82 + 1.4), RINK.z + sz * (rz * 0.82 + 1.4)]);
+    masts.forEach(([x, z], i) => {
+      put(still, cyl(0.12, 0.17, 6.4, 10), dark, [x, 3.2, z]);
+      put(still, box(1.1, 0.42, 0.3, 0.08), glow('#fff4cf', 1.6, 3.2), [x, 6.5, z], [0, Math.atan2(RINK.x - x, RINK.z - z), 0]);
+      solids.push({ x, z, r: 0.25 });
+      const [nx, nz] = masts[(i + 1) % 4];
+      // Pas de guirlande côté entrée : elle passerait devant la caméra.
+      if (i !== 2) lamps(still, swag([x, 6, z], [nx, 6, nz], 26, 0.9));
+    });
+    // Le portique d'entrée et la cabane de location des patins.
+    const gate = [RINK.x, RINK.z + rz + 0.5];
+    for (const s of [-1, 1]) {
+      put(still, cyl(0.14, 0.16, 3.6, 10), paint('#2f6fb8'), [gate[0] + s * 2.2, 1.8, gate[1]]);
+      put(still, ball(0.2), glow('#ffd23f', 1.2, 2.8), [gate[0] + s * 2.2, 3.75, gate[1]]);
+      solids.push({ x: gate[0] + s * 2.2, z: gate[1], r: 0.25 });
+    }
+    const title = board('Patinoire municipale', '#2f6fb8', 4.6, 0.8);
+    title.position.set(gate[0], 3.3, gate[1] + 0.02);
+    still.add(title);
+    const hut = group(still, RINK.x + 8, 0, RINK.z + rz + 3, Math.PI);
+    put(hut, box(3.4, 2.3, 2.2, 0.08), paint('#c0405a', { rough: 0.6 }), [0, 1.15, 0]);
+    put(hut, box(3.9, 0.22, 2.8, 0.08), snow, [0, 2.42, 0]);
+    put(hut, box(2.4, 0.9, 0.1), glow('#ffd59a', 0.5, 1.8), [0, 1.35, 1.08]);
+    put(hut, box(2.7, 0.14, 0.5, 0.04), dark, [0, 0.86, 1.25]);
+    for (let i = 0; i < 6; i++) {
+      put(hut, box(0.16, 0.22, 0.34, 0.06), paint(ADS[i % 4]), [-1 + i * 0.4, 1.06, 1.28]);
+      put(hut, box(0.02, 0.05, 0.4), paint('#cfd6e2', { metal: 0.9, rough: 0.2 }), [-1 + i * 0.4, 0.94, 1.28]);
+    }
+    const rent = board('Location de patins', '#c0405a', 3.1, 0.56);
+    rent.position.set(0, 2.02, 1.14);
+    hut.add(rent);
+    for (const dx of [-1.1, 1.1]) solids.push({ x: RINK.x + 8 + dx, z: RINK.z + rz + 3, r: 1.3, tall: 3 });
+    // Les gradins, côté montagne.
+    const stand = RINK.z - rz - 1.7;
+    for (let row = 0; row < 3; row++) {
+      put(still, box(19, 0.4 + row * 0.42, 0.9, 0.04), paint(row % 2 ? '#8a5a3b' : '#9a6b45'), [RINK.x, (0.4 + row * 0.42) / 2, stand - row * 0.92]);
+      put(still, box(19, 0.06, 0.3, 0.02), snow, [RINK.x, 0.42 + row * 0.42, stand - row * 0.92 - 0.3]);
+    }
+    for (let x = -9; x <= 9; x += 1.8) solids.push({ x: RINK.x + x, z: stand - 0.9, r: 1.2, h: 1.6 });
   }
 
   // ---------- Les chalets ----------
@@ -241,7 +298,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
       solids.push({ x: O.x + x, z: O.z + z, r: k * 0.9, h: k * 0.45 });
     }
     // Des bancs rouges, des skis plantés et une pile de cadeaux au pied du grand sapin.
-    for (const [x, z, ry] of [[-4.2, 14, Math.PI / 2], [4.2, 9, -Math.PI / 2], [-12, -18, 0.6]]) {
+    for (const [x, z, ry] of [[-4.2, 14, Math.PI / 2], [4.2, 9, -Math.PI / 2], [-7.5, -19, 0.6]]) {
       const g = group(still, O.x + x, 0, O.z + z, ry);
       put(g, box(1.9, 0.14, 0.6, 0.04), paint('#e2475f'), [0, 0.5, 0]);
       put(g, box(1.9, 0.55, 0.12, 0.04), paint('#e2475f'), [0, 0.9, -0.3]);
