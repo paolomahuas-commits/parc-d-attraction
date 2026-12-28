@@ -1,5 +1,6 @@
 // 251 à 300 : ce qui relie les nouveautés au reste du jeu (transports, saisons, second parc,
 // créations, « Ma partie », accès directs, interface discrète et spectateur).
+import { SNOW_ACTIVITIES } from './hiver/lieu.js';
 import { THREE } from './core.js';
 import { Saisons } from './saisons.js';
 import { buildTransports, freeSpot } from './transport.js';
@@ -139,6 +140,7 @@ export class Ensemble {
     const rides = park.allRides.filter((r) => r.spot);
     this.show('Tout le parc en un clic', 'Choisissez un genre, puis une destination.', [
       { label: 'Les manèges du parc', sub: `${rides.length + 1} manèges`, run: list('Les manèges du parc', [...rides.map((r) => ({ label: r.name, run: () => this.goRide(r) })), { label: 'La luge', sub: 'au Parc des neiges', run: () => this.goSnow(true) }]) },
+      { label: 'Les activités de neige', sub: `${SNOW_ACTIVITIES.length} jeux`, run: list('Les activités de neige', SNOW_ACTIVITIES.map(([name, spot]) => ({ label: name, run: () => this.goSnow(false, spot) }))) },
       { label: 'Les grands voyages', sub: `${RIDES.length} voyages`, run: list('Les grands voyages', RIDES.map((r, i) => ({ label: r.name, run: () => { this.close(); this.game.openVoyage(i); } }))) },
       { label: 'Les balades en bateau', sub: `${RIVERS.length} balades`, run: list('Les balades en bateau', RIVERS.map((r, i) => ({ label: r.name, run: () => { this.close(); this.game.openRiver(i); } }))) },
       { label: 'Les stands', sub: `${GAMES.length} jeux`, run: list('Les stands', GAMES.map((g, i) => ({ label: g.name, run: () => this.goStand(i) }))) },
@@ -149,7 +151,7 @@ export class Ensemble {
     const { park, courses } = this.game;
     return [
       { label: 'La fête foraine', run: () => this.goPlace(0, -66, 'La Fête foraine') },
-      { label: 'Le Parc des neiges', sub: 'Patinoire et luge', run: () => this.goSnow() },
+      { label: 'Le Parc des neiges', sub: 'Douze activités et la luge', run: () => this.goSnow() },
       { label: 'Le parc des pistes', sub: 'Trois boucles', run: () => { this.close(); this.walkMode(); this.game.travelTo(true); } },
       { label: 'Ma piste', sub: 'Celle que vous avez dessinée', run: () => this.creations.drive() },
       ...Object.values(park.excursions.areas).map((a) => ({ label: a.name, run: () => { this.close(); this.walkMode(); this.game.fete().travel(a.id); } })),
@@ -233,13 +235,22 @@ export class Ensemble {
     }
     return this.neiges;
   }
-  async goSnow(sledding = false) {
+  async goSnow(sledding = false, activity = null) {
     this.close();
     if (!this.neiges) this.game.toast('Le Parc des neiges se prépare…');
     const area = await this.buildSnow();
     this.enterArea(area);
     this.game.toast(area.story);
     this.game.carnet()?.note('manèges', 'Parc des neiges');
+    // Tout droit sur le rond doré de l'activité choisie.
+    const to = activity && this.game.park.spots.find((s) => s.label === activity);
+    if (to) {
+      this.game.players.forEach((p, i) => {
+        this.game.putAt(p.walk, to.x + i * 1.2, to.z, Math.PI);
+        p.walk.pos.y = area.floor(p.walk.pos.x, p.walk.pos.z, 0);
+      });
+      this.game.snap();
+    }
     if (!sledding) return;
     const luge = this.game.park.allRides.find((r) => r.id === 'luge');
     for (const p of this.game.players) p.guest.board(luge, this.game.time());

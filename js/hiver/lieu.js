@@ -17,3 +17,12 @@ export function floor(x, z) {
   const up = smooth(-dz, -SLOPE.foot, -SLOPE.top), side = 1 - smooth(dx, SLOPE.wide, SLOPE.wide + SLOPE.fade);
   return Math.max(hill, SLOPE.h * up * side);
 }
+
+// Les douze activités : leur nom et ce qu'annonce leur rond doré.
+export const SNOW_ACTIVITIES = [
+  ['Le ski alpin', 'Descendre à ski'], ['Le surf des neiges', 'Descendre en surf'], ['Le saut à ski', 'Sauter à ski'],
+  ['La bataille de boules de neige', 'Lancer une bataille de boules de neige'], ['Le biathlon', 'Faire un biathlon'],
+  ['Le patinage', 'Chausser les patins'], ['Le hockey sur glace', 'Jouer au hockey'], ['Le curling', 'Jouer au curling'],
+  ['Le traîneau à chiens', 'Mener le traîneau à chiens'], ['La motoneige', 'Monter sur la motoneige'],
+  ['L’igloo', 'Bâtir un igloo'], ['La pêche sous la glace', 'Pêcher sous la glace'],
+];

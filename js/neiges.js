@@ -7,7 +7,7 @@ import { grain } from './effects.js';
 import { snowFace } from './saisons.js';
 import { compose } from './fete/comptoir.js';
 import { paint, glow, box, cyl, ball, cone, put, group, board, bake, lamps, swag } from './park/kit.js';
-import { NEIGES, RADIUS, HILL, floor } from './hiver/lieu.js';
+import { NEIGES, RADIUS, HILL, floor, SNOW_ACTIVITIES } from './hiver/lieu.js';
 import { activities } from './hiver/index.js';
 import { SNOWMOBILE } from './hiver/circuit.js';
 
@@ -27,7 +27,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
   const area = {
     id: 'neiges', name: 'Le Parc des neiges', music: 'flocons', solids,
     spawn: { x: O.x, z: O.z + 24, facing: Math.PI },
-    story: 'Le Parc des neiges : la patinoire à gauche, la luge à droite, le chocolat chaud au fond.',
+    story: 'Le Parc des neiges : douze activités. Suivez les ronds dorés !',
     floor, ceiling: () => Infinity, lip: () => null,
     keepInside(p) {
       const dx = p.x - O.x, dz = p.z - O.z, d = Math.hypot(dx, dz);
@@ -36,7 +36,10 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
         p.z = O.z + (dz * RADIUS) / d;
       }
     },
-    place: (pos) => ({ name: onRink(pos.x, pos.z) ? 'La patinoire' : Math.hypot(pos.x - HILL.x, pos.z - HILL.z) < HILL.r ? 'La colline de luge' : 'Le Parc des neiges', music: 'flocons' }),
+    place: (pos) => {
+      const near = SNOW_ACTIVITIES.find(([, verb]) => spots.some((s) => s.label === verb && Math.hypot(pos.x - s.x, pos.z - s.z) < 7));
+      return { name: near?.[0] ?? (onRink(pos.x, pos.z) ? 'La patinoire' : Math.hypot(pos.x - HILL.x, pos.z - HILL.z) < HILL.r ? 'La colline de luge' : 'Le Parc des neiges'), music: 'flocons' };
+    },
   };
   const spots = [];
   const spot = (x, z, label, verb, run, r = 1.6, y) => {
