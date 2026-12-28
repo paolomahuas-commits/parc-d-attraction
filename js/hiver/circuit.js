@@ -1,7 +1,8 @@
 // Le traîneau à chiens et la motoneige : deux circuits à parcourir. Le stick change de trajectoire,
 // A donne un coup d'accélérateur, X ralentit. On ramasse les fanions et on évite les rochers.
-import { THREE, applyStyle } from '../core.js';
+import { THREE, applyStyle, mat, settings } from '../core.js';
 import { sound } from '../audio.js';
+import { Passenger } from '../boats/passenger.js';
 import { paint, glow, box, cyl, cone, ball, put, group, board } from '../park/kit.js';
 import { O, clamp, chrono, COLOURS, activity, cue, mount } from './commun.js';
 
@@ -29,16 +30,38 @@ export function circuit(ctx) {
     const track = { path: curveOf(points) };
     track.path.arcLengthDivisions = 600;
     track.length = track.path.getLength();
-    const n = Math.round(track.length / 2.4);
+    // La piste damée : un ruban continu qui épouse le relief, avec ses bords relevés et les traces.
+    const n = Math.round(track.length / 0.8), across = [[-2.9, 0.02, '#ffffff'], [-2.45, 0.09, '#ffffff'], [-2.1, 0.05, '#d3e1f4'], [-0.95, 0.05, '#d8e5f6'], [-0.72, 0.04, '#b9cce8'], [-0.5, 0.05, '#dbe7f7'], [0.5, 0.05, '#dbe7f7'], [0.72, 0.04, '#b9cce8'], [0.95, 0.05, '#d8e5f6'], [2.1, 0.05, '#d3e1f4'], [2.45, 0.09, '#ffffff'], [2.9, 0.02, '#ffffff']];
+    const verts = [], tints = [], faces = [], c = new THREE.Color();
+    for (let i = 0; i <= n; i++) {
+      for (const [lat, lift, color] of across) {
+        const a = at(track, ((i % n) / n) * track.length, lat);
+        verts.push(a.x, a.y + lift, a.z);
+        c.set(color).multiplyScalar(i % 2 ? 1 : 0.985).toArray(tints, tints.length);
+      }
+    }
+    const w = across.length;
     for (let i = 0; i < n; i++) {
-      const a = at(track, (i / n) * track.length, 0), b = at(track, ((i + 1) / n) * track.length, 0);
-      const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
-      const seg = put(ctx.still, box(5.4, 0.05, len + 0.25, 0.01), paint('#d9e5f3', { rough: 0.95 }), [(a.x + b.x) / 2, (a.y + b.y) / 2 + 0.03, (a.z + b.z) / 2]);
-      seg.rotation.order = 'YXZ';
-      seg.rotation.set(-Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z)), a.heading, 0);
-      if (i % 4 === 0) for (const s of [-1, 1]) {
-        const p = at(track, (i / n) * track.length, s * 3.4);
+      for (let j = 0; j < w - 1; j++) {
+        const k = i * w + j;
+        faces.push(k, k + 1, k + w, k + 1, k + w + 1, k + w);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(tints, 3));
+    geo.setIndex(faces);
+    geo.computeVertexNormals();
+    const pair = mat('#ffffff', { vertexColors: true, realColor: '#ffffff', rough: 0.9, side: THREE.DoubleSide });
+    const ribbon = new THREE.Mesh(geo, pair[settings.style]);
+    ribbon.userData.pair = pair;
+    ribbon.receiveShadow = true;
+    ctx.root.add(ribbon);
+    for (let i = 0; i < Math.round(track.length / 9.6); i++) {
+      for (const s of [-1, 1]) {
+        const p = at(track, i * 9.6, s * 3.4);
         put(ctx.still, cyl(0.06, 0.06, 1.1, 6), paint(color), [p.x, p.y + 0.55, p.z]);
+        put(ctx.still, ball(0.09, 8, 6), paint(color), [p.x, p.y + 1.15, p.z]);
       }
     }
     return track;
@@ -181,8 +204,13 @@ export function circuit(ctx) {
         const s = run.s;
         if (!isSled) {
           s.rivals = Array.from({ length: set.opt('rivaux') }, (_, i) => {
-            const m = mobile(['#2fbf6a', '#7c5cd6', '#12b5a5', '#ff5d97'][i]);
+            const color = ['#2fbf6a', '#7c5cd6', '#12b5a5', '#ff5d97'][i], m = mobile(color);
             root.add(m);
+            // Un pilote sur chaque motoneige.
+            const rider = new Passenger();
+            rider.sitOn(m, { shirt: color, pants: '#23304e', cap: true, capColor: color }, 'car');
+            rider.group.position.set(0, 0.62, -0.28);
+            rider.update(i);
             applyStyle(m);
             return { thing: m, u: 3 + i * 3, lat: (i % 2 ? 1 : -1) * (1 + (i > 1 ? 0.8 : 0)), pace: s.top * (0.84 + run.random() * 0.14) };
           });

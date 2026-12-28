@@ -190,7 +190,8 @@ export class Vie {
 
   // Une annonce au haut-parleur (112) : carillon, texte et voix.
   tell(text) {
-    if (this.game.app.mode !== 'walk') return;
+    // Les annonces de la fête ne s'entendent pas depuis les parcs à part (neiges, pistes).
+    if (this.game.app.mode !== 'walk' || (this.walkers.length && this.walkers.every(({ walk }) => walk.course))) return;
     jingle();
     this.game.hud.say(text);
     announce(text);

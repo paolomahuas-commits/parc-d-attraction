@@ -242,6 +242,7 @@ export class Ensemble {
     this.enterArea(area);
     this.game.toast(area.story);
     this.game.carnet()?.note('manèges', 'Parc des neiges');
+    if (sledding) activity = 'Faire de la luge';
     // Tout droit sur le rond doré de l'activité choisie.
     const to = activity && this.game.park.spots.find((s) => s.label === activity);
     if (to) {
@@ -251,9 +252,6 @@ export class Ensemble {
       });
       this.game.snap();
     }
-    if (!sledding) return;
-    const luge = this.game.park.allRides.find((r) => r.id === 'luge');
-    for (const p of this.game.players) p.guest.board(luge, this.game.time());
   }
   // Le retour se fait dans la cabine, depuis la gare des neiges jusqu'à celle du parc.
   leaveSnow() {

@@ -41,6 +41,8 @@ export function createLiaison(game) {
     onTour: () => startTour(),
     ranking: () => experience.ranking(),
   });
+  // Les ronds dorés du parc des neiges, pour sa petite carte.
+  carte.snowSpots = () => park.spots.filter((s) => s.z < -1500 && s.label !== 'Rentrer');
 
   // ---------- Les lieux de la carte ----------
   const rides = park.plus.all.map((ride) => ({ id: ride.id, name: ride.name, x: ride.spot.x, z: ride.spot.z, icon: ICONS[ride.id] ?? 'etoile', ride }));

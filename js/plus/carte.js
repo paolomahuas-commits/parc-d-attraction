@@ -518,6 +518,58 @@ export class Carte {
     });
   }
 
+  // Au parc des neiges : un plan blanc, la montagne, les patinoires et un point par activité.
+  snowMap(walk) {
+    const css = this.canvas.clientWidth || 176, ratio = Math.min(2, window.devicePixelRatio || 1), size = Math.round(css * ratio);
+    if (this.canvas.width !== size) this.canvas.width = this.canvas.height = size;
+    const g = this.canvas.getContext('2d'), k = 1.05, at = (x, z) => [100 + x * k, 108 + z * k];
+    g.setTransform(size / 200, 0, 0, size / 200, 0, 0);
+    g.fillStyle = '#eef6ff';
+    g.fillRect(0, 0, 200, 200);
+    g.fillStyle = '#cfdcf0';
+    g.fillRect(...at(-46, -96), 92 * k, 50 * k); // la montagne
+    g.fillStyle = '#9fd4f2';
+    for (const [x, z, rx, rz] of [[-21, -3, 15, 11], [-55, 16, 9, 9]]) {
+      g.beginPath();
+      g.ellipse(...at(x, z), rx * k, rz * k, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillRect(...at(-61, -30), 18 * k, 26 * k);
+    g.strokeStyle = '#b9875a';
+    g.lineWidth = 3;
+    g.lineCap = 'round';
+    for (const [a, b, c, d] of [[0, 32, 0, 2], [0, 2, -7.6, -22], [0, 2, 7.6, -23], [0, 6, -5.4, -3], [0, 12, -21, 10], [0, 2, 14, -10]]) {
+      g.beginPath();
+      g.moveTo(...at(a, b));
+      g.lineTo(...at(c, d));
+      g.stroke();
+    }
+    let best = null, far = Infinity;
+    for (const spot of this.snowSpots?.() ?? []) {
+      const [x, y] = at(spot.x - walk.course.center.x, spot.z - walk.course.center.z);
+      g.fillStyle = '#ff4f8b';
+      g.beginPath();
+      g.arc(x, y, 4, 0, Math.PI * 2);
+      g.fill();
+      const d = Math.hypot(spot.x - walk.pos.x, spot.z - walk.pos.z);
+      if (d < far && spot.label !== 'Reprendre le téléphérique') (best = spot), (far = d);
+    }
+    this.marks(g, (x, z) => at(x - walk.course.center.x, z - walk.course.center.z), 1);
+    const name = this.el.querySelector('.lieu');
+    name.textContent = tr('Le Parc des neiges');
+    name.style.background = '#2f6fb8';
+    const cap = this.el.querySelector('.cap');
+    cap.hidden = !best;
+    if (best) {
+      const text = `${tr(best.label)} : ${Math.round(far)} m`;
+      if (cap.dataset.text !== text) {
+        cap.dataset.text = text;
+        cap.textContent = text;
+        cap.style.setProperty('--c', '#2f6fb8');
+      }
+    }
+  }
+
   // ---------- La petite carte ----------
   update(dt, time, { walking, inside, duo }) {
     const shown = walking && this.style !== 'non';
@@ -554,6 +606,7 @@ export class Carte {
     this.clock = 1 / 20;
     this.drawn = this.style;
     this.el.dataset.style = this.style;
+    if (walk.course?.id === 'neiges') return this.snowMap(walk);
     const pos = walk.pos, q = quartierAt(pos.x, pos.z);
     this.el.querySelector('.lieu').textContent = q?.name ?? 'Le parc';
     this.el.querySelector('.lieu').style.background = q?.color ?? INK;
