@@ -597,9 +597,12 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 .defi .agir { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); min-width: 150px; padding: 12px 22px; font-size: 1.05rem; background: var(--sun); box-shadow: 0 5px 0 var(--ink); }
 .defi .agir:active { transform: translateX(-50%) translateY(3px); box-shadow: 0 2px 0 var(--ink); }
 .defi.touche::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 90px 30px #ff2f55; animation: defi-flash 0.55s ease-out forwards; }
-.defi .jauge { position: absolute; left: 50%; top: 64%; width: min(420px, 70%); height: 26px; transform: translateX(-50%); border-radius: 999px; background: var(--sugar); border: 4px solid var(--ink); box-shadow: 0 5px 0 var(--candy); }
+.defi .jauge { position: absolute; margin: 0; left: 50%; top: 64%; width: min(420px, 70%); height: 26px; transform: translateX(-50%); border-radius: 999px; background: var(--sugar); border: 4px solid var(--ink); box-shadow: 0 5px 0 var(--candy); }
 .defi .jauge i { position: absolute; top: 0; bottom: 0; background: #2fbf6a; border-radius: 8px; }
 .defi .jauge u { position: absolute; top: -9px; bottom: -9px; width: 8px; margin-left: -4px; border-radius: 4px; background: var(--ink); }
+.defi .sondeur { position: absolute; left: 16px; top: 18%; height: min(52vh, 420px); width: auto; border-radius: 18px; border: 5px solid var(--ink); box-shadow: 0 6px 0 var(--candy); }
+.defi .sondeur[hidden] { display: none; }
+body.duo .defi .sondeur { height: min(36vh, 300px); }
 .defi .couloirs { position: absolute; left: 50%; top: 150px; width: min(460px, 86%); transform: translateX(-50%); padding: 10px 14px; border-radius: 18px; background: #1d2150e6; color: var(--sugar); }
 .couloirs div { display: flex; align-items: center; gap: 10px; margin: 5px 0; }
 .couloirs b { width: 52px; font-size: 0.85rem; }
