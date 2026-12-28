@@ -1,5 +1,5 @@
 // 285. Le Parc des neiges : un second parc, relié par le téléphérique. Il n'est construit qu'à la première
-// visite (251) : patinoire, piste de luge, chalets, sapins illuminés et bonhomme de neige à bâtir.
+// visite (251) : patinoire, colline de luge, chalets, sapins illuminés et bonhomme de neige à bâtir.
 import { THREE, applyStyle, mat, settings, rng, noise3 } from './core.js';
 import { sound } from './audio.js';
 import { SolidGrid } from './park/physics.js';
@@ -235,48 +235,6 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     } else say(stage ? `Boule ${stage} sur 3.` : 'On recommence.');
   }, 1.3);
 
-  // ---------- La luge ----------
-  const run = new THREE.CatmullRomCurve3([[0, 0], [5, 3], [8, 9], [5, 14], [-2, 15.5], [-8, 14], [-10, 19], [-7, 23]]
-    .map(([dx, dz]) => new THREE.Vector3(HILL.x + dx, floor(HILL.x + dx, HILL.z + dz) + 0.05, HILL.z + dz)));
-  for (let i = 0; i <= 60; i++) {
-    const p = run.getPointAt(i / 60), t = run.getTangentAt(i / 60);
-    for (const s of [-1, 1]) put(still, ball(0.16), i % 2 ? paint('#3f9bd8') : white, [p.x - t.z * s * 1.1, p.y + 0.08, p.z + t.x * s * 1.1]);
-  }
-  const sled = group(moving);
-  put(sled, box(0.72, 0.09, 1.6, 0.04), paint('#e2475f', { rough: 0.35 }), [0, 0.19, 0.05]);
-  put(sled, box(0.5, 0.24, 0.42, 0.08), paint('#ffc531'), [0, 0.34, -0.36]);
-  for (const s of [-1, 1]) put(sled, box(0.07, 0.07, 1.8, 0.02), wood, [s * 0.3, 0.07, 0.1]);
-  const seat = new THREE.Group();
-  seat.position.set(0, 0.1, -0.36);
-  sled.add(seat);
-  const state = { u: 0, wait: 0 };
-  const place = () => {
-    const p = run.getPointAt(state.u), t = run.getTangentAt(state.u);
-    sled.position.copy(p);
-    sled.rotation.set(Math.atan2(-t.y, Math.hypot(t.x, t.z)), Math.atan2(t.x, t.z), 0, 'YXZ');
-    luge.yaw = sled.rotation.y;
-  };
-  const end = run.getPointAt(1);
-  const luge = {
-    id: 'luge', name: 'La luge', pose: 'car', seat, distance: 7, eyeHeight: 1.35, places: 1, follow: true, yaw: 0, done: false, options: [], actName: 'Crier de joie',
-    spot: { x: end.x, z: end.z + 2.4 },
-    board() {
-      state.u = 0;
-      state.wait = 1.2;
-      luge.done = false;
-      place();
-      return 0;
-    },
-    second() { return { seat, board() {}, leave() {} }; },
-    leave() {},
-    act(rider) { rider.cheer(); sound.voice('wouhou'); },
-  };
-  place();
-  park.allRides.push(luge);
-  const lugeSpot = spot(luge.spot.x, luge.spot.z, 'Faire de la luge', 'Glisser', () => {});
-  lugeSpot.kind = 'ride';
-  lugeSpot.ride = luge;
-
   // ---------- Les allées damées, les réverbères et les congères ----------
   {
     const path = paint('#d5e2f1', { rough: 0.95 });
@@ -374,18 +332,6 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
       w.pos.x += (v.x - w.vel.x) * dt;
       w.pos.z += (v.y - w.vel.z) * dt;
       area.grid.resolve(w.pos, w.hero.travel.radius, w.pos.y);
-    }
-    // La luge dévale tant que quelqu'un est dessus.
-    if (park.guests.some((g) => g.base === luge && g.riding)) {
-      if (state.wait > 0) state.wait -= dt;
-      else if (state.u < 1) {
-        state.u = Math.min(1, state.u + (dt * (6 + 9 * smooth(0, 0.3, state.u) * (1 - smooth(0.8, 1, state.u))) * (luge.rate ?? 1)) / run.getLength());
-        if (state.u === 1) luge.done = true;
-      }
-      place();
-    } else if (state.u) {
-      state.u = 0;
-      place();
     }
     for (const s of spots) s.mark.scale.setScalar(1 + Math.sin(time * 2 + s.x) * 0.04);
   };

@@ -9,8 +9,9 @@ import { curling } from './curling.js';
 import { circuit } from './circuit.js';
 import { igloo } from './igloo.js';
 import { peche } from './peche.js';
+import { luge } from './luge.js';
 
-const ACTIVITIES = [glisse, saut, bataille, biathlon, patin, hockey, curling, circuit, igloo, peche];
+const ACTIVITIES = [glisse, saut, bataille, biathlon, patin, hockey, curling, circuit, igloo, peche, luge];
 
 export function activities(deps) {
   const { park, say } = deps;
