@@ -3,8 +3,13 @@
 import { THREE, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
 import { paint, box, cyl, ball, put, group, board } from '../park/kit.js';
+import { Passenger } from '../boats/passenger.js';
 import { O, clamp, chrono, COLOURS, activity, cue, mount } from './commun.js';
 
+// Les adversaires : leur nombre, puis leur allure, leur temps par balle et leur part de tirs manqués.
+const RIVALS = [['Seul contre le chrono', 0], ['1 adversaire', 1], ['3 adversaires', 3], ['5 adversaires', 5], ['7 adversaires', 7]];
+const FORCE = [['Débutants', { pace: 6, aim: 2, miss: 0.4 }], ['Moyens', { pace: 7.2, aim: 1.6, miss: 0.28 }], ['Bons', { pace: 8.3, aim: 1.3, miss: 0.18 }], ['Très bons', { pace: 9.3, aim: 1.1, miss: 0.11 }], ['Champions', { pace: 10.3, aim: 0.9, miss: 0.05 }]];
+const BIBS = ['#e2475f', '#3f7fd8', '#ffc531', '#2fbf6a', '#7c5cd6', '#ff7a2e', '#12b5a5'];
 const LOOP = [[-48, 44], [-39, 50], [-41, 62], [-54, 69], [-70, 58], [-76, 38], [-69, 26], [-58, 33]];
 const RANGE = { x: -48, z: 44, board: 33 };
 const LAPS = [['1 tour, 1 tir', 1], ['2 tours, 2 tirs', 2], ['3 tours, 3 tirs', 3], ['4 tours, 4 tirs', 4], ['5 tours, 5 tirs', 5]];
@@ -64,6 +69,63 @@ export function biathlon(ctx) {
   for (let i = -2; i <= 2; i++) (target(idle, O.x + RANGE.x + i * 1.5, 1.6, 0.34), post(idle, O.x + RANGE.x + i * 1.5));
 
   const set = {};
+  // Les adversaires : la vraie course. Chacun skie, s'arrête au pas de tir, tire et repart.
+  const field = (run) => {
+    const root = new THREE.Group(), force = set.opt('force'), laps = set.opt('tours'), shots = set.opt('cibles');
+    ctx.moving.add(root);
+    const list = Array.from({ length: set.opt('adversaires') }, (_, i) => {
+      const color = BIBS[i % BIBS.length], g = gear(color);
+      root.add(g);
+      const rider = new Passenger();
+      rider.sitOn(g, { shirt: color, pants: '#23304e', cap: true, capColor: color }, 'ski');
+      rider.group.position.y = 0.06;
+      return { g, rider, d: 0, lap: 0, wait: 0, done: null, pace: force.pace * run.rand(0.92, 1.08), lane: (i % 2 ? 1 : -1) * (0.9 + Math.floor(i / 2) * 0.55), spot: (i % 2 ? 1 : -1) * (1.7 + Math.floor(i / 2) * 1.1) };
+    });
+    applyStyle(root);
+    return { root, list, force, laps, shots, total: length * laps + length * 0.25 };
+  };
+  const race_ = (run, dt) => {
+    const f = run.shared.field, t = run.s.t;
+    if (!f) return;
+    for (const r of f.list) {
+      let x, z, heading, pose = 'ski';
+      if (r.wait > 0) {
+        r.wait -= dt;
+        x = O.x + RANGE.x + r.spot;
+        z = O.z + RANGE.z + 0.6 + (Math.abs(r.spot) > 3 ? 1.2 : 0);
+        heading = Math.PI;
+        pose = 'tuck';
+        if (r.wait <= 0) r.d += 0.01;
+      } else {
+        if (r.done === null && run.s.wait <= 0) r.d += r.pace * Math.min(1, t / 3) * dt;
+        const lap = Math.floor(r.d / length);
+        // Au bout de chaque tour, on tire : plus on manque, plus on reste.
+        if (lap > r.lap && r.lap < f.laps) {
+          r.lap = lap;
+          let missed = 0;
+          for (let i = 0; i < f.shots; i++) if (run.random() < f.force.miss) missed++;
+          r.wait = f.shots * f.force.aim + missed * 5;
+        }
+        if (r.done === null && r.d >= f.total) r.done = t;
+        const u = ((Math.min(r.d, f.total) / length) % 1 + 1) % 1, p = path.getPointAt(u), tan = path.getTangentAt(u);
+        x = p.x - tan.z * r.lane;
+        z = p.z + tan.x * r.lane;
+        heading = Math.atan2(tan.x, tan.z);
+        if (r.done !== null) (pose = 'idle'), (x += tan.x * 2 + r.lane), (z += tan.z * 2);
+      }
+      r.g.position.set(x, 0, z);
+      r.g.rotation.y = heading;
+      r.rider.pose = pose;
+      r.rider.update(t * 1.6 + r.spot);
+    }
+  };
+  // La place au classement : ceux qui ont fini plus tôt, ou qui sont plus loin sur la piste.
+  const place = (run) => {
+    const s = run.s, f = run.shared.field;
+    if (!f?.list.length) return 0;
+    const mine = s.lap * length + (s.phase === 'ski' || s.phase === 'retour' ? Math.min(s.u, length) : length * 0.999) - s.penalty * 7;
+    return 1 + f.list.filter((r) => (r.done !== null ? r.done < s.t + s.penalty : r.d > mine)).length;
+  };
   const aimAt = (run) => {
     const s = run.s;
     s.phase = 'tir';
@@ -109,6 +171,8 @@ export function biathlon(ctx) {
       run.s = { ride, laps: set.opt('tours'), lap: 0, u: 0, v: 0, t: 0, wait: 2.2, phase: 'ski', since: 9, penalty: 0, hits: 0, fired: 0, stance: set.opt('position'), wind: set.opt('vent'), off: run.match ? (run.p.n === 1 ? -0.7 : 0.7) : 0 };
       const p = path.getPointAt(0), t = path.getTangentAt(0);
       ride.place(p.x, 0, p.z, Math.atan2(t.x, t.z), 0);
+      // À deux, les adversaires sont les mêmes pour les deux.
+      run.shared.field ??= field(run);
     },
     action(run) {
       const s = run.s;
@@ -148,8 +212,10 @@ export function biathlon(ctx) {
       }
       s.t += dt;
       s.since += dt;
+      if (run.drives) race_(run, dt);
       const total = () => Math.round((s.t + s.penalty) * 10) / 10;
-      run.status(`Tour ${Math.min(s.lap + 1, s.laps)} / ${s.laps} · Cibles ${s.hits} / ${s.fired}`, chrono(s.t + s.penalty));
+      const rank = place(run);
+      run.status(`Tour ${Math.min(s.lap + 1, s.laps)} / ${s.laps} · ${rank ? `${rank}${rank === 1 ? 'er' : 'e'} · ` : ''}Cibles ${s.hits} / ${s.fired}`, chrono(s.t + s.penalty));
       run.score = total();
       if (s.phase === 'tir') {
         s.cool = (s.cool ?? 0) - dt;
@@ -181,7 +247,9 @@ export function biathlon(ctx) {
       if (s.u >= goal) {
         if (s.phase === 'retour') {
           ctx.confetti.burst(new THREE.Vector3(p.x, 3, p.z), 70, 5, 0.6);
-          run.end(true, s.penalty ? 'Arrivée !' : 'Tir parfait !');
+          const last = place(run);
+          if (!last) run.end(true, s.penalty ? 'Arrivée !' : 'Tir parfait !');
+          else run.end(last === 1, last === 1 ? 'Vous gagnez la course !' : `Arrivée en ${last}e position`);
         } else aimAt(run);
       }
     },
@@ -189,6 +257,7 @@ export function biathlon(ctx) {
       const s = run.s;
       if (!s) return;
       leave(s);
+      if (run.alone) (run.shared.field?.root.removeFromParent(), (run.shared.field = null));
       s.ride.release([RANGE.x, RANGE.z + 4]);
     },
   };
@@ -196,7 +265,7 @@ export function biathlon(ctx) {
     id: 'biathlon', name: 'Le biathlon',
     inside: (x, z) => x > -80 && x < -32 && z > 24 && z < 74,
     spot: [RANGE.x + 6, RANGE.z + 1, 'Faire un biathlon', 'Partir'],
-    settings: [['tours', 'Distance', LAPS, 1], ['cibles', 'Cibles', TARGETS, 2], ['position', 'Position de tir', STANCES], ['vent', 'Vent', WINDS, 1], ['couleur', 'Skis', COLOURS, 3]],
+    settings: [['adversaires', 'Adversaires', RIVALS, 2], ['force', 'Leur niveau', FORCE, 1], ['tours', 'Distance', LAPS, 1], ['cibles', 'Cibles', TARGETS, 2], ['position', 'Position de tir', STANCES], ['vent', 'Vent', WINDS, 1], ['couleur', 'Skis', COLOURS, 3]],
     defis: [race],
   }));
 }
