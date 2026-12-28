@@ -8,6 +8,7 @@ import { swapSolids } from './dedales.js';
 import { bit } from './epreuves.js';
 import { sound } from '../audio.js';
 import { OBJETS, TEINTES, MOTIFS, gear, reach } from './baigneurs.js';
+import { tideGame } from './maree.js';
 import { SANDS, MODELS, SIZES, DECOS, AROUNDS, useSand, wet, pale, deep, flag, tower, wall, decorate, surround } from './sable-modeles.js';
 
 const tmp = new THREE.Vector3(), fling = new THREE.Vector3();
@@ -318,57 +319,7 @@ export function sandPlay(ctx) {
   };
   const inFront = (walk, k) => aim(walk, Math.max(1.1, SHAPES[k].r + 0.75));
   const defis = [
-    {
-      id: 'maree', name: 'La marée montante', kind: 'monde', verb: 'Bâtir',
-      rule: 'La mer monte. Bâtissez huit ouvrages au sec avant qu’elle ne recouvre la plage. Marchez, puis bâtissez.',
-      result: (run) => `Ouvrages au sec : ${run.score}`,
-      start(run) {
-        run.clock = 0;
-        const walk = run.p.walk;
-        // La mer est à l'est : elle avance vers l'ouest.
-        run.from = Math.max(c.x + 7.4, walk.pos.x + 9);
-        const water = new THREE.Mesh(new THREE.PlaneGeometry(30, 34).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#3fc4e0', roughness: 0.15, transparent: true, opacity: 0.72 }));
-        water.position.set(run.from + 15, 0.11, walk.pos.z);
-        const foam = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.09, 34), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#cfeeff', emissiveIntensity: 0.4 }));
-        run.add(water, { water: true });
-        run.add(foam, { foam: true });
-        run.made = [];
-        run.wet = 0;
-        run.shape = shape % 8;
-      },
-      action(run) {
-        // À deux, la forme en main est celle de ce joueur, pas celle de son voisin.
-        shape = run.shape;
-        const at = inFront(run.p.walk, shape);
-        if (at.x > run.edge - 0.3) return run.flash();
-        const last = pieces[pieces.length - 1];
-        build(run.p, { plain: true });
-        if (pieces[pieces.length - 1] !== last && !SHAPES[shape].ground) {
-          run.made.push(pieces[pieces.length - 1]);
-          shape = run.shape = (shape + 1) % 8;
-        }
-      },
-      update(run, dt) {
-        run.clock += dt;
-        run.edge = run.from - run.clock * 0.27;
-        for (const t of run.things) {
-          if (t.water) t.mesh.position.x = run.edge + 15;
-          if (t.foam) t.mesh.position.x = run.edge + Math.sin(run.clock * 3) * 0.2;
-        }
-        for (const piece of [...run.made]) {
-          if (piece.x + piece.r * 0.5 < run.edge) continue;
-          run.made.splice(run.made.indexOf(piece), 1);
-          sandBurst(piece.x, piece.z, 30, 0.4);
-          drop(piece);
-          run.wet++;
-          collide(run.p.walk);
-        }
-        run.score = run.made.length;
-        run.status(`${run.score} / 8 au sec`, `${Math.max(0, Math.ceil(40 - run.clock))} s`);
-        if (run.score >= 8) run.end(true, 'Votre royaume tient bon !');
-        else if (run.clock >= 40) run.end(run.score >= 6, 'La marée est haute');
-      },
-    },
+    tideGame(ctx),
     {
       id: 'commande', name: 'La commande du roi', kind: 'monde', verb: 'Bâtir', low: true,
       rule: 'Le roi commande cinq ouvrages. Choisissez la bonne forme avec gauche et droite, puis posez-la avec la flèche haut.',

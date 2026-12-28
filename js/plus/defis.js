@@ -435,8 +435,8 @@ const KINDS = {
     action(run, cam, p) {
       run.def.action?.(run, cam, p);
     },
-    dir(run, way) {
-      run.def.dir?.(run, way);
+    dir(run, way, p) {
+      run.def.dir?.(run, way, p);
     },
     stop(run) {
       run.def.stop?.(run);
@@ -753,7 +753,7 @@ export class Defis {
     write(card.querySelector('h3'), title);
     write(card.querySelector('.detail'), detail);
     write(card.querySelector('.record'), run.record ?? '');
-    if (!host.prepare) card.querySelector('[data-do="prep"]').remove();
+    if (!host.prepare || (!def.settings && host.list.some((d) => d.settings))) card.querySelector('[data-do="prep"]').remove();
     card.addEventListener('click', (e) => {
       const what = e.target.closest('button')?.dataset.do;
       if (what === 'again') this.play(p, host, def);
@@ -790,7 +790,7 @@ export class Defis {
     let run = this.runs.get(p);
     if (!run) return false;
     run = run.lead ?? run;
-    if (!run.over) run.kind.dir?.(run, way);
+    if (!run.over) run.kind.dir?.(run, way, p);
     return true;
   }
 

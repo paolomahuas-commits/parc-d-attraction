@@ -152,7 +152,9 @@ export class Croix {
       id: place.id, name: place.name, list: place.defis,
       extras: [{ label: 'Photo souvenir', run: () => (place.photo ? place.photo() : p.guest.photo()) }, ...(place.extras ?? [])],
       // La neige, le volley et les concours se préparent avant de commencer, d'où qu'on les lance.
-      prepare: place.settings?.length && /^(hiver-|volley$|vague$|concours$)/.test(place.id) ? (def) => this.prepare(p, def) : null,
+      // Un défi peut aussi apporter ses propres réglages.
+      prepare: place.defis?.some((d) => d.settings) || (place.settings?.length && /^(hiver-|volley$|concours$)/.test(place.id))
+        ? (def) => (def.settings || /^(hiver-|volley$|concours$)/.test(place.id) ? this.prepare(p, def) : void this.defis.play(p, this.placeHost(p, place), def)) : null,
       // Les lieux qui ont leur propre décor (les rivières) y font apparaître les objets du défi.
       scene: place.scene,
       valid: () => this.here(p)?.id === place.id,
@@ -244,7 +246,8 @@ export class Croix {
   items(p) {
     const g = p.guest, ride = g.riding;
     if (!ride) {
-      return (this.here(p)?.settings ?? []).map((option) => ({
+      const own = this.preps.get(p)?.def.settings;
+      return (own ? own() : this.here(p)?.settings ?? []).map((option) => ({
         title: option.title, names: option.names, at: () => option.at,
         step: (d) => {
           option.at = (option.at + d + option.names.length) % option.names.length;
@@ -307,7 +310,7 @@ export class Croix {
   prepare(p, def) {
     const place = this.here(p);
     if (!place) return;
-    if (!place.settings?.length) return void this.defis.play(p, this.placeHost(p, place), def);
+    if (!place.settings?.length && !def.settings) return void this.defis.play(p, this.placeHost(p, place), def);
     this.shut(p);
     this.defis.close(p);
     this.unprepare(p);

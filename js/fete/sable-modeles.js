@@ -150,6 +150,21 @@ export const MODELS = [
   },
 ];
 
+// Un village, à défendre contre la marée en plus des quatre grands châteaux.
+export const VILLAGE = {
+  name: 'Village de sable',
+  make(g) {
+    put(g, box(3, 0.1, 3, 0.03), pale(), [0, 0.05, 0]);
+    for (const [x, z, k] of [[-0.95, -0.7, 1], [0.9, -0.85, 0.85], [-0.9, 0.75, 0.9], [0.95, 0.65, 1.1], [0, 1.05, 0.75]]) {
+      put(g, box(0.62 * k, 0.45 * k, 0.55 * k, 0.02), wet(), [x, 0.1 + 0.22 * k, z]);
+      put(g, cone(0.52 * k, 0.36 * k, 4), deep(), [x, 0.1 + 0.63 * k, z], [0, Math.PI / 4, 0]);
+      put(g, box(0.13 * k, 0.22 * k, 0.04), deep(), [x, 0.1 + 0.11 * k, z + 0.28 * k]);
+    }
+    tower(g, 0, -0.1, 0.36, 1.35, '#e2475f');
+    flag(g, 0, 1.85, -0.1);
+  },
+};
+
 export const SIZES = [{ name: 'mini', k: 0.38 }, { name: 'petit', k: 0.6 }, { name: 'moyen', k: 1 }, { name: 'géant', k: 2.3 }, { name: 'colossal', k: 3.5 }];
 export const DECOS = ['aucune', 'fanions', 'coquillages', 'pont-levis', 'lumières', 'toutes'];
 export const AROUNDS = ['aucun', 'île au trésor', 'désert', 'banquise', 'volcan'];
