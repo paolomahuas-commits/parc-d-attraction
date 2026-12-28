@@ -2965,6 +2965,7 @@ function update(dt) {
   }
 }
 
+let zoneTimer = 0; // durée d’affichage du nom du lieu traversé
 // Compteurs, nom du lieu traversé, fondu au départ, vent et vibrations pendant un voyage.
 function rideFrame(dt) {
   const w = voyages.world, y = w.at(w.s).p.y;
