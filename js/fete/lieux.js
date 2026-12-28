@@ -456,7 +456,7 @@ function beach(ctx) {
   beachLife(ctx, c);
   volleyball(ctx);
   sandContests(ctx);
-  banner2(ctx, COURT.x - COURT.half - 1.8, COURT.z, 'Volley', '#e2475f', Math.PI / 2, 3.4);
+  banner2(ctx, COURT.x - 7.4, COURT.z, 'Volley', '#e2475f', Math.PI / 2, 3.4);
   palm(ctx, x0 + 1.5, z0 + 4, 0.25);
   palm(ctx, x0 + 1.5, z1 - 4, -0.2);
   palm(ctx, x0 + 2.5, c.z + 9, 0.2);

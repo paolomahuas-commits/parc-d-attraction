@@ -585,6 +585,8 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 .defi button { pointer-events: auto; font: inherit; font-weight: 800; cursor: pointer; color: var(--ink); background: var(--sugar); border: 3px solid var(--ink); border-radius: 999px; }
 .defi .quitter { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); padding: 2px 14px; font-size: 0.78rem; }
 .defi p.consigne.haute { top: 19%; font-size: 1rem; }
+.defi p.consigne.fort { background: var(--candy); color: #fff; font-family: var(--display); font-size: 1.7rem; animation: tremble 0.25s linear infinite alternate; }
+@keyframes tremble { from { transform: rotate(-2deg) scale(1.04); } to { transform: rotate(2deg) scale(1.1); } }
 .defi .touches { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); display: flex; gap: 12px; pointer-events: none; white-space: nowrap; }
 .defi .touches button { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px 9px 9px; font-size: 0.98rem; box-shadow: 0 5px 0 var(--ink); }
 .defi .touches i { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 5px; border-radius: 999px; font-style: normal; color: #fff; background: #3ea94f; }
