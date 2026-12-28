@@ -327,18 +327,40 @@ export function stance(h, s) {
     }
     h.neck.rotation.x -= 0.35;
   } else if (p.kind === 'buried') {
-    // Sur le dos, les bras le long du corps : le sable recouvre tout sauf la tête.
-    h.posture(HIP, 0, 0);
+    // Sous le sable : sur le dos, sur le ventre, assis, debout jusqu'au cou ou la tête la première.
+    const pose = p.pose ?? 'back';
+    h.posture(pose === 'sit' ? 0.2 : HIP, pose === 'sit' ? -0.3 : 0, pose === 'sit' ? -0.1 : 0);
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1;
-      h.foot(i, side * 0.13, 0.02, 0.04);
-      h.hand(i, side * 0.26, 0.86, 0);
+      if (pose === 'sit') {
+        h.foot(i, side * 0.14, 0.02, 0.72);
+        h.hand(i, side * 0.33, 0.1, -0.26);
+        continue;
+      }
+      if (pose === 'knees') h.foot(i, side * 0.16, 0.42, 0.04);
+      else if (pose === 'star') h.foot(i, side * 0.46, 0.1, 0);
+      else h.foot(i, side * 0.13, 0.02, 0.04);
+      if (pose === 'elbows') h.hand(i, side * 0.13, 1.8, -0.14);
+      else if (pose === 'star') h.hand(i, side * 0.82, 1.4, 0);
+      else h.hand(i, side * 0.26, 0.86, 0);
     }
-    h.neck.rotation.x += 0.35;
     h.neck.rotation.y += Math.sin(t * 0.5) * 0.4;
-    s.move.rx = -1.5;
     s.move.py = 0;
-    s.move.dy = 0.1;
+    if (pose === 'sit') s.move.dy = 0.02;
+    else if (pose === 'neck') s.move.dy = -1.2;
+    else if (pose === 'upside') {
+      s.move.rx = Math.PI;
+      s.move.py = HIP;
+      s.move.dy = -0.82 + Math.sin(t * 5) * 0.03;
+    } else if (pose === 'belly') {
+      s.move.rx = 1.5;
+      s.move.dy = 0.14;
+      h.neck.rotation.x -= 0.55;
+    } else {
+      s.move.rx = -1.5;
+      s.move.dy = 0.1;
+      h.neck.rotation.x += 0.35;
+    }
   } else if (p.kind === 'transat') {
     if (p.flat) {
       // Sur la serviette : tout du long sur le dos, les bras le long du corps.

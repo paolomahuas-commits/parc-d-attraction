@@ -9,6 +9,7 @@ import { bit } from './epreuves.js';
 import { sound } from '../audio.js';
 import { OBJETS, TEINTES, MOTIFS, gear, reach } from './baigneurs.js';
 import { tideGame } from './maree.js';
+import { PATTERNS } from './enfouir.js';
 import { SANDS, MODELS, SIZES, DECOS, AROUNDS, useSand, wet, pale, deep, flag, tower, wall, decorate, surround } from './sable-modeles.js';
 
 const tmp = new THREE.Vector3(), fling = new THREE.Vector3();
@@ -277,28 +278,42 @@ export function sandPlay(ctx) {
     else ctx.open('toast', p.guest, hole.depth < 4 ? 'Un coup de pelle. Creusez encore au même endroit.' : 'Quel trou ! On ne peut pas aller plus profond.');
   };
 
-  // S'ensevelir : couché sur le dos, un monticule par-dessus, seule la tête dépasse.
+  // S'ensevelir : chaque nouvelle poignée change la façon dont on est couvert (voir enfouir.js).
   const mounds = new Map();
   const bury = (p) => {
     const walk = p.walk;
     if (walk.stance?.kind === 'buried') return void (walk.stance.out = true);
     walk.wear?.('walk');
-    useSand(sand);
     const x = walk.pos.x, z = walk.pos.z, facing = walk.facing;
     const mound = group(root, x, 0, z, facing);
-    put(mound, ball(0.5, 16, 12), pale(), [0, 0.04, -0.66], null, [1.05, 0.98, 1.75]);
-    put(mound, ball(0.3, 12, 10), wet(), [0, 0.02, 0.06], null, [1.25, 1.1, 1.1]);
-    for (let i = 0; i < 6; i++) put(mound, ball(0.07, 7, 5), paint(['#fff0d8', '#ff9fbf', '#ffb27a'][i % 3]), [Math.sin(i * 2.4) * 0.28, 0.5 + Math.cos(i) * 0.02, -0.35 - i * 0.15]);
-    applyStyle(mound);
     mounds.set(walk, mound);
     walk.stance = {
       kind: 'buried',
+      step: -1,
+      // Une poignée de plus : la suivante des vingt, puis on recommence.
+      more() {
+        this.step = (this.step + 1) % PATTERNS.length;
+        const pattern = PATTERNS[this.step];
+        this.pose = pattern.pose;
+        this.smoke = pattern.smoke;
+        this.t = 0;
+        mound.clear();
+        useSand(sand);
+        pattern.make(mound);
+        applyStyle(mound);
+        sandBurst(x, z, 24);
+      },
       drive(dt, input, w) {
-        this.t = (this.t ?? 0) + dt;
-        mound.scale.y = Math.min(1, this.t * 1.4);
+        this.t += dt;
+        this.age = (this.age ?? 0) + dt;
+        mound.scale.y = 0.25 + 0.75 * Math.min(1, this.t * 3);
         w.pos.set(x, 0, z);
-        w.facing = facing;
-        if ((input.jump || this.out) && this.t > 0.4) {
+        // Sur le ventre, on a fait demi-tour sur soi-même.
+        w.facing = this.pose === 'belly' ? facing + Math.PI : facing;
+        if (this.smoke && Math.random() < dt * 9) {
+          ctx.effects.spray.emit(tmp.set(x - Math.sin(facing) * 0.66, 1.05, z - Math.cos(facing) * 0.66), fling.set((Math.random() - 0.5) * 0.4, 1.2 + Math.random(), (Math.random() - 0.5) * 0.4), Math.random() < 0.4 ? '#ff7a3a' : '#b9b2c4', 0.5);
+        }
+        if ((input.jump || this.out) && this.age > 0.4) {
           w.stance = null;
           sandBurst(x, z, 45);
           root.remove(mound);
@@ -307,8 +322,8 @@ export function sandPlay(ctx) {
       },
       mound,
     };
-    sandBurst(x, z, 30);
-    ctx.open('toast', p.guest, 'Plus que la tête qui dépasse. A ou Y pour sortir.');
+    walk.stance.more();
+    ctx.open('toast', p.guest, 'Y : encore du sable. A : sortir.');
   };
 
   // ---------- Les défis du sable ----------
@@ -441,7 +456,7 @@ export function sandPlay(ctx) {
     const walk = p.walk;
     if (walk.hero.id !== 'walk' || p.guest.riding || walk.pos.y > 1.6 || !onSand(walk.pos)) return null;
     const place = { id: 'sable', name: 'Le sable de la plage', settings: settings(), defis, gestes: gestes(walk) };
-    if (walk.stance?.kind === 'buried') return { y: { label: 'Sortir du sable', run: () => bury(p) } };
+    if (walk.stance?.kind === 'buried') return { y: { label: 'Encore du sable', run: () => walk.stance.more() } };
     if (walk.stance) return null;
     return { place, y: { label: 'S’ensevelir', run: () => bury(p) } };
   });
