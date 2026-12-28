@@ -41,6 +41,9 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
       return { name: near?.[0] ?? (onRink(pos.x, pos.z) ? 'La patinoire' : Math.hypot(pos.x - HILL.x, pos.z - HILL.z) < HILL.r ? 'La colline de luge' : 'Le Parc des neiges'), music: 'flocons' };
     },
   };
+  // Les tours et les rampes des activités : elles s'ajoutent au relief pour les promeneurs.
+  const decks = [];
+  area.floor = (x, z) => decks.reduce((h, d) => Math.max(h, d(x, z)), floor(x, z));
   const spots = [];
   const spot = (x, z, label, verb, run, r = 1.6, y) => {
     const s = { kind: 'use', x, z, r, label, verb, use: (guest) => run(guest), ...(y === undefined ? {} : { y }) };
@@ -329,7 +332,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     spot(x, z - 1.6, 'Reprendre le téléphérique', 'Rentrer', () => leave(), 1.5);
   }
 
-  const hiver = activities({ park, root, still, moving, solids, spot, floor, say, confetti, rand, fir, dirty: () => area.grid?.dirty() });
+  const hiver = activities({ park, root, still, moving, solids, spot, floor, say, confetti, rand, fir, dirty: () => area.grid?.dirty(), deck: (d) => decks.push(d) });
 
   bake(still);
   applyStyle(root);
