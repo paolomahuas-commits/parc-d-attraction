@@ -11,6 +11,8 @@ export const lerp = THREE.MathUtils.lerp;
 export const chrono = (s) => `${s.toFixed(1).replace('.', ',')} s`;
 export const COLOURS = [['Rouge', '#e2475f'], ['Bleu', '#3f7fd8'], ['Jaune', '#ffc531'], ['Vert', '#2fbf6a'], ['Violet', '#7c5cd6'], ['Rose', '#ff5d97'], ['Turquoise', '#12b5a5']];
 export const PACES = [['Tranquille', 0.65], ['Douce', 0.82], ['Normale', 1], ['Rapide', 1.2], ['Folle', 1.45]];
+// Les cinq niveaux des sports d'équipe : le même pour vos coéquipiers et vos adversaires.
+export const NIVEAUX = ['Débutants', 'Amateurs', 'Bons', 'Très forts', 'Champions'];
 
 // Un lieu à personnaliser et son défi. « settings » : [clé, titre, [[nom, valeur]…], choix de départ].
 export function activity(ctx, { id, name, inside, spot, settings, defis, onSet }) {
@@ -23,8 +25,9 @@ export function activity(ctx, { id, name, inside, spot, settings, defis, onSet }
       id: key, title, names: list.map((v) => v[0]), at: chosen[key],
       set: (i, p) => {
         chosen[key] = i;
-        onSet?.(key, opt(key));
-        ctx.toast(p.guest, `${list[i][0]}.`);
+        // Un réglage peut avoir plus à dire que son nom (terrain agrandi, par exemple).
+        const note = onSet?.(key, opt(key), chosen);
+        ctx.toast(p.guest, typeof note === 'string' ? note : `${list[i][0]}.`);
       },
     })),
   });

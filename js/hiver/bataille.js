@@ -1,46 +1,39 @@
-// La bataille de boules de neige : on court entre les murets, A lance, X se baisse, Y prépare une
-// grosse boule. Deux équipes, un terrain de la taille que l'on veut, et des tours à étages.
+// La bataille de boules de neige : on court entre les abris, A lance, X maintenu fait avancer baissé,
+// Y prépare une grosse boule. Deux équipes du même niveau, et un terrain que l'on compose.
 import { THREE, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
 import { Passenger } from '../boats/passenger.js';
-import { paint, box, ball, cyl, put, group, board } from '../park/kit.js';
-import { O, clamp, activity, cue, stage } from './commun.js';
+import { EMOTES } from '../moves.js';
+import { paint, box, ball, cyl, cone, put, group, board, bake } from '../park/kit.js';
+import { O, clamp, NIVEAUX, activity, cue, stage } from './commun.js';
+import { FIELDS, KINDS, PLANS, TOP, TOWER, KEEP, MOUND, plan } from './bataille-terrain.js';
 
-const FX = 30, FZ = 27; // le milieu du terrain
-let HALF = 13, DEEP = 13; // ses demi-côtés : ils se règlent
-const TOP = 1.15; // la hauteur d'un muret
-// Les murets : [x, z, demi-largeur, demi-épaisseur], du point de vue du milieu.
-const LAYOUTS = [
-  ['Une ligne de chaque côté', [[-7, -4, 1.6, 0.35], [0, -4, 1.6, 0.35], [7, -4, 1.6, 0.35], [-7, 4, 1.6, 0.35], [0, 4, 1.6, 0.35], [7, 4, 1.6, 0.35]]],
-  ['En quinconce', [[-6, -5, 1.5, 0.35], [2, -3, 1.5, 0.35], [8, -6, 1.5, 0.35], [-8, 3, 1.5, 0.35], [-1, 5, 1.5, 0.35], [6, 3, 1.5, 0.35]]],
-  ['Deux forts', [[0, -6, 3.4, 0.4], [-3.4, -7.4, 0.4, 1.6], [3.4, -7.4, 0.4, 1.6], [0, 6, 3.4, 0.4], [-3.4, 7.4, 0.4, 1.6], [3.4, 7.4, 0.4, 1.6]]],
-  ['Le labyrinthe', [[-8, -3, 1.8, 0.35], [-3, -6, 0.35, 1.8], [3, -2, 1.8, 0.35], [8, -5, 0.35, 1.8], [-6, 2, 0.35, 1.8], [1, 2, 1.8, 0.35], [8, 4, 1.8, 0.35], [-2, 6, 1.8, 0.35]]],
-  ['Terrain presque nu', [[-5, -5, 1.2, 0.35], [5, 5, 1.2, 0.35]]],
-];
-const FOES = [['1 adversaire', 1], ['3 adversaires', 3], ['5 adversaires', 5], ['7 adversaires', 7], ['9 adversaires', 9]];
-const MATES = [['Sans coéquipier', 0], ['1 coéquipier', 1], ['2 coéquipiers', 2], ['4 coéquipiers', 4], ['6 coéquipiers', 6]];
-const FIELDS = [['Petit', [9.5, 10]], ['Moyen', [13, 13]], ['Grand', [15, 16]], ['Très grand', [17, 19]], ['Immense', [19, 21]]];
-// Les étages : [x, z, demi-largeur, demi-profondeur, hauteur], x et z en part du terrain, de notre côté.
-const FLOORS = [
-  ['Terrain plat', []],
-  ['Deux buttes basses', [[-0.5, -0.45, 2.2, 1.7, 0.9], [0.5, -0.45, 2.2, 1.7, 0.9]]],
-  ['Une tour par équipe', [[0, -0.5, 2.6, 1.8, 2]]],
-  ['Deux tours par équipe', [[-0.55, -0.5, 2.1, 1.7, 2], [0.55, -0.5, 2.1, 1.7, 2]]],
-  ['Château à deux étages', [[0, -0.52, 4.6, 2.1, 1.6, 'etage']]],
+const FX = 31, FZ = 26.75; // le milieu du terrain
+let HALF = 12, DEEP = 12; // ses demi-côtés : ils se règlent, et grandissent s'il le faut
+// Les équipes : combien êtes-vous dans la vôtre, joueurs compris, et combien en face.
+const TEAMS = [
+  ['1 contre 1', [1, 1]], ['2 contre 2', [2, 2]], ['3 contre 3', [3, 3]], ['4 contre 4', [4, 4]], ['6 contre 6', [6, 6]], ['8 contre 8', [8, 8]],
+  ['Seul contre 2', [1, 2]], ['Seul contre 4', [1, 4]], ['3 contre 6', [3, 6]], ['Au hasard', null],
 ];
 const BALLS = [['Classiques', { speed: 15, r: 0.17, color: '#ffffff' }], ['Rapides', { speed: 21, r: 0.15, color: '#dff4ff' }], ['Grosses', { speed: 13, r: 0.27, color: '#ffffff' }], ['Molles et lentes', { speed: 10, r: 0.22, color: '#eef3ff' }], ['Colorées', { speed: 15, r: 0.18, color: null }]];
-const TIMES = [['30 secondes', 30], ['45 secondes', 45], ['1 minute', 60], ['1 min 30', 90], ['2 minutes', 120]];
-const SKILLS = [['Maladroits', { err: 2.6, wait: 3 }], ['Débutants', { err: 1.8, wait: 2.4 }], ['Normaux', { err: 1.15, wait: 1.9 }], ['Adroits', { err: 0.7, wait: 1.5 }], ['Champions', { err: 0.35, wait: 1.1 }]];
-const KIDS = ['#e2475f', '#3f7fd8', '#2fbf6a', '#ffc531', '#7c5cd6'];
+const TIMES = [['30 secondes', 30], ['45 secondes', 45], ['1 minute', 60], ['1 min 30', 90], ['2 minutes', 120], ['3 minutes', 180]];
+// Le niveau, le même pour tous les personnages des deux équipes : l'écart de visée (en mètres), le
+// repos entre deux lancers, l'allure, le goût de l'abri et l'œil (viser ceux qui sont à découvert).
+const LEVELS = [
+  { err: 2.6, wait: 3, pace: 1.7, cover: 0.3, eye: 0.1 }, { err: 1.8, wait: 2.4, pace: 2.1, cover: 0.5, eye: 0.3 }, { err: 1.15, wait: 1.9, pace: 2.6, cover: 0.65, eye: 0.55 },
+  { err: 0.7, wait: 1.5, pace: 3, cover: 0.8, eye: 0.8 }, { err: 0.35, wait: 1.1, pace: 3.5, cover: 0.9, eye: 1 },
+].map((v, i) => [NIVEAUX[i], v]);
 const THEM = ['#e2475f', '#ff7a2e', '#c0405a'], US = ['#3f7fd8', '#12b5a5', '#7c5cd6'];
+const SNOW = '#f6faff', ICE = '#a9cdf2';
 const at = new THREE.Vector3(), aim = new THREE.Vector3();
 
 export function bataille(ctx) {
-  const snow = paint('#e9f2fc', { rough: 0.95 }), cap = paint('#ffffff', { rough: 0.95 });
-  // Le terrain : reconstruit quand on change sa taille, ses murets ou ses étages.
-  const walls = group(ctx.moving);
-  const want = { layout: LAYOUTS[0][1], floors: FLOORS[0][1] };
-  let layout = [], decks = [];
+  const snow = paint(SNOW, { rough: 0.95 }), cap = paint('#ffffff', { rough: 0.95 }), ice = paint(ICE), brick = paint('#d3e6fa', { rough: 0.95 }), wood = paint('#8a5a3b');
+  const walls = group(ctx.moving), front = group(ctx.moving);
+  const want = { size: 1, ...Object.fromEntries(KINDS.map(([key, , list, start]) => [key, list[start][1]])) };
+  let layout = [], decks = [], seats = [], played = false;
+
+  // ---------- Le terrain ----------
   // La hauteur d'un étage ou d'une rampe en (x, z).
   const deckAt = (x, z) => {
     let h = 0;
@@ -53,56 +46,145 @@ export function bataille(ctx) {
     return h;
   };
   ctx.deck(deckAt);
+  // Un bloc de neige tassée, en rangs de briques ; ou une rampe de glace, avec ses marches.
   const slab = (d) => {
     decks.push(d);
     if (!d.axis) {
-      put(walls, box(d.hw * 2, d.to - d.from, d.hd * 2, 0.1), snow, [d.x, (d.to + d.from) / 2, d.z]);
-      put(walls, box(d.hw * 2 + 0.1, 0.12, d.hd * 2 + 0.1, 0.05), paint('#cfe4fb'), [d.x, d.to - 0.05, d.z]);
+      const rows = Math.max(1, Math.round((d.to - d.from) / 0.5)), h = (d.to - d.from) / rows;
+      for (let i = 0; i < rows; i++) {
+        const y = d.from + h * (i + 0.5), n = Math.max(2, Math.round(d.hw / 0.45));
+        put(walls, box(d.hw * 2 - 0.06, h, d.hd * 2 - 0.06, 0.05), i % 2 ? snow : brick, [d.x, y, d.z]);
+        // Les joints, en quinconce d'un rang à l'autre.
+        for (let k = i % 2 ? 0.5 : 0; k <= n; k++) for (const s of [-1, 1]) put(walls, box(0.05, h * 0.8, 0.05, 0.01), ice, [d.x - d.hw + 0.12 + (k * (d.hw * 2 - 0.24)) / n, y, d.z + s * (d.hd - 0.025)]);
+      }
+      put(walls, box(d.hw * 2 + 0.1, 0.12, d.hd * 2 + 0.1, 0.05), ice, [d.x, d.to - 0.05, d.z]);
       return;
     }
     const along = d.axis === 'z' ? d.hd * 2 : d.hw * 2, rise = d.to - d.from, length = Math.hypot(along, rise), tilt = Math.atan2(rise, along);
     const ramp = d.axis === 'z' ? box(d.hw * 2, 0.18, length, 0.05) : box(length, 0.18, d.hd * 2, 0.05);
-    put(walls, ramp, paint('#cfe4fb'), [d.x, d.from + rise / 2 - 0.08, d.z], d.axis === 'z' ? [-tilt, 0, 0] : [0, 0, tilt]);
+    put(walls, ramp, ice, [d.x, d.from + rise / 2 - 0.08, d.z], d.axis === 'z' ? [-tilt, 0, 0] : [0, 0, tilt]);
+    const steps = Math.round(along / 0.5);
+    for (let i = 0; i < steps; i++) {
+      const t = (i + 0.5) / steps, y = d.from + rise * t, o = (t - 0.5) * along;
+      put(walls, d.axis === 'z' ? box(d.hw * 1.8, 0.05, 0.16, 0.02) : box(0.16, 0.05, d.hd * 1.8, 0.02), cap, d.axis === 'z' ? [d.x, y + 0.02, d.z + o] : [d.x + o, y + 0.02, d.z]);
+      // Le flanc de neige sous la rampe.
+      const low = Math.min(d.from, d.to), h = y - low - 0.1;
+      if (h > 0.08) put(walls, d.axis === 'z' ? box(d.hw * 2 - 0.1, h, along / steps + 0.02, 0.02) : box(along / steps + 0.02, h, d.hd * 2 - 0.1, 0.02), snow, d.axis === 'z' ? [d.x, low + h / 2, d.z + o] : [d.x + o, low + h / 2, d.z]);
+    }
+  };
+  const flag = (x, y, z, side) => {
+    put(walls, cyl(0.05, 0.05, 1.7, 8), wood, [x, y + 0.85, z]);
+    put(walls, box(0.85, 0.5, 0.05), paint(side > 0 ? US[0] : THEM[0]), [x + 0.43, y + 1.4, z]);
+  };
+  // Les six ouvrages. « X » et « Z » : le point du terrain, à « d » mètres de la ligne du milieu.
+  const RAISE = {
+    murets(e, c) {
+      if (e.v === 'travers') c.wall(0, 0, 0.35, 1.3);
+      else c.wall(0, 0, 1.5, 0.35);
+      if (e.v === 'angle') c.wall(e.seed < 0.5 ? -1.15 : 1.15, 1, 0.35, 0.65);
+    },
+    buttes(e, c) {
+      c.block(0, 0, 1.8, 1.3, MOUND);
+      c.ramp(0, 1.3, 1.2, 1.9, MOUND);
+      c.pile(e.seed < 0.5 ? -1.1 : 1.1, -0.6, MOUND);
+    },
+    tours(e, c) {
+      c.block(0, 0, 1.6, 1.5, TOWER);
+      c.ramp(0, 1.5, 1, 3.4, TOWER);
+      c.wall(0, -1.3, 1.5, 0.2, TOWER, 0.75);
+      for (const s of [-1, 1]) c.wall(s * 1.42, -0.2, 0.16, 0.85, TOWER, 0.75);
+      c.flag(e.seed < 0.5 ? -1.3 : 1.3, 1.2, TOWER);
+    },
+    forts(e, c) {
+      c.wall(0, 0, 2.3, 0.35);
+      for (const s of [-1, 1]) {
+        c.wall(s * 1.95, 1.4, 0.35, 1);
+        put(walls, cyl(0.42, 0.5, TOP + 0.35, 12), brick, [c.X(s * 1.95), (TOP + 0.35) / 2, c.Z(0)]);
+        put(walls, cone(0.55, 0.6, 12), paint(c.side > 0 ? US[0] : THEM[0]), [c.X(s * 1.95), TOP + 0.62, c.Z(0)]);
+      }
+      c.pile(e.seed < 0.5 ? -1.2 : 1.2, 1.1, 0);
+    },
+    murailles(e, c) {
+      // Des créneaux : on s'abrite derrière les hauts, on lance par les creux.
+      for (let i = -3; i <= 3; i++) c.wall(i * 1.17, 0, 0.6, 0.35, 0, i % 2 ? 0.8 : 1.6);
+      for (const s of [-1, 1]) c.flag(s * 3.9, 0.35, 0);
+    },
+    chateaux(e, c) {
+      const m = e.seed < 0.5 ? -1 : 1; // le donjon d'un côté ou de l'autre
+      c.block(0, 0, 3.3, 1.8, KEEP);
+      c.ramp(m * 2.2, 1.8, 1, 3, KEEP);
+      c.wall(0, -1.6, 3.2, 0.2, KEEP, 0.75);
+      // Le donjon, sa rampe et ses tourelles.
+      const top = KEEP + 1.5;
+      c.slab({ x: c.X(-m * 2.1), z: c.Z(0.05), hw: 1.15, hd: 1.45, from: KEEP, to: top });
+      c.slab({ x: c.X(m * 0.45), z: c.Z(0.75), hw: 1.4, hd: 0.8, from: c.X(m) > c.X(0) ? top : KEEP, to: c.X(m) > c.X(0) ? KEEP : top, axis: 'x' });
+      c.wall(-m * 2.1, -1.25, 1.1, 0.18, top, 0.7);
+      c.flag(-m * 2.1, 1.1, top);
+      for (const s of [-1, 1]) {
+        put(walls, cyl(0.45, 0.52, KEEP + 1.1, 14), brick, [c.X(s * 3.25), (KEEP + 1.1) / 2, c.Z(-1.6)]);
+        put(walls, cone(0.62, 0.9, 14), paint(c.side > 0 ? US[0] : THEM[0]), [c.X(s * 3.25), KEEP + 1.55, c.Z(-1.6)]);
+      }
+      // La grande porte peinte sur la façade.
+      put(walls, box(1.1, 1.1, 0.08, 0.04), wood, [c.X(0), 0.55, c.Z(-1.82)]);
+      put(walls, cyl(0.55, 0.55, 0.08, 18).rotateX(Math.PI / 2), wood, [c.X(0), 1.08, c.Z(-1.82)]);
+    },
+  };
+  const kitOf = (e, side) => {
+    const X = (x) => O.x + FX + e.x + x, Z = (d) => O.z + FZ - side * (e.d + d);
+    const c = {
+      side, X, Z, slab,
+      wall: (x, d, hw, hd, base = 0, high = TOP) => layout.push({ x: X(x), z: Z(d), hw, hd, base, high, side }),
+      block(x, d, hw, hd, to) {
+        slab({ x: X(x), z: Z(d), hw, hd, from: 0, to });
+        seats.push({ x: X(x), z: Z(d), hw, hd, to, side });
+      },
+      // Une rampe vers le fond de son camp, depuis le bord « d ».
+      ramp: (x, d, hw, run, h) => slab({ x: X(x), z: Z(d + run / 2), hw, hd: run / 2, from: side > 0 ? 0 : h, to: side > 0 ? h : 0, axis: 'z' }),
+      flag: (x, d, y) => flag(X(x), y, Z(d), side),
+      pile(x, d, y) {
+        for (const [a, b, k] of [[-0.17, -0.1, 0], [0.17, -0.1, 0], [0, 0.18, 0], [0, 0, 1]]) put(walls, ball(0.17, 9, 7), cap, [X(x) + a, y + 0.15 + k * 0.26, Z(d) + b]);
+      },
+    };
+    return c;
   };
   const build = () => {
+    walls.traverse((m) => m.isMesh && m.geometry.dispose());
     walls.clear();
+    front.clear();
+    layout = [];
     decks = [];
-    layout = want.layout.map(([x, z, hw, hd]) => ({ x: O.x + FX + (x * HALF) / 13, z: O.z + FZ + (z * DEEP) / 13, hw, hd, base: 0, high: TOP }));
-    for (const [rx, rz, hw, hd, h, more] of want.floors) {
-      for (const side of [1, -1]) { // notre côté, puis le leur
-        const x = O.x + FX + rx * HALF, z = O.z + FZ + rz * DEEP * side, run = Math.min(h * 2.1, DEEP + rz * DEEP - hd - 0.3);
-        slab({ x, z, hw, hd, from: 0, to: h });
-        // La rampe d'accès, vers le fond de son camp.
-        slab({ x: x + (more ? hw - 1.2 : 0), z: z - side * (hd + run / 2), hw: 1.1, hd: run / 2, from: side > 0 ? 0 : h, to: side > 0 ? h : 0, axis: 'z' });
-        // Le parapet, face à l'adversaire.
-        layout.push({ x, z: z + side * (hd - 0.2), hw: hw - 0.1, hd: 0.2, base: h, high: 0.75 });
-        if (more) {
-          // Le second étage, au bout du premier, et son escalier.
-          const top = h + 1.5, cx = x - hw + 1.4;
-          slab({ x: cx, z, hw: 1.3, hd: hd - 0.3, from: h, to: top });
-          slab({ x: cx + 1.3 + 1.5, z: z - side * 0.6, hw: 1.5, hd: 0.8, from: top, to: h, axis: 'x' });
-          layout.push({ x: cx, z: z + side * (hd - 0.5), hw: 1.3, hd: 0.2, base: top, high: 0.7 });
-          put(walls, cyl(0.06, 0.06, 1.6, 8), paint('#8a5a3b'), [cx, top + 0.8, z]);
-          put(walls, box(0.9, 0.55, 0.05), paint(side > 0 ? '#3f7fd8' : '#e2475f'), [cx + 0.45, top + 1.35, z]);
-        }
-      }
-    }
+    seats = [];
+    const sketch = plan(want, want.size);
+    [HALF, DEEP] = FIELDS[sketch.size][1];
+    for (const e of sketch.placed) for (const side of [1, -1]) RAISE[e.kind](e, kitOf(e, side));
     for (const w of layout) {
-      const high = w.high - 0.15;
+      const high = w.high - 0.15, long = w.hw >= w.hd, half = long ? w.hw : w.hd;
       put(walls, box(w.hw * 2, high, w.hd * 2, 0.14), snow, [w.x, w.base + high / 2, w.z]);
-      for (let i = -w.hw + 0.3; i <= w.hw - 0.2; i += 0.55) put(walls, ball(0.24, 10, 8), cap, [w.x + (w.hw >= w.hd ? i : 0), w.base + high - 0.05, w.z]);
-      if (w.hd > w.hw) for (let i = -w.hd + 0.3; i <= w.hd - 0.2; i += 0.55) put(walls, ball(0.24, 10, 8), cap, [w.x, w.base + high - 0.05, w.z + i]);
+      if (w.base === 0 && half > 0.5) put(walls, box(w.hw * 2 + 0.04, 0.05, w.hd * 2 + 0.04, 0.02), ice, [w.x, high * 0.48, w.z]);
+      for (let i = -half + 0.3; i <= half - 0.2; i += 0.55) put(walls, ball(0.24, 10, 8), cap, [w.x + (long ? i : 0), w.base + high - 0.05, w.z + (long ? 0 : i)]);
     }
-    // Les quatre coins et l'enseigne.
-    for (const [x, z, c] of [[-HALF, -DEEP, '#3f7fd8'], [HALF, -DEEP, '#3f7fd8'], [-HALF, DEEP, '#e2475f'], [HALF, DEEP, '#e2475f']]) {
-      put(walls, cyl(0.09, 0.09, 2.6, 8), paint('#8a5a3b'), [O.x + FX + x, 1.3, O.z + FZ + z]);
+    // La ligne du milieu, le tour du terrain, les quatre coins et l'enseigne.
+    const line = (x, z, w, d, color) => put(walls, box(w, 0.03, d, 0.01), paint(color), [O.x + FX + x, 0.02, O.z + FZ + z]);
+    line(0, 0, HALF * 2, 0.16, '#ffc531');
+    for (const s of [-1, 1]) {
+      line(0, s * DEEP, HALF * 2, 0.12, s < 0 ? US[0] : THEM[0]);
+      for (const e of [-1, 1]) line(s * HALF, (e * DEEP) / 2, 0.12, DEEP, e < 0 ? US[0] : THEM[0]);
+    }
+    for (const [x, z, c] of [[-HALF, -DEEP, US[0]], [HALF, -DEEP, US[0]], [-HALF, DEEP, THEM[0]], [HALF, DEEP, THEM[0]]]) {
+      put(walls, cyl(0.09, 0.09, 2.6, 8), wood, [O.x + FX + x, 1.3, O.z + FZ + z]);
       put(walls, box(1, 0.6, 0.05), paint(c), [O.x + FX + x + (x < 0 ? 0.5 : -0.5), 2.3, O.z + FZ + z]);
     }
-    for (const s of [-2.4, 2.4]) put(walls, cyl(0.1, 0.1, 3.4, 8), paint('#8a5a3b'), [O.x + FX + s, 1.7, O.z + FZ - DEEP - 1.55]);
+    for (const s of [-2.4, 2.4]) put(walls, cyl(0.1, 0.1, 3.4, 8), wood, [O.x + FX - HALF + 3.4 + s, 1.7, O.z + FZ - DEEP - 0.75]);
     const sign = board('Boules de neige', '#2f6fb8', 4.6, 0.8);
-    sign.position.set(O.x + FX, 3.2, O.z + FZ - DEEP - 1.5);
-    walls.add(sign);
+    sign.position.set(O.x + FX - HALF + 3.4, 3.2, O.z + FZ - DEEP - 0.7);
+    front.add(sign);
+    // Des centaines de blocs, soudés en quelques pièces.
+    bake(walls);
     applyStyle(walls);
+    applyStyle(front);
+    played = false;
+    const grown = sketch.size > want.size;
+    return sketch.left ? `Terrain plein : ${sketch.placed.length} éléments par équipe ont trouvé leur place.` : grown ? `Terrain agrandi pour tout faire tenir : ${FIELDS[sketch.size][0].toLowerCase()}.` : null;
   };
   build();
 
@@ -118,17 +200,19 @@ export function bataille(ctx) {
   };
   ctx.updaters.push((dt, time, walkers) => { for (const w of walkers) pushOut(w.pos); });
 
+  // ---------- La partie ----------
   const set = {};
   // Une boule, lancée en cloche d'un point vers un autre.
-  const toss = (s, from, to, speed, r, color, mine) => {
+  const toss = (s, from, to, side, { speed, r, color, big = false }) => {
     // Un reflet bleuté, pour que la boule se détache sur la neige.
     const tint = color === '#ffffff' ? '#d8eeff' : color;
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshLambertMaterial({ color: tint, emissive: tint, emissiveIntensity: 0.45 }));
     mesh.position.copy(from);
-    s.balls.push({ mesh, mine, r, big: r > 0.3, v: to.clone().sub(from).divideScalar(Math.max(0.25, from.distanceTo(to) / speed)) });
-    s.balls.at(-1).v.y += 3.5 * Math.max(0.25, from.distanceTo(to) / speed);
+    const span = Math.max(0.25, from.distanceTo(to) / speed), v = to.clone().sub(from).divideScalar(span);
+    v.y += 3.5 * span;
+    s.balls.push({ mesh, side, r, big, v });
     s.root.add(mesh);
-    sound.tone(mine ? 520 : 380, 0.08, { type: 'triangle', gain: 0.05, to: mine ? 800 : 260 });
+    sound.tone(side > 0 ? 520 : 380, 0.08, { type: 'triangle', gain: 0.05, to: side > 0 ? 800 : 260 });
   };
   const splat = (s, p, color = '#ffffff') => {
     for (let i = 0; i < 8; i++) {
@@ -138,154 +222,167 @@ export function bataille(ctx) {
       s.bits.push({ mesh: m, v: new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4), t: 0.5 });
     }
   };
-  const duck = (s, i, on) => {
-    const me = s.me[i];
-    if (on) {
-      me.down = 0.9;
-      me.walker.hero.group.visible = false;
-      me.walker.away = true;
-      me.double.group.position.copy(me.walker.pos);
-      me.double.group.rotation.y = me.walker.facing;
-      me.double.group.visible = true;
-    } else {
-      me.walker.away = false;
-      me.walker.hero.group.visible = true;
-      me.double.group.visible = false;
-    }
-  };
 
-  // Une équipe : les premiers montent sur les tours, les autres courent au sol.
+  // Une équipe : au plus la moitié monte sur les ouvrages, les autres courent d'abri en abri.
   const team = (run, root, n, side) => {
-    const posts = decks.filter((d) => !d.axis && (d.z - O.z - FZ) * side < 0);
+    const posts = run.shuffle(seats.filter((d) => d.side === side)).slice(0, Math.floor(n / 2));
     return Array.from({ length: n }, (_, i) => {
-      const post = i < posts.length && i % 2 === 0 ? posts[i] : i && i <= posts.length ? posts[i - 1] : null;
+      const post = posts[i] ?? null;
       const x = post ? post.x : O.x + FX + clamp((i - (n - 1) / 2) * ((2 * HALF - 4) / Math.max(1, n)), -HALF + 1, HALF - 1);
-      const z = post ? post.z : O.z + FZ - side * (DEEP * 0.3 + (i % 3));
+      const z = post ? post.z : O.z + FZ - side * (DEEP * 0.4 + (i % 3));
       const g = group(root, x, post ? post.to : 0, z);
       const rider = new Passenger(), colors = side > 0 ? US : THEM;
       rider.sitOn(g, { age: 'enfant', shirt: colors[i % 3], cap: true, capColor: colors[(i + 1) % 3], pants: '#31456b', hairStyle: i % 2 ? 'long' : 'court' }, 'tuck');
       g.rotation.y = side > 0 ? 0 : Math.PI;
-      return { g, rider, side, post, state: 'bas', t: 0.8 + run.random() * 1.6, goal: g.position.clone() };
+      return { g, pos: g.position, rider, side, post, state: 'bas', t: 0.8 + run.random() * 1.6, goal: g.position.clone(), phase: run.random() * 6, low: 1 };
     });
   };
+  // Où aller : derrière un abri de son camp, ou ailleurs au hasard.
+  const wander = (run, kid) => {
+    const d = kid.post, s = run.s;
+    if (d) return void kid.goal.set(d.x + (run.random() - 0.5) * (d.hw * 2 - 1.2), 0, d.z + (run.random() - 0.5) * (d.hd * 2 - 1.2));
+    const near = layout.filter((w) => w.side === kid.side && w.base === 0 && w.high <= TOP && Math.hypot(w.x - kid.pos.x, w.z - kid.pos.z) < 11);
+    if (near.length && run.random() < s.level.cover) {
+      const w = run.pick(near);
+      return void kid.goal.set(w.x + (run.random() - 0.5) * Math.max(0, w.hw * 2 - 0.5), 0, w.z - kid.side * (w.hd + 0.55));
+    }
+    kid.goal.set(clamp(kid.pos.x + (run.random() - 0.5) * 8, O.x + FX - HALF + 1, O.x + FX + HALF - 1), 0, O.z + FZ - kid.side * (2 + run.random() * (DEEP - 4)));
+  };
   const live = (run, kid, dt) => {
-    const s = run.s, p = kid.g.position;
+    const s = run.s, p = kid.pos, body = kid.rider.body;
     kid.t -= dt;
-    at.copy(kid.goal).sub(p);
-    at.y = 0;
-    if (at.length() > 0.15) p.addScaledVector(at.normalize(), Math.min(2.6 * dt, at.length()));
-    if (!kid.post) for (const d of decks) if (!d.axis) shove(p, d, 0.35);
-    p.y = deckAt(p.x, p.z);
+    at.copy(kid.goal).sub(p).setY(0);
+    const far = at.length(), standing = kid.state === 'debout' || kid.state === 'repli';
+    const go = far > 0.15 && kid.state === 'bas' ? Math.min(s.level.pace * dt, far) : 0;
+    if (go) p.addScaledVector(at.normalize(), go);
+    const wx = at.x, wz = at.z;
+    if (!kid.post) for (const d of decks) shove(p, d, 0.35);
+    p.y = kid.post ? deckAt(p.x, p.z) : 0;
     pushOut(p);
+    p.x = clamp(p.x, O.x + FX - HALF + 0.4, O.x + FX + HALF - 0.4);
     if (kid.state === 'bas' && kid.t <= 0) {
       kid.state = 'debout';
       kid.t = 0.55 + run.random() * 0.4;
-      kid.rider.pose = 'idle';
     } else if (kid.state === 'debout' && kid.t <= 0) {
-      // Qui viser : les joueurs et leurs coéquipiers pour les uns, l'autre camp pour les autres.
-      const targets = kid.side < 0 ? [...s.me.map((m) => m.walker.pos), ...s.mates.map((m) => m.g.position)] : s.foes.map((f) => f.g.position);
-      const goal = targets.length ? run.pick(targets) : null;
+      // Qui viser : un joueur ou un personnage de l'autre camp, à découvert si l'on a l'œil.
+      const all = s.all.filter((o) => o.side !== kid.side && !o.out()), open = all.filter((o) => !o.low());
+      const goal = all.length ? run.pick(open.length && run.random() < s.level.eye ? open : all) : null;
       if (goal) {
-        kid.rider.move('lance');
-        at.set(p.x, p.y + 1.35, p.z - kid.side * -0.4);
-        aim.copy(goal).setY(goal.y + 1.05);
-        // Vos coéquipiers visent un peu moins bien que vous : à vous de faire la différence.
-        const err = kid.side < 0 ? s.skill.err : 1.4;
-        aim.x += (run.random() - 0.5) * 2 * err;
-        aim.z += (run.random() - 0.5) * err;
-        toss(s, at, aim, s.type.speed * 0.85, s.type.r, s.type.color ?? (kid.side < 0 ? THEM[0] : US[0]), kid.side > 0);
+        kid.throwing = 0.45;
+        at.set(p.x, p.y + 1.35, p.z + kid.side * 0.4);
+        aim.copy(goal.pos()).setY(goal.pos().y + (goal.low() ? 0.6 : 1.05));
+        aim.x += (run.random() - 0.5) * 2 * s.level.err;
+        aim.z += (run.random() - 0.5) * s.level.err;
+        toss(s, at, aim, kid.side, { speed: s.type.speed * 0.85, r: s.type.r, color: s.type.color ?? (kid.side < 0 ? THEM[0] : US[0]) });
       }
       kid.state = 'repli';
       kid.t = 0.5;
     } else if (kid.state === 'repli' && kid.t <= 0) {
       kid.state = 'bas';
-      kid.rider.pose = 'tuck';
-      kid.t = (kid.side < 0 ? s.skill.wait : 2.2) * (0.6 + run.random() * 0.8);
-      const d = kid.post;
-      if (d) kid.goal.set(d.x + (run.random() - 0.5) * (d.hw * 2 - 1.2), 0, d.z + (run.random() - 0.5) * (d.hd * 2 - 1.2));
-      else kid.goal.set(clamp(p.x + (run.random() - 0.5) * 8, O.x + FX - HALF + 1, O.x + FX + HALF - 1), 0, O.z + FZ - kid.side * (2 + run.random() * (DEEP - 4)));
+      kid.t = s.level.wait * (0.6 + run.random() * 0.8);
+      wander(run, kid);
     } else if (kid.state === 'touche' && kid.t <= 0) {
       kid.state = 'bas';
       kid.t = 0.8;
     }
-    kid.g.rotation.x = kid.state === 'touche' ? -0.5 : 0;
-    kid.rider.update(run.time);
+    // Il marche baissé, se relève, lance, et bascule en arrière quand il est touché.
+    kid.low += ((standing || kid.state === 'touche' ? 0 : 1) - kid.low) * Math.min(1, dt * 12);
+    kid.phase += go * 6.5;
+    const turn = go ? Math.atan2(wx, wz) : kid.side > 0 ? 0 : Math.PI;
+    kid.g.rotation.y += Math.atan2(Math.sin(turn - kid.g.rotation.y), Math.cos(turn - kid.g.rotation.y)) * Math.min(1, dt * 9);
+    kid.g.rotation.x = kid.state === 'touche' ? -0.5 * Math.min(1, kid.t * 2) : 0;
+    body.walk(kid.phase, go ? 0.45 : 0, run.time + kid.phase, 0, { crouch: kid.low });
+    if (kid.throwing > 0) {
+      const k = 1 - (kid.throwing -= dt) / 0.45;
+      body.hand(1, 0.3, 1.6 - k * 0.6, -0.15 + k * 0.8);
+    } else if (kid.state === 'debout') body.hand(1, 0.34, 1.55, -0.1);
+    if (kid.state === 'touche') for (const i of [0, 1]) body.hand(i, (i ? 1 : -1) * 0.6, 1.4, 0.1);
+    body.blink(run.time + kid.phase, 0);
   };
 
+  const flash = (run, i) => {
+    if (!i) return run.flash();
+    const root = run.match?.runs[i]?.root;
+    root?.classList.remove('touche');
+    void root?.offsetWidth;
+    root?.classList.add('touche');
+  };
   const fight = {
     id: 'bataille', name: 'La bataille de boules', kind: 'monde', verb: 'Lancer', team: true,
-    buttons: [{ key: 'a', label: 'Lancer' }, { key: 'x', label: 'Se baisser' }, { key: 'y', label: 'Grosse boule' }],
-    rule: 'Touchez-les, et abritez-vous derrière les murets !',
-    result: (run) => `Touches : ${run.score} · Reçues : ${run.s?.taken ?? 0}`,
+    buttons: [{ key: 'a', label: 'Lancer' }, { key: 'x', label: 'Se baisser (maintenir)' }, { key: 'y', label: 'Grosse boule' }],
+    rule: 'Touchez l’autre équipe, et avancez baissé derrière les abris !',
+    result: (run) => (run.s?.duel ? `Joueur 1 : ${run.s.points[0]} · Joueur 2 : ${run.s.points[1]}` : `Touches : ${run.score} · Reçues : ${run.s?.points[1] ?? 0}`),
     start(run) {
+      // Un nouveau terrain à chaque partie, avec les mêmes éléments.
+      if (played) build();
+      played = true;
       const root = new THREE.Group();
       ctx.moving.add(root);
-      const restore = stage(ctx, run, { x: FX, z: FZ - DEEP * 0.65, facing: 0, dist: 9.5 + (HALF - 13) * 0.35, pitch: 0.66 });
-      run.s = { root, restore, balls: [], bits: [], taken: 0, left: set.opt('duree'), type: set.opt('boules'), skill: set.opt('adresse') };
-      run.s.me = run.walkers.map((walker) => {
-        const double = new Passenger();
-        double.sitOn(root, walker.hero.rider.look, 'tuck');
-        double.group.visible = false;
-        return { walker, double, down: 0, cool: 0, heavy: 0, hit: 0 };
-      });
-      run.s.foes = team(run, root, set.opt('adversaires'), -1);
-      run.s.mates = team(run, root, set.opt('equipiers'), 1);
+      const players = run.match?.players ?? [run.p];
+      const [ours, theirs] = set.opt('equipes') ?? run.pick([[1, 1], [2, 2], [3, 3], [4, 4], [6, 6], [1, 2], [2, 3], [3, 5]]);
+      // Un contre un, à deux : les joueurs se font face, chacun sur sa moitié d'écran.
+      const duel = players.length > 1 && ours === 1 && theirs === 1;
+      const view = { dist: 9.5 + (HALF - 12) * 0.3, pitch: 0.66 };
+      const restore = stage(ctx, run, { x: FX, z: FZ - 8.5, facing: 0, ...view });
+      if (duel) {
+        run.apart = true;
+        run.walkers[0].pos.x = run.walkers[1].pos.x = O.x + FX;
+        run.walkers[1].pos.z = O.z + FZ + 8.5;
+        run.walkers[1].facing = Math.PI;
+      }
+      const s = run.s = { root, restore, duel, balls: [], bits: [], points: [0, 0], left: set.opt('duree'), type: set.opt('boules'), level: set.opt('niveau') };
+      s.me = players.map((player, i) => ({ player, walker: player.walk, side: duel && i ? -1 : 1, cool: 0, heavy: 0, hit: 0, tap: 0, rise: 0 }));
+      s.foes = team(run, root, duel ? 0 : theirs, -1);
+      s.mates = team(run, root, duel ? 0 : Math.max(0, ours - players.length), 1);
+      // Tout le monde, joueurs et personnages, vu de la même façon par les boules.
+      s.all = [
+        ...s.me.map((me, i) => ({
+          side: me.side, pos: () => me.walker.pos, low: () => me.walker.crouch, out: () => me.hit > 0, tall: () => (me.walker.crouch ? 0.95 : 1.75), wide: 0.45,
+          struck: () => ((me.hit = 0.8), flash(run, i), sound.boing()),
+        })),
+        ...[...s.foes, ...s.mates].map((k) => ({
+          side: k.side, pos: () => k.pos, low: () => k.low > 0.5, out: () => k.state === 'touche', tall: () => 1.5 - 0.6 * k.low, wide: 0.55,
+          struck: () => ((k.state = 'touche'), (k.t = 1), k.rider.body.express?.('surprise', 1), sound.pop()),
+        })),
+      ];
       applyStyle(root);
     },
     action: (run, cam, p) => throwBall(run, p, false),
     button(run, key, p) {
-      const s = run.s, i = Math.max(0, s.me.findIndex((m) => m.walker === p.walk));
-      if (key === 'x' && s.me[i].down <= 0) duck(s, i, true);
+      const me = run.s.me.find((m) => m.player === p) ?? run.s.me[0];
+      if (key === 'x') me.tap = 0.5; // un simple appui baisse un instant
       if (key === 'y') throwBall(run, p, true);
     },
     update(run, dt) {
       const s = run.s;
       s.left -= dt;
-      s.me.forEach((me, i) => {
-        me.cool -= dt;
-        me.heavy -= dt;
-        me.hit -= dt;
+      // La vue du second joueur se retourne quand l'écran s'est partagé.
+      if (s.duel && !s.turned && (s.turned = run.time > 0.15)) s.me[1].walker.camYaw = 0;
+      for (const me of s.me) {
+        for (const key of ['cool', 'heavy', 'hit', 'tap', 'rise']) me[key] -= dt;
         const w = me.walker;
+        // X tenu : on reste baissé et l'on avance ainsi. Pour lancer, on se relève un instant.
+        w.crouch = me.rise <= 0 && (me.tap > 0 || me.player.holds('x'));
         // On reste dans son camp.
         w.pos.x = clamp(w.pos.x, O.x + FX - HALF, O.x + FX + HALF);
-        w.pos.z = clamp(w.pos.z, O.z + FZ - DEEP, O.z + FZ - 1);
-        if (me.down > 0) {
-          w.vel.set(0, 0, 0);
-          w.pos.copy(me.double.group.position);
-          me.double.update(run.time);
-          if ((me.down -= dt) <= 0) duck(s, i, false);
-        }
-      });
+        w.pos.z = me.side > 0 ? clamp(w.pos.z, O.z + FZ - DEEP, O.z + FZ - 1) : clamp(w.pos.z, O.z + FZ + 1, O.z + FZ + DEEP);
+      }
       for (const kid of [...s.foes, ...s.mates]) live(run, kid, dt);
       for (const b of [...s.balls]) {
         const m = b.mesh.position;
         b.v.y -= 7 * dt;
         m.addScaledVector(b.v, dt);
         let gone = m.y < 0.05 || blocked(m, b.r * 0.6);
-        const touch = (k) => {
-          const p = k.g.position;
-          return k.state !== 'touche' && Math.hypot(m.x - p.x, m.z - p.z) < 0.55 + b.r && m.y > p.y && m.y - p.y < (k.state === 'bas' ? 0.85 : 1.5);
-        };
-        const kid = gone ? null : (b.mine ? s.foes : s.mates).find(touch);
-        if (kid) {
+        const hit = gone ? null : s.all.find((o) => {
+          const p = o.pos();
+          return o.side !== b.side && !o.out() && Math.hypot(m.x - p.x, m.z - p.z) < o.wide + b.r && m.y > p.y && m.y - p.y < o.tall();
+        });
+        if (hit) {
           gone = true;
-          kid.state = 'touche';
-          kid.t = 1;
-          kid.rider.pose = 'idle';
-          sound.pop();
-          if (b.mine) {
-            run.score += b.big ? 2 : 1;
-            sound.note(9 + (run.score % 7), 0.1);
-          } else s.taken++;
-        } else if (!gone && !b.mine) {
-          const me = s.me.find((o) => o.hit <= 0 && Math.hypot(m.x - o.walker.pos.x, m.z - o.walker.pos.z) < 0.45 + b.r && m.y - o.walker.pos.y > 0 && m.y - o.walker.pos.y < (o.down > 0 ? 0.8 : 1.75));
-          if (me) {
-            gone = true;
-            me.hit = 0.8;
-            s.taken++;
-            run.flash();
-            sound.boing();
-          }
+          hit.struck();
+          s.points[b.side > 0 ? 0 : 1] += b.big ? 2 : 1;
+          run.score = s.points[0];
+          if (b.side > 0) sound.note(9 + (run.score % 7), 0.1);
         }
         if (!gone) continue;
         splat(s, m, b.mesh.material.color);
@@ -299,52 +396,66 @@ export function bataille(ctx) {
         bit.mesh.removeFromParent();
         s.bits.splice(s.bits.indexOf(bit), 1);
       }
-      run.status(`Touches : ${run.score} · Reçues : ${s.taken}`, `${Math.max(0, Math.ceil(s.left))} s`);
-      cue(run, s.left > set.opt('duree') - 3 ? 'Ils se cachent… visez quand ils se relèvent !' : '');
-      run.stage.querySelector('.consigne').hidden = s.left <= set.opt('duree') - 3;
+      run.status(s.duel ? `Joueur 1 : ${s.points[0]} · Joueur 2 : ${s.points[1]}` : `Touches : ${s.points[0]} · Reçues : ${s.points[1]}`, `${Math.max(0, Math.ceil(s.left))} s`);
+      const early = s.left > set.opt('duree') - 5;
+      cue(run, early ? 'Gardez « Se baisser » enfoncé : vous avancez à l’abri' : '');
+      run.stage.querySelector('.consigne').hidden = !early;
       if (s.left <= 0) {
-        const win = run.score > s.taken;
-        run.end(win, win ? 'Bataille gagnée !' : run.score === s.taken ? 'Match nul' : 'L’autre équipe l’emporte');
+        const [a, b] = s.points;
+        if (s.duel) run.end(true, a === b ? 'Égalité !' : `Le joueur ${a > b ? 1 : 2} gagne !`);
+        else run.end(a > b, a > b ? 'Bataille gagnée !' : a === b ? 'Match nul' : 'L’autre équipe l’emporte');
       }
     },
     stop(run) {
       const s = run.s;
       if (!s) return;
-      s.me.forEach((me, i) => duck(s, i, false));
+      for (const me of s.me) me.walker.crouch = false;
       s.root.removeFromParent();
       s.restore();
     },
   };
-  // On vise tout seul l'enfant le plus proche devant soi.
+  // On vise tout seul l'adversaire le plus proche devant soi.
   function throwBall(run, p, big) {
-    const s = run.s, me = s.me.find((m) => m.walker === p.walk) ?? s.me[0], w = me.walker;
-    if (me.down > 0 || me.cool > 0 || (big && me.heavy > 0)) return;
+    const s = run.s, me = s.me.find((m) => m.player === p) ?? s.me[0], w = me.walker;
+    if (me.cool > 0 || (big && me.heavy > 0)) return;
     me.cool = 0.45;
+    me.rise = 0.45;
     if (big) me.heavy = 3;
-    const from = new THREE.Vector3(w.pos.x, w.pos.y + 1.45, w.pos.z + 0.5);
+    const from = new THREE.Vector3(w.pos.x, w.pos.y + 1.45, w.pos.z + me.side * 0.5);
     let best = null, score = Infinity;
-    for (const f of s.foes) {
-      if (f.state === 'touche') continue;
-      const dx = f.g.position.x - w.pos.x, dz = f.g.position.z - w.pos.z;
+    for (const o of s.all) {
+      if (o.side === me.side || o.out()) continue;
+      const dx = o.pos().x - w.pos.x, dz = (o.pos().z - w.pos.z) * me.side;
       // Ceux qui sont debout passent avant ceux qui sont accroupis.
-      const value = Math.hypot(dx, dz) + Math.abs(Math.atan2(dx, dz)) * 6 + (f.state === 'bas' ? 8 : 0);
-      if (dz > 0 && value < score) (best = f), (score = value);
+      const value = Math.hypot(dx, dz) + Math.abs(Math.atan2(dx, dz)) * 6 + (o.low() ? 8 : 0);
+      if (dz > 0 && value < score) (best = o), (score = value);
     }
-    const to = best ? new THREE.Vector3(best.g.position.x, best.g.position.y + (best.state === 'bas' ? 0.7 : 1.05), best.g.position.z) : new THREE.Vector3(w.pos.x + Math.sin(w.facing) * 10, 1, w.pos.z + Math.abs(Math.cos(w.facing)) * 10);
+    const to = best ? best.pos().clone().setY(best.pos().y + (best.low() ? 0.6 : 1.05)) : new THREE.Vector3(w.pos.x + Math.sin(w.facing) * 10, 1, w.pos.z + me.side * Math.abs(Math.cos(w.facing)) * 10);
     w.facing = Math.atan2(to.x - w.pos.x, to.z - w.pos.z);
-    toss(s, from, to, s.type.speed * (big ? 0.72 : 1), s.type.r * (big ? 2 : 1), s.type.color ?? KIDS[Math.floor(Math.random() * 5)], true);
+    if (!w.hero.act && !w.hero.fall) w.hero.act = { ...EMOTES.lancer, t: 0 };
+    toss(s, from, to, me.side, { speed: s.type.speed * (big ? 0.72 : 1), r: s.type.r * (big ? 2 : 1), color: s.type.color ?? (me.side > 0 ? US[0] : THEM[0]), big });
   }
+  const kinds = KINDS.map(([key]) => key);
   Object.assign(set, activity(ctx, {
     id: 'bataille', name: 'La bataille de boules de neige',
     inside: (x, z) => Math.abs(x - FX) < HALF + 2 && Math.abs(z - FZ) < DEEP + 2,
-    spot: [FX, FZ - 11.5, 'Lancer une bataille de boules de neige', 'Jouer'],
-    settings: [['adversaires', 'Adversaires', FOES, 1], ['equipiers', 'Coéquipiers', MATES, 2], ['terrain', 'Terrain', FIELDS, 1], ['etages', 'Étages', FLOORS], ['murets', 'Murets', LAYOUTS], ['boules', 'Boules', BALLS], ['duree', 'Durée', TIMES, 1], ['adresse', 'Adresse', SKILLS, 1]],
-    onSet: (key, value) => {
-      if (key === 'terrain') [HALF, DEEP] = value;
-      else if (key === 'murets') want.layout = value;
-      else if (key === 'etages') want.floors = value;
-      else return;
-      build();
+    spot: [FX, FZ - 8.5, 'Lancer une bataille de boules de neige', 'Jouer'],
+    settings: [
+      ['equipes', 'Équipes', TEAMS, 2], ['niveau', 'Niveau des deux équipes', LEVELS, 1], ['plan', 'Terrain tout fait', PLANS],
+      ...KINDS, ['terrain', 'Taille du terrain', FIELDS, 1], ['boules', 'Boules', BALLS], ['duree', 'Durée', TIMES, 2],
+    ],
+    onSet: (key, value, chosen) => {
+      if (key === 'plan') {
+        if (!value) return null;
+        // Un ensemble tout fait remplit les six lignes suivantes, que l'on peut encore retoucher.
+        kinds.forEach((kind, i) => {
+          chosen[kind] = value[i];
+          want[kind] = KINDS[i][2][value[i]][1];
+        });
+      } else if (key === 'terrain') want.size = chosen.terrain;
+      else if (kinds.includes(key)) (want[key] = value), (chosen.plan = 0);
+      else return null;
+      return build();
     },
     defis: [fight],
   }));

@@ -11,6 +11,7 @@ Jeu de parc d'attractions en 3D (Three.js 0.170, modules ES, sans étape de cons
 - Répondre en français.
 - À chaque demande, annoncer la durée estimée, prévenir à la moitié et aux trois quarts, puis à la fin.
 - Dès qu'un changement est vérifié, le mettre dans le jeu (commit, push, mise à jour de l'artefact), un par un, sans attendre la fin du lot.
+- Prévenir l'auteur chaque fois qu'un point de la liste est terminé.
 - En cas de doute, proposer ou demander plutôt qu'ajouter quelque chose d'incertain.
 - Flèche gauche : Personnaliser (LB et RB changent la valeur). Flèche droite : Défi. Haut et bas : deux gestes propres à chaque attraction ou lieu.
 - Chaque réglage d'une attraction ou d'un lieu offre au moins cinq choix.
@@ -20,16 +21,10 @@ Jeu de parc d'attractions en 3D (Three.js 0.170, modules ES, sans étape de cons
 
 Fait et mis dans le jeu : bouées et ballon ; marée contre construction (déplacement libre, hasard, pose libre) ; boutons A B X Y sur toutes les manettes (réglage dans Jeu) ; textes roses allégés ; tête levée en marchant ; majuscule à toutes les valeurs de réglage.
 
-Dans le dépôt, pas dans le jeu, jamais essayé : début de la marche baissée (`js/humanoid.js` option `crouch` de `walk()`, `js/vehicles.js`, `js/promenade.js` propriété `walk.crouch`). Rien ne s'en sert encore.
+Point 6 fait et mis dans le jeu : bataille de boules de neige (`js/hiver/bataille.js`, terrain dans `js/hiver/bataille-terrain.js`). Marche baissée : `walk.crouch = true`. Bouton maintenu (clavier, écran, manette) : `player.holds('a' | 'x' | 'y')`. Niveaux communs aux deux équipes : `NIVEAUX` dans `js/hiver/commun.js`. Face-à-face à deux dans une même partie : `run.apart = true`.
 
 ## À faire, dans l'ordre
 
-6. Bataille de boules de neige (`js/hiver/bataille.js`) :
-   - pouvoir bouger en étant baissé ;
-   - 5 à 6 sortes d'éléments (étages, tours, château, muraille, forts, murets, etc.), combinables, avec 2 ou 3 de chaque si on veut, et un choix « Au hasard » ;
-   - le réglage « Adresse » n'a pas été compris : en faire un niveau clair, qui vaut pour les coéquipiers comme pour les adversaires (idem au hockey) ;
-   - pouvoir jouer à 1 contre 1 ou 2 contre 2.
-   - Idées techniques : X maintenu pour rester baissé (le clavier retire les touches de `keys` à l'appui, il faut un ensemble séparé des touches enfoncées) ; placer les éléments des deux côtés par un algorithme qui agrandit le terrain si nécessaire.
 7. Hockey : un ou deux réglages de plus ; gardien plus autonome (quand le palet est devant lui, passer et tirer) ; rester appuyé sur A, X ou Y pour tirer ou passer plus fort ; RT pour courir ; même niveau pour les deux équipes ; 1 contre 1 et 2 contre 2.
 8. Biathlon (beaucoup aimé) : en martelant A, les adversaires allaient toujours plus vite, à équilibrer ; proposer un triathlon ou le choix des épreuves.
 9. Parc des neiges : le « refuge » est vide, le retirer (ou en faire un décor évident) ; les stands (chocolat, etc.) ne servent à rien, les rendre utilisables ou les retirer.

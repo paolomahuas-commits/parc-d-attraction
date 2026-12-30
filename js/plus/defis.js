@@ -461,9 +461,10 @@ export class Defis {
     const run = this.runs.get(p);
     return run?.waiting ? this.other(run)?.p ?? null : null;
   }
-  // Un duel est en cours : l'écran se partage, chacun voit sa propre épreuve.
+  // Un duel est en cours : l'écran se partage, chacun voit sa propre épreuve. « apart » : une même
+  // partie où les deux joueurs se font face.
   get duel() {
-    for (const run of this.runs.values()) if (run.match && !run.def.team && this.other(run)) return true;
+    for (const run of this.runs.values()) if (run.match && (!run.def.team || run.apart) && this.other(run)) return true;
     return false;
   }
 
@@ -550,6 +551,7 @@ export class Defis {
     if (!run) return;
     const other = this.other(run), mate = Boolean(run.lead);
     this.runs.delete(p);
+    p.touched?.clear(); // le bouton tenu disparaît avec le jeu
     run.gone = true;
     run.clear();
     if (!run.over && !mate) run.kind.stop?.(run);
@@ -663,7 +665,8 @@ export class Defis {
       b.dataset.key = key;
       write(b.querySelector('i'), key.toUpperCase());
       write(b.querySelector('span'), label);
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.button(p, key); });
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); p.touched?.add(key); this.button(p, key); });
+      for (const type of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(type, () => p.touched?.delete(key));
       row.append(b);
     }
     root.append(row);
@@ -695,6 +698,7 @@ export class Defis {
     if (!run || run.over) return;
     const { def, host, kind } = run;
     run.over = { win, title, at: run.time };
+    for (const o of run.match?.players ?? [p]) o.touched?.clear();
     run.clear();
     kind.stop?.(run);
     run.sight.hidden = true;

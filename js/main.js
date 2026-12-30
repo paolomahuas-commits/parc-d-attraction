@@ -447,7 +447,8 @@ function showDeck() {
   $('travel-name').textContent = bar ?? me.sizeName ?? (!ride && cross?.rb ? cross.rb.label : swimming ? strokeName(walk) : TRAVELS.find((t) => t.id === walk.hero.id).name);
   $('travel-prev').setAttribute('aria-label', ride ? 'Réglage précédent' : swimming ? 'Nage précédente' : 'Moyen de transport précédent');
   $('travel-next').setAttribute('aria-label', ride ? 'Réglage suivant' : swimming ? 'Nage suivante' : 'Moyen de transport suivant');
-  $('play').hidden = Boolean(ride) || !spot;
+  // Pendant une partie, l'invitation à la lancer n'a plus lieu d'être.
+  $('play').hidden = Boolean(ride) || !spot || Boolean(croix.verb(players[0]));
   $('play').querySelector('span').textContent = spot?.label ?? '';
   document.body.classList.toggle('riding', Boolean(ride));
   document.body.classList.toggle('driving', Boolean(ride?.drives));
@@ -1540,6 +1541,11 @@ window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') s
 const lookX = () => comfort.sens * (comfort.invertX ? -1 : 1);
 const lookY = () => comfort.sens * (comfort.invertY ? -1 : 1);
 const keys = new Set();
+// Les touches réellement enfoncées : « keys » oublie celles qu'un jeu a déjà prises.
+const down = new Set();
+const HOLDS = { a: ['Space', 'Enter'], x: ['KeyR', 'KeyX'], y: ['KeyE', 'KeyY'] };
+// Ce joueur garde-t-il A, X ou Y enfoncé (clavier, écran ou manette) ?
+const holding = (p, key) => p.touched.has(key) || (p.n === 1 && HOLDS[key].some((c) => down.has(c))) || ((p.n === 2 || padActive) && p.pad.held.has(key));
 const input = { mx: 0, my: 0, jump: false, held: false, run: false, act: null };
 let jumpQueued = false;
 let runHeld = false; // « courir » ou « accélérer » maintenu à l'écran
@@ -1600,6 +1606,7 @@ function wheelKey(e) {
 window.addEventListener('keydown', (raw) => {
   sound.unlock();
   const code = confort?.code(raw.code) ?? raw.code;
+  down.add(code);
   const e = code === raw.code ? raw : {
     code, key: raw.key, repeat: raw.repeat, target: raw.target, ctrlKey: raw.ctrlKey, metaKey: raw.metaKey, shiftKey: raw.shiftKey,
     preventDefault: () => raw.preventDefault(), stopPropagation: () => raw.stopPropagation(),
@@ -1661,7 +1668,8 @@ window.addEventListener('keydown', (raw) => {
     // Les épreuves à plusieurs gestes : R et E, comme les boutons bleu et jaune affichés (ou X et Y).
     // En marchant librement, X reste la flèche du bas affichée à l'écran.
     const extra = (croix.defis.free(players[0]) ? { KeyR: 'x', KeyE: 'y' } : { KeyR: 'x', KeyE: 'y', KeyX: 'x', KeyY: 'y', KeyT: 'b' })[e.code];
-    if (extra && croix.button(players[0], extra)) {
+    // Une touche tenue ne répète pas le geste.
+    if (extra && (e.repeat ? croix.moves(players[0])?.[extra] : croix.button(players[0], extra))) {
       e.preventDefault();
       keys.delete(e.code);
       return;
@@ -1757,12 +1765,15 @@ window.addEventListener('keydown', (raw) => {
 window.addEventListener('keyup', (e) => {
   const code = confort?.code(e.code) ?? e.code;
   keys.delete(code);
+  down.delete(code);
   if (code !== 'ArrowUp' || !turbo.key) return;
   if (turbo.key < TURBO_AFTER && app.mode === 'coaster') stepChoice('ride-speed', 1);
   turbo.key = 0;
 });
 window.addEventListener('blur', () => {
   keys.clear();
+  down.clear();
+  for (const p of players) p.touched.clear();
   turbo.key = 0;
   runHeld = touchJump = standHeld = false;
   releaseStick();
@@ -1953,12 +1964,13 @@ function deckPress(slot) {
   else if (slot === 1) me.cycleSpeed(1);
   else me.leave();
 }
-[0, 1, 2].forEach((slot) => hold($(`act-${slot}`), () => deckPress(slot)));
+[0, 1, 2].forEach((slot) => hold($(`act-${slot}`), () => (players[0].touched.add('yxb'[slot]), deckPress(slot)), () => players[0].touched.delete('yxb'[slot])));
 hold($('do'), () => {
+  players[0].touched.add('a');
   if (me.riding) me.act();
   else if (croix.confirm(players[0])) return;
   else if (!carAction(players[0]) && !gestes.action(players[0]) && !walk.land() && !useSpot()) jumpQueued = touchJump = true;
-}, () => (touchJump = false));
+}, () => (players[0].touched.delete('a'), (touchJump = false)));
 hold($('run'), () => (croix.press(players[0], 'rt') || (runHeld = true)), () => (runHeld = false));
 $('travel-prev').addEventListener('click', (e) => { sound.unlock(); (me.riding || croix.panels.has(players[0]) ? croix.bumper(players[0], -1) || me.cycleSize(-1) : cycleTravel(-1)); e.currentTarget.blur(); });
 $('travel-next').addEventListener('click', (e) => { sound.unlock(); (me.riding ? croix.bumper(players[0], 1) || me.cycleSize(1) : croix.press(players[0], 'rb') || cycleTravel(1)); e.currentTarget.blur(); });
@@ -2030,7 +2042,7 @@ $('mute').addEventListener('click', (e) => {
 // ---------- Les joueurs ----------
 const newPose = () => ({ pos: new THREE.Vector3(), target: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fov: 60, stiff: 5, cut: false });
 const newPlayer = (n, pad, who, guest, extra) => ({
-  n, pad, walk: who, guest, party: makeParty(), queuedAct: null, padJump: false,
+  n, pad, walk: who, guest, party: makeParty(), queuedAct: null, padJump: false, touched: new Set(), holds(key) { return holding(this, key); },
   coasterView: 'bord', boatView: 'barque', look: { yaw: 0, pitch: 0, idle: 0, zoom: 0 }, ...extra,
 });
 players.push(newPlayer(1, gamepad, walk, me, { camera, cam: camState, pose, input, party, look }));
@@ -2810,7 +2822,7 @@ function card(p) {
   else if (seatFor(p)) hint = `${a} : monter ${SHARED[other.walk.hero.id]}.`;
   else if (g.waiting) hint = `Le manège attend le joueur ${other.n}. ${a} : partir sans attendre.`;
   else if (!ride && other.guest.waiting) hint = `Le joueur ${other.n} vous attend : ${other.guest.riding.name}.`;
-  else if (spot && !ride) hint = `${a} : ${spot.label}`;
+  else if (spot && !ride && !croix.verb(p)) hint = `${a} : ${spot.label}`;
   return { title: ride ? ride.name : w.mate ? 'Passager' : w.stance?.kind === 'swim' ? 'À la nage' : TRAVELS.find((t) => t.id === w.hero.id).name, points: `${number(w.score)} pts`, actions, hint };
 }
 
