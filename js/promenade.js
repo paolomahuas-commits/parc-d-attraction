@@ -688,7 +688,8 @@ export class Walk {
     const ring = swimming && this.gear?.buoy ? 0.72 : 1;
     // Après avoir bu la tasse, on nage moins vite le temps de reprendre son souffle.
     const kick = swimming ? (1 + (this.stance.sprint ?? 0) * 0.35) * (this.stance.tired > 0 ? 0.55 : 1) : 1;
-    const top = (swimming ? (run ? stroke.run : stroke.walk) * fins * ring * kick : onFoot ? (run ? travel.sprint : travel.top) * (1 - Math.min(0.55, this.sunk * 0.42)) : travel.top * (run ? TURBO : 1)) * gentle;
+    const top = (swimming ? (run ? stroke.run : stroke.walk) * fins * ring * kick : onFoot ? (run ? travel.sprint : travel.top) * (1 - Math.min(0.55, this.sunk * 0.42)) : travel.top * (run ? TURBO : 1)) * gentle * (this.crouch ? 0.45 : 1);
+    if (this.crouch) jump = false; // baissé, on ne saute pas
     if (run && !onFoot && my > -0.15) my = 1; // le bouton d'accélération suffit à rouler
     if (onFoot) {
       // À pied, on va dans la direction indiquée à l'écran.
@@ -907,7 +908,7 @@ export class Walk {
     // Une figure composée non terminée au moment de toucher terre : chute.
     if (this.falls && this.hero.act?.spin && !air && this.hero.act.t / this.hero.act.time < 0.82 && this.hero.act.t > 0.12) this.crash(true, 'Figure trop longue : lancez-la plus tôt dans le saut.');
     if (this.hero.act && DANCES.has(this.hero.act.id) && speed > 1.5) this.hero.act = null;
-    const done = this.hero.update({ dt, time, speed: this.speed, k, phase: this.phase, air, airTime: this.airTime, steer: this.balance ? this.balance.x * 0.3 : steer, throttle, head: this.head, stance: this.stance, ground: this.stepAt, turn: this.turnRate, beat: this.beat, wade: this.stance?.kind !== 'swim' && (this.sunk > 0.05 || this.react) ? { depth: this.sunk, react: this.react, moving: speed > 0.6 } : null });
+    const done = this.hero.update({ dt, time, speed: this.speed, k, phase: this.phase, air, airTime: this.airTime, steer: this.balance ? this.balance.x * 0.3 : steer, throttle, head: this.head, stance: this.stance, ground: this.stepAt, turn: this.turnRate, beat: this.beat, wade: this.stance?.kind !== 'swim' && (this.sunk > 0.05 || this.react) ? { depth: this.sunk, react: this.react, moving: speed > 0.6 } : null, crouch: (this.low = (this.low ?? 0) + ((this.crouch ? 1 : 0) - (this.low ?? 0)) * Math.min(1, dt * 14)) });
     this.stars3d(dt, time);
     // Les figures enchaînées rapportent de plus en plus.
     this.comboLeft = Math.max(0, this.comboLeft - dt);

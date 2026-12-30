@@ -535,7 +535,7 @@ const BUILD = {
       group: new THREE.Group(),
       pose(h, s) {
         const kind = s.stance?.kind;
-        h.walk(s.phase, gait(Math.abs(s.speed)), s.time, s.air && kind !== 'swim' && kind !== 'climb' ? 1 : 0, { ground: kind ? null : s.ground, turn: s.turn });
+        h.walk(s.phase, gait(Math.abs(s.speed)), s.time, s.air && kind !== 'swim' && kind !== 'climb' ? 1 : 0, { ground: kind ? null : s.ground, turn: s.turn, crouch: kind ? 0 : s.crouch ?? 0 });
         if (s.stance) stance(h, s);
         if (s.act) actPose(h, s, s.act);
       },

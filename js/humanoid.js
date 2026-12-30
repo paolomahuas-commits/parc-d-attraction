@@ -353,10 +353,11 @@ export class Humanoid {
 
   // Marche et course : « phase » avance avec la distance, « k » va de 0 (arrêt) à 1 (course).
   // « ground(x, z) » : la hauteur du sol sous ce point, pour poser chaque pied sur la marche.
-  walk(phase, k, time, air = 0, { ground = null, turn = 0 } = {}) {
+  // « crouch » : de 0 à 1, on avance baissé, genoux pliés et dos courbé.
+  walk(phase, k, time, air = 0, { ground = null, turn = 0, crouch = 0 } = {}) {
     const run = THREE.MathUtils.smoothstep(k, 0.5, 0.95);
     const move = Math.min(1, k * 3);
-    const stride = (0.32 + run * 0.32) * move;
+    const stride = (0.32 + run * 0.32) * move * (1 - 0.35 * crouch);
     const lift = (0.11 + run * 0.22) * move;
     const bob = Math.abs(Math.sin(phase)) * (0.035 + run * 0.055) * move;
     const feet = [0, 1].map((i) => {
@@ -371,7 +372,7 @@ export class Humanoid {
     // Au repos, on respire et l'on passe doucement d'un pied sur l'autre.
     const shift = Math.sin(time * 0.43 + this.seed * 2) * 0.028 * (1 - move) + Math.sin(phase) * 0.02 * move * (1 - run);
     const bank = THREE.MathUtils.clamp(-turn * (0.02 + run * 0.035) * move, -0.13, 0.13);
-    this.posture(HIP - 0.035 * move - run * 0.04 + bob + Math.sin(time * 1.7) * 0.004 + low * 0.8, 0, 0.05 * move + run * 0.27, Math.sin(phase) * 0.11 * move, bank + shift * 0.7);
+    this.posture(HIP - 0.035 * move - run * 0.04 - 0.4 * crouch + bob + Math.sin(time * 1.7) * 0.004 + low * 0.8, -0.1 * crouch, 0.05 * move + run * 0.27 + 0.75 * crouch, Math.sin(phase) * 0.11 * move, bank + shift * 0.7);
     this.hips.position.x = shift;
     this.root.updateMatrixWorld(true);
     for (let i = 0; i < 2; i++) {
@@ -383,8 +384,8 @@ export class Humanoid {
         hy = 1.42;
         hz = 0.22;
       }
-      this.foot(i, s * 0.11, y + step, z);
-      this.hand(i, s * (0.27 * this.shape.shoulder - run * 0.02 + (air > 0 ? 0.18 : 0)), hy, hz);
+      this.foot(i, s * (0.11 + 0.05 * crouch), y + step, z, 0.3 * crouch);
+      this.hand(i, s * (0.27 * this.shape.shoulder - run * 0.02 + (air > 0 ? 0.18 : 0) + 0.06 * crouch), hy - 0.34 * crouch, hz + 0.3 * crouch);
     }
   }
 }
