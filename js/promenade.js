@@ -598,14 +598,16 @@ export class Walk {
   turnHead(dt, pace) {
     const rel = wrap(this.camYaw + Math.PI - this.facing), wide = Math.abs(rel);
     let yaw = clamp(rel, -1.25, 1.25) * clamp((2.5 - wide) / 0.6, 0, 1) * (1 - 0.65 * pace);
-    let pitch = clamp(-this.camPitch * 0.85, 0, 0.8);
+    // On ne lève la tête qu'à l'arrêt, et pas quand la caméra surplombe un terrain de jeu.
+    const still = clamp(1 - pace * 2.5, 0, 1);
+    let pitch = this.indoor?.pitch ? 0 : clamp(-this.camPitch * 0.85, 0, 0.55) * still;
     // 205. Sans consigne de la caméra, la tête se tourne vers ce qui attire l'œil.
     const look = this.interest;
     if (look && this.dragged <= 0 && pace < 0.6) {
       const at = Math.atan2(look.x - this.pos.x, look.z - this.pos.z) - this.facing, turn = wrap(at);
       if (Math.abs(turn) < 1.9) {
         yaw = clamp(turn, -1.25, 1.25);
-        pitch = clamp(Math.atan2(look.y - this.pos.y - 1.6, Math.hypot(look.x - this.pos.x, look.z - this.pos.z)), -0.3, 0.8);
+        pitch = clamp(Math.atan2(look.y - this.pos.y - 1.6, Math.hypot(look.x - this.pos.x, look.z - this.pos.z)), -0.3, 0.55) * (this.indoor?.pitch ? 0.3 : still);
       }
     }
     const k = Math.min(1, dt * 7);
