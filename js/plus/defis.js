@@ -483,6 +483,12 @@ export class Defis {
     return Boolean(run && !run.over && (run.kind.dirs || run.def.dir));
   }
 
+  // Une épreuve « libre » se sert des flèches sans retenir le personnage : on continue de marcher.
+  free(p) {
+    const run = this.runs.get(p);
+    return Boolean(run && !run.over && run.def.free);
+  }
+
   verb(p) {
     const run = this.runs.get(p);
     if (run?.waiting) return 'Spectateur';

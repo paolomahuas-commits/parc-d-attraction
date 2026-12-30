@@ -170,7 +170,10 @@ export class Croix {
     if (this.preps.has(p)) return { left: label('Moins'), right: label('Plus'), up: label('Précédent'), down: label('Suivant') };
     if (state === 'menu') return { left: label('‹ Choisir'), right: label('Choisir ›'), up: label('Cartes'), down: label('Autres') };
     if (state) {
-      if (this.defis.usesArrows(p)) return { left: label('Gauche'), right: label('Droite'), up: label('Haut'), down: label('Bas') };
+      if (this.defis.usesArrows(p)) {
+        const own = this.defis.runs.get(p)?.def.arrows;
+        return { left: label(own?.left ?? 'Gauche'), right: label(own?.right ?? 'Droite'), up: label(own?.up ?? 'Haut'), down: label(own?.down ?? 'Bas') };
+      }
       return { left: label('—'), right: label('Arrêter'), up: label('—'), down: label('—') };
     }
     if (g.riding?.rest) return null;
@@ -432,7 +435,7 @@ export class Croix {
   freezes(p) {
     if (this.preps.has(p)) return true;
     const state = this.defis.state(p);
-    return state === 'menu' || (Boolean(state) && this.defis.usesArrows(p));
+    return state === 'menu' || (Boolean(state) && this.defis.usesArrows(p) && !this.defis.free(p));
   }
 
   verb(p) {

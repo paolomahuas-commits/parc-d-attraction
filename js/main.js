@@ -424,6 +424,7 @@ function showDeck() {
   if (moves) [labels[0], labels[1]] = [moves.y ?? '—', moves.x ?? '—'];
   // Pendant un jeu qui mène le personnage, seuls les gestes du jeu sont annoncés.
   if (!ride && croix.defis.holds(players[0])) [labels[0], labels[1], labels[2], labels[3]] = [moves?.y ?? '—', moves?.x ?? '—', '—', moves?.a ?? labels[3]];
+  else if (!ride && croix.defis.free(players[0])) [labels[0], labels[1], labels[2], labels[3]] = [moves?.y ?? '—', moves?.x ?? '—', 'Arrêter', moves?.a ?? labels[3]];
   const bar = croix.barLabel(players[0]);
   const key = `${labels.join('|')}|${bar}|${swimming && strokeName(walk)}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}|${cross?.rb?.label}|${ways.join('|')}`;
   if (key === deckShown) return;
@@ -1652,7 +1653,8 @@ window.addEventListener('keydown', (raw) => {
       return void (e.repeat || croix.confirm(players[0]));
     }
     // Les épreuves à plusieurs gestes : R et E, comme les boutons bleu et jaune affichés (ou X et Y).
-    const extra = { KeyR: 'x', KeyE: 'y', KeyX: 'x', KeyY: 'y', KeyT: 'b' }[e.code];
+    // En marchant librement, X reste la flèche du bas affichée à l'écran.
+    const extra = (croix.defis.free(players[0]) ? { KeyR: 'x', KeyE: 'y' } : { KeyR: 'x', KeyE: 'y', KeyX: 'x', KeyY: 'y', KeyT: 'b' })[e.code];
     if (extra && croix.button(players[0], extra)) {
       e.preventDefault();
       keys.delete(e.code);
@@ -1936,6 +1938,8 @@ function hold(button, down, up) {
 }
 function deckPress(slot) {
   if (slot === 2 && app.mode === 'walk' && croix.back(players[0])) return;
+  // Pendant un défi, les boutons cliqués font ce que fait la manette.
+  if (slot < 2 && app.mode === 'walk' && croix.button(players[0], 'yx'[slot])) return;
   const own = !me.riding && !walk.mate && app.mode === 'walk' ? croix.actions(players[0])?.['yxb'[slot]] : null;
   if (own) own.run();
   else if (!me.riding) walk.mate && slot === 2 ? hopOut(players[0]) : (players[0].queuedAct = slot);
@@ -2743,7 +2747,7 @@ function card(p) {
   // Ce que l'endroit propose à pied : la croix, RB, RT, les figures.
   const place = ride || w.mate ? null : croix.actions(p);
   // Pendant un jeu qui mène le personnage, seuls les gestes du jeu sont annoncés.
-  const playing = !ride && croix.defis.holds(p);
+  const playing = !ride && (croix.defis.holds(p) || croix.defis.free(p));
   let actions = ride
     ? [
       chip('y', g.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', 'y'),
@@ -2775,6 +2779,8 @@ function card(p) {
   if (playing) {
     const moves = croix.moves(p);
     actions = Object.entries(moves ?? { a: croix.verb(p) }).map(([key, text]) => chip(key, text, key));
+    // En marchant librement pendant le jeu, on peut toujours courir, ou tout arrêter.
+    if (croix.defis.free(p)) actions.push(chip('b', 'Arrêter', 'b'), chip('rt', 'Courir'));
   }
   if (!ride && !w.mate && !playing) {
     // Les gestes de l'endroit remplacent les figures sur la même touche.

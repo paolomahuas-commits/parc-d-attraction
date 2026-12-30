@@ -165,6 +165,79 @@ export const VILLAGE = {
   },
 };
 
+// Chaque pièce : son nom, sa forme, son encombrement et sa hauteur (on peut empiler par-dessus).
+export const SHAPES = [
+  {
+    name: 'Château fort', r: 1.35, top: 0.55,
+    make(g, r) {
+      put(g, box(2, 0.14, 2, 0.03), pale(), [0, 0.07, 0]);
+      for (const x of [-0.85, 0.85]) for (const z of [-0.85, 0.85]) tower(g, x, z, 0.28, 0.75, COLORS[Math.floor(r() * 6)]);
+      wall(g, 0, -0.85, 1.3, 0);
+      wall(g, -0.85, 0, 1.3, Math.PI / 2);
+      wall(g, 0.85, 0, 1.3, Math.PI / 2);
+      for (const x of [-0.5, 0.5]) wall(g, x, 0.85, 0.42, 0);
+      put(g, box(0.5, 0.16, 0.3, 0.02), wet(), [0, 0.5, 0.85]);
+      tower(g, 0, -0.15, 0.4, 1.05, '#3f7fd8');
+      flag(g, 0, 2, -0.15);
+    },
+  },
+  {
+    name: 'Donjon', r: 0.65, top: 1.2,
+    make(g) { tower(g, 0, 0, 0.55, 1.15); for (const s of [-0.5, 0.5]) tower(g, s, 0.35, 0.18, 0.55, '#8b4fc4'); },
+  },
+  { name: 'Tour pointue', r: 0.34, top: 0.95, make(g, r) { tower(g, 0, 0, 0.3, 0.75, COLORS[Math.floor(r() * 6)]); } },
+  { name: 'Muraille', r: 0.6, top: 0.42, make(g) { wall(g, 0, 0, 1.3, 0); } },
+  {
+    name: 'Pyramide', r: 1, top: 1.05,
+    make(g) { for (let i = 0; i < 6; i++) put(g, box(1.7 - i * 0.27, 0.18, 1.7 - i * 0.27, 0.015), i % 2 ? pale() : wet(), [0, 0.09 + i * 0.18, 0]); put(g, cone(0.12, 0.2, 4), gold(), [0, 1.18, 0]); },
+  },
+  {
+    name: 'Palais à coupoles', r: 1.15, top: 0.7,
+    make(g) {
+      put(g, box(1.5, 0.6, 1.1, 0.04), wet(), [0, 0.3, 0]);
+      put(g, ball(0.45, 14, 10), pale(), [0, 0.62, 0], null, [1, 0.9, 1]);
+      put(g, cone(0.07, 0.3, 8), gold(), [0, 1.14, 0]);
+      for (const x of [-0.88, 0.88]) {
+        put(g, cyl(0.13, 0.15, 1.15, 10), wet(), [x, 0.57, 0.3]);
+        put(g, ball(0.18, 10, 8), pale(), [x, 1.2, 0.3], null, [1, 1.3, 1]);
+      }
+      for (const x of [-0.42, 0, 0.42]) put(g, box(0.18, 0.32, 0.04), deep(), [x, 0.18, 0.56]);
+    },
+  },
+  {
+    name: 'Tortue de sable', r: 0.85, top: 0.45,
+    make(g) {
+      put(g, ball(0.6, 14, 10), wet(), [0, 0.02, 0], null, [1, 0.7, 1.15]);
+      for (let i = 0; i < 6; i++) put(g, ball(0.16, 8, 6), pale(), [Math.cos(i * 1.047) * 0.3, 0.36, Math.sin(i * 1.047) * 0.34], null, [1, 0.35, 1]);
+      put(g, ball(0.2, 10, 8), pale(), [0, 0.18, 0.82]);
+      for (const x of [-0.07, 0.07]) put(g, ball(0.035), dark(), [x, 0.27, 0.98]);
+      for (const [x, z] of [[-0.62, 0.38], [0.62, 0.38], [-0.55, -0.5], [0.55, -0.5]]) put(g, ball(0.22, 8, 6), pale(), [x, 0.05, z], null, [1.2, 0.35, 0.8]);
+    },
+  },
+  {
+    name: 'Sirène', r: 1, top: 0.35,
+    make(g) {
+      put(g, ball(0.26, 10, 8), pale(), [0, 0.16, -0.6]);
+      put(g, ball(0.3, 10, 8), wet(), [0, 0.1, -0.2], null, [1, 0.6, 1.5]);
+      for (let i = 0; i < 5; i++) put(g, ball(0.25 - i * 0.03, 10, 8), paint('#6fc7b0', { rough: 1 }), [Math.sin(i * 0.7) * 0.18, 0.09, 0.2 + i * 0.22], null, [1, 0.55, 1.2]);
+      for (const s of [-1, 1]) put(g, cone(0.16, 0.36, 6), paint('#6fc7b0'), [s * 0.16, 0.06, 1.36], [Math.PI / 2, 0, -s * 0.8], [1, 1, 0.3]);
+      for (let i = 0; i < 9; i++) put(g, ball(0.09, 7, 5), paint('#e8a23a'), [Math.cos(i * 0.6) * 0.34, 0.07, -0.75 - Math.abs(Math.sin(i * 0.9)) * 0.14]);
+    },
+  },
+  { name: 'Drapeau', r: 0.1, top: 0, make(g, r) { flag(g, 0, 0, 0, COLORS[Math.floor(r() * 6)]); put(g, ball(0.09), pale(), [0, 0.02, 0]); } },
+  {
+    name: 'Coquillage', r: 0.18, top: 0.08,
+    make(g, r) { const c = ['#ff9fbf', '#fff0d8', '#ffb27a'][Math.floor(r() * 3)]; for (let i = 0; i < 5; i++) put(g, ball(0.09, 8, 6), paint(c, { rough: 0.3 }), [Math.sin((i - 2) * 0.55) * 0.13, 0.04, Math.cos((i - 2) * 0.55) * 0.13], [0, (i - 2) * 0.55, 0], [0.55, 0.35, 1.4]); },
+  },
+  {
+    name: 'Douve', r: 1.9, top: 0, ground: true,
+    make(g) {
+      put(g, new THREE.RingGeometry(1.45, 1.85, 40), paint('#3fb6d8', { rough: 0.15 }), [0, 0.07, 0], [-Math.PI / 2, 0, 0]);
+      for (const r of [1.43, 1.87]) put(g, ring(r, 0.07, 40), wet(), [0, 0.07, 0]);
+    },
+  },
+];
+
 export const SIZES = [{ name: 'mini', k: 0.38 }, { name: 'petit', k: 0.6 }, { name: 'moyen', k: 1 }, { name: 'géant', k: 2.3 }, { name: 'colossal', k: 3.5 }];
 export const DECOS = ['aucune', 'fanions', 'coquillages', 'pont-levis', 'lumières', 'toutes'];
 export const AROUNDS = ['aucun', 'île au trésor', 'désert', 'banquise', 'volcan'];
