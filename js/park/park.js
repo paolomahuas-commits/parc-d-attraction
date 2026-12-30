@@ -22,7 +22,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const eye = new THREE.Vector3(), ahead = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3();
 const turned = new THREE.Quaternion(), drift = new THREE.Vector3();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const SPEEDS = [['douce', 0.5], ['normale', 1], ['rapide', 1.7], ['folle', 2.6], ['extrême', 3.8], ['turbo', 5.5]];
+const SPEEDS = [['Douce', 0.5], ['Normale', 1], ['Rapide', 1.7], ['Folle', 2.6], ['Extrême', 3.8], ['Turbo', 5.5]];
 // Ce que les visiteurs répondent aux gestes du promeneur.
 const ANSWERS = { wave: 'salut', pet: 'salut', bell: 'salut', horn: 'salut', lights: 'salut', dance: 'danse' };
 const IDLE = { x: 0, y: 0, boost: false };
@@ -399,7 +399,8 @@ export class Guest {
   // LB / RB : la taille du manège, l'allure de la monture, la couleur des lumières…
   get sizeName() {
     const size = this.riding?.size;
-    return size ? `${size.title} : ${size.names[size.at]}` : null;
+    const value = size && String(size.names[size.at]);
+    return size ? `${size.title} : ${value.charAt(0).toUpperCase()}${value.slice(1)}` : null;
   }
   cycleSize(step) {
     const size = this.riding?.size;
@@ -412,7 +413,8 @@ export class Guest {
 
   // Croix vers le haut : le manège monte d'un cran, jusqu'aux nuages.
   get heightName() {
-    return this.riding ? this.base.lift?.name ?? null : null;
+    const name = this.riding ? this.base.lift?.name : null;
+    return name ? name.charAt(0).toUpperCase() + name.slice(1) : null;
   }
   cycleHeight() {
     // Sur les manèges où la croix se tient enfoncée pour monter ou descendre, elle ne fait que cela.

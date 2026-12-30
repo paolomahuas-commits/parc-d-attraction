@@ -396,7 +396,8 @@ export class Croix {
 
   barLabel(p) {
     const panel = this.panels.get(p), item = panel && this.items(p)[panel.at];
-    return item ? `${item.title} : ${item.names[item.at()]}` : null;
+    const value = item && String(item.names[item.at()]);
+    return item ? `${item.title} : ${value.charAt(0).toUpperCase()}${value.slice(1)}` : null;
   }
 
   // ---------- A et B ----------

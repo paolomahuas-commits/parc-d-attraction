@@ -15,6 +15,9 @@ export function t(text) {
   const plain = bare.replace(/[\u00a0\u202f]/g, ' '); // les espaces insécables du français
   const known = DICTIONNAIRE[plain];
   if (known) return text.replace(bare, known[at]);
+  // Une valeur de réglage mise en majuscule : la même phrase, connue en minuscules.
+  const low = plain.charAt(0).toLowerCase() + plain.slice(1);
+  if (low !== plain && DICTIONNAIRE[low]) return text.replace(bare, DICTIONNAIRE[low][at].charAt(0).toUpperCase() + DICTIONNAIRE[low][at].slice(1));
   for (const [pattern, out] of MODELES) {
     const m = pattern.exec(plain);
     if (m) return text.replace(bare, out[at].replace(/\$(\d)/g, (_, i) => t(m[Number(i)])));

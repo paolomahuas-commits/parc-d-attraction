@@ -671,6 +671,8 @@ body.duo .defi .sondeur { height: min(36vh, 300px); }
 #stand-row.fini #stand-level, #stand-row.ralenti #stand-custom { display: none; }
 #stand-perso ul { max-height: 60vh; }
 #stand-perso li { padding: 2px 8px; }
+/* Toute valeur d'un réglage commence par une majuscule. */
+.perso li strong::first-letter, .prep li strong::first-letter { text-transform: uppercase; }
 .perso button, .prep li button { font: inherit; font-weight: 800; cursor: pointer; border: 2px solid var(--ink); border-radius: 50%; width: 28px; height: 28px; background: #fff; color: var(--ink); }
 @media (max-width: 640px) { .defi-menu .cartes { flex-direction: column; } .defi-menu .carte span { display: none; } }
 @keyframes defi-pop { from { scale: 0.6; opacity: 0; } to { scale: 1; opacity: 1; } }
