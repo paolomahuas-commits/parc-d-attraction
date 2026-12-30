@@ -1917,7 +1917,7 @@ function readInput(p) {
   p.padJump = false;
   if (first) jumpQueued = false;
   // Ce que le joueur demande, même quand un jeu lui retient les jambes.
-  p.steer = { x: input.mx, y: input.my };
+  p.steer = { x: input.mx, y: input.my, run: input.run };
   // Pendant qu'on choisit, rien ne bouge.
   if (settingsOpen() || topBar.p === p || (wardrobe.open && dresser !== p) || plus.blocks(p) || fete?.blocks() || ensemble?.watching(p) || gestes?.wheelOf(p).isOpen || croix.freezes(p) || croix.defis.holds(p)) Object.assign(input, { mx: 0, my: 0, jump: false, held: false, run: false, act: null });
 }
@@ -2799,7 +2799,7 @@ function card(p) {
     actions = Object.entries(moves ?? { a: croix.verb(p) }).map(([key, text]) => chip(key, text, key));
     // On peut toujours courir (sauf si le jeu mène le personnage), ou tout arrêter.
     if (!moves?.b) actions.push(chip('b', croix.preps.has(p) ? 'Retour' : 'Arrêter', 'b'));
-    if (!croix.defis.holds(p)) actions.push(chip('rt', 'Courir'));
+    if (!croix.defis.holds(p) || croix.defis.sprints(p)) actions.push(chip('rt', 'Courir'));
   }
   if (!ride && !w.mate && !playing) {
     // Les gestes de l'endroit remplacent les figures sur la même touche.

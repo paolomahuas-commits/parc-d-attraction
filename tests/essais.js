@@ -13,6 +13,8 @@ const results = [];
   // Deux manettes factices, pour le jeu à deux.
   const { browser, page, errors, ready } = await open({
     init: () => {
+      // La scène d'arrivée en montgolfière tient le promeneur : on la déclare déjà vue.
+      try { localStorage.setItem('parc.arrivee2', '1'); } catch { /* sans mémoire */ }
       const pad = (i) => ({ index: i, id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', connected: true, mapping: 'standard', timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) });
       const pads = [null, null, null, null];
       window.__plug = () => { pads[0] = pad(0); pads[1] = pad(1); };

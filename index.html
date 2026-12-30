@@ -600,6 +600,7 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 /* À pied, la barre du bas annonce déjà les boutons : la rangée du milieu ne sert qu'au doigt. */
 body.defi-chips:not(.touch) .defi .touches, body.defi-chips:not(.touch) .defi .agir { display: none; }
 body.defi-chips .vide { visibility: hidden; }
+body.defi-chips #guide { visibility: hidden; }
 /* Pendant une partie, les messages passent sous le bandeau et la consigne. */
 html body.defi-chips[data-mode='walk'] #toast { top: 34%; }
 .defi.touche::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 90px 30px #ff2f55; animation: defi-flash 0.55s ease-out forwards; }

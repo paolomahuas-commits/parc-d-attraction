@@ -221,6 +221,7 @@ export class Croix {
     }
     const state = this.defis.state(p);
     if (state) {
+      if (state === 'jeu' && way === 'rt') return false; // courir reste courir, même au milieu d'un jeu
       if (state === 'jeu' && !this.defis.usesArrows(p)) {
         if (way === 'right') this.defis.close(p);
         return true;

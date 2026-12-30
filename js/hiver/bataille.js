@@ -13,6 +13,7 @@ let HALF = 12, DEEP = 12; // ses demi-côtés : ils se règlent, et grandissent 
 // Les équipes : combien êtes-vous dans la vôtre, joueurs compris, et combien en face.
 const TEAMS = [
   ['1 contre 1', [1, 1]], ['2 contre 2', [2, 2]], ['3 contre 3', [3, 3]], ['4 contre 4', [4, 4]], ['6 contre 6', [6, 6]], ['8 contre 8', [8, 8]],
+  ['Face à face, 2 contre 2', [2, 2, true]], ['Face à face, 4 contre 4', [4, 4, true]],
   ['Seul contre 2', [1, 2]], ['Seul contre 4', [1, 4]], ['3 contre 6', [3, 6]], ['Au hasard', null],
 ];
 const BALLS = [['Classiques', { speed: 15, r: 0.17, color: '#ffffff' }], ['Rapides', { speed: 21, r: 0.15, color: '#dff4ff' }], ['Grosses', { speed: 13, r: 0.27, color: '#ffffff' }], ['Molles et lentes', { speed: 10, r: 0.22, color: '#eef3ff' }], ['Colorées', { speed: 15, r: 0.18, color: null }]];
@@ -319,9 +320,9 @@ export function bataille(ctx) {
       const root = new THREE.Group();
       ctx.moving.add(root);
       const players = run.match?.players ?? [run.p];
-      const [ours, theirs] = set.opt('equipes') ?? run.pick([[1, 1], [2, 2], [3, 3], [4, 4], [6, 6], [1, 2], [2, 3], [3, 5]]);
-      // Un contre un, à deux : les joueurs se font face, chacun sur sa moitié d'écran.
-      const duel = players.length > 1 && ours === 1 && theirs === 1;
+      const [ours, theirs, face] = set.opt('equipes') ?? run.pick([[1, 1], [2, 2], [3, 3], [4, 4], [6, 6], [1, 2], [2, 3], [3, 5]]);
+      // Un contre un ou face à face, à deux : les joueurs mènent chacun leur camp, chacun sur sa moitié d'écran.
+      const duel = players.length > 1 && (Boolean(face) || (ours === 1 && theirs === 1));
       const view = { dist: 9.5 + (HALF - 12) * 0.3, pitch: 0.66 };
       const restore = stage(ctx, run, { x: FX, z: FZ - 8.5, facing: 0, ...view });
       if (duel) {
@@ -332,8 +333,8 @@ export function bataille(ctx) {
       }
       const s = run.s = { root, restore, duel, balls: [], bits: [], points: [0, 0], left: set.opt('duree'), type: set.opt('boules'), level: set.opt('niveau') };
       s.me = players.map((player, i) => ({ player, walker: player.walk, side: duel && i ? -1 : 1, cool: 0, heavy: 0, hit: 0, tap: 0, rise: 0 }));
-      s.foes = team(run, root, duel ? 0 : theirs, -1);
-      s.mates = team(run, root, duel ? 0 : Math.max(0, ours - players.length), 1);
+      s.foes = team(run, root, theirs - (duel ? 1 : 0), -1);
+      s.mates = team(run, root, Math.max(0, ours - (duel ? 1 : players.length)), 1);
       // Tout le monde, joueurs et personnages, vu de la même façon par les boules.
       s.all = [
         ...s.me.map((me, i) => ({

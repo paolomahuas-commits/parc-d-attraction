@@ -25,7 +25,6 @@ Point 6 fait et mis dans le jeu : bataille de boules de neige (`js/hiver/bataill
 
 ## À faire, dans l'ordre
 
-7. Hockey : un ou deux réglages de plus ; gardien plus autonome (quand le palet est devant lui, passer et tirer) ; rester appuyé sur A, X ou Y pour tirer ou passer plus fort ; RT pour courir ; même niveau pour les deux équipes ; 1 contre 1 et 2 contre 2.
 8. Biathlon (beaucoup aimé) : en martelant A, les adversaires allaient toujours plus vite, à équilibrer ; proposer un triathlon ou le choix des épreuves.
 9. Parc des neiges : le « refuge » est vide, le retirer (ou en faire un décor évident) ; les stands (chocolat, etc.) ne servent à rien, les rendre utilisables ou les retirer.
 10. Patinoire (aimée) : plus de monde, des figures, des réactions humaines.

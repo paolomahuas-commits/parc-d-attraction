@@ -479,6 +479,9 @@ export class Defis {
     return Boolean(run && !run.over && run.def.freeze);
   }
 
+  // Parmi elles, celles où RT fait quand même courir.
+  sprints(p) { return Boolean(this.runs.get(p)?.def.sprint); }
+
   usesArrows(p) {
     const run = this.runs.get(p);
     return Boolean(run && !run.over && (run.kind.dirs || run.def.dir));

@@ -1,18 +1,30 @@
-// Le hockey sur glace : on prend le palet en passant dessus, A tire vers le but (le stick vise le
-// coin), X passe, Y fonce. Un gardien défend chaque cage.
+// Le hockey sur glace : on prend le palet en passant dessus. A tire (le stick vise le coin), X passe,
+// Y lève le palet ; plus on garde le bouton enfoncé, plus c'est fort. RT fait courir. Les deux équipes
+// ont le même niveau, et les gardiens savent sortir, relancer et dégager.
 import { THREE, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
 import { Passenger } from '../boats/passenger.js';
 import { paint, box, cyl, put, group, board } from '../park/kit.js';
-import { O, clamp, COLOURS, activity, cue, mount } from './commun.js';
+import { O, clamp, COLOURS, NIVEAUX, activity, cue, mount } from './commun.js';
 
 // Le milieu de la patinoire, ses demi-côtés et la taille des cages : tout cela se règle.
 const H = { x: -52, z: -17, w: 9, d: 13, goal: 2.2, bar: 1.5 };
 const line = () => H.d - 2; // la ligne des cages
-const FOES = [['Gardien seul', { foes: 0 }], ['1 adversaire', { foes: 1 }], ['2 adversaires', { foes: 2 }], ['3 adversaires', { foes: 3 }], ['4 adversaires', { foes: 4 }], ['5 adversaires', { foes: 5 }], ['L’un contre l’autre', { foes: 1, duel: true }]];
-const MATES = [['Sans coéquipier', 0], ['1 coéquipier', 1], ['2 coéquipiers', 2], ['3 coéquipiers', 3], ['4 coéquipiers', 4]];
-// Le niveau des patineurs adverses : allure, temps de répit après une reprise, part de vrais tirs.
-const LEVEL = [['Débutants', { speed: 3, stun: 2.2, aim: 0 }], ['Amateurs', { speed: 4.2, stun: 1.4, aim: 0.2 }], ['Bons', { speed: 5.2, stun: 1.1, aim: 0.45 }], ['Très forts', { speed: 6.2, stun: 0.9, aim: 0.65 }], ['Champions', { speed: 7.2, stun: 0.65, aim: 0.85 }]];
+// Les équipes, joueurs compris. « face » : à deux, chacun mène la sienne ; seul, on joue la première.
+const TEAMS = [
+  ['1 contre 1', { ours: 1, theirs: 1, face: true }], ['2 contre 2', { ours: 2, theirs: 2 }], ['3 contre 3', { ours: 3, theirs: 3 }], ['4 contre 4', { ours: 4, theirs: 4 }], ['5 contre 5', { ours: 5, theirs: 5 }],
+  ['Face à face, 2 contre 2', { ours: 2, theirs: 2, face: true }], ['Face à face, 3 contre 3', { ours: 3, theirs: 3, face: true }],
+  ['Seul contre 2', { ours: 1, theirs: 2 }], ['3 contre 5', { ours: 3, theirs: 5 }], ['Gardien seul en face', { ours: 1, theirs: 0 }],
+];
+// Le niveau, le même pour les deux équipes : allure, temps pour chiper le palet, écart au tir (en
+// mètres), temps de réflexion, portée de tir et souci de passer.
+const LEVEL = [
+  { speed: 4.2, grab: 0.9, err: 1.5, think: 1.3, range: 5, pass: 0.25 }, { speed: 5.1, grab: 0.6, err: 1, think: 0.95, range: 6.5, pass: 0.4 }, { speed: 5.9, grab: 0.42, err: 0.65, think: 0.7, range: 8, pass: 0.55 },
+  { speed: 6.7, grab: 0.3, err: 0.4, think: 0.5, range: 9, pass: 0.7 }, { speed: 7.5, grab: 0.2, err: 0.2, think: 0.35, range: 10, pass: 0.8 },
+].map((v, i) => [NIVEAUX[i], v]);
+// Ce que font vos coéquipiers : « line » les avance ou les recule, « give » les pousse à vous servir.
+const PLANS = [['Équilibrée', { line: 0, give: 0.5 }], ['Défensive', { line: 4, give: 0.4 }], ['Offensive', { line: -3, give: 0.4 }], ['Tout pour vous', { line: 0, give: 1 }], ['Chacun tente sa chance', { line: -1, give: 0.05 }]];
+const WINS = [['Au temps', 0], ['Premier à 1 but', 1], ['Premier à 3 buts', 3], ['Premier à 5 buts', 5], ['Premier à 10 buts', 10]];
 const SIZES = [['Mini', { w: 6.5, d: 9.5 }], ['Petite', { w: 7.6, d: 11 }], ['Normale', { w: 9, d: 13 }], ['Grande', { w: 10.5, d: 15 }], ['Immense', { w: 12, d: 17 }]];
 const CAGES = [['Mini-cages', { goal: 1.3, bar: 0.9 }], ['Petites cages', { goal: 1.75, bar: 1.2 }], ['Cages normales', { goal: 2.2, bar: 1.5 }], ['Grandes cages', { goal: 2.9, bar: 1.9 }], ['Cages géantes', { goal: 3.6, bar: 2.5 }]];
 const KEEPERS = [['Poussin', 1.6], ['Junior', 2.4], ['Amateur', 3.3], ['Professionnel', 4.4], ['Mur infranchissable', 6]];
@@ -83,207 +95,97 @@ export function hockey(ctx) {
   };
 
   const set = {};
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  // L'engagement : chacun dans son camp, le palet près de ceux qui viennent d'encaisser.
   const restart = (run, side = 0) => {
     const s = run.s;
-    Object.assign(s.puck, { x: 0, z: side * 3, vx: 0, vz: 0, owner: null, free: 0 });
-    s.skaters.forEach((k, i) => Object.assign(k, { x: (s.skaters.length > 1 ? (i ? 3 : -3) : 0), z: (s.duel && i ? -1 : 1) * 5, vx: 0, vz: 0, heading: s.duel && i ? 0 : Math.PI }));
-    s.mates.forEach((m, i) => Object.assign(m, { x: m.lane * H.w * 0.7, z: 3 + (i % 2) * 3, vx: 0, vz: 0, heading: Math.PI, hold: 0 }));
-    s.foes.forEach((f, i) => Object.assign(f, { x: clamp((i - (s.foes.length - 1) / 2) * 3.4, -H.w + 1, H.w - 1), z: -4 - (i % 2) * 2.5, vx: 0, vz: 0, stun: 0.6 }));
+    Object.assign(s.puck, { x: 0, z: side * 1.2, y: 0, vx: 0, vz: 0, vy: 0, owner: null, free: 0, to: null });
+    for (const goal of [-1, 1]) {
+      const team = s.all.filter((k) => k.goal === goal);
+      team.forEach((k, i) => Object.assign(k, {
+        x: team.length === 1 ? 0 : clamp((i - (team.length - 1) / 2) * 3.2, -H.w + 1, H.w - 1), z: -goal * (i % 2 ? 5.5 : 3), vx: 0, vz: 0, heading: goal < 0 ? Math.PI : 0,
+        hold: 0, cool: 0, grab: 0, charge: null,
+      }));
+    }
+    for (const g of s.keepers) Object.assign(g, { x: 0, out: 0, hold: 0, cool: 0 });
     s.ready = 1;
   };
   // Déplace un patineur vers un point, avec un peu d'élan.
-  const glide = (who, tx, tz, speed, dt, y = 0.03, time = 0) => {
+  const glide = (who, tx, tz, speed, dt, time) => {
     const dx = tx - who.x, dz = tz - who.z, d = Math.hypot(dx, dz) || 1, v = speed * Math.min(1, d / 1.2);
-    who.vx += ((dx / d) * v - who.vx) * Math.min(1, 2.4 * dt);
-    who.vz += ((dz / d) * v - who.vz) * Math.min(1, 2.4 * dt);
+    who.vx += ((dx / d) * v - who.vx) * Math.min(1, 3 * dt);
+    who.vz += ((dz / d) * v - who.vz) * Math.min(1, 3 * dt);
     who.x = clamp(who.x + who.vx * dt, -H.w + 0.6, H.w - 0.6);
     who.z = clamp(who.z + who.vz * dt, -H.d + 0.8, H.d - 0.8);
     if (Math.hypot(who.vx, who.vz) > 0.4) who.heading = Math.atan2(who.vx, who.vz);
-    who.g.position.set(X + who.x, y, Z + who.z);
+    who.g.position.set(X + who.x, 0.03, Z + who.z);
     who.g.rotation.y = who.heading;
     who.rider.speed = Math.hypot(who.vx, who.vz);
     who.rider.update(time);
   };
+  // La flèche au sol qui grandit tant qu'on garde le bouton enfoncé.
+  const arrow = () => {
+    const shape = new THREE.Shape();
+    [[-0.12, 0], [-0.12, 1], [-0.34, 1], [0, 1.5], [0.34, 1], [0.12, 1], [0.12, 0]].forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2fdc6a', side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false }));
+    m.visible = false;
+    return m;
+  };
+
   const match = {
-    id: 'match', name: 'Le match', kind: 'monde', verb: 'Tirer', team: true, freeze: true,
-    buttons: [{ key: 'a', label: 'Tirer' }, { key: 'x', label: 'Passer' }, { key: 'y', label: 'Foncer' }],
-    rule: 'Prenez le palet : A tire, X passe ou demande la passe.',
-    result: (run) => (run.s?.duel ? `${run.s.score[0]} à ${run.s.score[1]}` : `Buts : ${run.s?.score[0] ?? 0} à ${run.s?.score[1] ?? 0} · Objectif : ${run.s?.target}`),
+    id: 'match', name: 'Le match', kind: 'monde', verb: 'Tirer', team: true, freeze: true, sprint: true,
+    buttons: [{ key: 'a', label: 'Tirer' }, { key: 'x', label: 'Passer' }, { key: 'y', label: 'Tir levé' }],
+    rule: 'Gardez A, X ou Y enfoncé pour frapper plus fort, puis relâchez.',
+    result: (run) => (run.s?.duel ? `${run.s.score[0]} à ${run.s.score[1]}` : `Buts : ${run.s?.score[0] ?? 0} à ${run.s?.score[1] ?? 0}`),
     start(run) {
       const players = run.match?.players ?? [run.p];
       const root = new THREE.Group();
       ctx.moving.add(root);
-      const rules = set.opt('adversaires'), color = set.opt('maillot'), duration = set.opt('duree'), puck = set.opt('palet');
-      const duel = Boolean(rules.duel) && players.length > 1;
+      const rules = set.opt('equipes'), color = set.opt('maillot'), puck = set.opt('palet'), other = color === '#e2475f' ? '#3f7fd8' : '#e2475f';
+      const duel = Boolean(rules.face) && players.length > 1;
       const mesh = new THREE.Mesh(new THREE.CylinderGeometry(puck.r, puck.r, 0.16, 20), new THREE.MeshBasicMaterial({ color: puck.color }));
-      root.add(mesh);
-      run.s = { root, type: puck, duel, left: duration, target: Math.max(2, Math.round(duration / 25)), keeper: set.opt('gardien'), level: set.opt('niveau'), score: [0, 0], puck: { mesh }, said: null };
+      const shade = new THREE.Mesh(new THREE.CircleGeometry(puck.r * 1.1, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#23304e', transparent: true, opacity: 0.3, depthWrite: false }));
+      root.add(mesh, shade);
+      const s = run.s = { root, type: puck, duel, left: set.opt('duree'), goals: set.opt('victoire'), nimble: set.opt('gardien'), level: set.opt('niveau'), plan: set.opt('tactique'), score: [0, 0], puck: { mesh, shade }, said: null };
       const cam = 13 * Math.max(0.85, H.d / 13);
-      run.s.skaters = players.map((player, i) => {
-        const ride = mount(ctx, run, stick(duel && i ? '#ffc531' : color), { player, pose: 'patin', seat: [0, 0.16, 0], cam: [cam, 0.72], fixed: 0 });
-        // Un anneau doré sous vos pieds, pour ne pas vous perdre parmi les maillots.
-        const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: i ? '#7fe0ff' : '#ffd23f' }));
-        root.add(ring);
-        return { ride, ring, goal: duel && i ? 1 : -1, sprint: 0, cool: 0 };
+      s.skaters = players.map((player, i) => {
+        const ride = mount(ctx, run, stick(duel && i ? other : color), { player, pose: 'patin', seat: [0, 0.16, 0], cam: [cam, 0.72], fixed: 0 });
+        // Un anneau sous vos pieds, pour ne pas vous perdre parmi les maillots ; il rougit quand le souffle manque.
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff' })), dart = arrow();
+        root.add(ring, dart);
+        return { ride, ring, dart, tint: new THREE.Color(i ? '#7fe0ff' : '#ffd23f'), human: true, player, goal: duel && i ? 1 : -1, breath: 1 };
       });
-      run.s.mates = duel ? [] : Array.from({ length: set.opt('equipiers') }, (_, i) => ({ ...npc(root, color), lane: [-0.75, 0.75, -0.3, 0.3][i], goal: -1, cool: 0, x: 0, z: 0, vx: 0, vz: 0, hold: 0 }));
-      run.s.foes = duel ? [] : Array.from({ length: rules.foes }, () => npc(root, color === '#e2475f' ? '#3f7fd8' : '#e2475f'));
-      // L'un contre l'autre, joué seul : un défenseur plus entreprenant.
-      run.s.hunt = run.s.level.speed * (rules.duel ? 1.35 : 1);
-      run.s.keepers = [-1, 1].map((end) => ({ end, x: 0, ...npc(root, '#ffc531', { build: 'ronde' }) }));
+      const crew = (n, goal, shirt) => Array.from({ length: Math.max(0, n) }, (_, i) => ({ ...npc(root, shirt), goal, lane: [-0.75, 0.75, -0.25, 0.3, 0][i % 5], think: 0, weave: run.random() * 6 }));
+      s.npcs = [...crew(rules.ours - (duel ? 1 : players.length), -1, color), ...crew(rules.theirs - (duel ? 1 : 0), 1, other)];
+      s.all = [...s.skaters, ...s.npcs];
+      // Le gardien de la cage du nord joue contre nous (il tire vers le sud).
+      s.keepers = [-1, 1].map((end) => ({ end, goal: -end, keeper: true, ...npc(root, '#ffc531', { build: 'ronde' }) }));
       applyStyle(root);
       restart(run);
     },
-    action: (run, cam, p) => shoot(run, p),
-    button(run, key, p) {
-      const s = run.s, k = skaterOf(s, p), owner = s.puck.owner;
-      if (key === 'y' && k.sprint <= -0.8) {
-        k.sprint = 0.7;
-        sound.hiss?.(0.3, { freq: 2200, gain: 0.12 });
-      }
-      if (key !== 'x') return;
-      if (owner === k) pass(s, k);
-      else if (s.mates.includes(owner)) {
-        // « Passe ! » : le coéquipier vous la donne.
-        push(s, k.x - owner.x, k.z - owner.z, s.type.speed * 0.7);
-        s.said = ['Passe demandée !', 0.6];
-      }
-    },
+    action: (run, cam, p) => press(run, 'a', p),
+    button: (run, key, p) => press(run, key, p),
     update(run, dt) {
-      const s = run.s, puck = s.puck, far = line();
+      const s = run.s, puck = s.puck, far = line(), still = s.ready > 0;
       s.ready -= dt;
       s.left -= dt;
-      const still = s.ready > 0;
-      for (const k of s.skaters) {
-        const steer = k.ride.steer();
-        k.sprint -= dt;
-        k.cool -= dt;
-        const speed = (k.sprint > 0 ? 11 : 6.8) * (still ? 0 : 1), keep = Math.exp(-3 * dt);
-        k.vx = steer.x * speed + (k.vx - steer.x * speed) * keep;
-        k.vz = -steer.y * speed + (k.vz + steer.y * speed) * keep;
-        k.x = clamp(k.x + k.vx * dt, -H.w + 0.6, H.w - 0.6);
-        k.z = clamp(k.z + k.vz * dt, -H.d + 0.6, H.d - 0.6);
-        if (Math.hypot(k.vx, k.vz) > 0.5) k.heading = Math.atan2(k.vx, k.vz);
-        k.ride.rider.speed = Math.hypot(k.vx, k.vz);
-        k.ride.place(X + k.x, 0.03, Z + k.z, k.heading, run.time);
-        k.ring.position.set(X + k.x, 0.06, Z + k.z);
-      }
-      // Les coéquipiers : l'un va chercher le palet libre, les autres se démarquent devant.
-      const near = (who) => Math.hypot(who.x - puck.x, who.z - puck.z);
-      const busy = s.skaters.some((k) => near(k) < 3);
-      const chaser = !puck.owner && !busy ? [...s.mates].sort((a, b) => near(a) - near(b))[0] : null;
-      for (const m of s.mates) {
-        m.cool -= dt;
-        let tx = m.lane * H.w * 0.85, tz = clamp(puck.z - 4.5, -far + 3, far - 2);
-        if (puck.owner === m) {
-          m.hold += dt;
-          tx = m.x * 0.7;
-          tz = -far + 3.5;
-          if (!still && (m.z < -far + H.d * 0.5 || m.hold > 2.4)) {
-            const corner = (run.random() - 0.5) * 2 * (H.goal - 0.3);
-            push(s, corner - puck.x, -far - 1 - puck.z, s.type.speed * 0.85);
-            s.said = ['Votre coéquipier tire !', 0.7];
-          }
-        } else if (m === chaser) (tx = puck.x), (tz = puck.z);
-        glide(m, tx, tz, still ? 0 : 5.6, dt, 0.03, run.time);
-      }
-      // Les adversaires : les deux plus proches vont au palet, les autres gardent leur camp.
-      const hunters = [...s.foes].sort((a, b) => near(a) - near(b)).slice(0, 2);
-      for (const [i, f] of s.foes.entries()) {
-        f.stun -= dt;
-        const chase = hunters.includes(f);
-        const tx = chase ? puck.x : clamp(puck.x * 0.6 + (i % 2 ? 2.5 : -2.5), -H.w + 1, H.w - 1), tz = chase ? puck.z : clamp(puck.z - 5, -far + 2, far - 4);
-        glide(f, tx, tz, f.stun > 0 || still ? 0 : s.hunt * (chase ? 1 : 0.7), dt, 0.03, run.time);
-        if (near(f) < 0.85 && f.stun <= 0 && !still) {
-          // Il chipe le palet : selon son niveau, un vrai tir ou un simple dégagement.
-          if (puck.owner) puck.owner.cool = 0.9;
-          puck.x = f.x;
-          puck.z = f.z + 0.7;
-          const aimed = run.random() < s.level.aim;
-          push(s, aimed ? (run.random() - 0.5) * 2 * (H.goal - 0.2) - puck.x : (run.random() - 0.5) * 6, aimed ? far + 1 - puck.z : 6 + run.random() * 4, s.type.speed * (aimed ? 0.8 : 0.5));
-          f.stun = s.level.stun;
-          sound.boing();
-        }
-      }
-      // Les gardiens suivent le palet devant leur cage.
-      for (const g of s.keepers) {
-        const want = clamp(puck.x, -H.goal + 0.55, H.goal - 0.55);
-        g.x += clamp(want - g.x, -s.keeper * dt, s.keeper * dt);
-        g.g.position.set(X + g.x, 0.03, Z + g.end * (far - 0.45));
-        g.g.rotation.y = g.end < 0 ? 0 : Math.PI;
-        g.rider.pose = Math.abs(puck.z - g.end * far) < 6 ? 'ski' : 'idle';
-        g.rider.update(run.time);
-      }
-      // Le palet : porté par un joueur, ou libre sur la glace.
-      puck.free -= dt;
-      if (puck.owner) {
-        const k = puck.owner;
-        puck.x = k.x + Math.sin(k.heading) * 0.85;
-        puck.z = k.z + Math.cos(k.heading) * 0.85;
-        // L'adversaire peut le reprendre.
-        const thief = s.duel && s.skaters.find((o) => o !== k && o.cool <= 0 && Math.hypot(o.x - puck.x, o.z - puck.z) < 0.7);
-        if (thief) {
-          k.cool = 0.9;
-          puck.owner = thief;
-          sound.boing();
-        }
-      } else {
-        const drag = Math.exp(-s.type.drag * dt);
-        puck.vx *= drag;
-        puck.vz *= drag;
-        const before = puck.z;
-        puck.x += puck.vx * dt;
-        puck.z += puck.vz * dt;
-        if (Math.abs(puck.x) > H.w - s.type.r) {
-          puck.x = Math.sign(puck.x) * (H.w - s.type.r);
-          puck.vx *= -0.8;
-          sound.tone(190, 0.05, { type: 'square', gain: 0.04 });
-        }
-        if (Math.abs(puck.z) > H.d - s.type.r) {
-          puck.z = Math.sign(puck.z) * (H.d - s.type.r);
-          puck.vz *= -0.8;
-          sound.tone(190, 0.05, { type: 'square', gain: 0.04 });
-        }
-        for (const g of s.keepers) {
-          const at = g.end * (far - 0.45);
-          if ((before - at) * (puck.z - at) <= 0 && Math.abs(puck.x - g.x) < 0.62 + s.type.r && puck.vz * g.end > 0) {
-            puck.z = at - g.end * 0.6;
-            puck.vz *= -0.35;
-            puck.vx = (puck.x - g.x) * 6;
-            puck.free = 0.2;
-            s.said = ['Arrêt du gardien !', 0.9];
-            sound.tone(260, 0.12, { type: 'square', gain: 0.07, to: 140 });
-          }
-        }
-        for (const end of [-1, 1]) {
-          const at = end * far;
-          if ((before - at) * (puck.z - at) <= 0 && Math.abs(puck.x) < H.goal && puck.vz * end > 0 && s.ready <= 0) {
-            const who = end < 0 ? 0 : 1; // la cage du nord compte pour le joueur 1
-            s.score[who]++;
-            s.said = [s.duel ? `But du joueur ${who + 1} !` : who ? 'But encaissé…' : 'BUT !', 1.6];
-            if (!who || s.duel) {
-              sound.cheer?.();
-              ctx.confetti.burst(new THREE.Vector3(X + puck.x, 2.2, Z + at), 70, 5, 0.6);
-            }
-            restart(run, who ? -1 : 1);
-          }
-        }
-        if (puck.free <= 0 && Math.hypot(puck.vx, puck.vz) < 12) {
-          const reach = (k) => k.cool <= 0 && near(k) < 0.9 + s.type.r;
-          const taker = s.skaters.find(reach) ?? s.mates.find(reach);
-          if (taker) (puck.owner = taker), (taker.hold = 0);
-        }
-      }
-      puck.mesh.position.set(X + puck.x, 0.12, Z + puck.z);
+      for (const k of s.skaters) drive(run, k, dt, still);
+      for (const goal of [-1, 1]) play(run, goal, dt, still);
+      for (const g of s.keepers) guard(run, g, dt, still);
+      steal(run, dt, still);
+      slide(run, dt, far);
+      puck.mesh.position.set(X + puck.x, 0.12 + puck.y, Z + puck.z);
+      puck.shade.position.set(X + puck.x, 0.055, Z + puck.z);
+      puck.shade.visible = puck.y > 0.05;
       if (s.said && (s.said[1] -= dt) <= 0) s.said = null;
       cue(run, s.said?.[0] ?? (s.ready > 0 ? 'Engagement…' : ''));
       run.stage.querySelector('.consigne').hidden = !s.said && s.ready <= 0;
       run.score = s.score[0];
       run.status(s.duel ? `Joueur 1 : ${s.score[0]} · Joueur 2 : ${s.score[1]}` : `Buts : ${s.score[0]} · Encaissés : ${s.score[1]}`, `${Math.max(0, Math.ceil(s.left))} s`);
-      if (s.left <= 0) {
-        const [a, b] = s.score;
+      const [a, b] = s.score;
+      if (s.left <= 0 || (s.goals && Math.max(a, b) >= s.goals)) {
         if (s.duel) run.end(true, a === b ? 'Égalité !' : `Le joueur ${a > b ? 1 : 2} gagne !`);
-        else run.end(a >= s.target && a > b, a >= s.target && a > b ? 'Match gagné !' : 'Fin du match');
+        else run.end(a > b, a > b ? 'Match gagné !' : a === b ? 'Match nul' : 'L’autre équipe l’emporte');
       }
     },
     stop(run) {
@@ -293,31 +195,243 @@ export function hockey(ctx) {
       s.root.removeFromParent();
     },
   };
-  const skaterOf = (s, p) => s.skaters.find((k) => k.ride.player === p) ?? s.skaters[0];
-  function push(s, dx, dz, speed) {
-    const d = Math.hypot(dx, dz) || 1, puck = s.puck;
-    if (puck.owner) puck.owner.cool = 0.35;
-    Object.assign(puck, { owner: null, vx: (dx / d) * speed, vz: (dz / d) * speed, free: 0.15 });
+
+  // ---------- Les joueurs ----------
+  function press(run, key, p) {
+    const s = run.s, k = s.skaters.find((o) => o.player === p) ?? s.skaters[0], owner = s.puck.owner;
+    if (key === 'x' && owner && owner !== k && owner.goal === k.goal && !owner.human) {
+      // « Passe ! » : le coéquipier, ou le gardien, vous la donne.
+      give(s, owner, k, 0.4);
+      s.said = ['Passe demandée !', 0.6];
+      return;
+    }
+    // On arme : le coup part quand on relâche le bouton.
+    k.charge ??= { key, t: 0 };
+  }
+  // Un joueur : le stick le dirige, RT le fait courir tant qu'il a du souffle.
+  function drive(run, k, dt, still) {
+    const s = run.s, steer = k.ride.steer(), fast = steer.run && k.breath > 0 && Math.hypot(steer.x, steer.y) > 0.3 && !k.puffed;
+    k.cool -= dt;
+    k.breath = clamp(k.breath + (fast ? -dt / 3.5 : dt / 4), 0, 1);
+    k.puffed = k.breath <= 0.02 || (k.puffed && k.breath < 0.35);
+    const speed = (still ? 0 : fast ? 10.5 : 7) * (k.charge && s.puck.owner === k ? 0.75 : 1), keep = Math.exp(-3 * dt);
+    k.vx = steer.x * speed + (k.vx - steer.x * speed) * keep;
+    k.vz = -steer.y * speed + (k.vz + steer.y * speed) * keep;
+    k.x = clamp(k.x + k.vx * dt, -H.w + 0.6, H.w - 0.6);
+    k.z = clamp(k.z + k.vz * dt, -H.d + 0.6, H.d - 0.6);
+    if (Math.hypot(k.vx, k.vz) > 0.5) k.heading = Math.atan2(k.vx, k.vz);
+    k.ride.rider.speed = Math.hypot(k.vx, k.vz);
+    k.ride.place(X + k.x, 0.03, Z + k.z, k.heading, run.time);
+    k.ring.position.set(X + k.x, 0.06, Z + k.z);
+    k.ring.material.color.set('#ff3b3b').lerp(k.tint, k.breath);
+    const c = k.charge, mine = s.puck.owner === k;
+    k.dart.visible = Boolean(c && mine);
+    if (!c) return;
+    c.t += dt;
+    const power = clamp((c.t - 0.1) / 0.8, 0, 1), to = c.key === 'x' ? friend(s, k, steer) : corner(k, steer);
+    if (mine) {
+      k.dart.position.set(X + s.puck.x, 0.07, Z + s.puck.z);
+      k.dart.rotation.y = Math.atan2(to.x - s.puck.x, to.z - s.puck.z);
+      k.dart.scale.set(1 + power * 0.7, 1, 0.8 + power * 1.8);
+      k.dart.material.color.setHSL(0.36 - power * 0.36, 0.9, 0.5);
+    }
+    if (k.player.holds(c.key) && c.t < 1.6) return;
+    k.charge = null;
+    if (!mine) return;
+    if (c.key === 'x') give(s, k, to.who, power, to);
+    else shoot(run, k, to, power, c.key === 'y');
+  }
+  // Le coin de la cage que vise le stick.
+  const corner = (k, steer) => ({ x: clamp(steer.x, -1, 1) * (H.goal - 0.35), z: k.goal * (line() + 1) });
+  // Le partenaire dans la direction du stick ; sinon le mieux placé. Seul, on se la pousse devant soi.
+  function friend(s, k, steer) {
+    let best = null, score = -Infinity;
+    const push = Math.hypot(steer.x, steer.y) > 0.3;
+    for (const o of s.all) {
+      if (o === k || o.goal !== k.goal) continue;
+      const d = dist(o, k) || 1, along = push ? (steer.x * (o.x - k.x) - steer.y * (o.z - k.z)) / d : 0;
+      const value = along * 8 + (o.z - k.z) * k.goal * 0.25 + room(s, o) * 0.6;
+      if (value > score) (score = value), (best = o);
+    }
+    if (best) return { who: best, x: best.x + best.vx * 0.35, z: best.z + best.vz * 0.35 };
+    return { who: null, x: k.x + Math.sin(k.heading) * 5, z: k.z + Math.cos(k.heading) * 5 };
+  }
+  // La place autour d'un patineur : la distance au plus proche adversaire.
+  const room = (s, k) => s.all.reduce((m, o) => (o.goal === k.goal ? m : Math.min(m, dist(o, k))), 6);
+
+  // ---------- Le palet ----------
+  function push(s, tx, tz, speed, up = 0) {
+    const puck = s.puck, dx = tx - puck.x, dz = tz - puck.z, d = Math.hypot(dx, dz) || 1;
+    if (puck.owner) puck.owner.cool = 0.4;
+    Object.assign(puck, { owner: null, vx: (dx / d) * speed, vz: (dz / d) * speed, vy: up, y: up ? 0.05 : 0, free: 0.15, to: null });
     sound.tone(330, 0.08, { type: 'square', gain: 0.07, to: 180 });
   }
-  // La passe : au partenaire le mieux placé ; seul, on se la pousse devant soi.
-  function pass(s, k) {
-    const friends = [...s.mates, ...(s.duel ? [] : s.skaters.filter((o) => o !== k))].sort((a, b) => a.z - b.z);
-    const to = friends[0] ?? { x: -k.x * 0.6, z: k.z + k.goal * 5, vx: 0, vz: 0 };
-    const tx = to.x + (to.vx ?? 0) * 0.3, tz = to.z + (to.vz ?? 0) * 0.3;
-    push(s, tx - s.puck.x, tz - s.puck.z, s.type.speed * 0.72);
+  function give(s, from, to, power, spot = null) {
+    const x = spot?.x ?? to.x + to.vx * 0.35, z = spot?.z ?? to.z + to.vz * 0.35;
+    push(s, x, z, s.type.speed * (0.62 + power * 0.55));
+    s.puck.to = to;
   }
-  function shoot(run, p) {
-    const s = run.s, k = skaterOf(s, p);
-    if (s.puck.owner !== k) return;
-    const corner = clamp(k.ride.steer().x, -1, 1) * (H.goal - 0.35) + (run.random() - 0.5) * 0.5;
-    push(s, corner - s.puck.x, k.goal * line() - s.puck.z + k.goal, s.type.speed);
+  function shoot(run, k, to, power, high = false) {
+    const s = run.s, wobble = (run.random() - 0.5) * 2 * (k.human ? 0.25 : s.level.err);
+    push(s, to.x + wobble, to.z, s.type.speed * (high ? 0.62 + power * 0.3 : 0.85 + power * 0.6), high ? 3.6 + power * 2 : 0);
+  }
+  // Chiper le palet : il faut rester un instant au contact de celui qui le porte.
+  function steal(run, dt, still) {
+    const s = run.s, puck = s.puck, k = puck.owner;
+    for (const o of s.all) {
+      const close = !still && k && !k.keeper && o.goal !== k.goal && o.cool <= 0 && k.hold > 0.35 && Math.hypot(o.x - puck.x, o.z - puck.z) < 0.95;
+      o.grab = close ? o.grab + dt : 0;
+      if (!close || o.grab < (o.human ? 0.16 : s.level.grab) || puck.owner !== k) continue;
+      k.cool = 0.9;
+      k.charge = null;
+      Object.assign(o, { hold: 0, grab: 0 });
+      puck.owner = o;
+      s.said = [o.human ? 'Palet repris !' : k.human ? 'On vous l’a chipé !' : 'Interception !', 0.7];
+      sound.boing();
+    }
+  }
+  function slide(run, dt, far) {
+    const s = run.s, puck = s.puck;
+    puck.free -= dt;
+    if (puck.owner) {
+      const k = puck.owner;
+      k.hold += dt;
+      puck.y = 0;
+      puck.x = k.x + Math.sin(k.heading) * 0.85;
+      puck.z = k.z + Math.cos(k.heading) * 0.85;
+      return;
+    }
+    const drag = Math.exp(-s.type.drag * (puck.y > 0.05 ? 0.3 : 1) * dt), before = puck.z;
+    puck.vx *= drag;
+    puck.vz *= drag;
+    puck.x += puck.vx * dt;
+    puck.z += puck.vz * dt;
+    puck.vy -= 9.8 * dt;
+    puck.y += puck.vy * dt;
+    if (puck.y <= 0) (puck.y = 0), (puck.vy = puck.vy < -2 ? -puck.vy * 0.3 : 0);
+    for (const [axis, speed, edge] of [['x', 'vx', H.w - s.type.r], ['z', 'vz', H.d - s.type.r]]) {
+      if (Math.abs(puck[axis]) <= edge) continue;
+      puck[axis] = Math.sign(puck[axis]) * edge;
+      puck[speed] *= -0.75;
+      sound.tone(190, 0.05, { type: 'square', gain: 0.04 });
+    }
+    for (const g of s.keepers) {
+      const at = g.z;
+      if ((before - at) * (puck.z - at) > 0 || Math.abs(puck.x - g.x) > 0.62 + s.type.r || puck.vz * g.end <= 0 || puck.y > 1.35 || g.cool > 0) continue;
+      // L'arrêt : le palet reste devant lui, et il pourra le relancer.
+      Object.assign(puck, { z: at - g.end * 0.6, vz: puck.vz * -0.2, vx: (puck.x - g.x) * 3, vy: 0, free: 0.2, to: null });
+      s.said = ['Arrêt du gardien !', 0.9];
+      sound.tone(260, 0.12, { type: 'square', gain: 0.07, to: 140 });
+    }
+    for (const end of [-1, 1]) {
+      const at = end * far;
+      if ((before - at) * (puck.z - at) > 0 || Math.abs(puck.x) >= H.goal || puck.vz * end <= 0 || s.ready > 0) continue;
+      if (puck.y > H.bar) {
+        s.said = ['Au-dessus !', 0.8];
+        continue;
+      }
+      const who = end < 0 ? 0 : 1; // la cage du nord compte pour le joueur 1
+      s.score[who]++;
+      s.said = [s.duel ? `But du joueur ${who + 1} !` : who ? 'But encaissé…' : 'BUT !', 1.6];
+      if (!who || s.duel) {
+        sound.cheer?.();
+        ctx.confetti.burst(new THREE.Vector3(X + puck.x, 2.2, Z + at), 70, 5, 0.6);
+      }
+      return restart(run, who ? 1 : -1);
+    }
+    // Ramasser un palet libre : le destinataire d'une passe la prend même si elle arrive vite.
+    if (puck.free > 0 || puck.y > 0.5) return;
+    const v = Math.hypot(puck.vx, puck.vz);
+    const taker = s.all.filter((k) => k.cool <= 0 && dist(k, puck) < 0.9 + s.type.r && v < (k === puck.to || k.human ? 24 : 11)).sort((a, b) => dist(a, puck) - dist(b, puck))[0];
+    if (taker) Object.assign(puck, { owner: taker, to: null }), Object.assign(taker, { hold: 0, think: s.level.think * (0.6 + run.random() * 0.8) });
+  }
+
+  // ---------- Les équipes : les mêmes idées des deux côtés ----------
+  function play(run, goal, dt, still) {
+    const s = run.s, puck = s.puck, owner = puck.owner, far = line(), team = s.npcs.filter((k) => k.goal === goal);
+    if (!team.length) return;
+    const ours = owner?.goal === goal, humans = s.skaters.filter((k) => k.goal === goal), plan = goal < 0 ? s.plan : PLANS[0][1];
+    // Un seul va au palet, sauf si un joueur de l'équipe est déjà dessus.
+    const busy = humans.some((k) => dist(k, puck) < 2.2), chaser = !ours && !busy ? [...team].sort((a, b) => dist(a, puck) - dist(b, puck))[0] : null;
+    team.forEach((k, i) => {
+      k.cool -= dt;
+      let tx, tz, speed = s.level.speed;
+      if (owner === k) {
+        k.think -= dt;
+        // Le porteur va au but en contournant celui qui le gêne.
+        const rival = s.all.filter((o) => o.goal !== goal).sort((a, b) => dist(a, k) - dist(b, k))[0], near = rival ? dist(rival, k) : 9;
+        tx = k.x * 0.5 + Math.sin(run.time * 1.3 + k.weave) * 2.5 + (near < 2.6 ? Math.sign(k.x - rival.x || 1) * 3 : 0);
+        tz = goal * (far - 2.5);
+        speed *= 0.92;
+        const left = Math.abs(goal * far - k.z);
+        if (!still && k.think <= 0) {
+          k.think = s.level.think * (0.5 + run.random() * 0.6);
+          const mates = s.all.filter((o) => o !== k && o.goal === goal && room(s, o) > 1.8), human = mates.find((o) => o.human);
+          const to = human && run.random() < plan.give ? human : mates.sort((a, b) => (b.z - a.z) * goal)[0];
+          const ahead = to && (to.z - k.z) * goal > (near < 2 ? -4 : 1);
+          if (left < s.level.range && (near < 2 || k.hold > 0.8)) shoot(run, k, { x: (run.random() < 0.5 ? -1 : 1) * (H.goal - 0.4), z: goal * (far + 1) }, 0.2 + run.random() * 0.5, H.bar > 1.8 && run.random() < 0.3);
+          else if (ahead && (near < 2.2 || to === human || k.hold > 1.6) && run.random() < Math.max(s.level.pass, to === human ? plan.give : 0)) give(s, k, to, 0.4);
+          else if (k.hold > 4) shoot(run, k, { x: 0, z: goal * (far + 1) }, 0.6);
+        }
+      } else if (k === chaser || puck.to === k) {
+        const lead = owner ? 0.15 : 0.3;
+        tx = puck.x + (owner ? owner.vx : puck.vx) * lead;
+        tz = puck.z + (owner ? owner.vz : puck.vz) * lead;
+        speed *= 1.06;
+      } else if (ours) {
+        // Se démarquer devant, chacun dans son couloir.
+        tx = k.lane * H.w * 0.85 + Math.sin(run.time * 0.8 + k.weave) * 1.2;
+        tz = clamp(puck.z + goal * (4 - plan.line * 0.5 - (i % 2) * 2.5), -far + 2.5, far - 2.5);
+        speed *= 0.95;
+      } else {
+        // Défendre : entre le palet et sa cage.
+        const home = -goal * far, t = 0.35 + (i % 3) * 0.18 + plan.line * 0.03;
+        tx = puck.x * (1 - t) + k.lane * 2.5;
+        tz = puck.z + (home - puck.z) * t;
+        speed *= 0.9;
+      }
+      // On ne se marche pas dessus entre partenaires.
+      for (const o of s.all) if (o !== k && o.goal === goal && dist(o, k) < 1.5) (tx += (k.x - o.x) * 1.5), (tz += (k.z - o.z) * 1.5);
+      glide(k, tx, tz, still ? 0 : speed, dt, run.time);
+    });
+  }
+
+  // Le gardien : il suit le palet, sort le prendre quand il traîne devant lui, puis passe ou dégage.
+  function guard(run, g, dt, still) {
+    const s = run.s, puck = s.puck, home = g.end * (line() - 0.45), mine = puck.owner === g;
+    g.cool -= dt;
+    const slow = !puck.owner && Math.hypot(puck.vx, puck.vz) < 7 && puck.y < 0.4, gap = Math.hypot(puck.x, puck.z - home);
+    const rival = s.all.reduce((m, o) => (o.goal === g.goal ? m : Math.min(m, dist(o, puck))), 9);
+    const go = !still && slow && g.cool <= 0 && gap < 4 && Math.abs(puck.z) < line() && Math.hypot(g.x - puck.x, g.z - puck.z) < rival + 0.6;
+    const pace = s.nimble * (go ? 1.25 : 1);
+    const wx = go ? puck.x : mine ? g.x * 0.9 : clamp(puck.x, -H.goal + 0.55, H.goal - 0.55), wz = go ? puck.z + g.end * 0.4 : home;
+    g.z ??= home;
+    const px = g.x, pz = g.z;
+    g.x += clamp(wx - g.x, -pace * dt, pace * dt);
+    g.z += clamp(wz - g.z, -pace * dt, pace * dt);
+    Object.assign(g, { vx: (g.x - px) / Math.max(dt, 1e-4), vz: (g.z - pz) / Math.max(dt, 1e-4), heading: g.end < 0 ? 0 : Math.PI });
+    if (go && Math.hypot(g.x - puck.x, g.z - puck.z) < 1) Object.assign(puck, { owner: g, to: null }), Object.assign(g, { hold: 0, wait: 0.5 + run.random() * 0.6 });
+    if (puck.owner === g && g.hold > g.wait) {
+      // Le partenaire le plus libre ; sans personne, un long tir vers l'autre cage.
+      const free = s.all.filter((o) => o.goal === g.goal).sort((a, b) => room(s, b) + (b.human ? 1 : 0) - room(s, a) - (a.human ? 1 : 0))[0];
+      if (free && room(s, free) > 1.6 && run.random() < 0.85) (give(s, g, free, 0.45), (s.said = ['Le gardien relance !', 0.7]));
+      else (shoot(run, g, { x: (run.random() - 0.5) * H.goal * 2, z: g.goal * (line() + 1) }, 0.9, run.random() < 0.4), (s.said = ['Le gardien dégage !', 0.7]));
+      g.cool = 0.8;
+    }
+    g.g.position.set(X + g.x, 0.03, Z + g.z);
+    g.g.rotation.y = g.heading;
+    g.rider.pose = go || mine ? 'patin' : Math.abs(puck.z - g.end * line()) < 6 ? 'ski' : 'idle';
+    g.rider.speed = Math.hypot(g.vx, g.vz);
+    g.rider.update(run.time);
   }
   Object.assign(set, activity(ctx, {
     id: 'hockey', name: 'Le hockey sur glace',
     inside: (x, z) => Math.abs(x - H.x) < Math.max(9, H.w) + 3.5 && Math.abs(z - H.z) < H.d + 1.5,
     spot: [H.x + 10.8, H.z, 'Jouer au hockey', 'Jouer'],
-    settings: [['adversaires', 'Adversaires', FOES, 2], ['equipiers', 'Coéquipiers', MATES, 1], ['niveau', 'Niveau adverse', LEVEL, 1], ['taille', 'Patinoire', SIZES, 2], ['cages', 'Hauteur des cages', CAGES, 2], ['gardien', 'Gardiens', KEEPERS, 2], ['duree', 'Durée', TIMES, 1], ['palet', 'Palet', PUCKS], ['maillot', 'Maillot', COLOURS, 1]],
+    settings: [
+      ['equipes', 'Équipes', TEAMS, 2], ['niveau', 'Niveau des deux équipes', LEVEL, 1], ['tactique', 'Vos coéquipiers', PLANS], ['gardien', 'Gardiens', KEEPERS, 2], ['taille', 'Patinoire', SIZES, 2],
+      ['cages', 'Hauteur des cages', CAGES, 2], ['duree', 'Durée', TIMES, 2], ['victoire', 'Victoire', WINS], ['palet', 'Palet', PUCKS], ['maillot', 'Maillot', COLOURS, 1],
+    ],
     onSet: (key, value) => {
       if (key !== 'taille' && key !== 'cages') return;
       Object.assign(H, value);
