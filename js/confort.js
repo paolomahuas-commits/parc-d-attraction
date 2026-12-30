@@ -14,7 +14,7 @@ const el = (tag, className, text) => {
 };
 
 export const comfort = {
-  level: 'normal', assist: false, slow: false, oneHand: 'non',
+  level: 'normal', assist: false, slow: false, oneHand: 'non', symbols: false,
   text: 1, colors: 'non', captions: false, calm: false,
   distance: 1, firstPerson: false, sens: 1, invertX: false, invertY: false,
   music: 1, fx: 1, crowd: 1, voice: 1, actions: 1, keys: {}, tips: true, pause: 45, tint: true,
@@ -40,6 +40,7 @@ const TABS = [
     { id: 'assist', label: 'Réception assistée', options: YES_NO, note: 'Les figures se rattrapent toutes seules.' },
     { id: 'slow', label: 'Vitesse réduite', options: YES_NO },
     { id: 'oneHand', label: 'Jouer d’une seule main', options: [['non', 'Non'], ['gauche', 'Main gauche'], ['droite', 'Main droite']], note: 'Gauche : stick gauche, LB agit, LT court. Droite : stick droit, RB agit, RT court. Le clic du stick ouvre les gestes. À la souris ou au doigt, touchez le sol pour y aller.' },
+    { id: 'symbols', label: 'Boutons affichés à la manette', options: [[false, 'A B X Y'], [true, 'Ceux de la manette']], note: 'A B X Y : les mêmes lettres sur toutes les manettes. Ceux de la manette : ✕ ○ □ △ sur une manette PlayStation.' },
     { action: 'rescue', label: 'Bloqué quelque part ?', button: 'Me replacer' },
     { action: 'tutorial', label: 'Découvrir les commandes', button: 'Tutoriel d’une minute' },
     { id: 'pause', label: 'Rappel de pause', options: [[0, 'Jamais'], [30, '30 min'], [45, '45 min'], [60, '1 h']] },

@@ -1012,6 +1012,7 @@ function applyComfort() {
     });
   }
   gamepad.oneHand = gamepad2.oneHand = comfort.oneHand;
+  gamepad.symbols = gamepad2.symbols = comfort.symbols;
   const duo = players.length > 1 && comfort.tint;
   if (walk.hero.paint(duo ? PLAYER_COLORS[0] : null)) applyStyle(walk.hero.group);
   if (walk2?.hero.paint(duo ? PLAYER_COLORS[1] : null)) applyStyle(walk2.hero.group);

@@ -54,11 +54,13 @@ export class Gamepads {
     this.crossRepeat = { dir: '', wait: 0 };
     this.rest = new Map(); // position au repos des axes de chaque manette
     this.oneHand = 'non'; // 'gauche' ou 'droite' : toute la partie tient dans une main
+    this.symbols = false; // montrer les symboles propres à la manette (✕ ○ □ △) au lieu de A B X Y
     this.raw = new Set();
   }
 
   get labels() {
-    const l = LABELS[this.kind];
+    // A, B, X, Y partout, quelle que soit la manette ; les symboles sont au choix.
+    const l = LABELS[this.kind === 'playstation' && !this.symbols ? 'xbox' : this.kind];
     if (this.oneHand === 'gauche') return { ...l, a: l.lb, rt: l.lt, rb: 'Clic stick' };
     if (this.oneHand === 'droite') return { ...l, a: l.rb, rb: 'Clic stick', rs: '' };
     return l;
