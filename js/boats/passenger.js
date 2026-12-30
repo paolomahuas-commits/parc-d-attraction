@@ -7,6 +7,9 @@ const MOVES = {
   secousse: 0.6, debout: 2, ecartes: 1.8, pousse: 0.9, salto: 1.1, vrille: 1, freine: 1.3, derape: 1.3, couche: 1.8, yeux: 2, lanterne: 2.4, jumelles: 3,
 };
 
+// La hauteur de la carabine, selon la position de tir.
+export const AIM = { 'tir-couche': 0.34, 'tir-assis': 0.78, 'tir-genou': 1.02, 'tir-debout': 1.38, 'tir-pied': 1.38 };
+
 export class Passenger {
   constructor() {
     this.body = new Humanoid({ scale: 0.94, outline: 0.009 });
@@ -129,6 +132,45 @@ export class Passenger {
     this.gesture(time);
   }
 
+  // À pied : la foulée suit « speed » ; « raquettes » lève haut les genoux, sans courir.
+  striding(time) {
+    const h = this.body, v = this.speed ?? 0, slow = this.pose === 'raquettes';
+    this.gait = (this.gait ?? 0) + Math.min(0.05, Math.max(0, time - (this.last ?? time))) * (slow ? 3 + v : 3.5 + v * 1.15) * Math.min(1, v);
+    this.last = time;
+    h.walk(this.gait, slow ? Math.min(0.5, v / 9) : Math.min(1, v / 6), time);
+    if (time < (this.armsUp ?? 0)) for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * 0.4, 1.75, 0.05);
+    h.blink(time, 0);
+  }
+
+  // Au tir : couché, assis, à genoux, debout, ou sur un pied, la carabine à l'épaule.
+  aiming(time) {
+    const h = this.body, [y, lean, feet, z = 0] = {
+      'tir-couche': [0.17, 1.32, [[-0.2, 0.05, -0.8], [0.2, 0.05, -0.8]], -0.35], 'tir-assis': [0.2, 0.12, [[-0.24, 0.05, 0.5], [0.24, 0.05, 0.5]]], 'tir-genou': [0.5, 0.08, [[-0.14, 0.05, 0.3], [0.14, 0.06, -0.38]]],
+      'tir-debout': [0.88, 0.04, [[-0.16, 0.05, 0.14], [0.16, 0.05, -0.12]]], 'tir-pied': [0.88, 0.06, [[-0.03, 0.05, 0.02], [0.16, 0.36, -0.22]]],
+    }[this.pose];
+    h.posture(y, z, lean, 0, 0);
+    const up = AIM[this.pose];
+    feet.forEach((at, i) => h.foot(i, ...at, 0.4));
+    h.hold(0, 0.02, up - 0.05, 0.6);
+    h.hold(1, 0.13, up - 0.07, 0.3);
+    h.neck.rotation.set(this.pose === 'tir-couche' ? -1.15 : -0.05, 0, 0);
+    h.blink(time, 0);
+  }
+
+  // Sur un vélo : « crank » est l'angle du pédalier.
+  pedalling(time) {
+    const h = this.body, t = this.crank ?? 0;
+    h.posture(0.99 + Math.sin(t * 2) * 0.008, -0.23, 0.46, 0, Math.sin(t) * 0.02);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1;
+      h.foot(i, s * 0.13, 0.38 + Math.cos(t + i * Math.PI) * 0.16, -0.07 + Math.sin(t + i * Math.PI) * 0.16);
+      h.hold(i, s * 0.24, 1.06, 0.34);
+    }
+    if (time < (this.armsUp ?? 0)) h.hand(1, 0.4, 1.7, 0.1);
+    h.neck.rotation.set(-0.3, 0, 0);
+    h.blink(time, 0);
+  }
+
   // Sur les skis et la planche : genoux pliés, en boule pour filer, ou couché sur l'air.
   sliding(time) {
     const h = this.body, pose = this.pose, tuck = pose === 'tuck', fly = pose === 'vol', surf = pose === 'surf';
@@ -172,6 +214,9 @@ export class Passenger {
     if (pose === 'stand') return this.standing(time);
     if (pose === 'ski' || pose === 'surf' || pose === 'tuck' || pose === 'vol') return this.sliding(time);
     if (pose === 'idle' || pose === 'patin') return this.upright(time);
+    if (pose === 'course' || pose === 'raquettes') return this.striding(time);
+    if (pose === 'velo') return this.pedalling(time);
+    if (AIM[pose]) return this.aiming(time);
     h.posture(slide ? 0.42 : low ? 0.615 : bench ? 0.68 : 0.5, low ? 0.08 : 0, (slide ? -0.35 : pose === 'straddle' ? 0.08 : -0.06) + shake, 0, 0);
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1;

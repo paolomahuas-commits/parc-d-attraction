@@ -25,7 +25,6 @@ Point 6 fait et mis dans le jeu : bataille de boules de neige (`js/hiver/bataill
 
 ## À faire, dans l'ordre
 
-8. Biathlon (beaucoup aimé) : en martelant A, les adversaires allaient toujours plus vite, à équilibrer ; proposer un triathlon ou le choix des épreuves.
 9. Parc des neiges : le « refuge » est vide, le retirer (ou en faire un décor évident) ; les stands (chocolat, etc.) ne servent à rien, les rendre utilisables ou les retirer.
 10. Patinoire (aimée) : plus de monde, des figures, des réactions humaines.
 11. Mer de balles : au loin ce sont des pastilles, mettre de vraies boules ; profondeur visible ; beaucoup plus de boules autour de soi quand on saute ; des étages ; toboggans, escaliers et autres : choisir le nombre (1 à 4), placés automatiquement ; d'autres défis.
