@@ -421,10 +421,13 @@ function showDeck() {
   const ways = [cross?.left?.label ?? 'Confettis', cross?.right?.label ?? 'Personnage', cross?.down?.label ?? 'Feu d\'artifice'];
   if (!ride && croix.verb(players[0])) labels[3] = croix.verb(players[0]);
   const moves = !ride && croix.moves(players[0]);
+  // Pendant un défi à pied, B fait le geste prévu ou arrête le jeu.
+  if (!ride && croix.verb(players[0])) labels[2] = moves?.b ?? (croix.preps.has(players[0]) ? 'Retour' : 'Arrêter');
   if (moves) [labels[0], labels[1]] = [moves.y ?? '—', moves.x ?? '—'];
+  else if (!ride && croix.verb(players[0])) labels[0] = labels[1] = '—';
   // Pendant un jeu qui mène le personnage, seuls les gestes du jeu sont annoncés.
-  if (!ride && croix.defis.holds(players[0])) [labels[0], labels[1], labels[2], labels[3]] = [moves?.y ?? '—', moves?.x ?? '—', '—', moves?.a ?? labels[3]];
-  else if (!ride && croix.defis.free(players[0])) [labels[0], labels[1], labels[2], labels[3]] = [moves?.y ?? '—', moves?.x ?? '—', 'Arrêter', moves?.a ?? labels[3]];
+  if (!ride && (croix.defis.holds(players[0]) || croix.defis.free(players[0]))) [labels[0], labels[1], labels[3]] = [moves?.y ?? '—', moves?.x ?? '—', moves?.a ?? labels[3]];
+  document.body.classList.toggle('defi-chips', !ride && Boolean(croix.verb(players[0])));
   const bar = croix.barLabel(players[0]);
   const key = `${labels.join('|')}|${bar}|${swimming && strokeName(walk)}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}|${cross?.rb?.label}|${ways.join('|')}`;
   if (key === deckShown) return;
@@ -432,6 +435,8 @@ function showDeck() {
   $('look-up').querySelector('span').textContent = above;
   ['party-confetti', 'dress', 'party-fire'].forEach((id, i) => ($(id).querySelector('span').textContent = ways[i]));
   ['act-0', 'act-1', 'act-2', 'do'].forEach((id, i) => ($(id).querySelector('span').textContent = labels[i]));
+  // Un bouton sans rôle n'occupe pas l'écran pendant une partie.
+  for (const id of ['act-0', 'act-1', 'act-2', 'party-confetti', 'dress', 'party-fire', 'look-up']) $(id).classList.toggle('vide', $(id).querySelector('span').textContent === '—');
   $('run').querySelector('span').textContent = run;
   $('run').hidden = (Boolean(ride) && !ride.boost) || Boolean(walk.mate);
   $('act-1').hidden = Boolean(ride?.noSpeed);
@@ -1938,9 +1943,9 @@ function hold(button, down, up) {
   button.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 function deckPress(slot) {
-  if (slot === 2 && app.mode === 'walk' && croix.back(players[0])) return;
   // Pendant un défi, les boutons cliqués font ce que fait la manette.
-  if (slot < 2 && app.mode === 'walk' && croix.button(players[0], 'yx'[slot])) return;
+  if (app.mode === 'walk' && croix.button(players[0], 'yxb'[slot])) return;
+  if (slot === 2 && app.mode === 'walk' && croix.back(players[0])) return;
   const own = !me.riding && !walk.mate && app.mode === 'walk' ? croix.actions(players[0])?.['yxb'[slot]] : null;
   if (own) own.run();
   else if (!me.riding) walk.mate && slot === 2 ? hopOut(players[0]) : (players[0].queuedAct = slot);
@@ -2747,8 +2752,8 @@ function card(p) {
   const chip = (key, text, letter = '') => [label(p, key), letter, text];
   // Ce que l'endroit propose à pied : la croix, RB, RT, les figures.
   const place = ride || w.mate ? null : croix.actions(p);
-  // Pendant un jeu qui mène le personnage, seuls les gestes du jeu sont annoncés.
-  const playing = !ride && (croix.defis.holds(p) || croix.defis.free(p));
+  // Pendant un défi à pied, seuls les gestes du jeu sont annoncés.
+  const playing = !ride && !w.mate && Boolean(croix.verb(p));
   let actions = ride
     ? [
       chip('y', g.view === 'bord' ? 'Vue de dehors' : 'Vue à bord', 'y'),
@@ -2780,8 +2785,9 @@ function card(p) {
   if (playing) {
     const moves = croix.moves(p);
     actions = Object.entries(moves ?? { a: croix.verb(p) }).map(([key, text]) => chip(key, text, key));
-    // En marchant librement pendant le jeu, on peut toujours courir, ou tout arrêter.
-    if (croix.defis.free(p)) actions.push(chip('b', 'Arrêter', 'b'), chip('rt', 'Courir'));
+    // On peut toujours courir (sauf si le jeu mène le personnage), ou tout arrêter.
+    if (!moves?.b) actions.push(chip('b', croix.preps.has(p) ? 'Retour' : 'Arrêter', 'b'));
+    if (!croix.defis.holds(p)) actions.push(chip('rt', 'Courir'));
   }
   if (!ride && !w.mate && !playing) {
     // Les gestes de l'endroit remplacent les figures sur la même touche.

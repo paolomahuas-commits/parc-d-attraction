@@ -368,8 +368,8 @@ export function volleyball(ctx) {
       mark.scale.setScalar(reach * (ready ? 1 : 1 + left * 0.25));
       mark.material.color.set(ready ? '#2fdc6a' : inside ? '#ffffff' : '#ffd23f');
       m.until -= dt;
-      const go = m.touch ? 'B pour smasher, X pour envoyer !' : 'A passe · X en face · B smash';
-      const cue = m.until > 0 ? m.message : m.toMate ? 'Votre coéquipier la prend…' : !m.incoming ? 'La balle est chez eux…' : ready ? (inside ? go : 'Vite, dans le rond !') : inside ? 'Restez là, attendez le vert' : 'Courez dans le rond';
+      // Peu de texte : le rond au sol dit déjà où aller, et sa couleur quand frapper.
+      const cue = m.until > 0 ? m.message : ready && inside ? 'Maintenant !' : '';
       const p = run.stage.querySelector('.consigne');
       if (p) {
         if (p.textContent !== cue) p.textContent = cue;

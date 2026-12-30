@@ -581,11 +581,12 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 .bandeau b { color: var(--sun); }
 .bandeau .vies { color: #ff6b85; letter-spacing: 2px; }
 .bandeau .vies:empty, .bandeau .reste:empty { display: none; }
-.defi p.consigne { top: 45%; width: max-content; max-width: min(720px, 88%); white-space: normal; text-align: center; font-size: 1.15rem; padding: 10px 22px; border-radius: 22px; background: var(--candy); animation: defi-pop 0.3s ease-out; }
+/* La consigne : une petite ligne discrète sous le titre, pour laisser voir le jeu. */
+.defi p.consigne { top: 146px; width: max-content; max-width: min(620px, 80%); white-space: normal; text-align: center; font-size: 0.9rem; padding: 4px 14px; border-radius: 14px; background: #1d2150d9; box-shadow: none; animation: defi-pop 0.3s ease-out; }
+.defi p.consigne:empty { display: none; }
 .defi button { pointer-events: auto; font: inherit; font-weight: 800; cursor: pointer; color: var(--ink); background: var(--sugar); border: 3px solid var(--ink); border-radius: 999px; }
 .defi .quitter { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); padding: 2px 14px; font-size: 0.78rem; }
-.defi p.consigne.haute { top: 19%; font-size: 1rem; }
-.defi p.consigne.fort { background: var(--candy); color: #fff; font-family: var(--display); font-size: 1.7rem; animation: tremble 0.25s linear infinite alternate; }
+.defi p.consigne.fort { top: 28%; padding: 8px 20px; border-radius: 22px; background: var(--candy); color: #fff; font-family: var(--display); font-size: 1.6rem; animation: tremble 0.25s linear infinite alternate; }
 @keyframes tremble { from { transform: rotate(-2deg) scale(1.04); } to { transform: rotate(2deg) scale(1.1); } }
 .defi .touches { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); display: flex; gap: 12px; pointer-events: none; white-space: nowrap; }
 .defi .touches button { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px 9px 9px; font-size: 0.98rem; box-shadow: 0 5px 0 var(--ink); }
@@ -596,6 +597,9 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 @media (max-width: 700px) { .defi .touches { gap: 6px; } .defi .touches button { padding: 6px 10px 6px 6px; font-size: 0.8rem; } }
 .defi .agir { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); min-width: 150px; padding: 12px 22px; font-size: 1.05rem; background: var(--sun); box-shadow: 0 5px 0 var(--ink); }
 .defi .agir:active { transform: translateX(-50%) translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+/* À pied, la barre du bas annonce déjà les boutons : la rangée du milieu ne sert qu'au doigt. */
+body.defi-chips:not(.touch) .defi .touches, body.defi-chips:not(.touch) .defi .agir { display: none; }
+body.defi-chips .vide { visibility: hidden; }
 .defi.touche::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 90px 30px #ff2f55; animation: defi-flash 0.55s ease-out forwards; }
 .defi .jauge { position: absolute; margin: 0; left: 50%; top: 64%; width: min(420px, 70%); height: 26px; transform: translateX(-50%); border-radius: 999px; background: var(--sugar); border: 4px solid var(--ink); box-shadow: 0 5px 0 var(--candy); }
 .defi .jauge i { position: absolute; top: 0; bottom: 0; background: #2fbf6a; border-radius: 8px; }
