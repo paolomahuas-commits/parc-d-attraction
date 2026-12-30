@@ -1361,8 +1361,18 @@ function playerPad(p, dt) {
         if (own) own.run();
         else p.queuedAct = 0;
       }
-      if (on('x')) p.queuedAct = 1;
-      if (on('b')) walk.mate ? hopOut(p) : (p.queuedAct = 2);
+      // … de même pour X et B (les bouées et les ballons de la mer).
+      if (on('x')) {
+        const own = croix.actions(p)?.x;
+        if (own) own.run();
+        else p.queuedAct = 1;
+      }
+      if (on('b')) {
+        const own = !walk.mate && croix.actions(p)?.b;
+        if (walk.mate) hopOut(p);
+        else if (own) own.run();
+        else p.queuedAct = 2;
+      }
       // (Pour lever les yeux : le stick droit.)
       if (on('up') && !croix.press(p, 'up')) openTop(p);
       if (on('right') && !croix.press(p, 'right') && !wardrobe.open) openWardrobe(p);
@@ -1926,7 +1936,7 @@ function hold(button, down, up) {
 }
 function deckPress(slot) {
   if (slot === 2 && app.mode === 'walk' && croix.back(players[0])) return;
-  const own = slot === 0 && !me.riding && !walk.mate && app.mode === 'walk' ? croix.actions(players[0])?.y : null;
+  const own = !me.riding && !walk.mate && app.mode === 'walk' ? croix.actions(players[0])?.['yxb'[slot]] : null;
   if (own) own.run();
   else if (!me.riding) walk.mate && slot === 2 ? hopOut(players[0]) : (players[0].queuedAct = slot);
   else if (slot === 0) (me.nextView(), (lead = players[0]));
@@ -2766,9 +2776,13 @@ function card(p) {
     const moves = croix.moves(p);
     actions = Object.entries(moves ?? { a: croix.verb(p) }).map(([key, text]) => chip(key, text, key));
   }
-  if (place?.y && !ride && !w.mate && !playing) {
-    const at = actions.findIndex((c) => c[1] === 'y');
-    actions.splice(Math.max(0, at), at < 0 ? 0 : 1, chip('y', place.y.label, 'y'));
+  if (!ride && !w.mate && !playing) {
+    // Les gestes de l'endroit remplacent les figures sur la même touche.
+    for (const key of ['y', 'x', 'b']) {
+      if (!place?.[key]) continue;
+      const at = actions.findIndex((c) => c[1] === key);
+      actions.splice(at < 0 ? 0 : at, at < 0 ? 0 : 1, chip(key, place[key].label, key));
+    }
   }
   // La croix, quand elle sert à autre chose qu'à la fête.
   for (const way of ['left', 'up', 'right', 'down']) if (place?.[way]) actions.push(chip(way, place[way].label));

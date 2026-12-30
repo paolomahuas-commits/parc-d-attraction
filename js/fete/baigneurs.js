@@ -203,12 +203,23 @@ export function beachLife(ctx, c) {
   };
 
   // --- Dans l'eau ---
+  // Ceux à qui l'on peut faire une passe : quand ils tiennent le ballon, ils lèvent les bras.
+  ctx.partners = [];
+  const partner = (x, z) => (ctx.partners.push({ x, z, hold: 0 }), ctx.partners.at(-1));
+  const catching = (mate, v, dt) => {
+    if (mate.hold <= 0) return false;
+    mate.hold -= dt;
+    v.arms.forEach((arm, k) => arm.rotation.set(-2.6, 0, (k ? 1 : -1) * 0.3));
+    return true;
+  };
   // Au bord : de l'eau à la taille, on s'éclabousse.
   [[1.4, -24], [2.6, -22.6], [1.8, -8], [3.6, 9], [2.4, 10.4], [1.6, 24], [3, -38], [2, 46], [3.4, 62], [1.6, 83], [2.8, 91], [2.2, 101]].forEach(([dx, dz], i) => {
     const s = i % 3 === 1 ? 0.8 : 1.05, x = sea + dx, z = c.z + dz;
     ctx.solids.push({ x, z, r: 0.3 });
-    add(x, z, -Math.PI / 2 + (i % 2 ? 1.4 : -1.2), (v, t) => {
+    const mate = partner(x, z);
+    add(x, z, -Math.PI / 2 + (i % 2 ? 1.4 : -1.2), (v, t, dt) => {
       v.group.position.y = -0.82 * s + Math.sin(t * 2.4 + i) * 0.04;
+      if (catching(mate, v, dt)) return;
       const splash = Math.sin(t * 0.6 + i * 2) > 0.3;
       v.arms.forEach((arm, k) => arm.rotation.set(splash ? -1 + Math.sin(t * 9 + k * 2 + i) * 0.7 : -0.25, 0, (k ? 1 : -1) * (splash ? 0.4 : 0.7)));
     }, { scale: s });
@@ -217,8 +228,9 @@ export function beachLife(ctx, c) {
   for (const [cx, cz, color] of [[sea + 6, c.z - 17, '#e2475f'], [sea + 9.5, c.z + 1, '#2b7fd6']]) {
     const spots = [0, 1, 2, 3].map((i) => [cx + Math.cos(i * 1.57) * 2.1, cz + Math.sin(i * 1.57) * 2.1]);
     const state = { from: 0, to: 2, k: 0 };
-    spots.forEach(([x, z], i) => add(x, z, Math.atan2(cx - x, cz - z), (v, t) => {
+    spots.forEach(([x, z], i) => add(x, z, Math.atan2(cx - x, cz - z), (v, t, dt) => {
       v.group.position.y = -0.86 + Math.sin(t * 2.2 + i) * 0.05;
+      if (catching((v.mate ??= partner(x, z)), v, dt)) return;
       const up = state.to === i && state.k > 0.55, throwing = state.from === i && state.k < 0.3;
       v.arms.forEach((arm, k) => arm.rotation.set(up || throwing ? -2.5 : -0.35, 0, (k ? 1 : -1) * (up ? 0.35 : 0.5)));
     }, { scale: 1 }));

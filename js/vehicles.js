@@ -361,6 +361,47 @@ export function stance(h, s) {
       s.move.dy = 0.1;
       h.neck.rotation.x += 0.35;
     }
+  } else if (p.kind === 'tube') {
+    const pose = p.pose;
+    if (pose === 'lie') {
+      // Allongé sur la bouée, les mains derrière la tête.
+      h.posture(HIP, 0, 0);
+      for (let i = 0; i < 2; i++) {
+        const side = i ? 1 : -1;
+        h.foot(i, side * 0.16, 0.02, 0.05);
+        h.hand(i, side * 0.13, 1.8, -0.14);
+      }
+      s.move.rx = -1.45;
+      s.move.py = 0;
+      s.move.dy = 0.5;
+      h.neck.rotation.x += 0.4;
+    } else if (pose === 'seat') {
+      // Assis dans le creux, les jambes par-dessus le boudin.
+      h.posture(0.25, -0.3, -0.3);
+      for (let i = 0; i < 2; i++) {
+        const side = i ? 1 : -1;
+        h.foot(i, side * 0.24, 0.4 + Math.sin(t * 3 + i * Math.PI) * 0.07, 0.86);
+        h.hand(i, side * 0.62, 0.42, -0.1 + (p.paddle ?? 0) * Math.sin(t * 7) * 0.25);
+      }
+      s.move.dy = 0.14;
+    } else if (pose === 'jump') {
+      // En l'air, les genoux repliés et les bras au ciel.
+      h.posture(HIP, 0, 0.15);
+      for (let i = 0; i < 2; i++) {
+        const side = i ? 1 : -1;
+        h.foot(i, side * 0.18, 0.45, 0.3);
+        h.hand(i, side * 0.45, 2.05, 0.1);
+      }
+    } else {
+      // Le buste dans l'anneau, les bras posés dessus, les jambes dans l'eau.
+      h.posture(HIP, 0, 0.05);
+      for (let i = 0; i < 2; i++) {
+        const side = i ? 1 : -1;
+        h.foot(i, side * 0.15, 0.12 + Math.sin(t * 4 + i * Math.PI) * 0.1, Math.sin(t * 4 + i * Math.PI) * 0.14);
+        h.hand(i, side * 0.66, 1.3, 0.18 + (p.paddle ?? 0) * Math.sin(t * 7 + i * Math.PI) * 0.3);
+      }
+      s.move.dy = -0.95;
+    }
   } else if (p.kind === 'transat') {
     if (p.flat) {
       // Sur la serviette : tout du long sur le dos, les bras le long du corps.
@@ -1142,7 +1183,8 @@ export class Traveller {
     this.seat();
     this.current.pose(this.rider, { ...state, act, move, distance: this.distance, place: this.place, crank: this.crank });
     if (this.id === 'walk' && state.wade && !act && !state.stance) wadePose(this.rider, state, move);
-    if (this.id !== 'jetpack' && this.rider.bag) this.rider.bag.visible = !['swim', 'buried', 'transat'].includes(state.stance?.kind); // ni à l'eau, ni sous le sable, ni allongé
+    this.extraPose?.(this.rider); // les bras qui tiennent quelque chose
+    if (this.id !== 'jetpack' && this.rider.bag) this.rider.bag.visible = !['swim', 'buried', 'transat', 'tube'].includes(state.stance?.kind); // ni à l'eau, ni sous le sable, ni allongé
     this.tilt.rotation.set(move.rx, move.ry, move.rz);
     pivot.set(move.px, move.py, move.pz);
     this.tilt.position.copy(pivot).sub(pivot.applyEuler(this.tilt.rotation));

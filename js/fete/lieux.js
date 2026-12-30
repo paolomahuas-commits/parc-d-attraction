@@ -18,6 +18,7 @@ import { ropeCourse, climbingWalls } from './aventures.js';
 import { trampolinePark } from './jouer.js';
 import { ballPool } from './balles.js';
 import { swimming } from './nage.js';
+import { floating } from './flottants.js';
 import { stepSquats } from './epreuves.js';
 import { sandPlay } from './sable.js';
 import { farm } from './ferme.js';
@@ -331,6 +332,7 @@ function seaLife(ctx, c) {
   for (const rot of [[0, 0, 0], [Math.PI / 2, 0, 0]]) put(polo, new THREE.TorusGeometry(0.42, 0.018, 6, 36), dark(), [0, 0, 0], rot);
   const ball = push(polo, 0.5, [x0 + 0.5, x0 + 14, south - 1.4, north + 1.4], 0.34);
   ball.rolls = true;
+  ctx.floats = things;
   // Des baigneurs qui nagent leurs longueurs.
   const swimmers = [0, 1, 2].map((i) => ({ who: actor(ctx.moving, x0 + 9 + i * 2.2, c.z - 34 + i * 5, 0, 1.05), at: r() * 40, x: x0 + 9 + i * 2.2, z: c.z - 34 + i * 5, speed: 0.9 + r() * 0.5 }));
   ctx.updaters.push((dt, time) => {
@@ -357,10 +359,12 @@ function seaLife(ctx, c) {
     }
     buoys.forEach((b, i) => { b.position.y = 0.16 + Math.sin(time * 1.9 + i) * 0.07; b.rotation.z = Math.sin(time * 1.4 + i * 2) * 0.16; });
     for (const t of things) {
+      if (t.ridden) continue; // tenu en main, en vol ou occupé par quelqu'un
       const m = t.mesh;
       for (const { walk } of walkers) {
         const dx = m.position.x - walk.pos.x, dz = m.position.z - walk.pos.z, d = Math.hypot(dx, dz);
-        if (d < t.radius + 0.45 && d > 0.01 && walk.pos.y < 1) t.vel.set(dx / d, dz / d).multiplyScalar(2.2 + Math.abs(walk.speed) * 1.1);
+        // On s'approche sans chasser : seul un promeneur qui avance pousse.
+        if (d < t.radius + 0.45 && d > 0.01 && walk.pos.y < 1 && Math.abs(walk.speed) + walk.vel.length() > 0.3) t.vel.set(dx / d, dz / d).multiplyScalar(2.2 + Math.abs(walk.speed) * 1.1);
       }
       const [ax, bx, az, bz] = t.box;
       m.position.x += t.vel.x * dt;
@@ -376,9 +380,10 @@ function seaLife(ctx, c) {
     }
     // Un but : le ballon franchit la ligne entre les poteaux.
     const b = ball.mesh.position;
-    if (Math.abs(b.x - px) < 1.75 && (b.z < south - 0.15 || b.z > north + 0.15)) {
+    if (!ball.ridden && b.x > x0 && Math.abs(b.x - px) < 1.75 && ((b.z < south - 0.15 && b.z > south - 2) || (b.z > north + 0.15 && b.z < north + 2))) {
       score[b.z < south ? 1 : 0]++;
       b.copy(ball.home);
+      ball.box = ball.calm ?? ball.box;
       ball.vel.set(0, 0);
       const near = walkers.find((w) => Math.hypot(w.walk.pos.x - px, w.walk.pos.z - (south + north) / 2) < 24);
       if (near) ctx.open('polo', near.guest, score);
@@ -830,6 +835,7 @@ export function buildFete(park, world, effects) {
   figures(ctx);
   medals(ctx);
   swimming(ctx);
+  floating(ctx); // après la baignade : ses gestes passent devant
   // Ce que l'on promène à la main : la croix croque, lâche le ballon ou range.
   ctx.zones.push((p) => {
     const guest = p.guest, held = guest.held;
