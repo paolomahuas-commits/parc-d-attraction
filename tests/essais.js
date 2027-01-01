@@ -240,6 +240,43 @@ const results = [];
     const back = await pass(e.neiges.gate);
     return back === 'parc' ? true : `au retour : ${back}`;
   }));
+  await test('neiges', 'la glace vit : gestes, chutes, main tendue et cinq défis', async () => run(async () => {
+    const P = window.__parc, p = P.players[0], c = P.park.croix, step = (s, dt = 0.05) => P.advance(s, dt);
+    await P.ensemble.goSnow();
+    step(0.5);
+    const go = (x, z) => (P.walk.pos.set(x, 0, z - 2000), step(0.3));
+    go(-21, 1.5);
+    const host = c.here(p);
+    if (host?.defis?.length !== 5) return `défis : ${host?.defis?.length}`;
+    for (const d of host.settings) if (d.names.length < 5) return `réglage trop court : ${d.title}`;
+    const before = c.actions(p);
+    if (!before.up || !before.down) return 'les deux gestes manquent';
+    if (!P.walk.skating) return 'on ne patine pas à pied';
+    before.up.run();
+    step(0.5);
+    if (!P.walk.hero.act) return 'la figure ne part pas';
+    step(2.5);
+    for (const d of host.defis) {
+      c.defis.play(p, c.placeHost(p, c.here(p)), d);
+      const game = c.defis.runs.get(p);
+      step(4);
+      if (!game?.s?.skaters?.length) return `${d.id} ne démarre pas`;
+      const people = game.s.people, me = game.s.skaters[0];
+      if (d.id === 'patin-debout') {
+        const k = people.all.find((o) => o.kind !== 'chenille' && !o.fall);
+        people.tumble(k);
+        step(0.2);
+        Object.assign(me, { x: k.x + 1, z: k.z });
+        game.def.action(game, null, p);
+        if (game.score !== 1) return 'la main tendue ne relève personne';
+      }
+      for (let i = 0; i < 12 && !game.over; i++) (i % 3 ? game.def.button(game, 'xy'[i % 2], p) : game.def.action(game, null, p), step(0.8, 0.1));
+      c.defis.close(p);
+      step(0.3);
+    }
+    go(-21, 16);
+    return P.walk.skating ? 'les patins restent aux pieds' : true;
+  }));
   await test('neiges', 'luge, ski et surf : aperçu, descente et retour', async () => run(async () => {
     const p = window.__parc, me = p.players[0], croix = p.park.croix;
     await p.ensemble.goSnow();

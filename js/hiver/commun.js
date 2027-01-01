@@ -16,12 +16,13 @@ export const PACES = [['Tranquille', 0.65], ['Douce', 0.82], ['Normale', 1], ['R
 export const NIVEAUX = ['Débutants', 'Amateurs', 'Bons', 'Très forts', 'Champions'];
 
 // Un lieu à personnaliser et son défi. « settings » : [clé, titre, [[nom, valeur]…], choix de départ].
-export function activity(ctx, { id, name, inside, spot, settings, defis, onSet, swap, apercu }) {
+export function activity(ctx, { id, name, inside, spot, settings, defis, onSet, swap, apercu, gestes }) {
   const chosen = Object.fromEntries(settings.map(([key, , , start = 0]) => [key, start]));
   const lists = Object.fromEntries(settings.map(([key, , list]) => [key, list]));
   const opt = (key) => lists[key][chosen[key]][1];
   const bonnets = bonnetSwap(ctx.park);
-  const place = () => ({
+  const place = (p) => ({
+    gestes: gestes?.(p),
     id: `hiver-${id}`, name, defis, apercu, swap: swap ?? bonnets,
     settings: settings.map(([key, title, list]) => ({
       id: key, title, names: list.map((v) => v[0]), at: chosen[key],
@@ -40,9 +41,9 @@ export function activity(ctx, { id, name, inside, spot, settings, defis, onSet, 
     const run = ctx.park.croix?.defis.runs.get(p);
     if (run && String(run.host.id).startsWith('hiver-')) {
       const spot = run.over ? (run.endedAt ??= p.walk.pos.clone()) : null;
-      if (!run.over || p.walk.pos.distanceTo(spot) < 5) return run.host.id === `hiver-${id}` ? { place: place() } : null;
+      if (!run.over || p.walk.pos.distanceTo(spot) < 5) return run.host.id === `hiver-${id}` ? { place: place(p) } : null;
     }
-    return inside(p.walk.pos.x - O.x, p.walk.pos.z - O.z) ? { place: place() } : null;
+    return inside(p.walk.pos.x - O.x, p.walk.pos.z - O.z) ? { place: place(p) } : null;
   });
   const [x, z, label, verb = 'Jouer'] = spot;
   ctx.spot(O.x + x, O.z + z, label, verb, (guest) => ctx.play(guest), 1.5, ctx.floor(O.x + x, O.z + z));
