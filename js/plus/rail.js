@@ -203,7 +203,7 @@ export function trackRide(ctx, o) {
         if (s >= tracks[way].length) (s -= tracks[way].length), ride.laps++;
         if (before < stop && s >= stop) {
           // Un parcours plus long enchaîne les tours avant de rentrer en gare.
-          if (mine && ++passes < tours) ctx.events.say(ride, `On continue : tour ${passes + 1} sur ${tours} !`);
+          if (mine && ++passes < tours) ctx.events.say(ride, tours < 1e3 ? `On continue : tour ${passes + 1} sur ${tours} !` : `Et c’est reparti : tour ${passes + 1} !`);
           else {
             passes = 0;
             s = stop;
@@ -236,9 +236,27 @@ export function trackRide(ctx, o) {
     ride.length = tracks[0].length;
     ride.put();
   };
-  if (o.longer) ride.lengthen = (n) => { tracks[0] = o.longer(n); o.redraw(tracks[0]); restart(); };
-  else if (closed) ride.lengthen = (n) => (tours = n);
-  if (o.stretch) ride.stretch = (k) => { tracks[0] = stretched(track, k); o.redraw(tracks[0]); restart(); };
+  // Le tracé choisi (sa taille, ses figures), puis sa hauteur : l'un n'efface pas l'autre.
+  let big = 1, figure = 0, tall = 1;
+  const retrace = () => {
+    tracks[0] = stretched(big > 1 ? o.longer(big, figure) : track, tall);
+    o.redraw(tracks[0]);
+    restart();
+  };
+  if (o.longer) {
+    // Les noms disent la vraie longueur, mesurée sur chaque tracé.
+    const words = o.courses ?? ['promenade', 'aventure', 'expédition', 'odyssée', 'légende'];
+    ride.courses = words.map((w, i) => `${w} · ${Math.round((i ? o.longer(i + 1, 0) : track).length / 10) * 10} m`);
+    ride.lengthen = (n) => { big = n; retrace(); };
+  }
+  if (o.figures) {
+    ride.figures = TRACES.FIGURES.map((e) => e.name);
+    ride.figure = (i) => { figure = i; if (big > 1) retrace(); };
+  }
+  // Un circuit fermé passe la gare sans s'arrêter ; une descente remonte toute seule (voir park.js).
+  if (!closed) Object.assign(ride, { roundTitle: 'Nombre de descentes', roundWord: 'descente' });
+  ride.rounds = (n) => { if (closed) (tours = n), (passes = 0); else ride.wanted = n; };
+  if (o.stretch) ride.stretch = (k) => { tall = k; retrace(); };
   if (o.sizes) {
     ride.sizes = o.sizes;
     ride.sizeTitle = o.sizeTitle;
@@ -402,7 +420,7 @@ function grand(ctx) {
   const quai = station(ctx, still, track, 1, 15, 1, { name: 'Le Tourbillon Royal', color: '#e2475f' });
   trackRide(ctx, {
     id: 'grand', name: 'Le Tourbillon Royal', track, spot: { x: quai.x, z: quai.z }, cars: 4, gap: 2.2, distance: 10, car: coasterCar('#e2475f', '#ffc531'),
-    stretch: true, redraw, sizes: [['mini', 0.7], ['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
+    stretch: true, longer: TRACES.grand, figures: true, redraw, sizes: [['mini', 0.7], ['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
   });
 }
 
@@ -415,7 +433,7 @@ function faucon(ctx) {
   const quai = station(ctx, still, track, 0.5, 11.5, 1, { name: 'Le Faucon suspendu', color: '#2fae5f', roof: false, level: -2.3 });
   trackRide(ctx, {
     id: 'faucon', name: 'Le Faucon suspendu', track, stop: 6, spot: { x: quai.x, z: quai.z }, cars: 3, gap: 2.1, lift: -2.05, distance: 9,
-    car: hangingCar('#2fae5f'), eyeHeight: 1.35, stretch: true, redraw, sizes: [['mini', 0.7], ['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
+    car: hangingCar('#2fae5f'), eyeHeight: 1.35, stretch: true, longer: TRACES.faucon, figures: true, redraw, sizes: [['mini', 0.7], ['petit', 0.85], ['normal', 1], ['grand', 1.2], ['géant', 1.35]], sizeTitle: 'Taille des wagons',
   });
 }
 
@@ -674,7 +692,7 @@ function aquagliss(ctx) {
   signpost(ctx.root, still, spot.x - 2.4, spot.z + 1.4, 'Aquagliss', '#1f9ad6', 0);
   trackRide(ctx, {
     id: 'aquagliss', name: 'Aquagliss géant', track, closed: false, stop: 0, wait: 2.5, spot, cars: 1, car: buoyCar(), pose: 'slide', distance: 9, roll: 0.5,
-    harness: false, actName: 'Crier', redraw, longer: (n) => TRACES.aquagliss(n), sizes: [['mini', 0.65], ['petite', 0.8], ['normale', 1], ['grande', 1.2], ['géante', 1.35]], sizeTitle: 'Taille de la bouée',
+    harness: false, actName: 'Crier', redraw, longer: (n) => TRACES.aquagliss(n), courses: ['plouf', 'grand plouf', 'cascade', 'torrent', 'chutes géantes'], sizes: [['mini', 0.65], ['petite', 0.8], ['normale', 1], ['grande', 1.2], ['géante', 1.35]], sizeTitle: 'Taille de la bouée',
     speed: (t, s) => clamp(5 + s * 0.16, 5, 15),
     end(mine) {
       for (let i = 0; i < 3; i++) ctx.effects.confetti.burst(tmp.set(b.x, 0.6 + i * 0.5, b.z), 70, 6, 0.5, i % 2 ? '#ffffff' : '#9fe0ff', 4);

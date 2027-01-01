@@ -4,10 +4,28 @@ import { Builder, FLAG } from '../track.js';
 
 const { STATION, LIFT, GLIDE, BRAKE } = FLAG;
 
+// ---------- Les figures ajoutées aux grands parcours ----------
+// Chacune part d'un point et y revient, plus bas : on en enfile autant que l'on veut en plein ciel,
+// au-dessus du circuit, sans changer la suite. « side » : du côté où la place est libre.
+export const FIGURES = [
+  { name: 'un peu de tout' },
+  { name: 'spirales', drop: 9, add: (b, side) => b.turn(side * 360, 12, -9, 46) },
+  { name: 'grands huit', drop: 12, add: (b, side) => b.turn(side * 360, 12, -6, 44).turn(side * 360, 8, -6, 50) },
+  // Deux demi-tours inégaux décalent la voie d'un pas ; le looping la remet en place.
+  { name: 'loopings', drop: 15, add: (b, side) => b.turn(side * 180, 12, -7.5, 46).turn(side * 180, 10.2, -7.5, 46).loop(5, -side * 3.6) },
+  // Une ronde de bosses : trois montagnes russes sur un même cercle.
+  { name: 'bosses', drop: 9, add: (b, side) => b.planar(2 * Math.PI * 14, side * 2 * Math.PI, (t) => -9 * t * t * (3 - 2 * t) + 5 * Math.sin(Math.PI * 3 * t) ** 2 * Math.sin(Math.PI * t), 0.5, FLAG.FREE) },
+];
+const extras = (n, style) => Array.from({ length: n - 1 }, (_, i) => FIGURES[style || [4, 3, 1, 2][i % 4]]);
+const climb = (list) => list.reduce((sum, e) => sum + e.drop, 0);
+
 // Le grand huit à loopings qui fait le tour de la fête (proposition 52).
-export function grand() {
-  const b = new Builder(-44, 1.6, 80, 90).mark('quai').straight(16, 0, STATION).mark('montee').straight(52, 30, LIFT)
-    .mark('crete').turn(90, 22, 0, 30).mark('plongeon').straight(28, -28).loop(10, -6).mark('lagon').hill(30, 10)
+export function grand(size = 1, style = 0) {
+  const more = extras(size, style);
+  const b = new Builder(-44, 1.6, 80, 90).mark('quai').straight(16, 0, STATION).mark('montee').straight(52, 30 + climb(more), LIFT)
+    .mark('crete').turn(90, 22, 0, 30);
+  for (const e of more) e.add(b, -1);
+  b.mark('plongeon').straight(28, -28).loop(10, -6).mark('lagon').hill(30, 10)
     .straight(10, 2).turn(90, 18, 2, 40).mark('place').straight(20, 9).corkscrew(32, 3.5).straight(4, 1)
     .mark('village').turn(90, 40, 0, 30).turn(-360, 14, -9, 48).mark('retour').straight(26, -4).straight(24, -3.4)
     .turn(90, 18, 0.4, 35, BRAKE);
@@ -15,9 +33,12 @@ export function grand() {
 }
 
 // Le grand huit suspendu, les pieds dans le vide (proposition 61).
-export function faucon() {
-  const b = new Builder(-104, 6, -104, 270).mark('quai').straight(12, 0, STATION).mark('montee').straight(30, 16, LIFT)
-    .mark('crete').turn(-180, 9, 0, 35).straight(20, -15).loop(6, 4).straight(8).turn(180, 7, 0, 45)
+export function faucon(size = 1, style = 0) {
+  const more = extras(size, style);
+  const b = new Builder(-104, 6, -104, 270).mark('quai').straight(12, 0, STATION).mark('montee').straight(30, 16 + climb(more), LIFT)
+    .mark('crete').turn(-180, 9, 0, 35);
+  for (const e of more) e.add(b, 1);
+  b.straight(20, -15).loop(6, 4).straight(8).turn(180, 7, 0, 45)
     .corkscrew(22, 2.2).turn(180, 4.5, 3, 50).hill(18, 4).straight(18, -2)
     .turn(-90, 8, -1, 40).straight(11).turn(-90, 8, -1, 30, BRAKE);
   return b.open();

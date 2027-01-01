@@ -341,11 +341,13 @@ export class Guest {
         if (this.finished > 1.4) {
           // Un défi en cours, ou son résultat à l'écran : le manège repart pour un tour au lieu de
           // vous faire descendre.
-          if (this.park.defiBusy?.(this)) {
+          // De même si l'on a demandé plusieurs descentes à la suite.
+          this.turns = (this.turns ?? 0) + 1;
+          if (this.park.defiBusy?.(this) || this.turns < (this.base.wanted ?? 1)) {
             this.riding.board?.(time);
             this.finished = 0;
             this.cut = true;
-          } else this.leave();
+          } else (this.turns = 0), this.leave();
         }
       }
     }

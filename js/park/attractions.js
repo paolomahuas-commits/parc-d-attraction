@@ -915,7 +915,12 @@ export function buildAttractions(parent, world, effects) {
       names: SLIDES.map((s) => `${Math.round(highOf(s))} m`),
       set(i) { rise((this.level = i)); },
     };
+    ride.courses = ['petite glissade', 'grande glissade', 'très longue', 'immense', 'interminable'];
     ride.lengthen = (n) => { times = n; rise(ride.lift.level); };
+    // Plusieurs descentes à la suite : on remonte tout seul.
+    ride.roundTitle = 'Nombre de descentes';
+    ride.roundWord = 'descente';
+    ride.rounds = (n) => (ride.wanted = n);
     ride.options = [{ id: 'virages', title: 'Virages', names: ['spirale', 'serpentin', 'grand large', 'zigzag', 'tire-bouchon'], at: 0, usual: 0, set: (i) => { bends = i; rise(ride.lift.level); } }];
     rides.push(ride);
     solids.push({ x, z, r: 4.5 });

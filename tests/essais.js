@@ -296,6 +296,37 @@ const results = [];
     step(1);
     return ride.defis.length >= 6 ? true : 'moins de six défis';
   }));
+  await test('parc', 'montagnes russes : tailles, figures en plus et tours à la suite', async () => run(() => {
+    const P = window.__parc, p = P.players[0];
+    if (p.walk.course) P.ensemble.passToPark();
+    for (const id of ['grand', 'faucon']) {
+      const ride = P.park.allRides.find((r) => r.id === id);
+      p.guest.board(ride);
+      P.advance(0.5, 0.05);
+      const set = (key, i) => { const o = ride.options.find((q) => q.id === key); if (o.names.length < 5) throw new Error(`${key} trop court`); o.at = i; o.set(i, p.guest); };
+      const short = ride.track.length;
+      for (let i = 0; i < 5; i++) {
+        set('figures', i);
+        set('parcours', 4);
+        const t = ride.track, ends = t.P[0].distanceTo(t.P[t.N - 1]);
+        if (t.length < short * 1.5) return `${id} : ${Math.round(t.length)} m seulement`;
+        if (ends > 2) return `${id} : le circuit ne se referme pas (${ends.toFixed(1)} m)`;
+      }
+      set('figures', 0);
+      set('tours', 1);
+      P.advance(1, 0.05);
+      let n = 0;
+      for (; n < 4000; n++) {
+        P.advance(0.1, 0.05);
+        if (n > 100 && ride.resting > 0 && ride.speed < 0.1) break;
+      }
+      const laps = ride.laps;
+      p.guest.leave();
+      P.advance(0.3, 0.05);
+      if (laps !== 2) return `${id} : ${laps} tours au lieu de 2`;
+    }
+    return true;
+  }));
   await test('neiges', 'patinoire et luge', async () => {
     await run(async () => { await window.__parc.ensemble.goSnow(true); window.__parc.advance(5); });
     const there = await run(() => window.__parc.walk.course?.id === 'neiges');

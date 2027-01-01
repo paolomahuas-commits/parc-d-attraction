@@ -61,6 +61,9 @@ const CALLS = [
   'Tenez vos chapeaux, on démarre !',
 ];
 
+// Autant de tours que l'on veut, sans repasser par la gare.
+const ROUNDS = [1, 2, 3, 5, 10, 1e6];
+
 export class Experience {
   constructor(ctx, rides) {
     this.ctx = ctx;
@@ -89,7 +92,20 @@ export class Experience {
       const usual = sizes.findIndex((s) => s[1] === 1);
       own.push({ id: 'taille', title: ride.sizeTitle ?? 'Taille du manège', names: sizes.map((s) => s[0]), at: usual, usual, set: (i, guest) => this.resize(guest.base, sizes[i][1]) });
     }
-    if (ride.lengthen) own.push({ id: 'parcours', title: 'Longueur du parcours', names: ['x1', 'x2', 'x3', 'x4', 'x5'], at: 0, usual: 0, set: (i, guest) => guest.base.lengthen(i + 1) });
+    if (ride.courses) own.push({ id: 'parcours', title: 'Taille du parcours', names: ride.courses, at: 0, usual: 0, set: (i, guest) => {
+      guest.base.lengthen(i + 1);
+      if (i && ride.figures) ctx.events.say(ride, `${i} figure${i > 1 ? 's' : ''} de plus, et une montée bien plus haute !`);
+    } });
+    if (ride.figures) own.push({ id: 'figures', title: 'Figures en plus', names: ride.figures, at: 0, usual: 0, set: (i, guest) => {
+      guest.base.figure(i);
+      // Sur le petit parcours, il n'y a pas de figure en plus : on l'agrandit d'un cran.
+      const size = own.find((o) => o.id === 'parcours');
+      if (i && !size.at) size.set((size.at = 1), guest);
+    } });
+    if (ride.rounds) own.push({ id: 'tours', title: ride.roundTitle ?? 'Nombre de tours', names: ROUNDS.map((n) => (n > 99 ? 'sans fin' : `${n} ${(ride.roundWord ?? 'tour') + (n > 1 ? 's' : '')}`)), at: 0, usual: 0, set: (i, guest) => {
+      guest.base.rounds(ROUNDS[i]);
+      ctx.events.say(ride, ROUNDS[i] > 99 ? 'Sans fin : descendez quand vous voulez.' : ROUNDS[i] > 1 ? `${ROUNDS[i]} à la suite, sans s’arrêter.` : 'Un seul, puis on s’arrête.');
+    } });
     if (ride.stretch) {
       const P = ride.track.P, floor = P[0].y;
       const tall = P.reduce((top, p) => Math.max(top, p.y), floor) - floor;
