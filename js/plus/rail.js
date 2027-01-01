@@ -692,13 +692,13 @@ function aquagliss(ctx) {
   signpost(ctx.root, still, spot.x - 2.4, spot.z + 1.4, 'Aquagliss', '#1f9ad6', 0);
   trackRide(ctx, {
     id: 'aquagliss', name: 'Aquagliss géant', track, closed: false, stop: 0, wait: 2.5, spot, cars: 1, car: buoyCar(), pose: 'slide', distance: 9, roll: 0.5,
-    harness: false, actName: 'Crier', redraw, longer: (n) => TRACES.aquagliss(n), courses: ['plouf', 'grand plouf', 'cascade', 'torrent', 'chutes géantes'], sizes: [['mini', 0.65], ['petite', 0.8], ['normale', 1], ['grande', 1.2], ['géante', 1.35]], sizeTitle: 'Taille de la bouée',
+    harness: false, actName: 'Lever les bras', redraw, longer: (n) => TRACES.aquagliss(n), courses: ['plouf', 'grand plouf', 'cascade', 'torrent', 'chutes géantes'], sizes: [['mini', 0.65], ['petite', 0.8], ['normale', 1], ['grande', 1.2], ['géante', 1.35]], sizeTitle: 'Taille de la bouée',
     speed: (t, s) => clamp(5 + s * 0.16, 5, 15),
     end(mine) {
       for (let i = 0; i < 3; i++) ctx.effects.confetti.burst(tmp.set(b.x, 0.6 + i * 0.5, b.z), 70, 6, 0.5, i % 2 ? '#ffffff' : '#9fe0ff', 4);
       if (mine) sound.hiss(1, { freq: 1000, q: 0.6, gain: 0.45, to: 300 });
     },
-    act(rider) { rider.cheer(); sound.voice('cri'); },
+    act(rider) { rider.cheer(); sound.voice('youhou'); },
   });
 }
 

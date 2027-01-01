@@ -327,6 +327,52 @@ const results = [];
     }
     return true;
   }));
+  await test('parc', 'Grand Prix : tracés sains, courses qui se terminent, zone que l’on traverse à pied', async () => run(async () => {
+    const P = window.__parc, p = P.players[0];
+    if (p.walk.course) P.ensemble.passToPark();
+    const { course, clash, SHAPES } = await import(new URL('js/plus/karts.js', location.href));
+    for (let shape = 0; shape < SHAPES.length; shape++) for (const [size, floors] of [[0, 0], [0, 1], [1, 2], [1, 5], [3, 3]]) {
+      const line = course({ shape, size, floors }), name = `${SHAPES[shape].name}, taille ${size}, relief ${floors}`;
+      if (clash(line, line.width)) return `${name} : deux tronçons se touchent`;
+      if (line.some((q) => Math.abs(q.bend) < 3.5)) return `${name} : virage trop serré`;
+      if (line.some((q) => Math.abs(q.slope) > 0.5)) return `${name} : pente trop raide`;
+    }
+    const ride = P.park.allRides.find((r) => r.id === 'karts'), k = ride.karts;
+    p.guest.board(ride);
+    P.advance(0.3, 0.05);
+    const set = (id, i) => { const o = ride.options.find((q) => q.id === id); o.at = i; o.set(i, p.guest); };
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'z' }));
+    let bad = null;
+    for (const [shape, size, floors, level] of [[0, 0, 0, 2], [5, 0, 1, 4], [2, 1, 2, 3]]) {
+      set('conduite', 4);
+      set('tours', 0);
+      set('circuit', shape);
+      set('parcours', size);
+      set('etages', floors);
+      set('objets', 5);
+      set('niveau', level);
+      ride.waiting = false;
+      let still = 0;
+      for (let n = 0; n < 2400 && k.phase !== 'finished'; n++) {
+        P.advance(0.05, 0.05);
+        if (k.phase !== 'race') continue;
+        for (const q of k.field) if (q.g.visible && Math.abs(q.lane) > k.line.width / 2) bad = 'un kart sort de la piste';
+        still = Math.abs(k.field[0].v) < 1 ? still + 1 : 0;
+        if (still > 80) bad = 'kart coincé';
+      }
+      if (k.phase !== 'finished') bad ??= `course ${shape} jamais finie`;
+      if (!bad) ride.act();
+    }
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'z' }));
+    p.guest.leave();
+    P.advance(0.3, 0.05);
+    if (k.set.size) bad ??= 'le circuit n’est pas revenu dans le parc';
+    for (const id of ['circuit', 'objets', 'etages']) set(id, 0);
+    if (bad) return bad;
+    // La zone n'est plus une boîte fermée : on la traverse.
+    const blocked = p.walk.solids.find((s) => s.hw > 10 && Math.abs(s.x - ride.spot.x - 8) < 20 && Math.abs(s.z - ride.spot.z - 21) < 14);
+    return !blocked || 'le circuit est encore fermé aux promeneurs';
+  }));
   await test('neiges', 'patinoire et luge', async () => {
     await run(async () => { await window.__parc.ensemble.goSnow(true); window.__parc.advance(5); });
     const there = await run(() => window.__parc.walk.course?.id === 'neiges');

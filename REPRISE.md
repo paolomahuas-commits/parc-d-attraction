@@ -29,7 +29,6 @@ K. Château (excursion) : accès plus clair et plus simple, visuels bien meilleu
 
 ## À faire, dans l'ordre
 
-14. Grand Prix : la zone verte au bout est laide et infranchissable ; meilleurs visuels ; bogues dans les virages ; personnaliser la course (plus grande, plus longue, avec ou sans étages). Les modules sont aimés.
 15. Escalade : on ne comprend pas comment sauter, trouver une mécanique logique et l'expliquer ; au moins 5 réglages.
 16. Stands de jeu : des lots flottent sans décor ; pas de plafond (on voit le ciel).
 17. Comptoirs gourmands (limonade, bretzels, fraises, chocolat) : visuels à refaire, avec un fond, de vraies limonades, des images de bretzels.

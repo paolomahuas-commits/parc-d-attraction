@@ -15,6 +15,7 @@ class Sound {
     this.ducked = 1; // moins de 1 le temps d'une phrase parlée
     this.onDuck = () => {};
     this.samples = new Map(); // les voix et les klaxons déjà calculés
+    this.cries = 'joie';
     this.throat = 1; // la hauteur de voix de la personne qui agit
   }
   // 263. L'oreille : où elle est, et de quel côté est la droite.
@@ -200,6 +201,11 @@ class Sound {
   // Les exclamations : une voix calculée, plus ou moins aiguë. « crowd » : on entend quelqu'un d'autre.
   voice(kind, pitch = this.throat, delay = 0, gain = 1) {
     if (!this.ctx || this.muted) return;
+    // Le réglage « Cris » : rien du tout, seulement les exclamations de joie, ou tout.
+    const scared = kind === 'cri' || kind === 'peur', joy = ['youhou', 'youpi', 'ouais', 'wouhou'].includes(kind);
+    if (scared && this.cries !== 'tous') return void this.hiss(0.9, { freq: 400, q: 0.6, gain: 0.16, to: 1500 }); // un souffle de vent
+    if (joy && this.cries === 'aucun') return;
+    if (joy) gain *= 0.7;
     // La hauteur est rangée par paliers ; le reste se règle à la lecture.
     const step = Math.round(Math.log2(pitch) * 4), base = 2 ** (step / 4);
     const takes = kind === 'cri' || kind === 'peur' || kind === 'rire' ? 3 : kind === 'youhou' || kind === 'wouhou' ? 2 : 1;

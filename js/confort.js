@@ -18,7 +18,7 @@ export const comfort = {
   text: 1, colors: 'non', captions: false, calm: false,
   distance: 1, firstPerson: false, sens: 1, invertX: false, invertY: false,
   music: 1, fx: 1, crowd: 1, voice: 1, actions: 1, keys: {}, tips: true, pause: 45, tint: true,
-  quality: 'auto', discreet: true,
+  quality: 'auto', discreet: true, cries: 'joie',
 };
 
 // Les commandes du clavier que l'on peut changer : la touche d'origine sert d'identifiant.
@@ -67,6 +67,7 @@ const TABS = [
     { keys: true },
   ]],
   ['son', 'Son', [
+    { id: 'cries', label: 'Cris dans les attractions', options: [['aucun', 'Aucun'], ['joie', 'Seulement de joie'], ['tous', 'Tous']], note: 'Aucun : ni cri, ni « youhou ». Seulement de joie : les cris de peur sont remplacés par un souffle de vent.' },
     { id: 'voice', label: 'Phrases parlées', slider: 100 },
     { id: 'actions', label: 'Klaxons, sifflets, cloches, cheval', slider: 150 },
     { id: 'fx', label: 'Autres bruitages', slider: 150 },
@@ -244,6 +245,7 @@ export class Confort {
 
   applySound() {
     sound.setLevel(comfort.fx);
+    sound.cries = music.cries = comfort.cries;
     sound.setActions(comfort.actions);
     music.setLevels(comfort.music, comfort.crowd);
   }

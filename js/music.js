@@ -769,7 +769,7 @@ export class Music {
 
   // Cris de joie des passagers.
   scream(level = 1) {
-    if (!this.ctx || this.ctx.state !== 'running' || this.timers.scream > 0) return;
+    if (this.cries !== 'tous' || !this.ctx || this.ctx.state !== 'running' || this.timers.scream > 0) return;
     this.timers.scream = 3.5;
     const ctx = this.ctx;
     for (let k = 0; k < 4; k++) {
