@@ -428,8 +428,8 @@ function showDeck() {
   // Pendant un jeu qui mène le personnage, seuls les gestes du jeu sont annoncés.
   if (!ride && (croix.defis.holds(players[0]) || croix.defis.free(players[0]))) [labels[0], labels[1], labels[3]] = [moves?.y ?? '—', moves?.x ?? '—', moves?.a ?? labels[3]];
   document.body.classList.toggle('defi-chips', !ride && Boolean(croix.verb(players[0])));
-  const bar = croix.barLabel(players[0]);
-  const key = `${labels.join('|')}|${bar}|${swimming && strokeName(walk)}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}|${cross?.rb?.label}|${ways.join('|')}`;
+  const bar = croix.barLabel(players[0]), swapText = ride ? null : croix.swapLabel(players[0]);
+  const key = `${labels.join('|')}|${bar}|${swapText}|${swimming && strokeName(walk)}|${run}|${spot?.label}|${ride?.id}|${landing}|${me.sizeName}|${above}|${cross?.rb?.label}|${ways.join('|')}`;
   if (key === deckShown) return;
   deckShown = key;
   $('look-up').querySelector('span').textContent = above;
@@ -444,7 +444,7 @@ function showDeck() {
   $('do').classList.toggle('land', Boolean(landing));
   $('do').classList.remove('wait');
   document.body.classList.toggle('sizing', Boolean(ride?.size));
-  $('travel-name').textContent = bar ?? me.sizeName ?? (!ride && cross?.rb ? cross.rb.label : swimming ? strokeName(walk) : TRAVELS.find((t) => t.id === walk.hero.id).name);
+  $('travel-name').textContent = bar ?? me.sizeName ?? (!ride && swapText ? swapText : !ride && cross?.rb ? cross.rb.label : swimming ? strokeName(walk) : TRAVELS.find((t) => t.id === walk.hero.id).name);
   $('travel-prev').setAttribute('aria-label', ride ? 'Réglage précédent' : swimming ? 'Nage précédente' : 'Moyen de transport précédent');
   $('travel-next').setAttribute('aria-label', ride ? 'Réglage suivant' : swimming ? 'Nage suivante' : 'Moyen de transport suivant');
   // Pendant une partie, l'invitation à la lancer n'a plus lieu d'être.
@@ -700,11 +700,13 @@ const myTravels = (p) => TRAVELS.filter((t) => !t.rare || t.id === p.walk.hero.i
 function cycleTravel(side, p = players[0]) {
   // Dans l'eau, LB et RB changent de nage.
   if (p.walk.stance?.kind === 'swim' && !p.walk.mate) return p.walk.swimStyle(side);
+  if (croix.step(p, side)) return void (deckShown = '');
   const list = myTravels(p);
   const now = p.walk.ashore ?? p.walk.hero.id;
   pickTravel(p, list[(list.findIndex((t) => t.id === now) + side + list.length) % list.length].id);
 }
 function pickTravel(p, id) {
+  p.parked = null;
   // Dans l'eau, on ne prend pas de monture : elle attendra la sortie.
   if (p.walk.stance?.kind === 'swim') {
     p.walk.ashore = id === 'walk' ? null : id;
@@ -1238,9 +1240,38 @@ function wheelPad(p, dt, cross, on) {
   return false;
 }
 function vehicleWheel(p) {
+  const swap = croix.swap(p);
+  if (swap) return gestes.wheelOf(p).open(swap.title, swap.names.map((name, i) => ({ label: name, sub: i === swap.at(p) ? 'en cours' : null, run: () => swap.set(p, i) })), wheelHelp(p));
   gestes.wheelOf(p).open('Véhicules', myTravels(p).map((t) => ({
     label: t.name, sub: t.id === (p.walk.ashore ?? p.walk.hero.id) ? 'en cours' : null, run: () => pickTravel(p, t.id),
   })), wheelHelp(p));
+}
+// La gâchette gauche, à pied : six distances, du plus près au plus loin, aussi pendant les jeux.
+const DISTANCES = [[4.6, 'tout près'], [6.8, 'proche'], [9.5, 'normale'], [13, 'large'], [18, 'éloignée'], [26, 'très éloignée']];
+function nextDistance(p, turner) {
+  const at = DISTANCES.reduce((best, [d], i) => (Math.abs(d - turner.camDist) < Math.abs(DISTANCES[best][0] - turner.camDist) ? i : best), 0);
+  const next = (at + 1) % DISTANCES.length;
+  turner.camDist = DISTANCES[next][0];
+  sound.note(8 + next * 2, 0.1);
+  tellFrom(p, `Vue ${DISTANCES[next][1]} (${next + 1} sur ${DISTANCES.length}).`);
+}
+// À l'entrée d'un lieu où l'on va à pied, la monture attend dehors ; on la retrouve en sortant.
+function parkMounts() {
+  for (const p of players) {
+    const w = p.walk, on = Boolean(croix.swap(p));
+    if (w.mate || w.away || p.guest.riding || w.stance) continue;
+    if (on && w.hero.id !== 'walk') {
+      if (!p.told) tellFrom(p, `Ici, on va à pied : ${TRAVELS.find((t) => t.id === w.hero.id).name.toLowerCase()} à retrouver en sortant.`);
+      p.told = true;
+      p.parked = w.hero.id;
+      w.setTravel('walk');
+      deckShown = '';
+    } else if (!on && p.parked) {
+      if (w.hero.id === 'walk') w.setTravel(p.parked);
+      p.parked = null;
+      deckShown = '';
+    }
+  }
 }
 const wheelHelp = (p) => p.n === 1 && !padActive ? 'Souris ou flèches, puis Entrée · Échap pour fermer' : `Visez avec le stick · ${label(p, 'a')} valider · ${label(p, 'b')} retour`;
 
@@ -1334,6 +1365,7 @@ function playerPad(p, dt) {
     if (on('a')) croix.confirm(p);
     for (const key of ['x', 'y']) if (on(key)) croix.button(p, key);
     if (on('b') && !croix.button(p, 'b')) croix.back(p);
+    if (on('lt') && !croix.preparing(p)) nextDistance(p, turner);
     if (rx || ry) turner.turn(-rx * 2.6 * dt, ry * 1.7 * dt);
     return;
   }
@@ -1385,7 +1417,7 @@ function playerPad(p, dt) {
       if (on('up') && !croix.press(p, 'up')) openTop(p);
       if (on('right') && !croix.press(p, 'right') && !wardrobe.open) openWardrobe(p);
       // À pied, la gâchette gauche change le recul de la caméra ; en véhicule, elle freine.
-      if (on('lt') && walk.hero.id === 'walk') turner.camDist = turner.camDist > 15 ? 7 : turner.camDist > 10 ? 18 : 12.5;
+      if (on('lt') && walk.hero.id === 'walk') nextDistance(p, turner);
       if (on('rs')) farApart() ? rejoin(p) : envie.zoom.cycle(p);
     }
     if (on('left') && !croix.press(p, 'left')) celebrate(p, 'confetti');
@@ -2655,6 +2687,7 @@ function walkStep(dt) {
     v: (p.pad?.held.has('up') || (p.n === 1 && keys.has('KeyI')) ? 1 : 0) - (p.pad?.held.has('down') || (p.n === 1 && keys.has('KeyU')) ? 1 : 0),
   })));
   if (app.mode === 'walk') showDeck();
+  if (app.mode === 'walk') parkMounts();
   croix.update(dt, camera, players, (app.mode === 'walk' || app.mode === 'balade') && !settingsOpen() && !plus.busy && !fete?.busy);
   pistesLieu.update(dt);
   boatLieu?.update(time, dt);
@@ -2792,7 +2825,8 @@ function card(p) {
         ...(comfort.level === 'enfant' ? [] : (w.wading && w.sunk > 0.3 ? WADE_ACTS.map((name) => ({ name })) : w.trampolining && place?.tricks ? place.tricks.map((name) => ({ name })) : w.hero.actions).map((a, i) => chip('yxb'[i], a.name, 'yxb'[i]))),
         chip('a', w.landing ? 'Réception !' : seatFor(p) ? 'Monter à deux' : gestes?.label(p) ?? (spot ? spot.verb ?? VERBS[spot.kind] : w.tether ? (w.tether.shoulders ? 'Descendre' : 'Lâcher la main') : w.hero.id === 'auto' ? 'Frein à main' : 'Sauter'), 'a'),
         chip('rt', place?.rt?.label ?? (w.hero.id === 'walk' ? 'Courir' : 'Accélérer')),
-        chip('rb', place?.rb?.label ?? 'Véhicule · tenir : gestes'),
+        ...(w.hero.id === 'walk' ? [chip('lt', 'Vue')] : []),
+        chip('rb', place?.rb?.label ?? croix.swapLabel(p) ?? 'Véhicule · tenir : gestes'),
       ];
   if (playing) {
     const moves = croix.moves(p);
@@ -2800,6 +2834,9 @@ function card(p) {
     // On peut toujours courir (sauf si le jeu mène le personnage), ou tout arrêter.
     if (!moves?.b) actions.push(chip('b', croix.preps.has(p) ? 'Retour' : 'Arrêter', 'b'));
     if (!croix.defis.holds(p) || croix.defis.sprints(p)) actions.push(chip('rt', 'Courir'));
+    if (!croix.preparing(p)) actions.push(chip('lt', 'Vue'));
+    const swap = croix.preps.has(p) ? null : croix.swapLabel(p);
+    if (swap) actions.push(chip('rb', swap));
   }
   if (!ride && !w.mate && !playing) {
     // Les gestes de l'endroit remplacent les figures sur la même touche.

@@ -9,6 +9,7 @@ import { bit } from './epreuves.js';
 import { sound } from '../audio.js';
 import { OBJETS, TEINTES, MOTIFS, gear, reach } from './baigneurs.js';
 import { tideGame } from './maree.js';
+import { bakeSand } from './sable-vrai.js';
 import { PATTERNS } from './enfouir.js';
 import { SANDS, SHAPES, MODELS, SIZES, DECOS, AROUNDS, useSand, wet, pale, deep, flag, tower, wall, decorate, surround } from './sable-modeles.js';
 
@@ -64,8 +65,7 @@ export function sandPlay(ctx) {
     made.make(core, rng(piece.seed));
     if (piece.deco) decorate(core, DECOS[piece.deco], made.r, made.tips ?? (made.top ? [[0, made.top + 0.1, 0]] : []));
     surround(g, AROUNDS[piece.around], made.r * s);
-    bake(g);
-    applyStyle(g);
+    bakeSand(g);
     piece.g = g;
     // Les obstacles : un rond pour une pièce ; mur par mur pour un château, on peut entrer dans sa cour.
     const cos = Math.cos(piece.ry), sin = Math.sin(piece.ry);

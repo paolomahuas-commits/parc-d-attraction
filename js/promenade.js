@@ -1503,7 +1503,9 @@ export class Walk {
     // Pour lever les yeux, la caméra descend derrière les épaules du promeneur au lieu de passer sous terre.
     const low = THREE.MathUtils.smoothstep(sky, 0, 0.6);
     const near = this.hero.id === 'walk' ? 3.4 : 4.8;
-    const dist = THREE.MathUtils.lerp(indoor ? Math.min(this.camDist * this.zoomPref, indoor.dist) : this.camDist * this.zoomPref, near, low);
+    // Dans un jeu de neige, la distance choisie élargit ou resserre le cadrage prévu.
+    const inside = indoor && (indoor.by === 'hiver' ? indoor.dist * (this.camDist / (this.hero.id === 'walk' ? 9.5 : 11)) : Math.min(this.camDist * this.zoomPref, indoor.dist));
+    const dist = THREE.MathUtils.lerp(indoor ? inside : this.camDist * this.zoomPref, near, low);
     this.hero.rider.neck.getWorldPosition(eye);
     const under = Math.max(0.42, eye.y - this.pos.y + 0.25 - 1.7);
     const height = y * (whole ? 1 : 0.6) + THREE.MathUtils.lerp(1.7, under, low);

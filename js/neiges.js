@@ -6,10 +6,10 @@ import { SolidGrid } from './park/physics.js';
 import { grain } from './effects.js';
 import { snowFace } from './saisons.js';
 import { conifer, bark } from './arbres.js';
-import { compose } from './fete/comptoir.js';
 import { paint, glow, box, cyl, ball, cone, put, group, board, bake, lamps, swag } from './park/kit.js';
 import { NEIGES, RADIUS, HILL, floor, SNOW_ACTIVITIES } from './hiver/lieu.js';
 import { activities } from './hiver/index.js';
+import { village } from './hiver/village.js';
 import { SNOWMOBILE } from './hiver/circuit.js';
 
 export { NEIGES };
@@ -212,7 +212,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     const title = board('Patinoire municipale', '#2f6fb8', 4.6, 0.8);
     title.position.set(gate[0], 3.3, gate[1] + 0.02);
     still.add(title);
-    const hut = group(still, RINK.x + 8, 0, RINK.z + rz + 3, Math.PI);
+    const hut = group(still, RINK.x + 8, 0, RINK.z + rz + 2.6, 0);
     put(hut, box(3.4, 2.3, 2.2, 0.08), paint('#c0405a', { rough: 0.6 }), [0, 1.15, 0]);
     put(hut, box(3.9, 0.22, 2.8, 0.08), snow, [0, 2.42, 0]);
     put(hut, box(2.4, 0.9, 0.1), glow('#ffd59a', 0.5, 1.8), [0, 1.35, 1.08]);
@@ -224,7 +224,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     const rent = board('Location de patins', '#c0405a', 3.1, 0.56);
     rent.position.set(0, 2.02, 1.14);
     hut.add(rent);
-    for (const dx of [-1.1, 1.1]) solids.push({ x: RINK.x + 8 + dx, z: RINK.z + rz + 3, r: 1.3, tall: 3 });
+    for (const dx of [-1.1, 1.1]) solids.push({ x: RINK.x + 8 + dx, z: RINK.z + rz + 2.6, r: 1.3, tall: 3 });
     // Les gradins, côté montagne.
     const stand = RINK.z - rz - 1.7;
     for (let row = 0; row < 3; row++) {
@@ -234,78 +234,12 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     for (let x = -9; x <= 9; x += 1.8) solids.push({ x: RINK.x + x, z: stand - 0.9, r: 1.2, h: 1.6 });
   }
 
-  // ---------- Les chalets ----------
-  const chalet = (x, z, ry, name, color) => {
-    const g = group(still, x, 0, z, ry);
-    put(g, box(5, 2.8, 4, 0.08), wood, [0, 1.4, 0]);
-    for (let k = 0; k < 6; k++) put(g, box(5.06, 0.06, 4.06, 0.02), dark, [0, 0.35 + k * 0.45, 0]);
-    for (const s of [-1, 1]) {
-      const roof = put(g, box(3.3, 0.2, 4.8, 0.06), paint(color, { rough: 0.7 }), [s * 1.35, 3.55, 0]);
-      roof.rotation.z = -s * 0.56;
-      const cap = put(g, box(2.9, 0.16, 4.7, 0.06), snow, [s * 1.3, 3.76, 0]);
-      cap.rotation.z = -s * 0.56;
-    }
-    put(g, box(2.4, 1.2, 0.12), glow('#ffd59a', 0.55, 1.9), [0, 1.6, 2.02]);
-    put(g, box(2.7, 0.16, 0.6, 0.04), dark, [0, 0.95, 2.25]);
-    const sign = board(name, color, 3.4, 0.62);
-    sign.position.set(0, 2.62, 2.12);
-    g.add(sign);
-    lamps(g, swag([-2.5, 3, 2.3], [2.5, 3, 2.3], 13, 0.25));
-    const c = Math.cos(ry), s = Math.sin(ry);
-    for (const dx of [-1.5, 0, 1.5]) solids.push({ x: x + c * dx, z: z - s * dx, r: 2, tall: 4 });
-  };
-  chalet(O.x - 8, O.z - 28, 0.15, 'Chocolat chaud', '#c0405a');
-  chalet(O.x + 8, O.z - 29, -0.15, 'Crêpes du refuge', '#2f6fb8');
-  chalet(O.x - 36, O.z + 18, 1.9, 'Le refuge', '#2f7a4a');
-
-  // La fumée des cheminées : des volutes qui montent et recommencent.
+  // ---------- Les chalets, le marché et les allées de bois ----------
   const smokes = [];
-  {
-    const veil = new THREE.MeshBasicMaterial({ color: '#dfe6f2', transparent: true, opacity: 0.5, depthWrite: false });
-    const puff = new THREE.SphereGeometry(0.3, 10, 8);
-    for (const [x, z, ry] of [[-8, -28, 0.15], [8, -29, -0.15], [-36, 18, 1.9]]) {
-      const cx = O.x + x + Math.cos(ry) * 1.5 - Math.sin(ry) * 0.9, cz = O.z + z - Math.sin(ry) * 1.5 - Math.cos(ry) * 0.9;
-      put(still, box(0.55, 1.5, 0.55, 0.05), paint('#8a8f9c', { rough: 1 }), [cx, 3.9, cz]);
-      put(still, box(0.72, 0.16, 0.72, 0.05), snow, [cx, 4.7, cz]);
-      for (let i = 0; i < 5; i++) {
-        const m = new THREE.Mesh(puff, veil.clone());
-        root.add(m);
-        smokes.push({ m, x: cx, z: cz, at: i / 5 });
-      }
-    }
-  }
+  const bourg = village({ park, root, still, moving, solids, spot, smokes, floor });
 
-  // Le marché d'hiver, les bonshommes de neige et les sculptures de glace.
+  // Les bonshommes de neige et les sculptures de glace.
   {
-    const stall = (x, z, ry, name, color, goods) => {
-      const g = group(still, O.x + x, 0, O.z + z, ry);
-      put(g, box(2.6, 0.95, 1.1, 0.06), wood, [0, 0.48, 0]);
-      put(g, box(2.75, 0.1, 1.25, 0.03), dark, [0, 0.99, 0]);
-      for (const sx of [-1.25, 1.25]) for (const sz of [-0.5, 0.5]) put(g, cyl(0.05, 0.05, 2.5, 8), dark, [sx, 1.25, sz]);
-      for (let i = 0; i < 6; i++) put(g, box(0.48, 0.09, 1.5, 0.02), paint(i % 2 ? '#fff7ef' : color), [-1.2 + i * 0.48, 2.55, 0.12], [0.2, 0, 0]);
-      put(g, box(2.9, 0.12, 0.5, 0.05), snow, [0, 2.72, -0.42], [0.2, 0, 0]);
-      lamps(g, swag([-1.3, 2.34, 0.82], [1.3, 2.34, 0.82], 9, 0.18));
-      const sign = board(name, color, 2.4, 0.46);
-      sign.position.set(0, 2.08, 0.62);
-      g.add(sign);
-      for (let i = 0; i < 7; i++) {
-        const at = [-1.05 + i * 0.35, 1.14, 0.3];
-        if (goods === 'tasses') {
-          put(g, cyl(0.1, 0.085, 0.2, 10), paint(i % 2 ? '#e2475f' : '#fff7ef'), at);
-          put(g, ball(0.07, 8, 6), paint('#8a5236'), [at[0], 1.25, at[2]]);
-        } else if (goods === 'bonnets') {
-          put(g, cone(0.13, 0.26, 10), paint(['#e2475f', '#3f7fd8', '#ffc531', '#2fbf6a'][i % 4]), [at[0], 1.18, at[2]]);
-          put(g, ball(0.05, 8, 6), snow, [at[0], 1.33, at[2]]);
-        } else {
-          put(g, box(0.22, 0.22, 0.22, 0.03), paint(['#7c5cd6', '#ff5d97', '#12b5a5'][i % 3]), [at[0], 1.16, at[2]]);
-          put(g, box(0.05, 0.24, 0.24, 0.01), paint('#ffd23f'), [at[0], 1.16, at[2]]);
-        }
-      }
-      solids.push({ x: O.x + x, z: O.z + z, r: 1.4, tall: 3 });
-    };
-    stall(-7.4, 22, Math.PI / 2, 'Marrons chauds', '#b0502f', 'tasses');
-    stall(7.6, 20, -Math.PI / 2, 'Bonnets et gants', '#2f6fb8', 'bonnets');
-    stall(7.6, 8.5, -Math.PI / 2, 'Souvenirs', '#7c5cd6', 'cadeaux');
     const snowman = (x, z, ry, color) => {
       const g = group(still, O.x + x, floor(O.x + x, O.z + z), O.z + z, ry);
       put(g, ball(0.55, 16, 12), snow, [0, 0.45, 0]);
@@ -341,14 +275,14 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
       root.add(g);
       solids.push({ x: O.x + x, z: O.z + z, r: 1, h: 2.2 });
     };
-    sculpture(-4.8, 17.5, (add) => {
+    sculpture(-4.9, 18.6, (add) => {
       add(new THREE.SphereGeometry(0.5, 18, 14).scale(1, 0.75, 1.4), [0, 0.42, 0]);
       add(new THREE.TorusGeometry(0.34, 0.11, 10, 20, Math.PI * 1.2), [0, 1, 0.55], [0, -Math.PI / 2, 0.2]);
       add(new THREE.SphereGeometry(0.17, 14, 10), [0, 1.28, 0.82]);
       add(new THREE.ConeGeometry(0.07, 0.26, 8), [0, 1.24, 1.05], [Math.PI / 2 + 0.3, 0, 0]);
       for (const s of [-1, 1]) add(new THREE.SphereGeometry(0.42, 14, 10).scale(0.18, 0.75, 1.25), [s * 0.5, 0.7, -0.15], [-0.35, 0, s * 0.3]);
     });
-    sculpture(4.8, 15.5, (add) => {
+    sculpture(5.2, 25.6, (add) => {
       add(new THREE.SphereGeometry(0.52, 18, 14).scale(1, 1.15, 0.95), [0, 0.55, 0]);
       add(new THREE.SphereGeometry(0.34, 16, 12), [0, 1.42, 0.05]);
       add(new THREE.SphereGeometry(0.15, 12, 10), [0, 1.36, 0.34]);
@@ -358,17 +292,15 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
         add(new THREE.CapsuleGeometry(0.17, 0.2, 6, 12), [s * 0.3, 0.2, 0.3], [Math.PI / 2, 0, 0]);
       }
     });
-    sculpture(-4.6, 24.5, (add) => {
+    sculpture(-4.9, 26.8, (add) => {
       for (let i = 0; i < 6; i++) add(new THREE.OctahedronGeometry(0.34).scale(0.45, 2, 0.45), [Math.sin((i / 6) * Math.PI * 2) * 0.55, 1.15 + Math.cos((i / 6) * Math.PI * 2) * 0.55, 0], [0, 0, -(i / 6) * Math.PI * 2]);
       add(new THREE.OctahedronGeometry(0.34), [0, 1.15, 0]);
       add(new THREE.CylinderGeometry(0.1, 0.14, 0.6, 10), [0, 0.3, 0]);
     });
   }
-  spot(O.x - 7.6, O.z - 24.4, 'Boire un chocolat chaud', 'Déguster', (g) => compose(g.park, g, 'chocolat'));
-  spot(O.x + 7.6, O.z - 25.4, 'Goûter une crêpe du refuge', 'Déguster', (g) => compose(g.park, g, 'crepes'));
 
   // ---------- Le bonhomme de neige ----------
-  const man = group(moving, O.x + 2, 0, O.z + 8);
+  const man = group(moving, O.x + 9.6, 0, O.z - 3);
   const parts = [
     put(man, ball(0.7, 20, 16), snow, [0, 0.6, 0]),
     put(man, ball(0.5, 18, 14), snow, [0, 1.55, 0]),
@@ -398,43 +330,22 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     } else say(stage ? `Boule ${stage} sur 3.` : 'On recommence.');
   }, 1.3);
 
-  // ---------- Les allées damées, les réverbères et les congères ----------
+  // ---------- Les réverbères et les congères ----------
   {
-    const planks = ['#b9875a', '#a9764b', '#c49668'].map((c) => paint(c, { rough: 0.9 })), edge = paint('#ffffff', { rough: 0.95 });
-    // Des caillebotis de bois, bordés de petits talus de neige : on sait où aller.
-    const strip = (x0, z0, x1, z1, w = 2.6) => {
-      const len = Math.hypot(x1 - x0, z1 - z0), turn = Math.atan2(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len;
-      const n = Math.floor(len / 0.46);
-      for (let i = 0; i <= n; i++) {
-        const d = (i * len) / Math.max(1, n), x = O.x + x0 + ux * d, z = O.z + z0 + uz * d;
-        put(still, box(w * (0.96 + rand() * 0.06), 0.05, 0.4, 0.012), planks[Math.floor(rand() * 3)], [x, 0.02 + rand() * 0.008, z], [0, turn, 0]);
-        if (i % 3 || [[0, 2], [0, 6], [0, 12]].some(([jx, jz]) => Math.hypot(x - O.x - jx, z - O.z - jz) < 3.4)) continue;
-        for (const s of [-1, 1]) {
-          const k = 0.22 + rand() * 0.16;
-          put(still, ball(1, 9, 6).scale(k * 1.1, k * 0.6, k * 2.6), edge, [x - uz * s * (w / 2 + 0.18), 0, z + ux * s * (w / 2 + 0.18)], [0, turn, 0]);
-        }
-      }
-    };
-    strip(0, 32, 0, 2, 3.6);
-    strip(0, 2, -7.6, -22);
-    strip(0, 2, 7.6, -23);
-    strip(0, 6, -5.4, -3);
-    strip(0, 12, -21, 10);
-    strip(0, 2, 14, -10);
-    for (const [x, z] of [[-3, 27], [3, 19], [-3, 11], [4, 2], [-6, -13], [6, -14], [-13, 12], [13, -5], [-16, -24], [16, -26]]) {
+    for (const [x, z] of [[-2.8, 29], [2.8, 25], [-2.8, 18], [2.8, 12], [-2.8, 7], [5.2, 2.6], [-6.4, -11.5], [6.4, -11.5], [-12, 17.4], [13.5, 7.4], [-15, -24], [15.5, -26]]) {
       put(still, cyl(0.07, 0.1, 3, 8), dark, [O.x + x, 1.5, O.z + z]);
       put(still, box(0.34, 0.42, 0.34, 0.08), glow('#ffdf9a', 0.8, 2.4), [O.x + x, 3.15, O.z + z]);
       put(still, cone(0.34, 0.26, 4).rotateY(Math.PI / 4), snow, [O.x + x, 3.5, O.z + z]);
       solids.push({ x: O.x + x, z: O.z + z, r: 0.16 });
     }
-    for (const [x, z, k] of [[-8, 27, 1.3], [8, 26, 1.1], [11, 15, 1.6], [-11, 22, 0.9], [14, 24, 1.2], [-4, -36, 1.8], [30, 8, 1.7], [-38, -12, 2], [6, 16, 0.7], [-9, 17, 0.6]]) {
+    for (const [x, z, k] of [[-8, 27, 1.3], [9, 27, 1.1], [13, 10.8, 1.2], [-11, 22, 0.9], [14, 24, 1.2], [-4, -36, 1.8], [30, 8, 1.7], [-38, -12, 2], [11.5, 23, 0.7], [-15, 20, 0.6]]) {
       for (const [dx, dz, f] of [[0, 0, 1], [0.95, 0.25, 0.68], [-0.85, -0.2, 0.74], [0.15, -0.55, 0.5]]) {
         put(still, ball(1, 16, 10).scale(k * 0.95 * f, k * 0.62 * f, k * 0.8 * f), snow, [O.x + x + dx * k, -0.08 * f, O.z + z + dz * k]);
       }
       solids.push({ x: O.x + x, z: O.z + z, r: k * 0.9, h: k * 0.45 });
     }
     // Des bancs rouges, des skis plantés et une pile de cadeaux au pied du grand sapin.
-    for (const [x, z, ry] of [[-4.2, 14, Math.PI / 2], [4.2, 9, -Math.PI / 2], [-7.5, -19, 0.6]]) {
+    for (const [x, z, ry] of [[-4.1, 8.8, Math.PI / 2], [4.1, 5, -Math.PI / 2], [-9.6, -18, 0.6]]) {
       const g = group(still, O.x + x, 0, O.z + z, ry);
       put(g, box(1.9, 0.14, 0.6, 0.04), paint('#e2475f'), [0, 0.5, 0]);
       put(g, box(1.9, 0.55, 0.12, 0.04), paint('#e2475f'), [0, 0.9, -0.3]);
@@ -442,9 +353,9 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
       solids.push({ x: O.x + x, z: O.z + z, r: 0.7, h: 0.7 });
     }
     for (let i = 0; i < 6; i++) put(still, box(0.12, 2, 0.04, 0.02), paint(['#e2475f', '#3f9bd8', '#ffb52e'][i % 3]), [O.x + 11.4 + i * 0.34, 0.95, O.z - 22.5], [-0.12, 0, (i % 2 ? 1 : -1) * 0.04]);
-    for (const [x, z, k, color] of [[-1.6, -2.2, 0.8, '#e2475f'], [1.7, -2.4, 0.6, '#3f9bd8'], [0.6, -1.6, 0.45, '#ffc531'], [-0.8, -1.5, 0.4, '#7c5cd6']]) {
-      put(still, box(k, k, k, 0.04), paint(color, { rough: 0.4 }), [O.x + x, k / 2, O.z - 4 + z + 4.4]);
-      put(still, box(k + 0.02, k + 0.02, k * 0.18, 0.02), paint('#fff7ef'), [O.x + x, k / 2, O.z - 4 + z + 4.4]);
+    for (const [x, z, k, color] of [[-1.5, 1.5, 0.8, '#e2475f'], [1.6, 1.4, 0.65, '#3f9bd8'], [0.4, 2.1, 0.45, '#ffc531'], [-0.5, 2.1, 0.4, '#7c5cd6']]) {
+      put(still, box(k, k, k, 0.04), paint(color, { rough: 0.4 }), [O.x + x, k / 2, O.z - 4 + z]);
+      put(still, box(k + 0.02, k + 0.02, k * 0.18, 0.02), paint('#fff7ef'), [O.x + x, k / 2, O.z - 4 + z]);
     }
   }
 
@@ -487,6 +398,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     root.visible = walkers.length > 0;
     if (!walkers.length) return;
     hiver.update(dt, time, walkers);
+    bourg.update(dt, time, walkers);
     const focus = walkers[0].pos, p = geo.attributes.position;
     flakes.forEach((f, i) => {
       f.y -= dt * 0.9;
@@ -510,7 +422,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     }
     for (const k of smokes) {
       const t = (time * 0.16 + k.at) % 1;
-      k.m.position.set(k.x + Math.sin(t * 3 + k.at * 6) * 0.35 + t * 1.1, 4.9 + t * 3.4, k.z);
+      k.m.position.set(k.x + (Math.sin(t * 3 + k.at * 6) * 0.35 + t * 1.1) * k.size, k.y + t * 3.4 * k.size, k.z);
       k.m.scale.setScalar(0.5 + t * 1.6);
       k.m.material.opacity = 0.55 * (1 - t);
     }

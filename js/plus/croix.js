@@ -163,6 +163,22 @@ export class Croix {
     };
   }
 
+  // Là où l'on ne prend pas de véhicule (patinoire, bataille, igloo…), LB et RB changent autre chose :
+  // le bonnet, les boules. « step » rend faux si le lieu laisse les véhicules.
+  swap(p) { return this.here(p)?.swap ?? null; }
+  swapLabel(p) {
+    const s = this.swap(p);
+    return s && `${s.title} : ${s.names[s.at(p)].toLowerCase()}`;
+  }
+  step(p, d) {
+    const s = this.swap(p);
+    if (!s) return false;
+    const i = (s.at(p) + d + s.names.length) % s.names.length;
+    s.set(p, i);
+    sound.note(6 + i * 2, 0.12);
+    return true;
+  }
+
   // Ce que font les quatre flèches pour ce joueur ; « null » : leurs usages habituels.
   actions(p) {
     const g = p.guest, state = this.defis.state(p);

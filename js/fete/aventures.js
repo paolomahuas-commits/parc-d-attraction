@@ -657,7 +657,7 @@ function cliff(ctx, still, c, front) {
     put(still, crag(radius, tall, 30 + i), rock(color), [c.x + dx, tall / 2, front + dz]);
     if (capped) put(still, crag(radius * 0.36, tall * 0.3, 60 + i, 9), snow, [c.x + dx, tall * 0.855, front + dz]);
   });
-  ctx.solids.push({ x: c.x - 1, z: front + 3.6, hw: 8.4, hd: 2.7, tall: 24 });
+  ctx.solids.push({ x: c.x - 1, z: front + 4.5, hw: 8.4, hd: 3.6, tall: 24 });
   // Les éboulis des deux côtés.
   for (const [side, top] of [[1, 6], [-1, 11]]) {
     for (let k = 0; k < top * 2.4; k++) {

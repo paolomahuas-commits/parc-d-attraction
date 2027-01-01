@@ -1,11 +1,74 @@
 // Le hockey sur glace : on prend le palet en passant dessus. A tire (le stick vise le coin), X passe,
 // Y lève le palet ; plus on garde le bouton enfoncé, plus c'est fort. RT fait courir. Les deux équipes
 // ont le même niveau, et les gardiens savent sortir, relancer et dégager.
-import { THREE, applyStyle } from '../core.js';
+import { THREE, applyStyle, canvasTexture } from '../core.js';
 import { sound } from '../audio.js';
 import { Passenger } from '../boats/passenger.js';
-import { paint, box, cyl, put, group, board } from '../park/kit.js';
+import { paint, box, cyl, ball, put, group, board } from '../park/kit.js';
 import { O, clamp, COLOURS, NIVEAUX, activity, cue, mount } from './commun.js';
+
+// Une vraie cage : deux poteaux et une barre rouges, un cadre arrondi au sol, une tablette au-dessus
+// et un filet à mailles tendu entre les deux.
+let mesh = null;
+function cageOf(parent, x, z, s, half, bar) {
+  mesh ??= new THREE.MeshLambertMaterial({ transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, map: canvasTexture(64, 64, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = '#fbfdff';
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h);
+    g.stroke();
+  }, [1, 1]) });
+  const g = group(parent, x, 0, z, s > 0 ? 0 : Math.PI), red = paint('#d8203a', { rough: 0.25, metal: 0.2 }), steel = paint('#eef2f8', { rough: 0.3, metal: 0.4 });
+  const deep = 0.75 + bar * 0.28, shelf = deep * 0.48, R = 0.085;
+  // Le tour de la cage vu de dessus, d'un poteau à l'autre : les côtés, puis le fond aux coins ronds.
+  const N = 26, outline = (k, depth, wide) => {
+    const a = -Math.PI / 2 + (k / N) * Math.PI, c = Math.sin(a), d = Math.cos(a), pow = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+    return [pow(c, 0.42) * wide, pow(d, 0.55) * depth];
+  };
+  const tube = (depth, y, r, pair) => {
+    const pts = Array.from({ length: N + 1 }, (_, k) => { const [px, pz] = outline(k, depth, half); return new THREE.Vector3(px, y, pz); });
+    put(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, r, 8), pair);
+  };
+  for (const e of [-1, 1]) {
+    put(g, cyl(R, R, bar + R, 14), red, [e * half, (bar + R) / 2, 0]);
+    put(g, ball(R, 12, 10), red, [e * half, bar + R * 0.6, 0]);
+  }
+  put(g, cyl(R, R, half * 2, 14).rotateZ(Math.PI / 2), red, [0, bar + R * 0.6, 0]);
+  tube(deep, 0.07, 0.06, red);
+  tube(shelf, bar, 0.035, steel);
+  for (const e of [-0.55, 0.55]) put(g, cyl(0.03, 0.03, Math.hypot(bar, deep - shelf), 8), steel, [e * half, bar / 2, (deep + shelf) / 2 - 0.03], [Math.atan2(shelf - deep, bar), 0, 0]);
+  // Le bourrelet blanc qui protège le fond.
+  put(g, box(half * 1.5, 0.26, 0.1, 0.05), paint('#ffffff'), [0, 0.2, deep - 0.06]);
+  // Le filet : des mailles tendues entre les deux cadres, un peu creusées, et le dessus.
+  const pos = [], uv = [], idx = [], ROWS = 8;
+  let along = 0, last = null;
+  for (let k = 0; k <= N; k++) {
+    const [ax, az] = outline(k, deep, half);
+    if (last) along += Math.hypot(ax - last[0], az - last[1]);
+    last = [ax, az];
+    for (let r = 0; r <= ROWS; r++) {
+      const t = r / ROWS, sag = Math.sin(t * Math.PI) * 0.1, [px, pz] = outline(k, deep + (shelf - deep) * t - sag, half * (1 - sag * 0.12));
+      pos.push(px, 0.07 + (bar - 0.07) * t, pz);
+      uv.push(along / 0.2, (t * bar) / 0.2);
+      if (k && r) { const b = k * (ROWS + 1) + r, a = b - ROWS - 1; idx.push(a - 1, b - 1, a, a, b - 1, b); }
+    }
+  }
+  const base = pos.length / 3;
+  for (let k = 0; k <= N; k++) {
+    const [px, pz] = outline(k, shelf, half);
+    for (const t of [0, 1]) { pos.push(px, bar - Math.sin(t * Math.PI) * 0.05, pz * t); uv.push(px / 0.2, (pz * t) / 0.2); }
+    if (k) { const b = base + k * 2, a = b - 2; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  }
+  const web = new THREE.BufferGeometry();
+  web.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  web.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  web.setIndex(idx);
+  web.computeVertexNormals();
+  const net = new THREE.Mesh(web, mesh);
+  g.add(net);
+  return { web: net, hit: 0 };
+}
 
 // Le milieu de la patinoire, ses demi-côtés et la taille des cages : tout cela se règle.
 const H = { x: -52, z: -17, w: 9, d: 13, goal: 2.2, bar: 1.5 };
@@ -35,12 +98,19 @@ export function hockey(ctx) {
   const white = paint('#fff7ef'), red = paint('#e2475f'), ice = paint('#bfe6f8', { rough: 0.08, metal: 0.25 });
   const X = O.x + H.x, Z = O.z + H.z;
   // La glace, ses lignes, la balustrade et les deux cages : reconstruites quand on les règle.
-  const arena = new THREE.Group();
+  const arena = new THREE.Group(), nets = [];
+  // Le filet se gonfle sous le palet, puis retombe.
+  ctx.updaters.push((dt, time) => nets.forEach((n) => {
+    if (n.hit <= 0) return;
+    n.hit = Math.max(0, n.hit - dt * 1.1);
+    n.web.scale.z = 1 + n.hit * n.hit * (0.22 + Math.sin(time * 26) * 0.16);
+  }));
   ctx.moving.add(arena);
   const walls = Array.from({ length: 5 }, () => ({ x: X, z: Z, hw: 0.2, hd: 0.2, r: 0.2, h: 1 }));
   ctx.solids.push(...walls);
   const build = () => {
     arena.clear();
+    nets.length = 0;
     const { w, d, goal, bar } = H, far = line();
     put(arena, box(w * 2, 0.06, d * 2, 0.02), ice, [X, 0, Z]);
     put(arena, box(w * 2, 0.02, 0.2), red, [X, 0.045, Z]);
@@ -53,10 +123,7 @@ export function hockey(ctx) {
       put(arena, box(0.34, 0.14, d * 2 + 0.3), paint('#3f7fd8'), [X + s * (w + 0.15), 0.95, Z]);
       put(arena, box(w * 2, 0.14, 0.34), paint('#3f7fd8'), [X, 0.95, Z + s * (d + 0.15)]);
       for (let k = 0; k < 6; k++) put(arena, box(0.33, 0.45, d * 0.22), paint(['#e2475f', '#ffc531', '#2fbf6a'][k % 3]), [X + s * (w + 0.15), 0.45, Z - d * 0.75 + k * d * 0.3]);
-      for (const e of [-1, 1]) put(arena, cyl(0.08, 0.08, bar, 8), red, [X + e * goal, bar / 2, Z + s * far]);
-      put(arena, cyl(0.08, 0.08, goal * 2, 8).rotateZ(Math.PI / 2), red, [X, bar, Z + s * far]);
-      for (let k = -goal; k <= goal + 0.01; k += goal / 4) put(arena, box(0.03, bar - 0.05, 0.03), white, [X + k, bar / 2, Z + s * (far + 1)]);
-      for (let y = 0.3; y < bar; y += 0.4) put(arena, box(goal * 2, 0.03, 0.03), white, [X, y, Z + s * (far + 1)]);
+      nets.push(cageOf(arena, X, Z + s * far, s, goal, bar));
     }
     applyStyle(arena);
     // La balustrade est solide, avec une entrée au milieu du côté droit.
@@ -332,6 +399,7 @@ export function hockey(ctx) {
       }
       const who = end < 0 ? 0 : 1; // la cage du nord compte pour le joueur 1
       s.score[who]++;
+      nets[end < 0 ? 0 : 1].hit = 1;
       s.said = [s.duel ? `But du joueur ${who + 1} !` : who ? 'But encaissé…' : 'BUT !', 1.6];
       if (!who || s.duel) {
         sound.cheer?.();

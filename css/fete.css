@@ -131,3 +131,16 @@ html[lang='ar'] button, html[lang='ar'] p, html[lang='ar'] h2, html[lang='ar'] h
 #fete-screen[data-kind='parcours'] .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 #fete-screen .grid button canvas { display: block; width: 100%; height: auto; border-radius: 9px; }
 #fete-screen[data-kind='options'] .feuille { width: min(560px, 100%); }
+/* Un menu rangé sur le côté : on voit le personnage et le lieu changer pendant que l'on choisit. */
+#fete-screen[data-kind='cote'] { place-items: center end; background: none; pointer-events: none; }
+#fete-screen[data-kind='cote'] .feuille { pointer-events: auto; width: min(330px, 46%); }
+#fete-screen[data-kind='cote'] .grid { grid-template-columns: 1fr; gap: 6px; }
+#fete-screen[data-kind='cote'] .grid button { padding: 7px 11px; }
+.prep { place-items: center end; }
+.prep .feuille { width: min(380px, 48%); margin-right: 12px; }
+.prep .feuille ul { max-height: 46vh; }
+@media (orientation: portrait) {
+  #fete-screen[data-kind='cote'], .prep { place-items: end center; }
+  #fete-screen[data-kind='cote'] .feuille, .prep .feuille { width: min(430px, calc(100% - 20px)); max-height: 46%; margin: 0 0 10px; }
+  .prep .feuille ul { max-height: 24vh; }
+}

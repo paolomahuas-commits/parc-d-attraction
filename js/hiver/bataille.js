@@ -32,7 +32,7 @@ export function bataille(ctx) {
   const snow = paint(SNOW, { rough: 0.95 }), cap = paint('#ffffff', { rough: 0.95 }), ice = paint(ICE), brick = paint('#d3e6fa', { rough: 0.95 }), wood = paint('#8a5a3b');
   const walls = group(ctx.moving), front = group(ctx.moving);
   const want = { size: 1, ...Object.fromEntries(KINDS.map(([key, , list, start]) => [key, list[start][1]])) };
-  let layout = [], decks = [], seats = [], played = false;
+  let layout = [], decks = [], seats = [], posts = [], played = false;
 
   // ---------- Le terrain ----------
   // La hauteur d'un étage ou d'une rampe en (x, z).
@@ -102,6 +102,7 @@ export function bataille(ctx) {
         c.wall(s * 1.95, 1.4, 0.35, 1);
         put(walls, cyl(0.42, 0.5, TOP + 0.35, 12), brick, [c.X(s * 1.95), (TOP + 0.35) / 2, c.Z(0)]);
         put(walls, cone(0.55, 0.6, 12), paint(c.side > 0 ? US[0] : THEM[0]), [c.X(s * 1.95), TOP + 0.62, c.Z(0)]);
+        c.round(s * 1.95, 0, 0.5, TOP + 0.35);
       }
       c.pile(e.seed < 0.5 ? -1.2 : 1.2, 1.1, 0);
     },
@@ -124,6 +125,7 @@ export function bataille(ctx) {
       for (const s of [-1, 1]) {
         put(walls, cyl(0.45, 0.52, KEEP + 1.1, 14), brick, [c.X(s * 3.25), (KEEP + 1.1) / 2, c.Z(-1.6)]);
         put(walls, cone(0.62, 0.9, 14), paint(c.side > 0 ? US[0] : THEM[0]), [c.X(s * 3.25), KEEP + 1.55, c.Z(-1.6)]);
+        c.round(s * 3.25, -1.6, 0.52, KEEP + 1.1);
       }
       // La grande porte peinte sur la façade.
       put(walls, box(1.1, 1.1, 0.08, 0.04), wood, [c.X(0), 0.55, c.Z(-1.82)]);
@@ -141,8 +143,11 @@ export function bataille(ctx) {
       },
       // Une rampe vers le fond de son camp, depuis le bord « d ».
       ramp: (x, d, hw, run, h) => slab({ x: X(x), z: Z(d + run / 2), hw, hd: run / 2, from: side > 0 ? 0 : h, to: side > 0 ? h : 0, axis: 'z' }),
+      // Une tourelle ronde : pleine, comme les murs.
+      round: (x, d, radius, top) => posts.push({ x: X(x), z: Z(d), r: radius, low: 0, top }),
       flag: (x, d, y) => flag(X(x), y, Z(d), side),
       pile(x, d, y) {
+        posts.push({ x: X(x), z: Z(d), r: 0.3, low: y, top: y + 0.45 });
         for (const [a, b, k] of [[-0.17, -0.1, 0], [0.17, -0.1, 0], [0, 0.18, 0], [0, 0, 1]]) put(walls, ball(0.17, 9, 7), cap, [X(x) + a, y + 0.15 + k * 0.26, Z(d) + b]);
       },
     };
@@ -155,6 +160,7 @@ export function bataille(ctx) {
     layout = [];
     decks = [];
     seats = [];
+    posts = [];
     const sketch = plan(want, want.size);
     [HALF, DEEP] = FIELDS[sketch.size][1];
     for (const e of sketch.placed) for (const side of [1, -1]) RAISE[e.kind](e, kitOf(e, side));
@@ -173,9 +179,14 @@ export function bataille(ctx) {
     }
     for (const [x, z, c] of [[-HALF, -DEEP, US[0]], [HALF, -DEEP, US[0]], [-HALF, DEEP, THEM[0]], [HALF, DEEP, THEM[0]]]) {
       put(walls, cyl(0.09, 0.09, 2.6, 8), wood, [O.x + FX + x, 1.3, O.z + FZ + z]);
+      posts.push({ x: O.x + FX + x, z: O.z + FZ + z, r: 0.12, low: 0, top: 2.6 });
       put(walls, box(1, 0.6, 0.05), paint(c), [O.x + FX + x + (x < 0 ? 0.5 : -0.5), 2.3, O.z + FZ + z]);
     }
-    for (const s of [-2.4, 2.4]) put(walls, cyl(0.1, 0.1, 3.4, 8), wood, [O.x + FX - HALF + 3.4 + s, 1.7, O.z + FZ - DEEP - 0.75]);
+    for (const s of [-2.4, 2.4]) {
+      const x = O.x + FX - HALF + 3.4 + s, z = O.z + FZ - DEEP - 0.75;
+      put(walls, cyl(0.1, 0.1, 3.4, 8), wood, [x, 1.7, z]);
+      posts.push({ x, z, r: 0.12, low: 0, top: 3.4 });
+    }
     const sign = board('Boules de neige', '#2f6fb8', 4.6, 0.8);
     sign.position.set(O.x + FX - HALF + 3.4, 3.2, O.z + FZ - DEEP - 0.7);
     front.add(sign);
@@ -189,7 +200,7 @@ export function bataille(ctx) {
   };
   build();
 
-  const blocked = (p, r) => layout.some((w) => p.y > w.base && p.y < w.base + w.high && Math.abs(p.x - w.x) < w.hw + r && Math.abs(p.z - w.z) < w.hd + r) || p.y < deckAt(p.x, p.z) - 0.05;
+  const blocked = (p, r) => layout.some((w) => p.y > w.base && p.y < w.base + w.high && Math.abs(p.x - w.x) < w.hw + r && Math.abs(p.z - w.z) < w.hd + r) || posts.some((w) => p.y > w.low && p.y < w.top && Math.hypot(p.x - w.x, p.z - w.z) < w.r + r) || p.y < deckAt(p.x, p.z) - 0.05;
   const shove = (pos, w, r) => {
     const dx = pos.x - w.x, dz = pos.z - w.z, ox = w.hw + r - Math.abs(dx), oz = w.hd + r - Math.abs(dz);
     if (ox <= 0 || oz <= 0) return;
@@ -198,11 +209,21 @@ export function bataille(ctx) {
   };
   const pushOut = (pos, r = 0.4) => {
     for (const w of layout) if (pos.y > w.base - 0.5 && pos.y < w.base + w.high) shove(pos, w, r);
+    for (const w of posts) {
+      if (pos.y < w.low - 0.5 || pos.y > w.top - 0.1) continue;
+      const dx = pos.x - w.x, dz = pos.z - w.z, d = Math.hypot(dx, dz), reach = w.r + r;
+      if (d < reach) (pos.x = w.x + (d ? dx / d : 1) * reach), (pos.z = w.z + (d ? dz / d : 0) * reach);
+    }
+    // Un ouvrage plein : on n'y entre pas par le côté ; on y monte par sa rampe.
+    for (const d of decks) if (!d.axis && pos.y < d.to - 0.55) shove(pos, d, r);
   };
   ctx.updaters.push((dt, time, walkers) => { for (const w of walkers) pushOut(w.pos); });
 
   // ---------- La partie ----------
   const set = {};
+  // Chacun change ses propres boules en cours de partie, avec LB et RB.
+  const own = new Map();
+  const ballsOf = (p) => BALLS[own.get(p.n)]?.[1] ?? set.opt('boules');
   // Une boule, lancée en cloche d'un point vers un autre.
   const toss = (s, from, to, side, { speed, r, color, big = false }) => {
     // Un reflet bleuté, pour que la boule se détache sur la neige.
@@ -434,7 +455,8 @@ export function bataille(ctx) {
     const to = best ? best.pos().clone().setY(best.pos().y + (best.low() ? 0.6 : 1.05)) : new THREE.Vector3(w.pos.x + Math.sin(w.facing) * 10, 1, w.pos.z + me.side * Math.abs(Math.cos(w.facing)) * 10);
     w.facing = Math.atan2(to.x - w.pos.x, to.z - w.pos.z);
     if (!w.hero.act && !w.hero.fall) w.hero.act = { ...EMOTES.lancer, t: 0 };
-    toss(s, from, to, me.side, { speed: s.type.speed * (big ? 0.72 : 1), r: s.type.r * (big ? 2 : 1), color: s.type.color ?? (me.side > 0 ? US[0] : THEM[0]), big });
+    const ammo = ballsOf(me.player);
+    toss(s, from, to, me.side, { speed: ammo.speed * (big ? 0.72 : 1), r: ammo.r * (big ? 2 : 1), color: ammo.color ?? (me.side > 0 ? US[0] : THEM[0]), big });
   }
   const kinds = KINDS.map(([key]) => key);
   Object.assign(set, activity(ctx, {
@@ -459,5 +481,6 @@ export function bataille(ctx) {
       return build();
     },
     defis: [fight],
+    swap: { title: 'Boules', names: BALLS.map((b) => b[0]), at: (p) => own.get(p.n) ?? set.chosen.boules, set: (p, i) => own.set(p.n, i) },
   }));
 }

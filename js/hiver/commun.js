@@ -4,6 +4,7 @@
 import { THREE, applyStyle } from '../core.js';
 import { Passenger } from '../boats/passenger.js';
 import { NEIGES } from './lieu.js';
+import { bonnetSwap, dressDouble, undressDouble } from './tenue.js';
 
 export const O = NEIGES;
 export const clamp = THREE.MathUtils.clamp;
@@ -15,12 +16,13 @@ export const PACES = [['Tranquille', 0.65], ['Douce', 0.82], ['Normale', 1], ['R
 export const NIVEAUX = ['Débutants', 'Amateurs', 'Bons', 'Très forts', 'Champions'];
 
 // Un lieu à personnaliser et son défi. « settings » : [clé, titre, [[nom, valeur]…], choix de départ].
-export function activity(ctx, { id, name, inside, spot, settings, defis, onSet }) {
+export function activity(ctx, { id, name, inside, spot, settings, defis, onSet, swap }) {
   const chosen = Object.fromEntries(settings.map(([key, , , start = 0]) => [key, start]));
   const lists = Object.fromEntries(settings.map(([key, , list]) => [key, list]));
   const opt = (key) => lists[key][chosen[key]][1];
+  const bonnets = bonnetSwap(ctx.park);
   const place = () => ({
-    id: `hiver-${id}`, name, defis,
+    id: `hiver-${id}`, name, defis, swap: swap ?? bonnets,
     settings: settings.map(([key, title, list]) => ({
       id: key, title, names: list.map((v) => v[0]), at: chosen[key],
       set: (i, p) => {
@@ -66,6 +68,7 @@ export function mount(ctx, run, thing, { pose = 'stand', seat = [0, 0.1, 0], tur
   rider.sitOn(thing, walk.hero.rider.look, pose);
   rider.group.position.set(...seat);
   rider.group.rotation.y = turn;
+  dressDouble(rider.body, p.n);
   applyStyle(thing);
   const before = walk.indoor;
   walk.stance = null;
@@ -93,6 +96,7 @@ export function mount(ctx, run, thing, { pose = 'stand', seat = [0, 0.1, 0], tur
       rider.update(time);
     },
     release(at) {
+      undressDouble(rider.body);
       thing.removeFromParent();
       walk.away = false;
       walk.hero.group.visible = true;

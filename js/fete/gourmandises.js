@@ -443,7 +443,132 @@ function crepes(o, up, food) {
   return '#e8b45a';
 }
 
-const TREATS = { popcorn, fraises: strawberries, pommes: loveApples, barbe: floss, churros, limonade: lemonade, glace: iceCream, chocolat: cocoa, crepes };
+// Les marrons chauds : des marrons fendus, dans ce que l'on a choisi pour les porter.
+function chestnuts(o, up, food) {
+  const n = o.size ?? 8, paper = paint('#e8d3a8', { rough: 0.95 }), red = paint('#c0405a', { rough: 0.8 }), form = o.forme;
+  const shell = paint({ miel: '#a8581c', vanille: '#8a5a34', cannelle: '#7a3a18', sel: '#6a4028' }[o.cuisson] ?? '#5f3318', { rough: 0.35 }), flesh = paint('#f0cf8a', { rough: 0.8 });
+  const k = 0.85 + n * 0.022, wide = form === 'panier' || form === 'barquette' ? 0.115 * k : 0.085 * k;
+  let base = 0.13 * k;
+  if (form === 'panier') {
+    put(up, cyl(0.13 * k, 0.1 * k, 0.1 * k, 18), paint('#b8834a', { rough: 1 }), [0, 0.05 * k, 0]);
+    for (const y of [0.02, 0.055, 0.09]) put(up, ring(0.118 * k + y * 0.12, 0.01 * k, 22), paint('#8a5a30', { rough: 1 }), [0, y * k, 0]);
+    put(up, new THREE.TorusGeometry(0.125 * k, 0.009 * k, 6, 22, Math.PI), paint('#8a5a30', { rough: 1 }), [0, 0.1 * k, 0]);
+    base = 0.1 * k;
+  } else if (form === 'barquette') {
+    put(up, box(0.25 * k, 0.07 * k, 0.17 * k, 0.012), red, [0, 0.05 * k, 0]);
+    put(up, box(0.26 * k, 0.014, 0.18 * k, 0.004), paint('#fff7ef'), [0, 0.088 * k, 0]);
+    base = 0.09 * k;
+  } else if (form === 'bol') {
+    put(up, new THREE.SphereGeometry(0.11 * k, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), paint('#2f6fb8', { rough: 0.3 }), [0, 0.12 * k, 0]);
+    put(up, ring(0.108 * k, 0.009 * k, 22), paint('#fff7ef', { rough: 0.3 }), [0, 0.12 * k, 0]);
+    base = 0.12 * k;
+  } else if (form === 'sac') {
+    put(up, box(0.17 * k, 0.2 * k, 0.11 * k, 0.014), paper, [0, 0.03 * k, 0]);
+    put(up, box(0.172 * k, 0.05 * k, 0.112 * k, 0.01), red, [0, 0.03 * k, 0]);
+  } else {
+    put(up, cyl(0.1 * k, 0.008, 0.26 * k, 14), paper, [0, 0.02 * k, 0]);
+    put(up, cyl(0.103 * k, 0.088 * k, 0.04 * k, 14), red, [0, 0.13 * k, 0]);
+  }
+  food.position.y = base;
+  food.userData.per = Math.max(1, Math.round(8 / n));
+  food.userData.units = Array.from({ length: n }, (_, i) => {
+    const g = new THREE.Group(), q = Math.sqrt((i + 0.5) / n), a = i * 2.4;
+    food.add(g);
+    g.position.set(Math.cos(a) * q * wide, (1 - q * q) * 0.06 * k + 0.008, Math.sin(a) * q * wide);
+    g.rotation.set(a * 0.3, a, 0.3);
+    g.userData.k = 1;
+    put(g, ball(0.032, 10, 8), shell, [0, 0, 0], null, [1.1, 0.85, 1]);
+    put(g, box(0.05, 0.012, 0.012, 0.004), flesh, [0, 0.022, 0.012], [0, 0.5, 0]);
+    put(g, box(0.012, 0.012, 0.05, 0.004), flesh, [0, 0.022, 0.012], [0, 0.5, 0]);
+    sprinkle(g, (o.toppings ?? []).slice(0, 1 + (i % 2)), 0.03, 0);
+    return g;
+  });
+  return '#a8581c';
+}
+
+// La boule à neige : on la garde à la main, on la secoue, et la neige retombe sur son décor.
+function snowGlobe(o, up, food) {
+  const k = o.size ?? 1, base = paint(o.socle ?? '#8a5a34', { rough: 0.5, metal: o.socle === '#ffc531' ? 0.6 : 0 }), white = paint('#ffffff', { rough: 0.9 });
+  food.scale.setScalar(k);
+  food.position.y = 0.05;
+  put(food, cyl(0.082, 0.1, 0.055, 24), base, [0, 0, 0]);
+  put(food, ring(0.084, 0.007, 26), paint('#ffe08a', { rough: 0.3, metal: 0.6 }), [0, 0.03, 0]);
+  put(food, new THREE.SphereGeometry(0.1, 20, 8, 0, Math.PI * 2, 0, 0.9), white, [0, -0.005, 0]);
+  const red = paint('#e2475f'), wood = paint('#a8703c'), green = paint('#2f8a4a');
+  const s = o.scene ?? 'sapin', at = (geo, pair, x, y, z, rot, sc) => put(food, geo, pair, [x, y + 0.088, z], rot, sc);
+  if (s === 'bonhomme') {
+    at(ball(0.03, 12, 10), white, 0, 0.022, 0);
+    at(ball(0.021, 12, 10), white, 0, 0.066, 0);
+    at(cone(0.005, 0.022, 7).rotateX(Math.PI / 2), paint('#ff8a1f'), 0, 0.066, 0.028);
+    at(cyl(0.02, 0.02, 0.004, 12), paint('#22242e'), 0, 0.085, 0);
+    at(cyl(0.013, 0.013, 0.022, 12), paint('#22242e'), 0, 0.097, 0);
+    at(ring(0.02, 0.006, 16), red, 0, 0.05, 0);
+  } else if (s === 'chalet') {
+    at(box(0.07, 0.04, 0.055, 0.003), wood, 0, 0.02, 0);
+    for (const e of [-1, 1]) at(box(0.056, 0.008, 0.07, 0.002), white, e * 0.02, 0.054, 0, [0, 0, -e * 0.7]);
+    at(box(0.016, 0.016, 0.003), paint('#ffd86a', { rough: 0.3 }), 0.016, 0.024, 0.028);
+    at(box(0.013, 0.026, 0.003), red, -0.014, 0.013, 0.028);
+  } else if (s === 'roue') {
+    at(ring(0.042, 0.003, 30).rotateX(Math.PI / 2), red, 0, 0.056, 0);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      at(cyl(0.0014, 0.0014, 0.042, 4), white, Math.sin(a) * 0.021, 0.056 + Math.cos(a) * 0.021, 0, [0, 0, -a]);
+      at(ball(0.007, 8, 6), paint(BRIGHT[i % 6]), Math.sin(a) * 0.042, 0.056 + Math.cos(a) * 0.042, 0.002);
+    }
+    for (const e of [-1, 1]) at(cyl(0.002, 0.003, 0.062, 5), paint('#ffffff'), e * 0.014, 0.028, 0.004, [0, 0, e * 0.47]);
+  } else if (s === 'carrousel') {
+    at(cyl(0.04, 0.042, 0.008, 20), red, 0, 0.006, 0);
+    at(cone(0.046, 0.028, 16), red, 0, 0.066, 0);
+    at(cyl(0.005, 0.005, 0.05, 8), paint('#ffd23a'), 0, 0.032, 0);
+    for (let i = 0; i < 6; i++) at(box(0.007, 0.014, 0.018, 0.003), paint(BRIGHT[i]), Math.sin(i * 1.05) * 0.03, 0.03, Math.cos(i * 1.05) * 0.03, [0, i * 1.05 + 1.57, 0]);
+    at(ball(0.006, 8, 6), paint('#ffd23a'), 0, 0.083, 0);
+  } else if (s === 'chateau') {
+    at(box(0.05, 0.036, 0.03, 0.002), paint('#b8c8e8'), 0, 0.018, 0);
+    for (const [x, h] of [[-0.03, 0.05], [0.03, 0.05], [0, 0.068]]) {
+      at(cyl(0.011, 0.012, h, 12), paint('#d6e2f8'), x, h / 2, x ? 0.006 : -0.008);
+      at(cone(0.015, 0.026, 12), paint('#3f7fd8'), x, h + 0.013, x ? 0.006 : -0.008);
+    }
+  } else if (s === 'renne') {
+    at(ball(0.018, 10, 8), wood, 0, 0.042, 0, null, [1, 0.9, 1.5]);
+    for (const x of [-0.01, 0.01]) for (const z of [-0.018, 0.018]) at(cyl(0.003, 0.003, 0.034, 5), wood, x, 0.017, z);
+    at(ball(0.012, 10, 8), wood, 0, 0.068, 0.028);
+    at(ball(0.004, 6, 5), red, 0, 0.068, 0.041);
+    for (const e of [-1, 1]) at(cyl(0.0014, 0.002, 0.024, 5), paint('#5a3a20'), e * 0.01, 0.086, 0.024, [0, 0, -e * 0.5]);
+  } else {
+    for (let i = 0; i < 3; i++) at(cone(0.038 - i * 0.009, 0.038, 12), green, 0, 0.026 + i * 0.022, 0);
+    at(cyl(0.005, 0.006, 0.014, 6), wood, 0, 0.004, 0);
+    at(ball(0.007, 8, 6), paint('#ffd23a', { rough: 0.3 }), 0, 0.094, 0);
+    for (let i = 0; i < 9; i++) at(ball(0.004, 6, 5), paint(BRIGHT[i % 6]), Math.cos(i * 2.4) * (0.034 - i * 0.0026), 0.018 + i * 0.007, Math.sin(i * 2.4) * (0.034 - i * 0.0026));
+  }
+  const glass = new THREE.Mesh(new THREE.SphereGeometry(0.105, 24, 18), new THREE.MeshStandardMaterial({ color: '#dff2ff', transparent: true, opacity: 0.2, roughness: 0.03, metalness: 0.1, depthWrite: false }));
+  glass.position.y = 0.125;
+  food.add(glass);
+  // Les flocons : secoués, ils tourbillonnent, puis se posent.
+  const tints = { or: '#ffd23a', multi: 'multi', argent: '#cfe0ff', rose: '#ff9ac8' }[o.flocons] ?? '#ffffff';
+  const flakes = Array.from({ length: 34 }, (_, i) => {
+    const m = put(food, ball(0.0042, 5, 4), paint(hue(tints, i), { rough: 0.6 }));
+    return { m, a: i * 2.4, r: 0.02 + ((i * 37) % 70) / 1000, y: 0.03 + ((i * 53) % 60) / 1000, v: 0.018 + (i % 5) * 0.006 };
+  });
+  let wild = 2.4;
+  food.userData.shake = () => (wild = 3.2);
+  food.userData.live = (dt) => {
+    wild = Math.max(0, wild - dt);
+    const stir = Math.min(1, wild);
+    for (const f of flakes) {
+      f.a += dt * (0.4 + stir * 7);
+      f.y += dt * (wild > 1.6 ? 0.13 : -f.v);
+      if (f.y > 0.17) f.y = 0.17;
+      const low = 0.078 + Math.max(0, 0.02 - f.r * 0.25);
+      if (f.y < low) f.y = low;
+      const room = Math.sqrt(Math.max(0, 0.098 ** 2 - (f.y - 0.125) ** 2)), r = Math.min(f.r, room);
+      f.m.position.set(Math.cos(f.a) * r, f.y, Math.sin(f.a) * r);
+    }
+  };
+  food.userData.live(0);
+  return '#bfe8ff';
+}
+
+const TREATS = { marrons: chestnuts, boule: snowGlobe, popcorn, fraises: strawberries, pommes: loveApples, barbe: floss, churros, limonade: lemonade, glace: iceCream, chocolat: cocoa, crepes };
 
 // La commande composée au comptoir, quelle qu'elle soit.
 export function makeTreat(kind, o, up, food) {

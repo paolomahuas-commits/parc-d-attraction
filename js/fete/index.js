@@ -6,6 +6,7 @@ import { parler } from '../voix.js';
 import { Screen, el, near, today, ring, put } from './outils.js';
 import { Vie, PROGRAMME, SEASONS, clock } from './vie.js';
 import { FIGURES, MEDAILLONS, SPECIALITES } from './lieux.js';
+import { dress, hasBonnet } from '../hiver/tenue.js';
 import { TALK, LEGEND, HATS, makeHat, MUSTSEE, STORIES } from './histoire.js';
 import { Cine } from './cine.js';
 import { Souvenir } from './photo.js';
@@ -61,6 +62,7 @@ class Fete {
     this.telephone = new Telephone(this);
     this.langue = new Langue(this);
     this.buildHud();
+    park.dressAll = () => this.wearHats();
     this.wearHats();
     this.syncMedals();
     this.watchSteps();
@@ -309,8 +311,10 @@ class Fete {
     const kind = this.read('chapeau', null);
     for (const hat of this.hats) hat.removeFromParent();
     this.hats = [];
+    for (const p of this.game.players) for (const body of [p.walk.hero.rider, p.guest.rider.body]) dress(body, p.n);
     if (!kind || !HATS[kind]) return;
     for (const p of this.game.players) {
+      if (hasBonnet(p.n)) continue; // un bonnet d'hiver le recouvre
       const hat = makeHat(kind);
       p.walk.hero.rider.neck.add(hat);
       this.hats.push(hat);

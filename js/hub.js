@@ -120,6 +120,7 @@ export class Hub {
       const color = def.theme.cars[0];
       for (const side of [-1, 1]) {
         mesh(new THREE.CylinderGeometry(0.34, 0.42, 3.8, 14), stone, { parent: g, pos: [side * 2.65, 1.9, 0] });
+        this.solids.push({ x: x + Math.cos(g.rotation.y) * side * 2.65, z: z - Math.sin(g.rotation.y) * side * 2.65, r: 0.42 });
         mesh(new THREE.SphereGeometry(0.38, 14, 10), mat(color, { glow: [0.5, 1.8] }), { parent: g, pos: [side * 2.65, 4.05, 0] });
       }
       mesh(new THREE.TorusGeometry(2.62, 0.3, 10, 48, Math.PI), mat(color, { glow: [0.15, 1], rough: 0.4 }), { parent: g, pos: [0, 3.6, 0] });

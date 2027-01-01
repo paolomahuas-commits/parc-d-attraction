@@ -130,6 +130,25 @@ export const CARTES = {
       gens,
     ],
   },
+  marrons: {
+    nom: 'Les marrons chauds', un: 'Les prendre et se promener', classique: { cuisson: 'grille', forme: 'cornet', size: 8, toppings: [] },
+    etapes: [
+      { id: 'cuisson', q: 'Quelle recette ?', choix: [['Grillés au feu de bois', 'grille'], ['Au miel', 'miel'], ['À la vanille', 'vanille'], ['À la cannelle', 'cannelle'], ['À la fleur de sel', 'sel']] },
+      { id: 'forme', q: 'Dans quoi ?', choix: [['Un cornet', 'cornet'], ['Un sachet', 'sac'], ['Une barquette', 'barquette'], ['Un bol', 'bol'], ['Un petit panier', 'panier']] },
+      { id: 'size', q: 'Combien de marrons ?', choix: [['Quatre marrons', 4], ['Huit marrons', 8], ['Douze marrons', 12], ['Dix-huit marrons', 18], ['Vingt-cinq marrons', 25]] },
+      { id: 'toppings', q: 'Jusqu’à deux suppléments.', plusieurs: 2, choix: () => [sur('Sucre glace', '#fffdf6', 'poudre'), sur('Chocolat fondu', '#3a1c10', 'filet'), sur('Caramel', '#d8891c', 'filet'), sur('Chantilly', '#ffffff', 'nuage'), sur('Éclats de noisette', '#d8a860', 'morceaux')] },
+      gens,
+    ],
+  },
+  boule: {
+    nom: 'Les boules à neige', garder: true, classique: { scene: 'bonhomme', socle: '#8a5a34', flocons: 'blanc', size: 1.15 },
+    etapes: [
+      { id: 'scene', q: 'Quel décor sous la neige ?', choix: [['Le grand sapin', 'sapin'], ['Le bonhomme de neige', 'bonhomme'], ['Le chalet', 'chalet'], ['La grande roue', 'roue'], ['Le carrousel', 'carrousel'], ['Le château', 'chateau'], ['Le renne', 'renne']] },
+      { id: 'socle', q: 'Quel socle ?', choix: [['En bois', '#8a5a34'], ['Doré', '#ffc531'], ['Rouge', '#e2475f'], ['Bleu nuit', '#26407a'], ['Blanc', '#f4f0ea'], ['Rose', '#ff7ab8']] },
+      { id: 'flocons', q: 'Quels flocons ?', choix: [['Blancs', 'blanc'], ['Dorés', 'or'], ['Argentés', 'argent'], ['Roses', 'rose'], ['De toutes les couleurs', 'multi']] },
+      { id: 'size', q: 'Quelle taille ?', choix: [['Toute petite', 0.75], ['Petite', 0.95], ['Moyenne', 1.15], ['Grande', 1.45], ['Géante', 1.9]] },
+    ],
+  },
   ballons: {
     nom: 'Le marchand de ballons', question: 'Quelle couleur ?',
     couleurs: [['Rouge', '#e2475f'], ['Bleu', '#3f7fd8'], ['Jaune', '#ffb52e'], ['Vert', '#3fbf6a'], ['Violet', '#8b4fc4'], ['Rose', '#ff7ab8']],
@@ -155,7 +174,8 @@ export function compose(park, guest, kind, done) {
     share(park, guest, kind, treat, people - 1);
     done?.();
   };
-  const serve = () => menu('Sur place ou à emporter ?', [
+  const serve = () => (carte.garder ? (guest.take(kind, { ...order, treat: true, keep: true }), done?.()) : ask());
+  const ask = () => menu('Sur place ou à emporter ?', [
     { label: 'Manger tout de suite', sub: 'Devant le comptoir', run: () => give(order) },
     { label: (order.number ?? 1) > 1 ? 'Les prendre et se promener' : carte.un, sub: 'Croix vers le bas pour croquer', run: () => give({ ...order, keep: true }) },
     ...((order.number ?? 1) === 1 ? [{ label: 'En prendre deux', sub: 'Une dans chaque main', run: () => give({ ...order, keep: true, count: 2 }) }] : []),

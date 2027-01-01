@@ -24,12 +24,12 @@ export class Balade {
     scene.add(this.group);
     this.tmpP = new THREE.Vector3();
     this.tmpT = new THREE.Vector3();
+    this.solids = [];
     this.buildRiver();
     this.buildBoat();
     this.buildCherries();
     this.buildCave();
     this.buildLanterns();
-    this.solids = [];
     this.buildGarden();
   }
 
@@ -106,6 +106,7 @@ export class Balade {
       this.side(o.u, 0, 0, mid);
       const yaw = Math.atan2(-(mid.z - p.z), mid.x - p.x);
       setInstance(trunks, i, p.x, 0, p.z, o.k, o.k, o.k, 0, yaw, 0);
+      this.solids.push({ x: p.x, z: p.z, r: 0.4 * o.k });
       setInstance(crowns, i, p.x, 0, p.z, o.k, o.k, o.k, 0, yaw, 0);
       setInstance(hearts, i, p.x, 0, p.z, o.k, o.k, o.k, 0, yaw, 0);
       c.set(tones[Math.floor(r() * tones.length)]);

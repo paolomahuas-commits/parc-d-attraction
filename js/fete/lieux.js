@@ -841,6 +841,7 @@ export function buildFete(park, world, effects) {
     const guest = p.guest, held = guest.held;
     if (!held?.keep) return null;
     if (held.kind === 'ballons') return { down: { label: 'Lâcher le ballon', run: () => guest.release() } };
+    if (held.kind === 'boule') return { down: { label: 'Secouer', run: () => guest.bite() }, up: { label: 'Ranger', run: () => guest.release() } };
     return { down: { label: 'Croquer', run: () => guest.bite() }, up: { label: 'Jeter', run: () => guest.release() } };
   });
   lamps(ctx.still, ctx.bulbs);

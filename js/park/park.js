@@ -604,7 +604,7 @@ export class Guest {
     };
     const main = carry(1);
     this.held = { ...main, kind, age: 0, bites: 0, keep: Boolean(o.keep), extra: o.count === 2 ? carry(0) : null, biteAt: null };
-    this.tell(kind === 'ballons' ? 'Qu’il est beau !' : 'Miam !');
+    this.tell(kind === 'ballons' ? 'Qu’il est beau !' : kind === 'boule' ? 'Il neige !' : 'Miam !');
     sound.note(7, 0.14);
     sound.note(11, 0.12);
   }
@@ -613,6 +613,13 @@ export class Guest {
   bite() {
     const held = this.held;
     if (!held?.keep || held.kind === 'ballons' || held.biteAt !== null) return;
+    // Une boule à neige ne se croque pas : on la secoue.
+    if (held.food.userData.shake) {
+      held.food.userData.shake();
+      held.jolt = 0.9;
+      for (let i = 0; i < 4; i++) sound.note(14 + i * 2, 0.07);
+      return;
+    }
     held.biteAt = held.age;
     held.chewed = false;
   }
@@ -695,6 +702,11 @@ export class Guest {
           return;
         }
       }
+    }
+    held.food.userData.live?.(dt);
+    if (held.jolt > 0) {
+      held.jolt -= dt;
+      if (!busy) h.hand(1, 0.2 + Math.sin(held.age * 30) * 0.05, 1.2 + Math.cos(held.age * 37) * 0.04, 0.32);
     }
     held.g.getWorldQuaternion(turned);
     held.up.quaternion.copy(turned.invert());
