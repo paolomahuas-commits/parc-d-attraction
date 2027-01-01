@@ -121,7 +121,8 @@ export class Croix {
       // On vise mieux depuis son siège.
       enter: () => {
         view = g.view;
-        if (g.view !== 'bord') g.nextView();
+        // Au volant d'une auto tamponneuse, mieux vaut voir toute la piste.
+        if ((g.view === 'bord') === Boolean(base.chase)) g.nextView();
       },
       exit: () => {
         if (g.riding && g.base === base && view && g.view !== view) g.nextView();

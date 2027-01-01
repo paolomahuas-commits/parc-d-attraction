@@ -256,6 +256,46 @@ const results = [];
     if (high < 10) return `surface à ${high} m`;
     return Math.hypot(back[0] - 119.5, back[1] - 148) < 20 ? true : `retour manqué : ${back}`;
   }));
+  await test('parc', 'autos tamponneuses : rampes à double sens et six défis', async () => run(() => {
+    const P = window.__parc, p = P.players[0], c = P.park.croix, step = (s, dt = 0.05) => P.advance(s, dt);
+    if (p.walk.course) P.ensemble.passToPark();
+    const ride = P.park.allRides.find((r) => r.id === 'autos');
+    p.guest.board(ride);
+    step(1);
+    const set = (id, i) => { const o = ride.options.find((q) => q.id === id); o.at = i; o.set(i); step(0.2); };
+    for (const o of ride.options) if (o.names.length < 5) return `réglage trop court : ${o.title}`;
+    for (let i = 0; i < 5; i++) for (let k = 0; k < 6; k++) (set('etages', i), set('descente', k), set('palier', (i + k) % 5));
+    set('etages', 3);
+    set('descente', 0);
+    set('palier', 2);
+    // Jusqu'au troisième étage, puis retour par le même chemin.
+    const me = ride.mine, M = 4.8, way = [[-9.5, M], [5.7, M], [5.7, 0], [5.7, -M], [-5.7, -M], [-5.7, 0], [-5.7, M], [5.7, M], [5.7, 0]], high = [];
+    for (const o of ride.cars) if (o !== me) (o.out = true);
+    me.g.position.set(-52, 0.12, -84 + M);
+    me.h = 0;
+    for (const [gx, gz] of [...way, ...[...way].reverse()]) {
+      for (let n = 0; n < 300; n++) {
+        const dx = gx - 42 - me.g.position.x, dz = gz - 84 - me.g.position.z, d = Math.hypot(dx, dz);
+        if (d < 0.7) break;
+        me.v.set((dx / d) * 4, (dz / d) * 4);
+        step(0.05);
+      }
+      high.push(Math.round(me.h));
+    }
+    if (high[8] !== 9 || high[17] !== 0) return `hauteurs : ${high}`;
+    for (const d of ride.defis) {
+      c.defis.play(p, c.host(p), d);
+      const game = c.defis.runs.get(p);
+      for (let i = 0; i < 170 && !game.over; i++) step(1, 0.1);
+      const over = Boolean(game.over);
+      c.defis.close(p);
+      step(0.3);
+      if (!over) return `${d.id} ne finit pas`;
+    }
+    p.guest.leave();
+    step(1);
+    return ride.defis.length >= 6 ? true : 'moins de six défis';
+  }));
   await test('neiges', 'patinoire et luge', async () => {
     await run(async () => { await window.__parc.ensemble.goSnow(true); window.__parc.advance(5); });
     const there = await run(() => window.__parc.walk.course?.id === 'neiges');

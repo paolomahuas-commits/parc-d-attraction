@@ -1,18 +1,17 @@
-// Les autos tamponneuses : jusqu'à trois étages vitrés avec leurs rampes, trois défis et deux gestes.
+// Les autos tamponneuses : jusqu'à quatre étages vitrés, reliés par des rampes à double sens qui
+// longent la piste, sept défis et deux gestes.
 import { THREE, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
-import { paint, glow, ball, cyl, box, put, group, beam } from '../park/kit.js';
+import { paint, glow, ball, cyl, box, cone, board, put, group, beam } from '../park/kit.js';
+import { carGames } from './autos-jeux.js';
 import { prop } from './defis-objets.js';
 import { THINGS, furnish } from '../park/etages.js';
 
-// Tout est mesuré sur la piste : un étage tous les trois mètres, des rampes de cinq mètres.
-const TOP = 3, RUN = 5, EDGE = 7;
-const STARTS = [-7, -2, 3];
-const DEPTHS = [2.6, 3.4, 5, 6.6, 8];
-// À quatre étages, les rampes sont plus courtes pour tenir sur la piste.
-const TALL = [-8, -4, 0, 4];
-// Les rampes montantes : la première sur toute la largeur, les suivantes sur une moitié, en quinconce.
-const HALF = [[-1, 1], [-1, 0], [0, 1], [-1, 0]];
+// Tout est mesuré sur la piste : un étage tous les trois mètres. Les rampes montent le long des grands
+// côtés, hors du plancher : la première devant, la suivante derrière, et ainsi de suite.
+const TOP = 3, END = 12.5, LANE = 2.8, LAND = 3, BODY = 0.9;
+const DEPTHS = [2.2, 2.8, 3.4, 4, 4.5];
+const HALVES = [6, 6.6, 7.2, 7.8, 8.2];
 
 export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
   const cars = ride.cars;
@@ -21,29 +20,91 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
 
   const glass = new THREE.MeshStandardMaterial({ color: '#bfe8ff', transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
   const tint = ['#8fd8ff', '#ffb8e0', '#c8ffb0', '#ffe9a0'];
-  const start = (k) => (floors > 3 ? TALL : STARTS)[k];
-  const run = () => (floors > 3 ? 4 : RUN);
-  // La descente : en rampe, en toboggan, en vagues, en escalier ou en toboggan turbo. « u » va du bas vers le haut.
+  // La descente, au bout de la piste : aucune, en rampe, en toboggan, en vagues, en escalier ou turbo. « u » va du bas vers le haut.
   const steps = () => Math.ceil((TOP * floors) / 0.6);
-  const profile = (u) => [u, u ** 1.5, Math.min(1, Math.max(0, u + 0.055 * Math.sin(u * Math.PI * 8))), Math.ceil(u * steps()) / steps(), u ** 1.5][slide];
-  const BOOST = [0, 12, 0, 0, 28];
+  const profile = (u) => [u, u, u ** 1.5, Math.min(1, Math.max(0, u + 0.055 * Math.sin(u * Math.PI * 8))), Math.ceil(u * steps()) / steps(), u ** 1.5][slide];
+  const BOOST = [0, 0, 12, 0, 0, 28];
   const gold = paint('#ffc531', { rough: 0.3, metal: 0.6 });
+
+  const L = () => HALVES[size], B = () => DEPTHS[size], W = () => Math.min(B(), 2.4);
+  // La rampe qui monte de l'étage k au suivant : son côté, son sens, et où commence la pente.
+  const rampOf = (k) => {
+    const side = k % 2 ? -1 : 1, way = side, from = k ? -way * (L() - LAND) : -way * L(), to = way * (L() - LAND);
+    return { side, way, from, to, y: TOP * k, z0: side > 0 ? B() : -B() - LANE, z1: side > 0 ? B() + LANE : -B(), h: (gx) => TOP * (k + THREE.MathUtils.clamp((gx - from) / (to - from), 0, 1)) };
+  };
+  const RUNS = () => END - L();
 
   // Les hauteurs praticables au-dessus d'un point de la piste.
   const surfaces = (gx, gz) => {
-    const out = [0], B = DEPTHS[size];
-    if (!floors || Math.abs(gz) > B) return out;
-    for (let k = 0; k < floors; k++) {
-      const from = start(k), long = run();
-      if (gx >= from && gx <= EDGE) out.push(TOP * (k + 1));
-      if (gx >= from - long && gx < from && gz >= HALF[k][0] * B && gz <= HALF[k][1] * B) out.push(TOP * (k + (gx - from + long) / long));
+    const out = [0];
+    if (!floors) return out;
+    if (Math.abs(gx) <= L() && Math.abs(gz) <= B()) for (let k = 1; k <= floors; k++) out.push(TOP * k);
+    if (Math.abs(gx) <= L()) {
+      for (let k = 0; k < floors; k++) {
+        const r = rampOf(k);
+        if (gz >= r.z0 && gz <= r.z1) out.push(r.h(gx));
+      }
     }
-    if (gx > EDGE && gx <= EDGE + RUN) out.push(TOP * floors * profile((EDGE + RUN - gx) / RUN));
+    if (slide && gx > L() && gx <= END && Math.abs(gz) <= W()) out.push(TOP * floors * profile((END - gx) / RUNS()));
     return out;
   };
   ride.floor = (gx, gz, h = 0) => Math.max(...surfaces(gx, gz).filter((y) => y <= h + 0.7));
-  // Une rambarde au bord du vide, et le flanc des rampes : on ne les traverse pas.
-  ride.blocked = (gx, gz, h) => floors > 0 && (h - ride.floor(gx, gz, h) > 0.9 || surfaces(gx, gz).some((y) => y > h + 0.7 && y < h + 2.2));
+  // Les murs : rambardes et flancs de rampes. { a, b : les bouts, lo et hi : du bas au haut, en chaque bout }
+  let walls = [];
+  const wall = (ax, az, bx, bz, ya, yb = ya, solid = false) => walls.push({ ax, az, bx, bz, ya, yb, solid });
+  const layWalls = () => {
+    walls = [];
+    if (!floors) return;
+    const l = L(), b = B();
+    for (let k = 1; k <= floors; k++) {
+      const y = TOP * k, last = k === floors;
+      // Les deux bouts du plancher ; celui du sommet s'ouvre sur la descente.
+      wall(-l, -b, -l, b, y);
+      if (!(last && slide)) wall(l, -b, l, b, y);
+      else for (const s of [-1, 1]) if (b > W()) wall(l, s * W(), l, s * b, y);
+      // Les grands côtés, ouverts là où l'on rejoint un palier.
+      for (const side of [-1, 1]) {
+        const doors = [];
+        const up = rampOf(k - 1), on = last ? null : rampOf(k);
+        if (up.side === side) doors.push(up.way);
+        if (on?.side === side) doors.push(-on.way);
+        const x0 = doors.includes(-1) ? -l + LAND : -l, x1 = doors.includes(1) ? l - LAND : l;
+        wall(x0, side * b, x1, side * b, y);
+      }
+    }
+    for (let k = 0; k < floors; k++) {
+      const r = rampOf(k), out = r.side * (b + LANE), close = r.side * b;
+      // Le bord extérieur, sur toute la longueur ; le flanc intérieur, le long de la pente ; les deux bouts.
+      wall(r.from, close, r.to, close, r.y, r.y + TOP, !k);
+      wall(r.from, out, r.to, out, r.y, r.y + TOP, !k);
+      wall(r.to, out, r.way * l, out, r.y + TOP);
+      wall(r.way * l, close, r.way * l, out, r.y + TOP);
+      if (k) (wall(-r.way * l, out, r.from, out, r.y), wall(-r.way * l, close, -r.way * l, out, r.y));
+    }
+    if (slide) for (const s of [-1, 1]) for (let i = 0; i < 8; i++) {
+      const u = i / 8, v = (i + 1) / 8, top = TOP * floors;
+      wall(l + RUNS() * u, s * W(), l + RUNS() * v, s * W(), top * profile(1 - u), top * profile(1 - v));
+    }
+  };
+  // Une auto a un corps : on l'écarte du mur qu'elle touche, et elle y rebondit.
+  ride.contain = (c) => {
+    if (!floors) return;
+    const gx = c.g.position.x - x, gz = c.g.position.z - z, h = c.h ?? 0, body = BODY * Math.min(1.3, c.size);
+    let px = gx, pz = gz;
+    for (const w of walls) {
+      const dx = w.bx - w.ax, dz = w.bz - w.az, t = THREE.MathUtils.clamp(((px - w.ax) * dx + (pz - w.az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      const y = w.ya + (w.yb - w.ya) * t;
+      if (h > y + 0.75 || h + 1.25 < (w.solid ? 0 : y - 0.2)) continue;
+      const nx = px - (w.ax + dx * t), nz = pz - (w.az + dz * t), d = Math.hypot(nx, nz);
+      if (d >= body || d < 1e-4) continue;
+      px += (nx / d) * (body - d);
+      pz += (nz / d) * (body - d);
+      const into = (c.v.x * nx + c.v.y * nz) / d;
+      if (into < 0) (c.v.x -= (nx / d) * into * 1.5), (c.v.y -= (nz / d) * into * 1.5);
+    }
+    c.g.position.x = x + px;
+    c.g.position.z = z + pz;
+  };
 
   const plate = (w, d, color) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), glass.clone());
@@ -59,25 +120,34 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
       beam(deck, p, [p[0], p[1] + 0.75, p[2]], 0.045, gold, 6);
     }
   };
-  // Une rampe : une plaque inclinée, des nez de marche peints et ses deux mains courantes.
-  const ramp = (x0, y0, x1, y1, z0, z1, color, curve) => {
-    const parts = curve ? 16 : 1;
+  // Une pente : des plaques inclinées, et au sol deux files de flèches, l'une pour monter, l'autre pour descendre.
+  const ramp = (x0, y0, x1, y1, z0, z1, color, { curve, both } = {}) => {
+    const parts = curve ? 16 : 1, mid = (z0 + z1) / 2;
     for (let i = 0; i < parts; i++) {
-      const u = i / parts, v = (i + 1) / parts;
       const at = (t) => [x0 + (x1 - x0) * t, y1 + (y0 - y1) * (curve ? curve(1 - t) : 1 - t)];
-      const [ax, ay] = at(u), [bx, by] = at(v);
-      const len = Math.hypot(bx - ax, by - ay);
+      const [ax, ay] = at(i / parts), [bx, by] = at((i + 1) / parts), len = Math.hypot(bx - ax, by - ay);
       const m = plate(len + 0.05, z1 - z0, color);
-      m.position.set((ax + bx) / 2, (ay + by) / 2 - 0.05, (z0 + z1) / 2);
-      m.rotation.z = Math.atan2(by - ay, bx - ax);
+      m.position.set((ax + bx) / 2, (ay + by) / 2 - 0.05, mid);
+      m.rotation.z = Math.atan((by - ay) / (bx - ax));
       for (const s of [z0, z1]) rail([ax, ay, s], [bx, by, s]);
-      const treads = curve ? 1 : 9;
-      for (let n = 0; n < treads; n++) {
-        const t = (n + 0.5) / treads;
-        const tread = put(deck, box(0.18, 0.06, z1 - z0 - 0.25), paint(n % 2 ? '#ff5d97' : '#ffc531', { rough: 0.35 }), [ax + (bx - ax) * t, ay + (by - ay) * t + 0.05, (z0 + z1) / 2]);
-        tread.rotation.z = m.rotation.z;
+      const marks = curve ? 1 : Math.round(len / 1.3);
+      for (let n = 0; n < marks; n++) {
+        const t = (n + 0.5) / marks, way = Math.sign(x1 - x0);
+        for (const [dz, dir, tone] of both ? [[0.25, way, '#3dff9a'], [-0.25, -way, '#ffc531']] : [[0, way, '#ffc531']]) {
+          const arrow = put(deck, cone(both ? 0.3 : 0.42, both ? 0.62 : 0.8, 3), glow(tone, 0.9, 2), [ax + (bx - ax) * t, ay + (by - ay) * t + 0.04, mid + dz * (z1 - z0)], null, [1, 1, 0.1]);
+          arrow.rotation.set(-Math.PI / 2, 0, 0);
+          arrow.rotation.order = 'ZYX';
+          arrow.rotation.z = m.rotation.z;
+          arrow.rotateZ((-dir * Math.PI) / 2);
+        }
       }
     }
+  };
+  const sign = (text, color, px, py, pz, ry) => {
+    const b = board(text, color, 2.4, 0.6);
+    b.position.set(px, py, pz);
+    b.rotation.y = ry;
+    deck.add(b);
   };
 
   const build = () => {
@@ -85,49 +155,59 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
       deck.remove(part);
       part.traverse?.((m) => m.geometry?.dispose());
     }
+    layWalls();
     if (!floors) return;
-    const B = DEPTHS[size];
+    const l = L(), b = B();
+    for (const w of walls) if (w.ya === w.yb) rail([w.ax, w.ya, w.az], [w.bx, w.yb, w.bz]);
     for (let k = 0; k < floors; k++) {
-      const y = TOP * (k + 1), from = start(k);
-      plate(EDGE - from, B * 2, tint[k]).position.set((from + EDGE) / 2, y - 0.08, 0);
-      for (const s of [-B, B]) rail([from, y, s], [EDGE, y, s]);
-      // Au bord gauche, la rambarde s'ouvre seulement là où la rampe arrive.
-      if (k && HALF[k][0] === -1) rail([from, y, 0], [from, y, B]);
-      if (k && HALF[k][0] === 0) rail([from, y, -B], [from, y, 0]);
-      if (k < floors - 1) rail([EDGE, y, -B], [EDGE, y, B]);
-      ramp(from - run(), TOP * k, from, y, HALF[k][0] * B, HALF[k][1] * B, tint[k]);
-      for (const px of [from + 0.15, EDGE - 0.15]) for (const s of [-B, B]) put(deck, cyl(0.14, 0.18, y, 10), gold, [px, y / 2, s]);
-      for (let n = 0; n < 12; n++) put(deck, ball(0.11, 8, 6), glow(n % 2 ? '#8fe8ff' : '#ff8ae0', 1.2, 2.6), [from + ((EDGE - from) * n) / 11, y - 0.22, B]);
+      const y = TOP * (k + 1), r = rampOf(k), mid = (r.z0 + r.z1) / 2;
+      plate(l * 2, b * 2, tint[k]).position.set(0, y - 0.08, 0);
+      ramp(r.from, r.y, r.to, y, r.z0, r.z1, tint[k], { both: true });
+      plate(LAND, LANE, tint[k]).position.set(r.way * (l - LAND / 2), y - 0.08, mid);
+      if (k) plate(LAND, LANE, tint[k - 1]).position.set(-r.way * (l - LAND / 2), r.y - 0.08, mid);
+      // Les piliers se rangent aux coins, hors du passage.
+      for (const e of [-1, 1]) for (const px of [-l, l]) put(deck, cyl(0.13, 0.17, y, 10), gold, [px, y / 2, e * b]);
+      put(deck, cyl(0.13, 0.17, y, 10), gold, [r.way * l, y / 2, r.side * (b + LANE)]);
+      for (let n = 0; n < 12; n++) put(deck, ball(0.11, 8, 6), glow(n % 2 ? '#8fe8ff' : '#ff8ae0', 1.2, 2.6), [-l + (2 * l * n) / 11, y - 0.22, r.side * b]);
+      sign(k + 1 === 1 ? '1er étage' : `${k + 1}e étage`, ['#3f7fd8', '#d84a9a', '#2fbf6a', '#d88a1f'][k], r.from - r.way * 0.1, r.y + 2.3, mid, (-r.way * Math.PI) / 2);
       // Les objets se posent sur une tablette, hors de la rambarde : les autos ne les traversent pas.
       if (things) {
-        const places = [];
-        for (const s of [-1, 1]) {
-          put(deck, box(EDGE - from, 0.08, 0.7), paint(tint[k], { rough: 0.4 }), [(from + EDGE) / 2, y - 0.08, s * (B + 0.36)]);
-          for (const u of [0.15, 0.5, 0.85]) places.push([from + (EDGE - from) * u, y - 0.04, s * (B + 0.4), s > 0 ? 0 : Math.PI]);
-        }
+        const places = [], s = -r.side;
+        put(deck, box(l * 2 - LAND * 2, 0.08, 0.7), paint(tint[k], { rough: 0.4 }), [0, y - 0.08, s * (b + 0.36)]);
+        for (const u of [0.1, 0.5, 0.9]) places.push([(-1 + 2 * u) * (l - LAND), y - 0.04, s * (b + 0.4), s > 0 ? 0 : Math.PI]);
         furnish(group(deck), things, places);
       }
     }
-    // La descente, à droite.
-    if (slide === 3) {
-      const n = steps(), tall = TOP * floors;
+    // Les flancs pleins de la première rampe : on voit que l'on ne passe pas dessous.
+    const r = rampOf(0);
+    for (const gz of [r.z0, r.z1]) {
+      const side = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[r.from, 0], [r.to, 0], [r.to, TOP], [r.from, 0]].map(([px, py]) => new THREE.Vector2(px, py)))), glass.clone());
+      side.material.color.set(tint[0]);
+      side.material.opacity = 0.5;
+      side.position.z = gz;
+      deck.add(side);
+    }
+    // La descente, au bout de la piste.
+    const long = RUNS(), tall = TOP * floors;
+    if (slide === 4) {
+      const n = steps();
       for (let i = 0; i < n; i++) {
-        const h = (tall * (n - i)) / n, at = EDGE + ((i + 0.5) * RUN) / n;
-        plate(RUN / n, B * 2, i % 2 ? '#ffb8e0' : '#b9c8ff').position.set(at, h - 0.08, 0);
-        for (const s of [-B, B]) rail([at - RUN / n / 2, h, s], [at + RUN / n / 2, h, s]);
+        const h = (tall * (n - i)) / n, at = l + ((i + 0.5) * long) / n;
+        plate(long / n, W() * 2, i % 2 ? '#ffb8e0' : '#b9c8ff').position.set(at, h - 0.08, 0);
+        for (const s of [-W(), W()]) rail([at - long / n / 2, h, s], [at + long / n / 2, h, s]);
       }
-    } else ramp(EDGE, TOP * floors, EDGE + RUN, 0, -B, B, ['#b9c8ff', '#ffd23f', '#9dffb0', '', '#ff7a6a'][slide], slide ? profile : null);
+    } else if (slide) ramp(l, tall, END, 0, -W(), W(), ['', '#b9c8ff', '#ffd23f', '#9dffb0', '', '#ff7a6a'][slide], { curve: slide > 1 ? profile : null });
     applyStyle(deck);
   };
 
   // Ce qui se trouvait là où l'on bâtit se range sur les côtés.
   const tidy = () => {
-    const B = DEPTHS[size];
     for (const c of cars) {
       c.h = 0;
-      c.tour = null;
+      c.tour = c.way = null;
       const gx = c.g.position.x - x, gz = c.g.position.z - z;
-      if (floors && ride.blocked(gx, gz, 0)) c.g.position.z = z + Math.sign(gz || 1) * (B + 1.6);
+      // Là où monte une rampe, on se range sous l'étage.
+      if (floors && Math.abs(gz) > B() - 1 && Math.abs(gx) < L() + 1) c.g.position.z = z + Math.sign(gz || 1) * (B() - 1.1);
       c.pole.visible = !floors; // les perches traverseraient les planchers
     }
   };
@@ -140,10 +220,10 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
   option('etages', 'Étages', ['aucun', 'un étage', 'deux étages', 'trois étages', 'quatre étages'], (i) => {
     floors = i;
     update();
-    if (i) ctx.events.say(ride, 'Montez par la rampe de gauche, redescendez par la droite.');
+    if (i) ctx.events.say(ride, 'Suivez les flèches vertes pour monter, les jaunes pour redescendre : les rampes vont dans les deux sens.');
   });
   option('palier', 'Taille de l’étage', ['mini', 'petit', 'moyen', 'grand', 'immense'], (i) => ((size = i), update()), 2);
-  option('descente', 'Descente', ['en rampe', 'en toboggan', 'en vagues', 'en escalier', 'toboggan turbo'], (i) => ((slide = i), update()));
+  option('descente', 'Descente en plus', ['aucune', 'en rampe', 'en toboggan', 'en vagues', 'en escalier', 'toboggan turbo'], (i) => ((slide = i), update()));
   option('objets', 'Sur les étages', THINGS, (i) => {
     things = i;
     // Pour les voir, on bâtit au moins un étage.
@@ -154,17 +234,20 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
 
   // ---------- Les autres autos visitent les étages, et le toboggan lance ----------
   const trip = () => {
-    const B = DEPTHS[size], low = -B / 2, high = B / 2;
-    if (floors === 1) return [[-12.4, 0], [-6, 0], [6, 0], [12.4, 0]];
-    if (floors === 2) return [[-12.4, low], [-6.5, low], [-1, low], [6, 0], [12.4, 0]];
-    if (floors === 4) return [[-12.4, low], [-8.4, low], [-4.4, low], [-4, high], [-0.4, high], [0, low], [4.4, low], [6, 0], [12.4, 0]];
-    return [[-12.4, low], [-6.5, low], [-1.8, low], [-1, high], [4, high], [6, 0], [12.4, 0]];
+    const way = [], goal = 1 + Math.floor(Math.random() * floors), l = L();
+    for (let k = 0; k < goal; k++) {
+      const r = rampOf(k), mid = (r.z0 + r.z1) / 2;
+      if (!k) way.push([r.from - r.way * 2.8, mid], [r.from + r.way * 0.6, mid]); // bien en face, puis l'on monte
+      else way.push([-r.way * (l - 1.5), 0], [-r.way * (l - 1.5), mid]);
+      way.push([r.way * (l - 1.5), mid], [r.way * (l - 1.5), 0]);
+    }
+    if (goal === floors && slide) return [...way, [l - 1, 0], [END + 0.3, 0]];
+    return [...way, [0, 0], ...[...way].reverse()]; // et l'on redescend par où l'on est venu
   };
 
-  // ---------- Les trois défis ----------
+  // ---------- Les défis ----------
   let duel = null;
-  const clash = ride.clash;
-  ride.clash = (hitter, hit, force) => (duel ? duel.hit?.(hitter, hit, force) : clash?.(hitter, hit, force));
+  ride.clash = (hitter, hit, force) => duel?.hit?.(hitter, hit, force);
   const mineOf = (run) => (run.p.guest.riding === ride ? ride.mine : ride.theirs);
   const burst = (c, color) => ctx.effects.confetti.burst(ride.toWorld(c.g.position.x, c.g.position.y + 1.2, c.g.position.z), 90, 6, 0.6, color, 2);
   // Les autos en lice : celles des joueurs d’abord, puis quelques autres ; le reste quitte la piste.
@@ -215,11 +298,14 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
     if (!run.alone) return;
     duel.mark?.removeFromParent();
     duel.bomb?.removeFromParent();
+    duel.close?.();
     duel = null;
     restart();
   };
   const result = (run) => `Autos éliminées : ${run.score}`;
 
+  ride.chase = true;
+  Object.defineProperty(ride, 'dueling', { get: () => Boolean(duel) });
   ride.defis = [
     {
       id: 'vies', name: 'Trois vies', kind: 'monde', verb: 'Klaxonner', result,
@@ -338,6 +424,16 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
     },
   ];
 
+  ride.defis.unshift(...carGames(ctx, ride, { gather, mineOf, beat, stop, get: () => duel, set: (state) => (duel = state) }));
+  // Le ballon se joue à plat : il retire les étages, puis les rend.
+  ride.levels = (i) => {
+    const was = floors, o = ride.options.find((q) => q.id === 'etages');
+    if (i === floors) return null;
+    floors = o.at = i;
+    update();
+    return was;
+  };
+
   // ---------- Les gestes ----------
   const carOf = (g) => (g.riding === ride ? ride.mine : ride.theirs);
   ride.gestes = {
@@ -365,7 +461,7 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
     const busy = on.has(ride);
     // Sans passager, la piste reprend sa forme ordinaire.
     if (!busy) {
-      if (duel) (duel = null), restart();
+      if (duel) (duel.close?.(), (duel = null)), restart();
       if (floors) {
         floors = 0;
         ride.options.find((o) => o.id === 'etages').at = 0;
@@ -379,22 +475,23 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
       c.guard = (c.guard ?? 0) - dt;
       const gx = c.g.position.x - x, gz = c.g.position.z - z;
       // Le toboggan lance les autos vers le bas.
-      if (BOOST[slide] && floors && c.h > 0.3 && gx > EDGE && Math.abs(gz) < DEPTHS[size]) c.v.x += BOOST[slide] * dt;
+      if (BOOST[slide] && floors && c.h > 0.3 && gx > L() && Math.abs(gz) < W()) c.v.x += BOOST[slide] * dt;
       if (c.out || c === ride.mine || c === ride.theirs) continue;
       if (floors && !duel) {
-        if (c.tour == null && tourists < 4 && Math.random() < dt * 0.2) (c.tour = 0), tourists++, (c.stuck = 0);
+        if (c.tour == null && tourists < (slide ? 5 : 3) && Math.random() < dt * 0.35) (c.tour = 0), tourists++, (c.stuck = 0);
         if (c.tour != null) {
-          const way = trip();
+          const way = (c.way ??= trip());
           const [wx, wz] = way[c.tour];
           c.goal.set(wx, wz);
           c.wait = 1;
-          if (Math.hypot(wx - gx, wz - gz) < 1.8) c.tour++, (c.stuck = 0);
-          if (c.tour >= way.length || (c.stuck = (c.stuck ?? 0) + dt) > 7) c.tour = null;
+          if (Math.hypot(wx - gx, wz - gz) < 1.25) c.tour++, (c.stuck = 0);
+          if (c.tour >= way.length || (c.stuck = (c.stuck ?? 0) + dt) > 9) (c.tour = null), (c.way = null);
         }
       }
       // Pendant un défi, chacun vise une auto : le porteur de la bombe poursuit, les autres fuient.
       if (duel) {
-        c.tour = null;
+        c.tour = c.way = null;
+        if (duel.lead) continue; // le jeu de ballon place lui-même les autos
         const holder = duel.holder?.();
         if (holder && holder !== c) {
           c.goal.set(gx * 2 - (holder.g.position.x - x), gz * 2 - (holder.g.position.z - z)).clampScalar(-9, 9);

@@ -1007,7 +1007,7 @@ export function buildAttractions(parent, world, effects) {
       cars, stage, // pour les étincelles au bout des perches et les jeux sur la piste
       // Le relief de la piste, posé par les étages : hauteur du sol sous un point, et ce qui barre.
       floor: () => 0,
-      blocked: () => false,
+      contain: null, // écarte une auto des rambardes et du flanc des rampes
       clash: null,
       get count() { return count; },
       get wide() { return wide; },
@@ -1122,7 +1122,11 @@ export function buildAttractions(parent, world, effects) {
           if (mine && honk > 0) c.goal.set(Math.sign(px - (cars[own].g.position.x - x)) * HW, Math.sign(pz - (cars[own].g.position.z - z)) * HD);
           const turn = Math.atan2(c.goal.x - px, c.goal.y - pz) - c.yaw;
           steer = THREE.MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -1, 1);
-          gas = 1;
+          // Coincée contre une autre ou contre un bord : on recule, puis l'on part ailleurs.
+          c.idle = c.drive < 0.7 / wide ? (c.idle ?? 0) + dt : 0;
+          if (c.idle > 0.9) (c.idle = 0), (c.back = 0.8), c.goal.set(rand(-HW, HW), rand(-HD, HD)), (c.wait = 2);
+          c.back = Math.max(0, (c.back ?? 0) - dt);
+          gas = c.back > 0 ? -0.9 : 1;
           top = (mine ? 4.2 : 2.6) / wide;
         }
         c.drive = Math.hypot(c.v.x, c.v.y);
@@ -1130,7 +1134,6 @@ export function buildAttractions(parent, world, effects) {
         c.spin = Math.max(0, (c.spin ?? 0) - dt);
         c.v.x = ease(c.v.x, Math.sin(c.yaw) * gas * top, dt, 1.9);
         c.v.y = ease(c.v.y, Math.cos(c.yaw) * gas * top, dt, 1.9);
-        const fromX = c.g.position.x, fromZ = c.g.position.z;
         c.g.position.x += c.v.x * dt;
         c.g.position.z += c.v.y * dt;
         const [edgeX, edgeZ] = room(c);
@@ -1144,11 +1147,7 @@ export function buildAttractions(parent, world, effects) {
         }
         // Une rambarde ou le flanc d'une rampe : on glisse le long, ou l'on rebondit.
         const h = c.h ?? 0;
-        if (ride.blocked(c.g.position.x - x, c.g.position.z - z, h) && !ride.blocked(fromX - x, fromZ - z, h)) {
-          if (!ride.blocked(c.g.position.x - x, fromZ - z, h)) (c.g.position.z = fromZ), (c.v.y *= -0.5);
-          else if (!ride.blocked(fromX - x, c.g.position.z - z, h)) (c.g.position.x = fromX), (c.v.x *= -0.5);
-          else (c.g.position.x = fromX), (c.g.position.z = fromZ), c.v.multiplyScalar(-0.5);
-        }
+        ride.contain?.(c);
         // Le relief : l'auto suit la pente, qui la freine à la montée et la lance à la descente.
         const gx = c.g.position.x - x, gz = c.g.position.z - z;
         const here = ride.floor(gx, gz, h);
@@ -1213,6 +1212,7 @@ export function buildAttractions(parent, world, effects) {
         const [edgeX, edgeZ] = room(c);
         c.g.position.x = THREE.MathUtils.clamp(c.g.position.x, x - edgeX, x + edgeX);
         c.g.position.z = THREE.MathUtils.clamp(c.g.position.z, z - edgeZ, z + edgeZ);
+        ride.contain?.(c);
       }
     });
     raise(ride, from, { x, z, w: w + 2, d: d + 2, color: '#8b4fc4' });

@@ -383,43 +383,7 @@ function bumpers(ctx, byId) {
   const { x, z, w, d } = ATTRACTIONS.autos;
   const HW = w / 2 - 1.2, HD = d / 2 - 1.2;
   const cars = ride.cars, stage = ride.stage;
-  const teams = [glow('#3f9bff', 0.9, 2.2), glow('#ff4a4a', 0.9, 2.2)];
-  const flags = [];
-  const flag = (i) => {
-    if (!flags[i]) {
-      flags[i] = put(cars[i].g, ball(0.34), teams[i % 2], [0, 4.75, -0.92]);
-      applyStyle(flags[i]);
-    }
-    return flags[i];
-  };
-  // Le ballon, les buts, les bonus, l'étage et les pièges roulent avec la piste.
-  const field = group(stage);
-  const puck = group(field, x, 0.9, z);
-  put(puck, ball(0.85, 24, 18), white(), [0, 0, 0]);
-  for (let i = 0; i < 6; i++) put(puck, ring(0.86, 0.05, 32), paint(COLORS[i], { rough: 0.3 }), [0, 0, 0], [i * 0.52, i, 0]);
-  const goals = [-1, 1].map((s, i) => {
-    const g = group(field, x + s * (HW + 0.35), 0, z);
-    for (const dz of [-3, 3]) put(g, cyl(0.16, 0.16, 2.2, 10), teams[i], [0, 1.1, dz]);
-    beam(g, [0, 2.2, -3], [0, 2.2, 3], 0.12, teams[i], 8);
-    return g;
-  });
-  const vel = new THREE.Vector2();
-  let score = [0, 0], pause = 0;
-  // Les défis : concours de chocs contre la montre, ou élimination au dernier en piste.
-  const match = { time: 0, points: new Map(), hearts: new Map(), wait: 0, over: '', wolf: null, howl: 0, held: 0 };
-  // Le loup porte une grosse boule rouge : on la voit de loin.
-  const wolfMark = group(stage);
-  put(wolfMark, ball(0.45), glow('#ff2a2a', 1.4, 3), [0, 0, 0]);
-  for (const s of [-0.28, 0.28]) put(wolfMark, cone(0.17, 0.45, 8), glow('#ff2a2a', 1.4, 3), [s, 0.45, 0]);
-  wolfMark.visible = false;
   const restart = () => {
-    match.points.clear();
-    match.hearts.clear();
-    match.over = '';
-    match.wait = 0;
-    match.time = 60;
-    match.wolf = null;
-    match.held = 0;
     for (const c of cars) (c.out = false, c.g.visible = cars.indexOf(c) < ride.count);
     for (const m of hearts.values()) m.removeFromParent();
     hearts.clear();
@@ -436,49 +400,6 @@ function bumpers(ctx, byId) {
     }
     m.children.forEach((b, k) => (b.visible = k < n));
   };
-  addOption(ride, {
-    id: 'jeu', title: 'Jeu', names: ['tamponnage libre', 'ballon en équipes', 'concours de chocs', 'élimination', 'le loup'], usual: 0,
-    set(i) {
-      score = [0, 0];
-      puck.position.set(x, 0.9, z);
-      vel.set(0, 0);
-      restart();
-      if (i === 1) ctx.events.say(ride, 'Vous jouez dans l’équipe bleue : poussez le ballon dans le but rouge, à droite.');
-      if (i === 2) ctx.events.say(ride, 'Concours de chocs : une minute pour tamponner plus que tous les autres !');
-      if (i === 3) ctx.events.say(ride, 'Élimination : chaque gros choc coûte un cœur. Restez le dernier en piste !');
-      if (i === 4) ctx.events.say(ride, 'Le loup : tamponnez quelqu’un pour passer le loup. Une minute, le moins possible !');
-    },
-  });
-  const mode = () => ride.options.find((o) => o.id === 'jeu').at;
-  ride.clash = (hitter, hit, force) => {
-    if (match.over) return;
-    if (mode() === 4 && !(match.howl > 0) && (hitter === match.wolf || hit === match.wolf)) {
-      match.wolf = hitter === match.wolf ? hit : hitter;
-      match.howl = 1.4;
-      if (match.wolf === ride.mine) ctx.events.say(ride, 'C’est vous le loup !');
-    }
-    if (mode() === 2 && !(hitter.counted > 0)) {
-      hitter.counted = 0.8;
-      match.points.set(hitter, (match.points.get(hitter) ?? 0) + 1);
-    }
-    if (mode() === 3 && force > 2.6 && !(hit.safe > 0)) {
-      hit.safe = 1.6;
-      const left = (match.hearts.get(hit) ?? 3) - 1;
-      match.hearts.set(hit, left);
-      if (left > 0) return;
-      // Plus de cœur : l'auto quitte la piste.
-      ctx.effects.confetti.burst(tmp.copy(ride.toWorld(hit.g.position.x, 1.2, hit.g.position.z)), 70, 5, 0.5, '#ff8ab8', 2);
-      if (hit === ride.mine) {
-        match.over = 'Éliminé ! La manche reprend dans un instant.';
-        match.wait = 6;
-        ctx.events.say(ride, match.over);
-      } else {
-        hit.out = true;
-        hit.g.visible = false;
-      }
-    }
-  };
-
   // ---------- Les étages, les défis et les gestes ----------
   bumperPlus(ctx, ride, { x, z, restart, showHearts });
 
@@ -532,24 +453,12 @@ function bumpers(ctx, byId) {
     m.castShadow = false;
     return m;
   });
-  const points = (c) => match.points.get(c) ?? 0;
-  ride.hud = () => {
-    if (mode() === 1) return `Bleus ${score[0]}  –  ${score[1]} Rouges`;
-    if (match.over) return match.over;
-    if (mode() === 4) return `${match.wolf === ride.mine ? 'Vous êtes le loup : tamponnez quelqu’un !' : 'Évitez le loup.'} Encore ${Math.ceil(match.time)} secondes. Temps en loup : ${Math.round(match.held)} s.`;
-    if (mode() === 2) return `Encore ${Math.ceil(match.time)} secondes. Vos chocs : ${points(ride.mine)}. Le meilleur des autres : ${Math.max(0, ...cars.filter((c) => c !== ride.mine).map(points))}.`;
-    if (mode() === 3) return `Vos cœurs : ${match.hearts.get(ride.mine) ?? 3}. Autos en piste : ${cars.slice(0, ride.count).filter((c) => !c.out).length}.`;
-    return 'Attrapez les bonus : turbo, bouclier, toupie.';
-  };
-  ride.tip = 'Jusqu’à 50 autos, quatre étages, concours, élimination, loup et pièges.';
+  ride.hud = () => (ride.dueling ? '' : 'Attrapez les bonus : turbo, bouclier, toupie. Ballon, loup et concours : bouton Défi.');
+  ride.tip = 'Jusqu’à 50 autos, quatre étages, pièges ; en Défi : ballon en équipes, loup, concours de chocs, bombe…';
   ctx.updaters.push((dt, time, on) => {
-    const mine = on.has(ride), game = mine && mode() === 1;
+    const mine = on.has(ride);
     const live = cars.slice(0, ride.count).filter((c) => !c.out);
-    field.visible = game;
     cars.forEach((c, i) => {
-      if (game && i < ride.count) flag(i).visible = true;
-      else if (flags[i]) flags[i].visible = false;
-      c.counted = (c.counted ?? 0) - dt;
       c.safe = (c.safe ?? 0) - dt;
     });
     // Les pièges agissent sur toutes les autos.
@@ -569,62 +478,6 @@ function bumpers(ctx, byId) {
             if (mine && c === ride.mine) sound.boing();
           }
         }
-      }
-    }
-    // Le loup : un autre commence, et la marque le suit.
-    wolfMark.visible = mine && mode() === 4;
-    if (wolfMark.visible) {
-      match.howl -= dt;
-      if (match.over) {
-        if ((match.wait -= dt) <= 0) restart();
-      } else {
-        if (!match.wolf || !live.includes(match.wolf)) match.wolf = live.find((c) => c !== ride.mine) ?? ride.mine;
-        if (match.wolf === ride.mine) match.held += dt;
-        if ((match.time -= dt) <= 0) {
-          match.over = match.held < 10 ? `Bravo : ${Math.round(match.held)} secondes seulement en loup !` : `Partie finie : ${Math.round(match.held)} secondes en loup.`;
-          match.wait = 7;
-          if (match.held < 10) sound.star();
-          ctx.events.say(ride, match.over);
-        }
-        const wolf = match.wolf;
-        if (wolf && wolf !== ride.mine && wolf !== ride.theirs && (wolf.hunt = (wolf.hunt ?? 0) - dt) <= 0) {
-          wolf.hunt = 0.8;
-          wolf.goal.set(ride.mine.g.position.x - x, ride.mine.g.position.z - z);
-          wolf.wait = 2;
-        }
-      }
-      wolfMark.position.set(match.wolf.g.position.x, match.wolf.g.position.y + 3.3 + Math.sin(time * 5) * 0.15, match.wolf.g.position.z);
-    }
-    // Les défis : le chronomètre, les cœurs et le vainqueur.
-    if (mine && (mode() === 2 || mode() === 3)) {
-      if (match.over) {
-        if ((match.wait -= dt) <= 0) restart();
-      } else if (mode() === 2) {
-        if ((match.time -= dt) <= 0) {
-          const me = points(ride.mine), rank = 1 + live.filter((c) => c !== ride.mine && points(c) > me).length;
-          match.over = rank === 1 ? `Vous remportez le concours avec ${me} chocs !` : `Concours terminé : vous êtes ${rank}e avec ${me} chocs.`;
-          match.wait = 7;
-          if (rank === 1) sound.star();
-          ctx.events.say(ride, match.over);
-        }
-      } else {
-        for (const c of live) showHearts(c, match.hearts.get(c) ?? 3);
-        if (live.length === 1) {
-          match.over = 'Dernier en piste : vous gagnez la manche !';
-          match.wait = 7;
-          sound.star();
-          ctx.events.say(ride, match.over);
-        }
-      }
-      // Les autres cherchent le choc : chacun vise une auto proche.
-      for (const c of live) {
-        if (c === ride.mine || c === ride.theirs || (c.hunt = (c.hunt ?? 0) - dt) > 0) continue;
-        c.hunt = 1 + Math.random() * 2;
-        const others = live.filter((o) => o !== c);
-        if (!others.length) continue;
-        const prey = others[Math.floor(Math.random() * others.length)];
-        c.goal.set(prey.g.position.x - x, prey.g.position.z - z);
-        c.wait = 2;
       }
     }
     // Les autos tenues par un joueur portent le siège.
@@ -668,55 +521,6 @@ function bumpers(ctx, byId) {
       }
     });
     for (; dome < domes.length; dome++) domes[dome].visible = false;
-    if (!game) return;
-    // Les autos des autres visent le ballon, chacune vers son but.
-    cars.forEach((c, i) => {
-      if (held[i]) return;
-      const side = i % 2 ? -1 : 1;
-      const bx = puck.position.x - x, bz = puck.position.z - z;
-      const gx = side * (HW + 1) - bx, gz = -bz, len = Math.hypot(gx, gz) || 1;
-      const behind = i < 4 ? 1.8 : 4.5;
-      c.goal.set(clamp(bx - (gx / len) * behind, -HW, HW), clamp(bz - (gz / len) * behind, -HD, HD));
-      if (Math.hypot(c.g.position.x - x - c.goal.x, c.g.position.z - z - c.goal.y) < 1.8) c.goal.set(bx, bz);
-      c.wait = 1;
-    });
-    if (pause > 0) {
-      pause -= dt;
-      if (pause <= 0) (puck.position.set(x, 0.9, z), vel.set(0, 0));
-      return;
-    }
-    puck.position.x += vel.x * dt;
-    puck.position.z += vel.y * dt;
-    vel.multiplyScalar(Math.exp(-0.7 * dt));
-    puck.rotation.x += vel.y * dt;
-    puck.rotation.z -= vel.x * dt;
-    for (const c of live) {
-      const dx = puck.position.x - c.g.position.x, dz = puck.position.z - c.g.position.z, dist = Math.hypot(dx, dz) || 0.01;
-      const reach = 0.85 + c.size * 0.95;
-      if (dist >= reach) continue;
-      const nx = dx / dist, nz = dz / dist;
-      puck.position.x = c.g.position.x + nx * reach;
-      puck.position.z = c.g.position.z + nz * reach;
-      const push = Math.max(2.5, (c.v.x * nx + c.v.y * nz) * 1.5);
-      vel.x = nx * push + c.v.x * 0.3;
-      vel.y = nz * push + c.v.y * 0.3;
-    }
-    const inGoal = Math.abs(puck.position.z - z) < 2.8;
-    for (const [axis, limit, centre, key] of [['x', HW - 0.4, x, 'x'], ['z', HD - 0.4, z, 'y']]) {
-      const off = puck.position[axis] - centre;
-      if (Math.abs(off) <= limit) continue;
-      if (axis === 'x' && inGoal) {
-        const team = off > 0 ? 0 : 1;
-        score[team]++;
-        pause = 2.2;
-        sound.star();
-        ctx.effects.confetti.burst(tmp.copy(ride.toWorld(puck.position.x, 2.4, puck.position.z)), 130, 6, 0.8, team ? '#ff5a5a' : '#5fa8ff', 3);
-        ctx.events.say(ride, team ? `But des rouges. ${score[0]} – ${score[1]}.` : `But ! ${score[0]} – ${score[1]}.`);
-        break;
-      }
-      puck.position[axis] = centre + Math.sign(off) * limit;
-      vel[key] *= -0.8;
-    }
   });
 }
 
