@@ -246,6 +246,8 @@ export class World {
       [[-76, 56], [-82, 74], [-94, 92], [-102, 102]], // le Circuit
       [[99, 50], [120, 66], [134, 84], [142, 90]], // le Far West, côté cibles
     ];
+    // L'allée qui contourne la galerie des merveilles, pour les défilés du sud.
+    routes.push([[17.6, 39], [16.6, 43], [12.5, 46], [4, 50.5], [-3.4, 58]]);
     this.routes = routes;
     for (const route of routes) {
       const curve = new THREE.CatmullRomCurve3(route.map(([x, z]) => new THREE.Vector3(x, 0, z)));

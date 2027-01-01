@@ -46,6 +46,7 @@ export class Ensemble {
     this.idle = 0;
     this.shareWait = 30;
     this.saisons = new Saisons(scene, park, walk, { store, recall });
+    park.saisons = this.saisons; // les défilés suivent la saison choisie
     this.buildGate();
     this.transports = buildTransports(park, walk, { say: toast, arrived: (back) => this.arrived(back) });
     this.compte = new Compte({

@@ -57,6 +57,34 @@ const results = [];
     if (out.inaccessibles.length) return `inaccessibles : ${out.inaccessibles.map((s) => s.quoi).join(', ')}`;
   });
 
+  // Les défilés de chars : trois trajets dégagés, des piétons à l'abri, et toujours un défilé après l'autre.
+  await test('parc', 'défilés : trajets libres, piétons à l’abri, un autre ensuite', async () => {
+    await walkMode();
+    return run(() => {
+      const p = window.__parc, d = p.fete.vie.defiles, w = p.walk, names = [];
+      for (const [n, path] of d.paths.entries()) for (let s = 0; s <= path.total; s += 1) {
+        const a = path.at(s), stuck = w.solids.find((o) => !o.ghost && !(o.low > 3) && (o.hw ? Math.hypot(Math.max(0, Math.abs(a.x - o.x) - o.hw), Math.max(0, Math.abs(a.z - o.z) - o.hd)) : Math.hypot(a.x - o.x, a.z - o.z) - o.r) < 1.1);
+        if (stuck) return `trajet ${n} gêné à ${s} m par (${stuck.x.toFixed(1)}, ${stuck.z.toFixed(1)})`;
+      }
+      const started = d.onStart;
+      d.onStart = (name, n) => names.push([name, n]);
+      w.pos.set(14, 0, 38);
+      for (let i = 0; i < 9000; i++) {
+        d.update(0.05, i / 20);
+        for (const c of d.crossings) for (const q of c.people) for (const f of d.floats) {
+          const g = f.body?.g;
+          if (!g?.visible || !q.v.group.visible) continue;
+          const dx = q.v.group.position.x - g.position.x, dz = q.v.group.position.z - g.position.z, sin = Math.sin(g.rotation.y), cos = Math.cos(g.rotation.y);
+          if (Math.abs(dx * sin + dz * cos) < 3.7 && Math.abs(dx * cos - dz * sin) < 1.35) return 'un piéton est sous un char';
+        }
+      }
+      d.onStart = started;
+      if (names.length < 2) return 'aucun défilé ne suit le premier';
+      if (names.some(([, n]) => n < 2 || n > 10)) return `nombre de chars : ${names.map((e) => e[1])}`;
+      return true;
+    });
+  });
+
   // L'accrobranche s'est un jour fermée à ses propres grimpeurs : on refait le chemin jusqu'au sommet.
   await test('parc', 'monter à l’accrobranche', async () => {
     await walkMode();

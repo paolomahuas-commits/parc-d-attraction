@@ -15,7 +15,7 @@ import { Plus } from '../plus/index.js';
 import { buildFete } from '../fete/lieux.js';
 import { buildExcursions } from '../fete/excursions.js';
 import { FOODS, makeFood, makeTreat } from '../fete/gourmandises.js';
-import { FERRIS, CAROUSEL, LAGOON, WHEELS, ICE_CREAM, ACTIVITIES, ATTRACTIONS, TOWER, OCTOPUS, COASTER, SKATE, THEMES, nearCycle, FETE } from '../layout.js';
+import { FERRIS, CAROUSEL, LAGOON, WHEELS, ICE_CREAM, ACTIVITIES, ATTRACTIONS, TOWER, OCTOPUS, COASTER, SKATE, THEMES, nearCycle, FETE, TRAJETS } from '../layout.js';
 import { paint, box, ball, cyl, cone, put, ring } from './kit.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -43,6 +43,10 @@ function crowdZones() {
     { x: a.autos.x, z: a.autos.z, from: 12, to: 17, count: 4 },
     { x: CAROUSEL.x, z: CAROUSEL.z, from: 11, to: 18, count: 5, routes: [[[14, 27], [18, 42], [24, 52]]] },
     { x: 0, z: 45, w: 52, d: 16, count: 7, routes: [[[-20, 25], [-30, 34], [-34, 47], [-60, 52], [-67, 54]]] },
+    // Les grandes allées des défilés : on s'y promène dans les deux sens.
+    { x: -12, z: 78, w: 16, d: 24, count: 4, routes: [[[-2, 48], [-7, 63], [-14, 79], [-16, 91]], [[3, 47], [-2, 62], [-9, 78], [-11, 90]]] },
+    { x: -50, z: 6, w: 30, d: 14, count: 4, routes: [[[-31, 3], [-44, 3], [-57, 3], [-61, -2], [-63, -11]], [[-30, 10], [-44, 10], [-59, 9.5], [-67.5, 2], [-69.5, -9]]] },
+    { x: 66, z: 54, w: 44, d: 16, count: 4, routes: [[[50, 44], [61, 57], [82, 54.6], [95, 53]], [[55, 42], [64, 52], [82, 49.6], [95, 48]]] },
     { x: 43, z: -5, w: 8, d: 30, count: 4, routes: [[[37, -20], [39, -2], [36, 14]]] },
     // Les nouveaux quartiers, moins peuplés : on y circule à l'aise.
     ...giants.map((w) => ({ x: w.x, z: w.z, from: Math.min(w.R * 0.42 + 3, 12), to: w.deck, count: 3 })),
@@ -106,7 +110,7 @@ export class Park {
     const segments = (routes) => routes.flatMap((route) => route.slice(1).map((b, i) => [route[i], b]));
     const legs = segments(zones.flatMap((zone) => zone.routes ?? []));
     // Les allées pavées et les lignes droites qui les relient au départ restent dégagées.
-    const lanes = segments([...world.routes, ...world.routes.map((route) => [[0, 7], route[0]]).filter(([, [x, z]]) => Math.hypot(x, z) < 34)]);
+    const lanes = segments([...TRAJETS, ...world.routes, ...world.routes.map((route) => [[0, 7], route[0]]).filter(([, [x, z]]) => Math.hypot(x, z) < 34)]);
     const off = (list, x, z, gap) => list.every(([[ax, az], [bx, bz]]) => {
       const dx = bx - ax, dz = bz - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
       return Math.hypot(x - ax - dx * k, z - az - dz * k) > gap;
@@ -116,7 +120,7 @@ export class Park {
     // Le décor d'abord : les scènes s'installent ensuite dans la place qui reste.
     // Le terrain de chaque thème lui est réservé : ni fleurs ni bancs au hasard par-dessus.
     const themed = (x, z, r) => [...Object.values(THEMES), FETE.ferme, FETE.golf].some((t) => (t.w ? Math.abs(x - t.x) < t.w / 2 + r && Math.abs(z - t.z) < t.d / 2 + r : Math.hypot(x - t.x, z - t.z) < t.r + r - 1));
-    const roomDecor = (x, z, r) => free(x, z, r) && off(legs, x, z, r + 0.6) && !themed(x, z, r);
+    const roomDecor = (x, z, r) => free(x, z, r) && off(legs, x, z, r + 0.6) && off(segments(TRAJETS), x, z, r + 2) && !themed(x, z, r);
     this.decor = buildDecor(this.group, world, roomDecor, walk.solids);
     // Les comptoirs gourmands de la grande roue : on y compose sa commande.
     this.spots.push(...this.decor.snacks);

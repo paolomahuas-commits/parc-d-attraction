@@ -25,7 +25,6 @@ Point 6 fait et mis dans le jeu : bataille de boules de neige (`js/hiver/bataill
 
 ## Demandes du 31/12 (à mener avec les points ci-dessous, en commençant par les plus simples)
 
-J. Défilés de chars (aimés) : en permanence dans le parc, 2 à 10 chars, thèmes selon la saison et la météo (l'un s'en va, un autre arrive), conducteurs, beaux visuels ; passages piétons et plus de vie dans les allées.
 K. Château (excursion) : accès plus clair et plus simple, visuels bien meilleurs, de vraies activités (attractions ou jeu d'évasion) ; questions posées à l'auteur, attendre ses réponses.
 
 ## À faire, dans l'ordre

@@ -3,9 +3,11 @@
 // phénomènes rares (130), tombola (149) et la mascotte Tourbi (103).
 import { THREE, applyStyle, mat, mesh } from '../core.js';
 import { sound } from '../audio.js';
-import { LAGOON, FETE } from '../layout.js';
+import { LAGOON, FETE, TRAJETS } from '../layout.js';
 import { announce, jingle } from '../plus/outils.js';
 import { parler } from '../voix.js';
+import { Defiles } from './defile.js';
+import { seasonOf as seasonNow } from '../saisons.js';
 import { paint, box, cyl, ball, cone, ring, put, group, beam, glow, gold, white, dark, COLORS, actor, poses, near, pick, dayRandom, wrap, spot, wood, leaf } from './outils.js';
 
 const tmp = new THREE.Vector3(), up = new THREE.Vector3(), dir = new THREE.Vector3();
@@ -66,8 +68,8 @@ function path(points) {
   };
 }
 
-const PARADE_ROUTE = [[0, -90], [0, -33], [18, -23], [26, 0], [22, 18], [2, 30], [0, 46], [-5, 62], [-9.5, 74], [-11, 84]];
-const BAND_ROUTE = [[0, 31], [0, 46], [-5, 62], [-9.5, 74], [-11, 83]];
+// La fanfare a son allée à elle : elle ne croise jamais les chars.
+const BAND_ROUTE = [[10, 20], [14, 27], [18, 42], [23, 51]];
 
 const horn = (v, color = '#ffc531') => {
   put(v.group, cyl(0.03, 0.03, 0.5, 7), gold(), [0, 1.22, 0.42], [Math.PI / 2, 0, 0]);
@@ -93,45 +95,6 @@ function musician(parent, i) {
     else { v.arms[0].rotation.set(-1.45, 0, 0.3); v.arms[1].rotation.set(-1.45, 0, -0.3); }
   };
   return v;
-}
-
-function float(parent, kind) {
-  const g = group(parent);
-  put(g, box(2.6, 0.6, 4.2, 0.25), paint(kind === 'gateau' ? '#e2475f' : kind === 'dragon' ? '#2fae5f' : '#7c5cd6'), [0, 0.65, 0]);
-  put(g, box(2.75, 0.16, 4.35, 0.08), gold(), [0, 0.98, 0]);
-  for (const sx of [-1.25, 1.25]) for (const sz of [-1.4, 1.4]) put(g, cyl(0.42, 0.42, 0.24, 16), dark(), [sx, 0.42, sz], [0, 0, Math.PI / 2]);
-  for (let i = 0; i < 14; i++) put(g, ball(0.1), glow(COLORS[i % 6], 0.8, 2.6), [(i % 2 ? 1.33 : -1.33), 0.68, -1.9 + Math.floor(i / 2) * 0.62]);
-  const spin = group(g, 0, 1.05, 0);
-  if (kind === 'gateau') {
-    [[1.1, 0.7, '#ffd9e8'], [0.82, 0.62, '#fff0c0'], [0.55, 0.55, '#ffd9e8']].reduce((y, [r, h, c]) => {
-      put(spin, cyl(r, r, h, 24), paint(c), [0, y + h / 2, 0]);
-      put(spin, ring(r, 0.07, 30), paint('#e2475f'), [0, y + h, 0]);
-      return y + h;
-    }, 0);
-    for (let i = 0; i < 5; i++) { const a = i * 1.26; put(spin, cyl(0.04, 0.04, 0.4, 7), white(), [Math.cos(a) * 0.3, 2.07, Math.sin(a) * 0.3]); put(spin, ball(0.08), glow('#ffb52e', 1.6, 3), [Math.cos(a) * 0.3, 2.33, Math.sin(a) * 0.3]); }
-  } else if (kind === 'dragon') {
-    for (let i = 0; i < 7; i++) put(spin, ball(0.55 - i * 0.045, 14, 10), paint(i % 2 ? '#2fae5f' : '#8fd14f'), [Math.sin(i * 0.9) * 0.35, 0.55 + Math.sin(i * 0.7) * 0.2 + i * 0.05, 1 - i * 0.5]);
-    put(spin, box(0.7, 0.55, 0.9, 0.2), paint('#2fae5f'), [0, 1.35, 1.6]);
-    for (const s of [-0.22, 0.22]) { put(spin, ball(0.13), white(), [s, 1.6, 1.95]); put(spin, ball(0.06), dark(), [s, 1.6, 2.06]); put(spin, cone(0.09, 0.4, 7), gold(), [s * 1.2, 1.85, 1.35]); }
-    for (let i = 0; i < 5; i++) put(spin, cone(0.14, 0.36, 4), paint('#ffb52e'), [Math.sin(i * 0.9) * 0.35, 1.12 + Math.sin(i * 0.7) * 0.2 - i * 0.02, 0.8 - i * 0.55]);
-  } else {
-    put(spin, cyl(0.09, 0.09, 2.2, 10), gold(), [0, 1.1, 0]);
-    put(spin, cone(1.6, 0.9, 16), paint('#e2475f'), [0, 2.6, 0]);
-    put(spin, ball(0.18), gold(), [0, 3.15, 0]);
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; put(spin, ball(0.24, 12, 10), paint(COLORS[i]), [Math.cos(a) * 1.1, 0.75 + (i % 2) * 0.35, Math.sin(a) * 1.1], null, [1, 0.9, 1.5]); beam(spin, [Math.cos(a) * 1.1, 0, Math.sin(a) * 1.1], [Math.cos(a) * 1.1, 2.3, Math.sin(a) * 1.1], 0.03, gold(), 5); }
-  }
-  // Une arche de ballons, une étoile et des fanions : le char se voit de loin, au-dessus de la foule.
-  for (let i = 0; i <= 14; i++) {
-    const a = (i / 14) * Math.PI;
-    put(g, ball(0.34, 12, 10), paint(COLORS[i % 6], { rough: 0.3 }), [Math.cos(a) * 1.35, 1.2 + Math.sin(a) * 3.3, -2.05]);
-  }
-  put(g, ball(0.42, 8, 6), glow('#ffd23f', 1.2, 2.8), [0, 5.05, -2.05]);
-  for (const sx of [-1.4, 1.4]) for (let i = 0; i < 9; i++) put(g, cone(0.19, 0.42, 3), paint(COLORS[(i + (sx > 0 ? 3 : 0)) % 6]), [sx, 0.66, -1.76 + i * 0.44], [Math.PI, 0, 0]);
-  for (const sx of [-1.2, 1.2]) { beam(g, [sx, 0.95, 2.05], [sx, 2.7, 2.05], 0.045, gold(), 6); put(g, box(0.06, 0.45, 0.7), paint(sx > 0 ? '#ffc531' : '#ff7ab8'), [sx, 2.45, 1.68]); }
-  const rider = actor(g, 0, 1.6, 0, 0.95);
-  rider.group.position.set(0, 0.95, -1.6);
-  g.scale.setScalar(1.25);
-  return { g, spin, rider, kind };
 }
 
 export class Vie {
@@ -172,13 +135,14 @@ export class Vie {
     if (!show || this.running[id] !== undefined) return false;
     this.running[id] = 0;
     const lines = {
-      parade: 'Mesdames et messieurs, la grande parade quitte la fête foraine !',
       rue: 'Jongleur, cracheur de feu et magicien vous attendent : les spectacles de rue commencent !',
       concert: 'Le concert commence à la Scène des Lucioles. Venez danser !',
       tombola: 'La tombola va être tirée sur la scène. Préparez vos tickets !',
       cloture: 'Le spectacle de clôture commence sur le lagon !',
     };
-    this.tell(lines[id]);
+    // La grande parade s'annonce au moment où elle part.
+    if (id !== 'parade') this.tell(lines[id]);
+    else if (!this.defiles.call()) this.game.hud.say('La grande parade suit ce défilé.');
     if (id === 'tombola') this.drawTombola();
     if (id === 'cloture') this.game.show.weather.force = 22 / 24;
     return true;
@@ -197,82 +161,29 @@ export class Vie {
     announce(text);
   }
 
-  // ---------- 106. La parade ----------
+  // ---------- 106. Les défilés ----------
+  // Il y en a toujours un dans le parc ; « La grande parade » est le plus long, avec ses dix chars.
   buildParade() {
-    const g = group(this.root);
-    g.visible = false;
-    this.parade = { g, path: path(PARADE_ROUTE), items: [] };
-    const add = (mover, gap) => this.parade.items.push({ ...mover, gap });
-    let offset = 0;
-    const next = (mover, gap = 4.6) => { add(mover, offset); offset += gap; };
-    for (let row = 0; row < 2; row++) for (let i = 0; i < 2; i++) add({ kind: 'musician', v: musician(g, row * 2 + i), side: (i - 0.5) * 1.5 }, offset + row * 1.6);
-    offset += 5.5;
-    for (const kind of ['gateau', 'dragon', 'manege']) {
-      next({ kind: 'float', f: float(g, kind), side: 0 }, 5.5);
-      for (let i = 0; i < 4; i++) {
-        const v = actor(g, 0, 0, 0, i % 2 ? 0.92 : 1.02);
-        for (const s of [0, 1]) put(v.arms[s], ball(0.17, 10, 8), paint(COLORS[(i + s + offset) % 6 | 0]), [0, -0.66, 0]);
-        add({ kind: 'dancer', v, side: ((i % 2) - 0.5) * 1.8 }, offset + Math.floor(i / 2) * 1.5);
-      }
-      offset += 5;
-    }
-    this.parade.length = offset;
+    const { park, walk } = this.game, { solids } = walk;
+    const free = (x, z, r) => !solids.some((s) => !s.ghost && !(s.low > 2) && (s.hw ? Math.abs(x - s.x) < s.hw + r && Math.abs(z - s.z) < s.hd + r : Math.hypot(x - s.x, z - s.z) < s.r + r));
+    this.defiles = new Defiles({ root: this.root, game: this.game, walkers: () => this.walkers, free, choice: () => this.season, season: () => (park.saisons?.season ?? seasonNow()).id });
+    park.folk.traffic = (at, dt) => this.defiles.makeWay(at, dt);
+    this.defiles.onStart = (name, n, grand) => {
+      if (grand) this.tell('Mesdames et messieurs, voici la grande parade et ses dix chars !');
+      else if (this.defiles.aside(45)) this.game.hud.say(`${name} : ${n} chars`);
+    };
+    this.defiles.onEnd = () => this.stop('parade');
   }
-
-  stepParade(dt, time) {
-    const p = this.parade, t = this.running.parade;
-    p.g.visible = t !== undefined;
-    if (t === undefined) return;
-    const head = t * 1.9;
-    let shown = false;
-    for (const item of p.items) {
-      const s = head - item.gap, inside = s >= 0 && s <= p.path.total;
-      const obj = item.kind === 'float' ? item.f.g : item.v.group;
-      obj.visible = inside;
-      if (!inside) continue;
-      shown = true;
-      const at = p.path.at(s);
-      const x = at.x + Math.cos(at.ry) * item.side, z = at.z - Math.sin(at.ry) * item.side;
-      obj.rotation.y = at.ry;
-      if (item.kind === 'float') {
-        obj.position.set(x, 0, z);
-        item.f.spin.rotation.y = item.f.kind === 'dragon' ? Math.sin(time * 1.4) * 0.18 : time * 0.6;
-        poses.wave(item.f.rider, time);
-        item.f.rider.group.position.y = 0.95;
-      } else {
-        obj.position.set(x, obj.position.y, z);
-        if (item.kind === 'musician') item.v.play(time);
-        else { poses.dance(item.v, time); item.v.group.rotation.y = at.ry + Math.sin(time * 2 + item.gap) * 0.7; }
-        item.v.group.position.x = x;
-        item.v.group.position.z = z;
-      }
-      // On ne traverse pas le cortège.
-      for (const { walk } of this.walkers) {
-        const r = item.kind === 'float' ? 2.7 : 0.7, dx = walk.pos.x - x, dz = walk.pos.z - z, d = Math.hypot(dx, dz);
-        if (d < r && d > 0.01) { walk.pos.x = x + (dx / d) * r; walk.pos.z = z + (dz / d) * r; }
-      }
-    }
-    if (shown && Math.random() < dt * 3) {
-      const item = pick(p.items.filter((i) => i.kind === 'float' && i.f.g.visible)) ?? null;
-      if (item) this.game.confetti.burst(tmp.copy(item.f.g.position).setY(4.5), 12, 4, 0.5);
-    }
-    if (head - p.length > p.path.total) this.stop('parade');
-  }
-  get paradeHead() {
-    const t = this.running.parade;
-    return t === undefined ? null : this.parade.path.at(Math.min(t * 1.9, this.parade.path.total));
-  }
+  get paradeHead() { return this.defiles.near(16) ? this.defiles.heard : null; }
 
   // ---------- 111. La fanfare que l'on peut suivre ----------
   buildBand() {
     const g = group(this.root);
     const members = Array.from({ length: 6 }, (_, i) => ({ v: musician(g, i), side: (i % 2 ? 0.75 : -0.75), back: Math.floor(i / 2) * 1.5 }));
-    this.band = { g, members, path: path(BAND_ROUTE), s: 6, way: 1, followed: 0, at: { x: 0, z: 34 } };
+    this.band = { g, members, path: path(BAND_ROUTE), s: 6, way: 1, followed: 0, at: { x: 12, z: 24 } };
   }
   stepBand(dt, time) {
     const b = this.band;
-    b.g.visible = this.running.parade === undefined;
-    if (!b.g.visible) return;
     b.s += dt * 1.15 * b.way;
     if (b.s > b.path.total) { b.s = b.path.total; b.way = -1; }
     if (b.s < 3) { b.s = 3; b.way = 1; }
@@ -433,7 +344,7 @@ export class Vie {
   // ---------- 108. Les saisons ----------
   buildSeasons() {
     const { world, walk, recall } = this.game;
-    const paths = world.routes.flatMap((r) => r.slice(1).map((b, i) => [r[i], b]));
+    const paths = [...world.routes, ...TRAJETS].flatMap((r) => r.slice(1).map((b, i) => [r[i], b]));
     const clear = (x, z) => paths.every(([[ax, az], [bx, bz]]) => {
       const dx = bx - ax, dz = bz - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
       return Math.hypot(x - ax - dx * k, z - az - dz * k) > 3.5;
@@ -828,7 +739,7 @@ export class Vie {
     }
     for (const id of Object.keys(this.running)) this.running[id] += dt;
     if (!walking) return;
-    this.stepParade(dt, time);
+    this.defiles.update(dt, time);
     this.stepBand(dt, time);
     this.stepStreet(dt, time);
     this.stepShow(dt, time);
@@ -846,7 +757,7 @@ export class Vie {
     // La clôture s'entend là d'où on la voit : autour du lagon et depuis le cœur du parc.
     if (this.running.cloture !== undefined && this.here(LAGOON, 150)) this.music = 'finale';
     else if (stage.live && this.here(stage, 45)) this.music = 'neon';
-    else if (head && this.here(head, 32)) this.music = 'parade';
+    else if (head) this.music = 'parade';
     else if (this.band.g.visible && this.here(this.band.at, 14)) this.music = 'parade';
   }
 }

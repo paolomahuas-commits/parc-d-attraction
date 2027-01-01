@@ -207,3 +207,15 @@ export function waterAt(x, z, slack = 0) {
   }
   return x > MER.x0 - slack && Math.abs(z - MER.z) < MER.half;
 }
+
+// Les défilés : leurs trajets suivent les allées pavées : vers le sud, l'ouest ou l'est, depuis la fontaine de la fête.
+export const TRAJETS = [
+  [[0, -44], [0, -33], [-5.9, -24.5], [-5, -18], [0, -7], [14, 27], [18, 40], [13, 45.5], [4, 50.5], [-4, 60], [-12, 78], [-14, 92]],
+  [[0, -44], [0, -33], [-5.9, -24.5], [-4.6, -18], [-6, -9], [-15, -1], [-28, 6.5], [-44, 6.5], [-57, 6], [-64, 1], [-66, -10], [-69, -18]],
+  [[0, -44], [0, -33], [-5.9, -24.5], [-5, -18], [3, -6], [27, 13], [41, 26], [52, 42], [62, 55], [82, 52], [96, 50.4]],
+];
+// Le passage des chars reste dégagé : ce point en est-il à moins de « d » mètres ?
+export const surTrajet = (x, z, d) => TRAJETS.some((t) => t.slice(1).some(([bx, bz], i) => {
+  const [ax, az] = t[i], dx = bx - ax, dz = bz - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(x - ax - dx * k, z - az - dz * k) < d;
+}));

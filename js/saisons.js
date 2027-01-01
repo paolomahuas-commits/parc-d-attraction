@@ -2,7 +2,7 @@
 // ou de feuilles, et son décor le long des allées. La date du jour choisit, sauf si le joueur préfère.
 import { THREE, applyStyle, rng, reducedMotion } from './core.js';
 import { paint, glow, box, cyl, ball, cone, put, group, bake } from './park/kit.js';
-import { nearCycle } from './layout.js';
+import { nearCycle, surTrajet } from './layout.js';
 import { grain } from './effects.js';
 
 export const SEASONS = [
@@ -87,7 +87,7 @@ export class Saisons {
   places() {
     if (this.free) return this.free;
     const solids = this.walk.solids, spots = this.park.spots;
-    const clear = (x, z, r) => !nearCycle(x, z, r + 0.4)
+    const clear = (x, z, r) => !nearCycle(x, z, r + 0.4) && !surTrajet(x, z, r + 2)
       && !spots.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + r + 0.6)
       && !solids.some((s) => !s.ghost && (s.hw ? Math.abs(x - s.x) < s.hw + r && Math.abs(z - s.z) < s.hd + r : Math.hypot(x - s.x, z - s.z) < s.r + r + 0.3));
     const wanted = [];

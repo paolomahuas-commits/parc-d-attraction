@@ -217,7 +217,7 @@ class Fete {
         if (at && near(walk.pos, at, m.id === 'ile' || m.id === 'grotte' ? 2.5 : 7)) this.saw(m.id);
       }
     }
-    if (this.vie.running.parade !== undefined && this.vie.paradeHead && this.game.players.some((p) => near(p.walk.pos, this.vie.paradeHead, 25))) this.saw('parade');
+    if (this.vie.paradeHead) this.saw('parade');
     if (this.vie.running.cloture !== undefined) this.saw('cloture');
   }
 

@@ -844,7 +844,7 @@ export class Folk {
           if (s.next + s.way >= s.route.length || s.next + s.way < 0) s.way = -s.way;
           s.next += s.way;
         } else {
-          const stop = s.react || s.people.some((p) => p.b.hit > 0.3) ? 0 : 1;
+          const stop = s.react || this.traffic?.(s.at, dt) || s.people.some((p) => p.b.hit > 0.3) ? 0 : 1;
           s.at.x += (dx / d) * s.def.walk * dt * stop;
           s.at.y += (dz / d) * s.def.walk * dt * stop;
           const turn = Math.atan2(dx, dz) - s.ry;
