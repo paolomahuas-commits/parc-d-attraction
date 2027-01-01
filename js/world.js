@@ -1,7 +1,7 @@
 // Décor : sol, allées, lagon, arbres, collines, grande roue, carrousel, chapiteaux, guirlandes.
 import { chasing, rippling } from './fx/common.js';
 import { THREE, RoundedBoxGeometry, mergeGeometries, mat, mesh, instanced, setInstance, rng, rocky, canvasTexture } from './core.js';
-import { PLAZA_RADIUS, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WHEELS, WORLD_RADIUS, occupied, inBeach, MER, onBridge } from './layout.js';
+import { PLAZA_RADIUS, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WHEELS, WORLD_RADIUS, occupied, inBeach, MER, onBridge, PORTAIL } from './layout.js';
 import { realTrees, grassTufts } from './nature.js';
 import { buildHorizon } from './horizon.js';
 import { noise3 } from './core.js';
@@ -192,6 +192,7 @@ export class World {
       if (tents.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 4.6)) return false;
       if (Math.abs(x) - 45 < 5 && Math.abs(x) - 45 > -5 && z > 10 && z < 36) return false; // gares
       if (this.riverSamples.some((p) => d(p) < 8)) return false;
+      if (d(PORTAIL) < 7 || PORTAIL.allee.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.6)) return false;
       return !this.pathSamples.some((p) => d(p) < 3.2);
     };
     this.group.add(grassTufts(free));
@@ -297,6 +298,8 @@ export class World {
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (!this.blocked(x, z)) spots.push({ x, z, s: 0.75 + r() * 0.85, ry: r() * 6, c: r() });
     }
+    // Rien devant le portail des neiges ni sur son allée (retiré après coup : le reste du parc ne bouge pas).
+    for (let i = spots.length - 1; i >= 0; i--) if (Math.hypot(spots[i].x - PORTAIL.x, spots[i].z - PORTAIL.z) < 8 || PORTAIL.allee.some(([x, z]) => Math.hypot(spots[i].x - x, spots[i].z - z) < 3.6)) spots.splice(i, 1);
     spots.forEach((p, i) => { if (Math.hypot(p.x, p.z) < WORLD_RADIUS + 2) this.solids.push({ x: p.x, z: p.z, r: 0.34 * p.s + 0.14, tree: i }); });
     // On ne marche pas sur la rivière de la balade.
     for (const p of this.river.getSpacedPoints(Math.ceil(this.river.getLength() / 3))) this.solids.push({ x: p.x, z: p.z, r: 6 });

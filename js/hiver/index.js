@@ -21,6 +21,7 @@ export function activities(deps) {
     updaters,
     toast: (guest, text) => say(text),
     zone: (fn) => park.plus.ctx.zones.unshift(fn),
+    duo: () => (park.joueurs?.() ?? 1) > 1,
     play: (guest) => park.fete.playPlace(guest),
   };
   for (const build of ACTIVITIES) build(ctx);

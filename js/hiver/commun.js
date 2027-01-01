@@ -16,13 +16,13 @@ export const PACES = [['Tranquille', 0.65], ['Douce', 0.82], ['Normale', 1], ['R
 export const NIVEAUX = ['Débutants', 'Amateurs', 'Bons', 'Très forts', 'Champions'];
 
 // Un lieu à personnaliser et son défi. « settings » : [clé, titre, [[nom, valeur]…], choix de départ].
-export function activity(ctx, { id, name, inside, spot, settings, defis, onSet, swap }) {
+export function activity(ctx, { id, name, inside, spot, settings, defis, onSet, swap, apercu }) {
   const chosen = Object.fromEntries(settings.map(([key, , , start = 0]) => [key, start]));
   const lists = Object.fromEntries(settings.map(([key, , list]) => [key, list]));
   const opt = (key) => lists[key][chosen[key]][1];
   const bonnets = bonnetSwap(ctx.park);
   const place = () => ({
-    id: `hiver-${id}`, name, defis, swap: swap ?? bonnets,
+    id: `hiver-${id}`, name, defis, apercu, swap: swap ?? bonnets,
     settings: settings.map(([key, title, list]) => ({
       id: key, title, names: list.map((v) => v[0]), at: chosen[key],
       set: (i, p) => {

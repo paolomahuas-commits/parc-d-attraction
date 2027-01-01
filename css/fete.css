@@ -144,3 +144,6 @@ html[lang='ar'] button, html[lang='ar'] p, html[lang='ar'] h2, html[lang='ar'] h
   #fete-screen[data-kind='cote'] .feuille, .prep .feuille { width: min(430px, calc(100% - 20px)); max-height: 46%; margin: 0 0 10px; }
   .prep .feuille ul { max-height: 24vh; }
 }
+
+/* Pendant un aperçu (pistes de luge, de ski, de surf), seul le panneau des réglages reste. */
+body.en-vitrine .layer, body.en-vitrine #carte, body.en-vitrine #notes, body.en-vitrine #ride-panel, body.en-vitrine #envie-zoom, body.en-vitrine #toast, body.en-vitrine #jeu { display: none !important; }

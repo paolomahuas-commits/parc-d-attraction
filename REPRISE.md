@@ -25,8 +25,6 @@ Point 6 fait et mis dans le jeu : bataille de boules de neige (`js/hiver/bataill
 
 ## Demandes du 31/12 (à mener avec les points ci-dessous, en commençant par les plus simples)
 
-G. Luge, ski, surf : 10 à 15 pistes, de 10 secondes à 1 minute, beaucoup de réglages, et voir en direct la différence pendant que l'on choisit (le menu ne doit pas couvrir l'écran ni le personnage cacher la piste).
-I. Entrée du Parc des neiges : un portail clair (un ou deux mots), que l'on peut traverser à pied sans télécabine ; petite animation d'arrivée, avec une voix.
 J. Défilés de chars (aimés) : en permanence dans le parc, 2 à 10 chars, thèmes selon la saison et la météo (l'un s'en va, un autre arrive), conducteurs, beaux visuels ; passages piétons et plus de vie dans les allées.
 K. Château (excursion) : accès plus clair et plus simple, visuels bien meilleurs, de vraies activités (attractions ou jeu d'évasion) ; questions posées à l'auteur, attendre ses réponses.
 

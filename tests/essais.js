@@ -184,6 +184,60 @@ const results = [];
     await run(() => { window.__parc.players[0].guest.leave(); window.__parc.ensemble.leaveSnow(); window.__parc.advance(3); });
     if (!there) return 'on n’est pas au Parc des neiges';
   });
+  await test('neiges', 'le portail se traverse à pied, aller et retour', async () => run(async () => {
+    const p = window.__parc, w = p.walk, e = p.ensemble;
+    // L'essai précédent finit dans la cabine : on en descend d'abord.
+    p.advance(12);
+    p.players[0].guest.leave();
+    e.passToPark();
+    p.advance(0.5);
+    const pass = async (g) => {
+      const a = g.at(1.5), from = w.course;
+      w.pos.set(a.x, 0, a.z);
+      w.vel.set(0, 0, 0);
+      p.advance(0.1);
+      for (let i = 0; i < 16 && w.course === from && !e.passing; i++) {
+        w.pos.x -= Math.sin(g.facing) * 0.25;
+        w.pos.z -= Math.cos(g.facing) * 0.25;
+        p.advance(0.05);
+      }
+      p.advance(0.3);
+      for (let i = 0; i < 300 && e.passing; i++) await new Promise((r) => setTimeout(r, 100));
+      p.fete.cine.stop();
+      p.advance(0.3);
+      return w.course?.id ?? 'parc';
+    };
+    const there = await pass(e.gate);
+    if (there !== 'neiges') return `à l’aller : ${there}`;
+    const back = await pass(e.neiges.gate);
+    return back === 'parc' ? true : `au retour : ${back}`;
+  }));
+  await test('neiges', 'luge, ski et surf : aperçu, descente et retour', async () => run(async () => {
+    const p = window.__parc, me = p.players[0], croix = p.park.croix;
+    await p.ensemble.goSnow();
+    p.advance(0.5);
+    for (const label of ['Faire de la luge', 'Descendre à ski', 'Descendre en surf']) {
+      const spot = p.park.spots.find((s) => s.label === label);
+      me.walk.pos.set(spot.x, 0, spot.z);
+      p.advance(0.3);
+      croix.prepare(me, croix.here(me).defis[0]);
+      const choose = (title, i) => { const item = croix.items(me).find((o) => o.title === title); while (item.at() !== i) item.step(1); };
+      choose('Durée', 0);
+      choose('Piste', 13);
+      p.advance(1);
+      if (!me.walk.vitrine || me.walk.vitrine.pos.x < 1000) return `${label} : pas d’aperçu`;
+      croix.confirm(me);
+      const play = croix.defis.runs.get(me);
+      for (let i = 0; i < 400 && !play.over; i++) p.advance(0.1);
+      if (!play.over) return `${label} : la descente ne finit pas`;
+      if (play.s.t > 30) return `${label} : ${play.s.t} s pour une piste de dix secondes`;
+      croix.defis.close(me);
+      p.advance(0.5);
+      if (me.walk.away || Math.hypot(me.walk.pos.x - spot.x, me.walk.pos.z - spot.z) > 6) return `${label} : on ne revient pas au départ`;
+    }
+    p.ensemble.passToPark();
+    p.advance(0.5);
+  }));
   await test('créations', 'feu d’artifice', async () => {
     await walkMode();
     await run(() => { window.__parc.ensemble.creations.launch(); window.__parc.advance(6); });

@@ -10,6 +10,7 @@ import { paint, glow, box, cyl, ball, cone, put, group, board, bake, lamps, swag
 import { NEIGES, RADIUS, HILL, floor, SNOW_ACTIVITIES } from './hiver/lieu.js';
 import { activities } from './hiver/index.js';
 import { village } from './hiver/village.js';
+import { buildPortal } from './hiver/portail.js';
 import { SNOWMOBILE } from './hiver/circuit.js';
 
 export { NEIGES };
@@ -361,7 +362,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
 
   // ---------- Le retour ----------
   {
-    const x = O.x, z = O.z + 33;
+    const x = O.x + 10.5, z = O.z + 32; // sur le côté : rien ne cache la vue en arrivant
     for (const s of [-1, 1]) {
       put(still, cyl(0.2, 0.24, 4.4, 10), wood, [x + s * 3, 2.2, z]);
       solids.push({ x: x + s * 3, z, r: 0.3 });
@@ -375,6 +376,10 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     lamps(still, swag([x - 3, 4, z], [x + 3, 4, z], 15, 0.4));
     spot(x, z - 1.6, 'Reprendre le téléphérique', 'Rentrer', () => leave(), 1.5);
   }
+
+  // Le portail du parc, à gauche de l'allée en arrivant : on repart à pied quand on veut.
+  area.gate = buildPortal(root, { x: O.x - 9.5, z: O.z + 31, ry: Math.PI - 0.62, title: 'Le Parc', color: '#c0405a', snowy: false });
+  solids.push(...area.gate.solids);
 
   const hiver = activities({ park, root, still, moving, solids, spot, floor, say, confetti, rand, fir, dirty: () => area.grid?.dirty(), deck: (d) => decks.push(d) });
 
@@ -399,11 +404,11 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     if (!walkers.length) return;
     hiver.update(dt, time, walkers);
     bourg.update(dt, time, walkers);
-    const focus = walkers[0].pos, p = geo.attributes.position;
+    const focus = walkers[0].vitrine?.target ?? walkers[0].pos, p = geo.attributes.position, base = Math.max(0, focus.y - 7);
     flakes.forEach((f, i) => {
       f.y -= dt * 0.9;
       if (f.y < 0) f.y += 16;
-      p.setXYZ(i, focus.x + ((((f.x + Math.sin(time * 0.5 + f.p) - focus.x) % 50) + 75) % 50) - 25, f.y, focus.z + ((((f.z - focus.z) % 50) + 75) % 50) - 25);
+      p.setXYZ(i, focus.x + ((((f.x + Math.sin(time * 0.5 + f.p) - focus.x) % 50) + 75) % 50) - 25, base + f.y, focus.z + ((((f.z - focus.z) % 50) + 75) % 50) - 25);
     });
     p.needsUpdate = true;
     // Sur la glace, on continue sur son élan : le corps suit la volonté avec retard.

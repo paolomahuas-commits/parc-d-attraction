@@ -2099,7 +2099,7 @@ const directs = [
 ];
 
 ensemble = new Ensemble({
-  renderer, scene, camera, park, walk, routes: world.routes, players, app, show, courses, stands, fireworks, confetti, padScreen, store, recall, toast,
+  renderer, scene, camera, park, walk, routes: world.routes, paving: world.paving, players, app, show, courses, stands, fireworks, confetti, padScreen, store, recall, toast,
   setMode: (mode) => setMode(mode), putAt, travelTo: (on) => travelTo(on), openVoyage: goRide, openRiver: goRiver,
   snap: () => (camState.snap = cam2.snap = true), time: () => time,
   fete: () => fete, carnet: () => carnet, souvenirs: () => plus.souvenirs,
@@ -2525,13 +2525,15 @@ function walkPose(v, out) {
   if (p) {
     if (p.guest.riding) p.guest.cameraPose(out);
     else {
+      out.cut = false;
       p.walk.cameraPose(out);
-      out.cut = p.guest.cut;
+      out.cut ||= p.guest.cut;
       p.guest.cut = false;
     }
     return;
   }
-  const [a, b] = players;
+  const [a, b] = players, chooser = players.find((o) => o.walk.vitrine);
+  if (chooser) return void chooser.walk.cameraPose(out);
   const A = focusOf(a, spots[0]), B = focusOf(b, spots[1]);
   if (a.guest.riding && b.guest.riding && a.guest.base === b.guest.base) {
     // Ensemble sur le même manège : on recule juste assez pour les tenir tous les deux.

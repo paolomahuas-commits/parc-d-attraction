@@ -151,6 +151,9 @@ export const COURSES = { x: 0, z: 2000 };
 export const PLAINE = { x: -2400, z: 0, r: 440 };
 export const COURSES_GATE = { x: 8, z: -13.5 };
 
+// Le portail du Parc des neiges, près de l'entrée, au bout de sa petite allée.
+export const PORTAIL = { x: -35, z: 60.5, allee: [[-7.5, 65.2], [-12, 64.6], [-16, 63.7], [-20, 62.9], [-24, 62], [-28, 61.2], [-33.5, 60.6]] };
+
 export const CYCLE_HALF = 2;
 export const cycleCurve = () => new THREE.CatmullRomCurve3(CYCLEWAY.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
 // Rien ne doit se poser sur la piste : on mesure la distance à la courbe réellement dessinée

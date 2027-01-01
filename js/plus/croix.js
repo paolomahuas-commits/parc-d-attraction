@@ -272,6 +272,7 @@ export class Croix {
         step: (d) => {
           option.at = (option.at + d + option.names.length) % option.names.length;
           option.set(option.at, p);
+          this.preps.get(p)?.apercu?.changed(option.id, p);
           sound.note(5 + option.at * 2, 0.12);
         },
       }));
@@ -351,14 +352,18 @@ export class Croix {
       this.draw(p, prep);
     });
     document.body.append(root);
-    const prep = { root, def, at: 0, place: place.id };
+    const prep = { root, def, at: 0, place: place.id, apercu: place.apercu };
     this.preps.set(p, prep);
+    // Ce que l'on règle se voit tout de suite derrière le panneau.
+    if (place.apercu) (root.classList.add('vitrine'), place.apercu.open(p));
     this.draw(p, prep);
     sound.note(9, 0.12);
   }
 
   unprepare(p) {
-    this.preps.get(p)?.root.remove();
+    const prep = this.preps.get(p);
+    prep?.root.remove();
+    prep?.apercu?.close(p);
     return this.preps.delete(p);
   }
 

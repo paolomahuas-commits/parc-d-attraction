@@ -1488,6 +1488,22 @@ export class Walk {
   }
 
   cameraPose(out) {
+    // Pendant les réglages d'un jeu, on regarde ce que l'on règle plutôt que le personnage.
+    if (this.vitrine) {
+      out.pos.copy(this.vitrine.pos);
+      out.target.copy(this.vitrine.target);
+      // Le panneau occupe la droite (le bas sur un téléphone) : le sujet se range dans la place libre.
+      const look = out.target.clone().sub(out.pos), far = look.length();
+      if (this.aspect > 1) out.target.addScaledVector(look.cross(UP).normalize(), far * Math.min(0.5, this.aspect * 0.23));
+      else out.target.y -= far * 0.26;
+      out.up.copy(UP);
+      out.fov = this.vitrine.fov;
+      out.stiff = 7;
+      out.cut = this.vitrine.cut;
+      this.vitrine.cut = false;
+      this.lens.copy(out.pos);
+      return out;
+    }
     if (this.posing) return this.portrait(out);
     if (this.firstPerson) return this.eyes(out);
     // Sur les pistes et en vol, la vue suit entièrement la hauteur.

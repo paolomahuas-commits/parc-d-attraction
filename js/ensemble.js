@@ -1,7 +1,7 @@
 // 251 à 300 : ce qui relie les nouveautés au reste du jeu (transports, saisons, second parc,
 // créations, « Ma partie », accès directs, interface discrète et spectateur).
 import { SNOW_ACTIVITIES } from './hiver/lieu.js';
-import { THREE } from './core.js';
+import { THREE, applyStyle, mesh, rng } from './core.js';
 import { Saisons } from './saisons.js';
 import { buildTransports, freeSpot } from './transport.js';
 import { Compte } from './compte.js';
@@ -16,7 +16,11 @@ import { VERSION } from './version.js';
 import { RIDES } from './rides/index.js';
 import { RIVERS } from './boats/index.js';
 import { GAMES } from './stands/index.js';
-import { QUARTIERS } from './layout.js';
+import { QUARTIERS, PORTAIL } from './layout.js';
+import { ribbon } from './world.js';
+import { paint, ball, put, group, bake } from './park/kit.js';
+import { buildPortal } from './hiver/portail.js';
+import { parler } from './voix.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (html) => {
@@ -42,6 +46,7 @@ export class Ensemble {
     this.idle = 0;
     this.shareWait = 30;
     this.saisons = new Saisons(scene, park, walk, { store, recall });
+    this.buildGate();
     this.transports = buildTransports(park, walk, { say: toast, arrived: (back) => this.arrived(back) });
     this.compte = new Compte({
       show: (options) => game.fete().show(options), close: () => game.fete().screen.close(), toast,
@@ -82,8 +87,7 @@ export class Ensemble {
 
     this.landmarks = el('<div class="reperes"></div>');
     const points = QUARTIERS.filter((q) => LANDMARKS.includes(q.id)).map((q) => ({ name: q.name, x: q.x, z: q.z, run: () => this.goPlace(q.x, q.z, q.name) }));
-    const { a } = this.transports.cable;
-    points.push({ name: 'Parc des neiges', x: a.x, z: a.z, y: 9, run: () => this.goSnow() });
+    points.push({ name: 'Parc des neiges', x: PORTAIL.x, z: PORTAIL.z, y: 9, run: () => this.goSnow() });
     this.marks = points.map((p) => {
       const button = el('<button type="button" class="repere" tabindex="-1"></button>');
       button.textContent = p.name;
@@ -232,6 +236,8 @@ export class Ensemble {
       const { park, walk, confetti, toast } = this.game;
       this.neiges ??= buildNeiges(park, walk, { say: toast, confetti, leave: () => this.leaveSnow() });
       this.neiges.far = 1000;
+      park.rideau = () => this.game.show.curtain.show('walk');
+      park.joueurs = () => this.game.players.length;
     }
     return this.neiges;
   }
@@ -253,7 +259,83 @@ export class Ensemble {
       this.game.snap();
     }
   }
-  // Le retour se fait dans la cabine, depuis la gare des neiges jusqu'à celle du parc.
+  // Le portail, à deux pas de l'entrée : on le traverse à pied, et l'on est aux neiges.
+  buildGate() {
+    const { park, walk, paving } = this.game;
+    this.gate = buildPortal(park.group, { x: PORTAIL.x, z: PORTAIL.z, ry: Math.PI / 2, title: 'Les Neiges', color: '#2f6fb8', snowy: true });
+    walk.solids.push(...this.gate.solids);
+    const curve = new THREE.CatmullRomCurve3(PORTAIL.allee.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    mesh(ribbon(curve, 40, -1.9, 1.9, 0.04, 7), paving, { parent: park.group, cast: false });
+    // La neige déborde de la porte, de plus en plus fine en s'éloignant.
+    const snow = paint('#ffffff', { rough: 0.95 }), drift = group(park.group), r = rng(2027);
+    for (let i = 0; i < 46; i++) {
+      const u = r() ** 1.5, side = (r() - 0.5) * (9 - u * 4.5), k = (1 - u * 0.75) * (0.5 + r() * 0.9);
+      put(drift, ball(1, 12, 6).scale(k * 1.5, 0.05 + k * 0.03, k), snow, [PORTAIL.x + 0.4 + u * 15, 0.03, PORTAIL.z + u * 1.6 + side], [0, r() * 3, 0]);
+    }
+    bake(drift, { cast: false });
+    applyStyle(drift);
+  }
+  // Chaque passage sous l'un des deux portails.
+  watchGates(time) {
+    const { app, players, park } = this.game, snow = this.neiges;
+    this.gate.update(time);
+    snow?.gate.update(time);
+    if (app.mode !== 'walk' || this.passing) return;
+    for (const p of players) {
+      const w = p.walk, gate = !w.course ? this.gate : w.course === snow ? snow.gate : null;
+      if (!gate || p.guest.riding || w.mate || w.away || park.croix?.defis.runs.has(p)) continue;
+      if (gate.crossed(w)) return void (gate === this.gate ? this.passToSnow() : this.passToPark());
+    }
+  }
+  passToSnow() {
+    this.passing = true;
+    sound.star();
+    this.game.show.curtain.show('walk');
+    this.later(0.05, async () => {
+      try {
+        const area = await this.buildSnow();
+        this.enterArea(area);
+        this.game.carnet()?.note('manèges', 'Parc des neiges');
+        this.welcome();
+      } finally { this.passing = false; }
+    });
+  }
+  passToPark() {
+    const { players, putAt } = this.game;
+    sound.star();
+    this.walkMode();
+    players.forEach((p, i) => {
+      p.guest.leave();
+      p.walk.course = null;
+      const at = this.gate.at(13, players.length > 1 ? (i ? 1 : -1) : 0);
+      putAt(p.walk, at.x, at.z, this.gate.facing);
+      p.walk.pos.y = 0;
+    });
+    this.game.snap();
+    this.game.show.curtain.show('walk');
+    this.game.toast('Vous voilà de retour au parc.');
+  }
+  // L'arrivée : la caméra survole les neiges puis rejoint le promeneur ; une voix souhaite la bienvenue.
+  welcome() {
+    const { fete, confetti } = this.game, first = !this.welcomed, O = this.neiges.center;
+    this.welcomed = true;
+    [0, 4, 7, 9, 12].forEach((n, k) => sound.note(n, 0.3 + k * 0.05));
+    parler(first ? 'Bienvenue ! Voici le Parc des neiges !' : 'Le Parc des neiges !', { pitch: 1.12, force: true });
+    if (!first) return this.game.toast('Le Parc des neiges');
+    const at = this.neiges.spawn, v = (x, y, z) => [O.x + x, y, O.z + z];
+    fete().cine.play({
+      kind: 'neiges', tapStops: true, music: 'flocons', help: 'Appuyez pour commencer',
+      shots: [
+        { title: 'Le Parc des neiges', sub: 'Bienvenue !', from: v(40, 34, 62), to: v(12, 20, 52), at: v(0, 2, -14), at2: v(0, 3, -10), long: 3.6, fov: 56 },
+        { title: 'Luge, ski, patins et boules de neige', sub: 'Suivez les ronds dorés', from: v(-14, 7, 30), to: v(6, 4.2, 26), at: v(4, 3, -6), at2: v(0, 3, -4), long: 3, fov: 54 },
+      ],
+      onStop: () => {
+        confetti.burst(new THREE.Vector3(at.x, 2.6, at.z), 60, 4, 0.5, '#ffffff');
+        this.game.toast(this.neiges.story);
+      },
+    });
+  }
+  // Le retour se fait aussi dans la cabine, depuis la gare des neiges jusqu'à celle du parc.
   leaveSnow() {
     const { cable } = this.transports;
     const { players, time } = this.game;
@@ -265,7 +347,7 @@ export class Ensemble {
   arrived(back) {
     if (back) return this.game.toast('Vous voilà de retour au parc.');
     this.buildSnow(); // le temps que la cabine s'ouvre
-    this.later(1.3, () => this.goSnow());
+    this.later(1.3, () => this.goSnow().then(() => this.welcome()));
   }
 
   // ---------- 278. Le spectateur ----------
@@ -348,6 +430,7 @@ export class Ensemble {
     this.objets.update(dt, walkers);
     this.habitants.update(dt, time, walkers, players[0].guest.who, Number(app.dusk));
 
+    this.watchGates(time);
     const snow = this.neiges;
     if (snow) snow.update(dt, time, app.mode === 'walk' ? players.filter((p) => p.walk.course === snow).map((p) => p.walk) : []);
     const own = this.creations.area;
