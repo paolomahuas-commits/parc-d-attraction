@@ -1,10 +1,10 @@
-// La mer de balles : taille et fond au choix, un plongeoir ou une passerelle à toboggan, des
-// visiteurs avec qui la partager, deux gestes et trois défis.
+// La mer de balles : taille, fond et couleurs au choix, jusqu'à quatre équipements placés tout seuls
+// autour de la mer, un château de un à cinq étages, des visiteurs, deux gestes et sept défis.
 import { THREE, mat, applyStyle, instanced, setInstance } from '../core.js';
 import { FETE, PLAINE } from '../layout.js';
 import { occupy, fence, inPlaine } from '../park/plaine.js';
-import { paintedBalls, stageFor } from './balles-jeux.js';
-import { bakeByArea } from '../park/kit.js';
+import { paintedBalls, stageFor, palette } from './balles-jeux.js';
+import { bake, bakeByArea } from '../park/kit.js';
 import { Visitor } from '../park/crowd.js';
 import { paint, cyl, ball, ring, put, group, banner, COLORS } from './outils.js';
 import { addSurface, removeSurface } from './sols.js';
@@ -20,8 +20,18 @@ const DEPTHS = [
   { name: 'aux épaules', said: 'jusqu’aux épaules', h: 1.4, drag: 3.6 },
   ...[5, 20, 50, 100, 200].map((h) => ({ name: `${h} m`, said: `sur ${h} mètres de fond`, h, drag: 3 })),
 ];
-const FLOORS = ['aucun', 'plongeoir', 'passerelle et toboggan', 'tour à sauter', 'toboggan en spirale', 'pont de singe', 'filet à grimper', 'tyrolienne', 'canon à balles', 'cabane perchée'];
+const KINDS = ['plongeoir', 'passerelle et toboggan', 'tour à sauter', 'toboggan en spirale', 'pont de singe', 'filet à grimper', 'tyrolienne', 'canon à balles', 'cabane perchée'];
 const CROWDS = [0, 3, 8, 15, 24];
+const CASTLE = 'château à étages';
+// « Au hasard » laisse choisir la disposition ; sinon, l'équipement demandé est toujours là.
+const FIRST = ['au hasard', ...KINDS];
+const LAYOUTS = 12;
+const TINTS = [
+  ['arc-en-ciel', COLORS], ['océan', ['#1f6fd1', '#35a7e8', '#7fd6f5', '#ffffff', '#1b4a9c', '#2cc3b4']], ['bonbon', ['#ff7ab8', '#ffb3d6', '#ffffff', '#b98cff', '#ff5d97', '#ffd6e8']],
+  ['feu', ['#e2475f', '#ff7a2f', '#ffb52e', '#ffd94a', '#c4263f', '#ff9a4a']], ['forêt', ['#2fbf6a', '#1e8f4c', '#a5dd5c', '#ffd94a', '#14683a', '#6fcf7f']], ['neige', ['#ffffff', '#dcefff', '#b9dcf7', '#f4f9ff', '#9cc7ee', '#e8e4ff']],
+];
+// Un tirage qui redonne toujours la même disposition pour le même numéro.
+const draw = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const R_BALL = 0.25, MOST = 6200;
 const BOARD = 3;
 const NEAR = 15; // dans les très grandes mers, les vraies balles entourent le promeneur ; le reste est peint
@@ -32,8 +42,38 @@ export function ballPool(ctx) {
   const color = new THREE.Color();
   for (let i = 0; i < MOST; i++) pool.setColorAt(i, color.set(COLORS[i % 6]));
   pool.frustumCulled = false;
+  // Les gerbes : des balles en plus qui jaillissent quand on saute, et replongent dans la mer.
+  const SPRAY = 900, drops = [];
+  const spray = instanced(new THREE.SphereGeometry(R_BALL * 0.92, 8, 6), mat('#ffffff', { realColor: '#ffffff', rough: 0.45 }), SPRAY, { parent: ctx.moving, cast: false });
+  for (let i = 0; i < SPRAY; i++) spray.setColorAt(i, color.set(COLORS[i % 6]));
+  spray.count = 0;
+  spray.frustumCulled = false;
+  const gush = (x, z, force) => {
+    const n = Math.min(SPRAY - drops.length, Math.round(50 + force * 60));
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, d = 0.3 + Math.random() * 1.3, out = (0.6 + Math.random() * 1.8) * (0.7 + force * 0.22);
+      drops.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, y: base + local() - 0.3, vx: Math.cos(a) * out, vz: Math.sin(a) * out, vy: (2.2 + Math.random() * 3.4) * (0.6 + Math.min(1.5, force * 0.24)) });
+    }
+  };
+  const fly = (dt) => {
+    if (!drops.length && !spray.count) return;
+    const top = base + local() - 0.35;
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const b = drops[i];
+      b.vy -= 9 * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.z += b.vz * dt;
+      const o = Math.hypot(b.x - at.x, b.z - at.z), lim = radius() - 0.3;
+      if (o > lim) (b.x = at.x + ((b.x - at.x) / o) * lim), (b.z = at.z + ((b.z - at.z) / o) * lim), (b.vx *= -0.3), (b.vz *= -0.3);
+      if (b.y < top && b.vy < 0) (drops[i] = drops[drops.length - 1]), drops.pop();
+    }
+    drops.forEach((b, i) => setInstance(spray, i, b.x, b.y, b.z, 1));
+    spray.count = drops.length;
+    spray.instanceMatrix.needsUpdate = true;
+  };
   const all = group(ctx.root), stage = group(ctx.root), friends = group(ctx.moving);
-  let size = 1, depth = 1, floor = 0, crowd = 1, items = [], solids = [], surfaces = [], awake = 0;
+  let size = 1, depth = 1, many = 2, first = 0, floors = 0, layout = 0, tone = 0, crowd = 1, kit = [], items = [], solids = [], surfaces = [], awake = 0;
   const hidden = new Map(); // les promeneurs enfouis, et les balles qui les recouvrent
   const radius = () => SIZES[size] / 2;
   // Plus de 20 mètres de large ou un fond géant : la mer part dans la plaine des géants.
@@ -42,7 +82,19 @@ export function ballPool(ctx) {
   const at = { x: c.x, z: c.z }; // le centre du moment
   const focus = { x: c.x, z: c.z };
   let base = 0; // la hauteur où l'on marche quand le fond est très profond
-  let jeux = null, exit = null, away = 0;
+  let jeux = [], exit = null, foot = null, away = 0;
+
+  // Ce qui se dresse autour de la mer : { kind, side }. Le côté de l'entrée est servi en dernier.
+  const plan = () => {
+    const dice = draw(layout * 7919 + 101), rest = [...KINDS], take = [];
+    if (floors) take.push(CASTLE);
+    if (first && take.length < many) take.push(...rest.splice(rest.indexOf(FIRST[first]), 1));
+    while (take.length < many) take.push(...rest.splice(Math.floor(dice() * rest.length), 1));
+    const sides = dice() < 0.5 ? [0, 1, 3, 2] : [1, 0, 3, 2];
+    if (floors) sides.splice(0, 4, 0, ...(dice() < 0.5 ? [1, 3] : [3, 1]), 2);
+    // Ceux qui s'ouvrent vers l'est se tournent pour que chacun ait bien son côté.
+    return take.map((kind, i) => ({ kind, side: ['passerelle et toboggan', 'toboggan en spirale', 'pont de singe', 'tyrolienne'].includes(kind) ? (sides[i] + 3) % 4 : sides[i], wall: sides[i] }));
+  };
 
   // Huit visiteurs au plus, créés une fois pour toutes.
   const mates = Array.from({ length: 24 }, () => {
@@ -90,16 +142,20 @@ export function ballPool(ctx) {
     at.z = focus.z = giant ? PLAINE.z + 160 : c.z; // à l'écart du centre, où grandissent les manèges
     occupy('balles', giant, ctx.moving);
     // Très profonde : on reste sur le ponton. Sinon, toute la plaine est à soi.
-    Object.assign(fence, giant && base ? { x: at.x, z: at.z, r: R + 8.5 } : { x: PLAINE.x, z: PLAINE.z, r: PLAINE.r });
+    Object.assign(fence, giant && base ? { x: at.x, z: at.z, r: R + 24 } : { x: PLAINE.x, z: PLAINE.z, r: PLAINE.r });
+    kit = plan();
+    drops.length = 0;
     all.clear();
     const still = group(all), next = [];
     if (!giant) {
       put(still, cyl(R + 0.5, R + 0.5, 0.06, 48), paint('#7d5fc4', { rough: 0.9 }), [at.x, 0.04, at.z]);
       // Le rebord : des boudins matelassés, ouverts côté nord.
       const rim = R + 0.42, count = Math.round((Math.PI * 2 * rim) / 0.86), gap = 1.15 / rim;
+      // L'entrée est au nord ; si un équipement s'y dresse, on entre par les deux côtés.
+      const gates = kit.some((o) => o.wall === 2) ? [-Math.PI * 0.28, -Math.PI * 0.72] : [-Math.PI / 2];
       for (let i = 0; i < count; i++) {
         const a = (i / count) * Math.PI * 2;
-        if (Math.abs(Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2))) < gap) continue;
+        if (gates.some((g) => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) < gap)) continue;
         const x = at.x + Math.cos(a) * rim, z = at.z + Math.sin(a) * rim, tint = paint(COLORS[i % 6], { rough: 0.5 });
         put(still, cyl(0.45, 0.45, tall, 12), tint, [x, tall / 2, z]);
         put(still, ball(0.45, 12, 6), tint, [x, tall, z], null, [1, 0.35, 1]);
@@ -126,9 +182,12 @@ export function ballPool(ctx) {
     const surface = (x0, z0, x1, z1, h) => surfaces.push(addSurface(x0, z0, x1, z1, typeof h === 'function' ? (x, z) => base + h(x, z) : base + h));
     // Au fond des mers profondes, le plancher est à la hauteur du ponton.
     if (base) surface(at.x - radius() - 9, at.z - radius() - 9, at.x + radius() + 9, at.z + radius() + 9, (x, z) => (Math.hypot(x - at.x, z - at.z) <= radius() + 9 ? 0 : -base));
-    jeux = stageFor(FLOORS[floor], { stage, surface, x: at.x, z: at.z, R: radius(), h: local(), base });
+    jeux = kit.map((o) => stageFor(o.kind, { stage, surface, x: at.x, z: at.z, R: radius(), h: local(), base, side: o.side, floors: Math.max(1, floors) }));
+    bake(stage);
     applyStyle(stage);
   };
+
+  const equip = (list) => ((kit = list), buildStage());
 
   const write = () => {
     for (let i = 0; i < items.length; i++) {
@@ -144,6 +203,10 @@ export function ballPool(ctx) {
 
   // Dans la plaine des géants, un rond doré ramène à la fête.
   const wayBack = (on) => {
+    if (foot) {
+      for (const o of foot) (o.mark.removeFromParent(), ctx.park.spots.splice(ctx.park.spots.indexOf(o), 1));
+      foot = null;
+    }
     if (!on) {
       if (!exit) return;
       exit.mark.removeFromParent();
@@ -156,6 +219,22 @@ export function ballPool(ctx) {
     exit = { kind: 'use', verb: 'Rentrer', label: 'Rentrer à la fête foraine', x, z, r: 1.6, use: (guest) => (shrink(), remake([...ctx.walkers()].find((w) => w.guest === guest), 'De retour à la fête.')) };
     ctx.park.spots.push(exit);
     exit.mark = put(ctx.park.group, ring(1.3, 0.09, 40), mat('#ffc531', { glow: [0.9, 2] }), [x, base + 0.1, z]);
+    if (!base) return;
+    // Très profonde : on peut descendre au pied de la cuve pour voir toute la hauteur de balles.
+    const lift = (label, px, py, pz, to) => {
+      const o = { kind: 'use', verb: label.split(' ')[0], label, x: px, z: pz, y: py, r: 1.6, use: (guest) => {
+        const who = [...ctx.walkers()].find((w) => w.guest === guest);
+        moveTo(who.walk, ...to);
+        who.walk.facing = 0;
+        ctx.open('snap', guest);
+        ctx.open('toast', guest, py ? `Voici ${DEPTHS[depth].h} mètres de balles, de bas en haut.` : 'Retour à la surface !');
+      } };
+      ctx.park.spots.push(o);
+      o.mark = put(ctx.park.group, ring(1.3, 0.09, 40), mat('#3fd0ff', { glow: [0.9, 2] }), [px, py + 0.1, pz]);
+      return o;
+    };
+    const px = at.x - 4, low = at.z - R - Math.min(22, 12 + base * 0.1);
+    foot = [lift('Descendre au pied de la cuve', px, base, z, [px + 2, 0, low - 2]), lift('Remonter à la surface', px, 0, low, [px + 2, base, z])];
   };
   // La mer reprend une taille qui tient dans la fête.
   const shrink = () => {
@@ -242,6 +321,15 @@ export function ballPool(ctx) {
 
   // ---------- Les réglages ----------
   const say = (p, text) => ctx.open('toast', p.guest, text);
+  const said = () => plan().map((o) => o.kind).join(', ');
+  // Toutes les balles changent de couleur, celles de près comme celles de l'horizon.
+  const dye = () => {
+    const list = TINTS[tone][1];
+    for (let i = 0; i < MOST; i++) pool.setColorAt(i, color.set(list[i % 6]));
+    for (let i = 0; i < SPRAY; i++) spray.setColorAt(i, color.set(list[i % 6]));
+    pool.instanceColor.needsUpdate = spray.instanceColor.needsUpdate = true;
+    palette.value.forEach((c, i) => c.set(list[i]));
+  };
   const remake = (p, text) => {
     // Qui est dans la mer la suit, là où elle va.
     const inside = [...ctx.walkers()].filter(({ walk }) => walk === p.walk || Math.hypot(walk.pos.x - at.x, walk.pos.z - at.z) < radius() + 10);
@@ -255,13 +343,27 @@ export function ballPool(ctx) {
     } else if (deepBefore !== base) inside.forEach(({ walk }) => (walk.pos.y = base));
     say(p, far() && !was ? `${text} Vous voilà dans la plaine des géants : le rond doré vous ramène.` : text);
   };
-  const SAID = ['Plus d’étage.', 'Montez par l’escalier du fond et sautez !', 'Traversez la passerelle et glissez dans les balles.', 'Six mètres : montez et sautez de tout là-haut.',
-    'Montez par l’est et descendez en tournant.', 'Traversez le pont de singe jusqu’au milieu.', 'Grimpez au filet, puis sautez.', 'Montez par l’est : au bout, on s’envole sur le câble.',
-    'Mettez-vous dans le rond doré derrière le canon : feu !', 'Montez à la cabane et plongez dans les balles.'];
   const settings = [
     { id: 'taille', title: 'Taille', names: SIZES.map((s) => `${s} m`), at: size, set: (i, p) => ((size = i), remake(p, `La mer de balles fait ${SIZES[i]} mètres de large.`)) },
     { id: 'fond', title: 'Profondeur', names: DEPTHS.map((d) => d.name), at: depth, set: (i, p) => ((depth = i), remake(p, `Des balles ${DEPTHS[i].said} !`)) },
-    { id: 'etage', title: 'Étage', names: FLOORS, at: floor, set: (i, p) => ((floor = i), remake(p, SAID[i])) },
+    { id: 'etage', title: 'Équipements', names: ['aucun', '1', '2', '3', '4'], at: many, set: (i, p) => {
+      many = i;
+      if (!i) floors = settings[3].at = 0;
+      remake(p, i ? `Autour de la mer : ${said()}.` : 'Plus d’équipement : la mer, rien que la mer.');
+    } },
+    { id: 'chateau', title: 'Étages du château', names: ['pas de château', '1 étage', '2 étages', '3 étages', '4 étages', '5 étages'], at: floors, set: (i, p) => {
+      floors = i;
+      if (i && !many) many = settings[2].at = 1;
+      remake(p, i ? `Un château de ${i} étage${i > 1 ? 's' : ''} : un balcon à chaque étage, et un toboggan tout en haut.` : 'Plus de château.');
+    } },
+    { id: 'premier', title: 'Équipement voulu', names: FIRST, at: first, set: (i, p) => {
+      first = i;
+      const least = floors ? 2 : 1;
+      if (i && many < least) many = settings[2].at = least;
+      remake(p, `Autour de la mer : ${said()}.`);
+    } },
+    { id: 'plan', title: 'Disposition', names: Array.from({ length: LAYOUTS }, (_, i) => `n° ${i + 1}`), at: layout, set: (i, p) => ((layout = i), remake(p, many ? `Autour de la mer : ${said()}.` : 'Choisissez d’abord un équipement.')) },
+    { id: 'teintes', title: 'Couleurs', names: TINTS.map((t) => t[0]), at: tone, set: (i, p) => ((tone = i), dye(), say(p, `Couleurs : ${TINTS[i][0]}.`)) },
     { id: 'monde', title: 'Compagnie', names: ['seul', '3 visiteurs', '8 visiteurs', '15 visiteurs', '24 visiteurs'], at: crowd, set: (i, p) => ((crowd = i), gather(), say(p, i ? 'Des visiteurs vous rejoignent.' : 'La mer est à vous seul.')) },
   ];
 
@@ -271,6 +373,8 @@ export function ballPool(ctx) {
     const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * R2();
     return { x: at.x + Math.cos(a) * d, z: at.z + Math.sin(a) * d };
   };
+  const HUES = [['Rouge', '#ff2f4f'], ['Bleu', '#2f7bff'], ['Vert', '#1fd069'], ['Jaune', '#ffd21f']];
+  let hiding = null; // pendant une partie de cache-cache, personne ne barbote
   const defis = [
     {
       id: 'tresor', name: 'La chasse au trésor', kind: 'monde', verb: 'Chercher', time: 60,
@@ -357,8 +461,8 @@ export function ballPool(ctx) {
       rule: 'Trois plongeons depuis le plongeoir. Appuyez pendant la chute pour faire des figures.',
       result: (run) => `Note totale : ${run.score} / 30`,
       start(run) {
-        run.shared.floor ??= floor;
-        if (floor !== 1) (floor = 1), buildStage();
+        run.shared.kit ??= kit;
+        if (!kit.some((o) => o.kind === 'plongeoir')) equip([{ kind: 'plongeoir', side: 0, wall: 0 }]);
         run.jumps = 0;
         run.high = false;
         run.figures = 0;
@@ -366,14 +470,14 @@ export function ballPool(ctx) {
       },
       action(run) {
         const walk = run.p.walk;
-        if (!run.high || walk.pos.y > base + BOARD - 0.15 || run.figures >= 3) return;
+        if (!run.high || Math.abs(walk.vy) < 0.3 || run.figures >= 3) return; // seulement en l’air
         run.figures++;
         walk.perform(run.figures % 2);
         sound.note(10 + run.figures * 3, 0.14);
       },
       update(run) {
         const walk = run.p.walk, p = walk.pos;
-        if (p.y > base + BOARD - 0.2 && Math.abs(p.x - at.x) < 0.8) run.high = true;
+        if (p.y > base + BOARD - 0.2) run.high = true;
         const inside = Math.hypot(p.x - at.x, p.z - at.z) < radius();
         if (run.high && p.y <= base + 0.15) {
           run.high = false;
@@ -392,16 +496,189 @@ export function ballPool(ctx) {
         if (run.jumps >= 3) run.end(run.score >= 18, run.score >= 18 ? 'Les juges applaudissent !' : 'Plus de figures la prochaine fois');
       },
       stop(run) {
-        if (run.alone && floor !== run.shared.floor) (floor = run.shared.floor), buildStage();
+        if (run.alone && kit !== run.shared.kit) equip(run.shared.kit);
+      },
+    },
+    {
+      id: 'cache', name: 'Cache-cache', kind: 'monde', verb: 'Fouiller', time: 75,
+      rule: 'Six visiteurs se sont enfouis. Les balles bougent là où ils respirent : marchez dessus pour les trouver.',
+      result: (run) => `Visiteurs trouvés : ${run.score} / 6`,
+      start(run) {
+        run.left = 75;
+        run.spots = Array.from({ length: 6 }, (_, i) => ({ ...spot(), m: mates[i], wait: Math.random() * 2 }));
+        run.shared.crowd ??= crowd;
+        hiding = run;
+        mates.forEach((m) => (m.v.group.visible = false));
+      },
+      update(run, dt) {
+        const p = run.p.walk.pos;
+        run.left -= dt;
+        for (const s of run.spots) {
+          if (s.found) {
+            s.found += dt;
+            s.m.v.group.position.y = base + Math.abs(Math.sin(s.found * 6)) * 0.3;
+            continue;
+          }
+          if ((s.wait -= dt) <= 0) {
+            s.wait = 1.2 + Math.random() * 1.6;
+            for (const b of near(s, 0.8, 5)) b.vy = 1.5 + Math.random() * 1.4;
+            awake = Math.max(awake, 2);
+          }
+          if (Math.hypot(s.x - p.x, s.z - p.z) > 0.9 || p.y - base > 1) continue;
+          s.found = 0.01;
+          run.score++;
+          s.m.x = s.x;
+          s.m.z = s.z;
+          s.m.v.group.position.set(s.x, base, s.z);
+          s.m.v.group.visible = true;
+          gush(s.x, s.z, 1.5);
+          ctx.park.crowd.shout({ at: s.m.v.group.position, h: 1.6 }, ['Trouvé !', 'Oh non !', 'Bien joué !', 'Encore une fois !'][run.score % 4], 1.6);
+          sound.star();
+        }
+        run.status(`Trouvés : ${run.score} / 6`, `${Math.max(0, Math.ceil(run.left))} s`);
+        if (run.score >= 6) run.end(true, 'Plus personne ne se cache !');
+        else if (run.left <= 0) run.end(false, 'Temps écoulé : ils rient encore.');
+      },
+      stop(run) {
+        if (hiding === run) hiding = null;
+        gather();
+      },
+    },
+    {
+      id: 'requin', name: 'Le requin des balles', kind: 'monde', verb: 'Éclabousser',
+      rule: 'Un aileron fend les balles et vous suit. Tenez quarante-cinq secondes. Une gerbe de balles le ralentit ; il ne monte pas sur les équipements, mais on n’y reste que quatre secondes.',
+      result: (run) => `Tenu : ${Math.round(run.time)} s`,
+      start(run) {
+        const a = Math.random() * 6.28, fin = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: '#5f7fa6', roughness: 0.35 }), pale = new THREE.MeshStandardMaterial({ color: '#f4f8ff', roughness: 0.4 });
+        const shape = new THREE.Shape().moveTo(-0.55, 0).quadraticCurveTo(-0.1, 0.5, -0.35, 1.05).quadraticCurveTo(0.35, 0.8, 0.6, 0);
+        const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 }), skin);
+        blade.rotation.y = -Math.PI / 2;
+        blade.position.x = 0.06;
+        const back = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 12).scale(0.8, 0.5, 2.2), skin), nose = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10).scale(1, 0.5, 1), pale);
+        nose.position.set(0, -0.08, 1.05);
+        fin.add(blade, back, nose);
+        for (const e of [-1, 1]) {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshStandardMaterial({ color: '#1b1f2b', roughness: 0.2 }));
+          eye.position.set(e * 0.3, 0.12, 0.75);
+          fin.add(eye);
+        }
+        fin.position.set(at.x + Math.cos(a) * R2(), base + local(), at.z + Math.sin(a) * R2());
+        run.add(fin);
+        Object.assign(run, { fin, left: 45, lives: 3, calm: 2, slow: 0, high: 0 });
+      },
+      action(run) {
+        const p = run.p.walk.pos;
+        throwFrom(p, run.p.walk.facing, 16);
+        gush(p.x, p.z, 0.6);
+        if (Math.hypot(run.fin.position.x - p.x, run.fin.position.z - p.z) < 3.4 && run.slow <= 0) (run.slow = 1.6), run.score++;
+      },
+      update(run, dt) {
+        const p = run.p.walk.pos, f = run.fin.position, dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz) || 1, safe = p.y - base > 1.5 || Math.hypot(p.x - at.x, p.z - at.z) > radius();
+        run.left -= dt;
+        run.calm -= dt;
+        run.slow -= dt;
+        run.high = safe ? run.high + dt : Math.max(0, run.high - dt);
+        const pace = (run.calm > 0 ? 0 : run.slow > 0 ? 0.5 : 1.7 + (45 - run.left) * 0.03) * (safe ? 0.4 : 1);
+        f.x += (dx / d) * pace * dt;
+        f.z += (dz / d) * pace * dt;
+        const o = Math.hypot(f.x - at.x, f.z - at.z), lim = radius() - 0.8;
+        if (o > lim) (f.x = at.x + ((f.x - at.x) / o) * lim), (f.z = at.z + ((f.z - at.z) / o) * lim);
+        f.y = base + local() - 0.05 + Math.sin(run.time * 5) * 0.05;
+        run.fin.rotation.y = Math.atan2(dx, dz) + Math.sin(run.time * 7) * 0.18;
+        for (const b of near(f, 0.9, 6)) if (b.y <= b.rest + 0.05) b.vy = 1 + Math.random() * 1.6;
+        awake = Math.max(awake, 1);
+        if (!safe && d < 0.95 && run.calm <= 0) {
+          run.lives--;
+          run.calm = 2.4;
+          run.flash();
+          gush(p.x, p.z, 4);
+          sound.boing();
+          run.p.walk.vy = 5;
+        }
+        run.status(safe ? `Descendez dans ${Math.max(0, Math.ceil(4 - run.high))} s !` : `Chances : ${run.lives}`, `${Math.max(0, Math.ceil(run.left))} s`);
+        if (run.high > 4) run.end(false, 'Trop longtemps à l’abri : le requin s’est lassé.');
+        else if (run.lives <= 0) run.end(false, 'Croqué ! Heureusement, il est gonflable.');
+        else if (run.left <= 0) run.end(true, 'Le requin abandonne la poursuite !');
+      },
+    },
+    {
+      id: 'couleur', name: 'La bonne couleur', kind: 'monde', verb: 'Chercher',
+      rule: 'Douze grosses balles brillent. Touchez seulement celles de la couleur demandée : elle change à chaque fois.',
+      result: (run) => `Bonnes balles : ${run.score}`,
+      start(run) {
+        run.left = 60;
+        for (let i = 0; i < 12; i++) {
+          const k = i % 4, mesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), new THREE.MeshStandardMaterial({ color: HUES[k][1], emissive: HUES[k][1], emissiveIntensity: 0.55, roughness: 0.3 }));
+          const s = spot();
+          mesh.position.set(s.x, base + local() + 0.15, s.z);
+          run.add(mesh, { k });
+        }
+        run.want = Math.floor(Math.random() * 4);
+      },
+      update(run, dt) {
+        const p = run.p.walk.pos;
+        run.left -= dt;
+        for (const thing of run.things) {
+          const m = thing.mesh.position;
+          m.y = base + local() + 0.15 + Math.sin(run.time * 3 + m.x) * 0.1;
+          if (Math.hypot(m.x - p.x, m.z - p.z) > 0.8 || p.y - base > 1.2) continue;
+          if (thing.k === run.want) {
+            run.score++;
+            sound.star();
+            ctx.effects.confetti.burst(m.clone(), 30, 3, 0.25, HUES[thing.k][1], 1.2);
+            run.want = (run.want + 1 + Math.floor(Math.random() * 3)) % 4;
+          } else {
+            run.left -= 4;
+            run.flash();
+            sound.boing();
+          }
+          // Elle repart assez loin pour ne pas être touchée deux fois.
+          let s = spot();
+          for (let i = 0; i < 12 && Math.hypot(s.x - p.x, s.z - p.z) < 2; i++) s = spot();
+          m.x = s.x;
+          m.z = s.z;
+        }
+        run.status(`${HUES[run.want][0]} !  ${run.score} / 12`, `${Math.max(0, Math.ceil(run.left))} s`);
+        if (run.score >= 12) run.end(true, 'Quel œil !');
+        else if (run.left <= 0) run.end(false, 'Temps écoulé');
+      },
+    },
+    {
+      id: 'tour', name: 'Le grand tour', kind: 'monde', verb: 'Courir',
+      rule: 'Montez sur chaque équipement puis replongez dans les balles, le plus vite possible.',
+      result: (run) => `Temps : ${Math.round(run.time)} s`,
+      start(run) {
+        run.shared.kit ??= kit;
+        // Il en faut au moins deux : sinon, on en ajoute le temps du défi.
+        if (kit.length < 2) equip([...kit, ...[{ kind: 'plongeoir', side: 0, wall: 0 }, { kind: 'cabane perchée', side: 1, wall: 1 }, { kind: 'pont de singe', side: 2, wall: 1 }].filter((o) => !kit.some((q) => q.wall === o.wall || q.kind === o.kind))].slice(0, 2));
+        run.done = new Set();
+        run.up = null;
+      },
+      update(run) {
+        const walk = run.p.walk, p = walk.pos, on = jeux.find((o) => o.on(walk));
+        if (on && !run.done.has(on.kind)) run.up = on.kind;
+        if (run.up && p.y - base < 0.4 && Math.hypot(p.x - at.x, p.z - at.z) < radius()) {
+          run.done.add(run.up);
+          run.up = null;
+          run.score++;
+          sound.star();
+        }
+        const next = jeux.find((o) => !run.done.has(o.kind));
+        run.status(run.up ? 'Plongez !' : next ? `Montez : ${next.kind}` : '', `${run.done.size} / ${jeux.length} · ${Math.round(run.time)} s`);
+        if (run.done.size >= jeux.length) run.end(true, `Tout fait en ${Math.round(run.time)} secondes !`);
+        else if (run.time > 180) run.end(false, 'Trois minutes : la mer va fermer.');
+      },
+      stop(run) {
+        if (run.alone && kit !== run.shared.kit) equip(run.shared.kit);
       },
     },
   ];
 
   const place = { id: 'balles', name: 'La mer de balles', settings, defis, gestes };
   ctx.zones.push((p) => {
-    const q = p.walk.pos, R = radius(), box_ = jeux?.area;
+    const q = p.walk.pos, R = radius();
     // La zone englobe la mer, son ponton et l'équipement.
-    const inside = Math.hypot(q.x - at.x, q.z - at.z) <= R + (base ? 9 : 2.2) || (box_ && q.x > box_.x0 && q.x < box_.x1 && q.z > box_.z0 && q.z < box_.z1);
+    const inside = Math.hypot(q.x - at.x, q.z - at.z) <= R + (base ? 9 : 2.2) || jeux.some(({ area: o }) => q.x > o.x0 && q.x < o.x1 && q.z > o.z0 && q.z < o.z1);
     if (!onFoot(p) || !inside) return null;
     return { place };
   });
@@ -422,7 +699,7 @@ export function ballPool(ctx) {
     const R = radius(), deep = DEPTHS[depth], h = local(), pushers = [];
     for (const { walk, guest } of ctx.walkers()) {
       const p = walk.pos, y = p.y - base;
-      jeux?.update(dt, walk, guest, ctx);
+      for (const o of jeux) o.update(dt, walk, guest, ctx);
       // La très grande mer suit le promeneur.
       if (R > NEAR && Math.hypot(p.x - at.x, p.z - at.z) < R && Math.hypot(p.x - focus.x, p.z - focus.z) > 6) {
         focus.x = p.x;
@@ -438,6 +715,11 @@ export function ballPool(ctx) {
         if (y > h + 0.4) air.set(walk, Math.max(air.get(walk) || 0, y));
         continue;
       }
+      // Un simple bond fait déjà voler les balles, au départ comme à l'arrivée.
+      if (y > 0.25) {
+        if (!air.get(walk)) gush(p.x, p.z, 1);
+        air.set(walk, Math.max(air.get(walk) || 0, y));
+      }
       walk.vel.multiplyScalar(Math.exp(-deep.drag * dt)); // on s'enfonce : on avance moins vite
       const pace = Math.hypot(walk.vel.x, walk.vel.z);
       // Retomber de haut fait jaillir les balles.
@@ -445,13 +727,14 @@ export function ballPool(ctx) {
       if (fell) {
         air.set(walk, 0);
         sound.hiss(0.6, { freq: 1800, q: 0.7, gain: 0.35, to: 500 });
+        gush(p.x, p.z, fell);
       }
       pushers.push({ x: p.x, z: p.z, pace, fell, vx: walk.vel.x, vz: walk.vel.z });
       if (pace > 0.6 && Math.random() < dt * 7) ctx.open('rustle', guest);
     }
 
     // Les visiteurs barbotent, se déplacent et se lancent des balles.
-    for (let i = 0; i < CROWDS[crowd]; i++) {
+    for (let i = 0; i < (hiding ? 0 : CROWDS[crowd]); i++) {
       const m = mates[i];
       let pace = 0;
       if (!m.goal && (m.wait -= dt) <= 0) (m.goal = spot()), (m.wait = 2 + Math.random() * 4);
@@ -476,6 +759,7 @@ export function ballPool(ctx) {
       if (pace) pushers.push({ x: m.x, z: m.z, pace, fell: 0, vx: 0, vz: 0 });
     }
 
+    fly(dt);
     for (const [walk, nest] of hidden) {
       if (walk.stance?.kind !== 'balls') release(walk);
       else if (nest.items !== items) hidden.set(walk, nestFor(walk)); // la mer vient d'être refaite

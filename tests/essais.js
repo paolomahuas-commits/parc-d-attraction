@@ -206,6 +206,56 @@ const results = [];
     await run(() => { window.__parc.ensemble.backToPark(0, 7); window.__parc.advance(1); });
     if (!there) return 'on n’est pas sur la piste';
   });
+  await test('parc', 'mer de balles : équipements, grand tour, plongeons et grandes profondeurs', async () => run(() => {
+    const P = window.__parc, p = P.players[0], c = P.park.croix, w = p.walk, step = (s, dt = 0.05) => P.advance(s, dt);
+    if (w.course) P.ensemble.passToPark();
+    p.guest.leave?.();
+    const home = () => (w.stance = null, w.pos.set(119.5, 0, 146), w.vel.set(0, 0, 0), (w.vy = 0), step(0.3));
+    const set = (id, i) => { const o = c.here(p).settings.find((q) => q.id === id); o.at = i; o.set(i, p); step(0.2); };
+    home();
+    if (c.here(p)?.id !== 'balles') return 'on n’est pas dans la mer de balles';
+    for (const s of c.here(p).settings) if (s.names.length < 5) return `réglage trop court : ${s.title}`;
+    for (let i = 0; i < 12; i++) (set('etage', 4), set('chateau', i % 6), set('plan', i), home());
+    const play = (id, each) => {
+      const host = c.here(p), d = host.defis.find((o) => o.id === id);
+      c.defis.play(p, c.placeHost(p, host), d);
+      const game = c.defis.runs.get(p);
+      step(4);
+      for (let i = 0; i < 12 && !game.over; i++) each(game, d);
+      const over = game.over;
+      c.defis.close(p);
+      home();
+      return over ? true : `${id} ne finit pas (${game.score})`;
+    };
+    // On se pose sur chaque équipement (est, sud, ouest, nord), puis l'on retombe dans les balles.
+    const visit = (game, d) => {
+      for (const [x, z] of [[0, 4.4], [4.4, 0], [0, -4.4], [-4.4, 0]]) {
+        for (const y of [3, 4, 5, 6, 2.5]) {
+          if (game.over) return;
+          w.stance = null;
+          w.pos.set(119.5 + x, y + 0.1, 148 + z);
+          w.vy = 0;
+          step(0.1);
+          w.stance = null;
+          w.pos.set(119.5, 2.2, 148);
+          step(0.25);
+          d.action?.(game);
+          step(1, 0.1);
+        }
+      }
+    };
+    set('etage', 3);
+    set('chateau', 0);
+    for (const id of ['tour', 'plongeons']) { const r = play(id, visit); if (r !== true) return r; }
+    // Une mer profonde : on reste à la surface, et l'on rentre.
+    set('fond', 4);
+    const high = w.pos.y;
+    set('fond', 1);
+    set('taille', 0);
+    const back = [w.pos.x, w.pos.z];
+    if (high < 10) return `surface à ${high} m`;
+    return Math.hypot(back[0] - 119.5, back[1] - 148) < 20 ? true : `retour manqué : ${back}`;
+  }));
   await test('neiges', 'patinoire et luge', async () => {
     await run(async () => { await window.__parc.ensemble.goSnow(true); window.__parc.advance(5); });
     const there = await run(() => window.__parc.walk.course?.id === 'neiges');

@@ -1,45 +1,68 @@
 // La mer de balles : ses équipements à étages, et les balles « peintes » des très grandes mers.
 import { THREE } from '../core.js';
 import { bake } from '../park/kit.js';
-import { paint, box, cyl, cone, ball, ring, put, group, beam, glow, gold, wood, COLORS } from './outils.js';
+import { paint, box, cyl, cone, ball, ring, put, group, beam, glow, gold, wood, board, COLORS } from './outils.js';
 import { sound } from '../audio.js';
 
-// ---------- De loin, une image de balles répétée vaut des millions de boules ----------
-let tile = null;
-function balls(rx, ry) {
-  if (!tile) {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 256;
-    const g = cv.getContext('2d');
-    g.fillStyle = '#5b478f';
-    g.fillRect(0, 0, 256, 256);
-    for (let row = 0; row < 8; row++) {
-      for (let i = 0; i < 8; i++) {
-        const x = i * 32 + (row % 2 ? 16 : 0) + 8, y = row * 32 + 16, color = COLORS[(i * 5 + row * 3 + ((i * row) % 4)) % 6];
-        // Les balles du bord sont répétées de l'autre côté : le carreau se raccorde sans couture.
-        for (const dx of [-256, 0, 256]) {
-          for (const dy of [-256, 0, 256]) {
-            const fill = g.createRadialGradient(x + dx - 6, y + dy - 6, 2, x + dx, y + dy, 19);
-            fill.addColorStop(0, '#ffffff');
-            fill.addColorStop(0.3, color);
-            fill.addColorStop(1, color);
-            g.fillStyle = fill;
-            g.beginPath();
-            g.arc(x + dx, y + dy, 18.5, 0, Math.PI * 2);
-            g.fill();
+// ---------- De loin, de vraies boules, calculées point par point par la carte graphique ----------
+// Chaque point de la nappe cherche la boule que l'on voit en regardant par là : elles ont donc du
+// relief, de la profondeur et de l'ombre, même par millions, sans un seul triangle de plus.
+const GRID = 0.48;
+export const palette = { value: COLORS.map((c) => new THREE.Color(c)) };
+function balls(wall = false) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.45, side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uTint = palette;
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      varying vec3 vSpot; varying vec3 vOut; varying vec2 vPlan;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+      vSpot = (modelMatrix * vec4(position, 1.0)).xyz;
+      ${wall ? 'vOut = normalize(vec3(position.x, 0.0, position.z)); vPlan = vec2(0.0);' : 'vOut = vec3(0.0, 1.0, 0.0); vPlan = position.xz;'}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      uniform vec3 uTint[6];
+      varying vec3 vSpot; varying vec3 vOut; varying vec2 vPlan;
+      float h21(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+      vec3 tint(vec2 c) { int i = int(h21(c * 0.37 + 3.1) * 5.999); return uTint[i]; }
+      // Un étage de boules : on traverse les cases une à une, chacune contient la sienne.
+      bool layer(vec2 o, vec3 d, float top, float seed, out vec2 cell, out vec3 n, out float deep) {
+        vec2 p = (o + d.xy * (top / max(-d.z, 0.04))) / ${GRID.toFixed(2)} + seed * 0.5;
+        vec2 g = d.xy / ${GRID.toFixed(2)}, way = sign(g + 1e-6), c = floor(p), inv = 1.0 / max(abs(g), vec2(1e-4));
+        vec2 next = (way * (c - p) + way * 0.5 + 0.5) * inv;
+        for (int i = 0; i < 7; i++) {
+          float r1 = h21(c + seed * 17.0), r2 = h21(c.yx + 7.7 + seed);
+          vec3 mid = vec3((c + 0.5 + (vec2(r1, r2) - 0.5) * 0.08 - p) * ${GRID.toFixed(2)}, -0.23 - r1 * 0.1);
+          float b = dot(mid, d), q = dot(mid, mid) - b * b;
+          if (q < 0.0506 && b > 0.0) {
+            float t = b - sqrt(0.0506 - q);
+            if (t > -0.05) { n = (d * t - mid) / 0.225; deep = top - d.z * t; cell = c + seed * 53.0; return true; }
           }
+          if (next.x < next.y) { next.x += inv.x; c.x += way.x; } else { next.y += inv.y; c.y += way.y; }
         }
+        return false;
       }
-    }
-    tile = new THREE.CanvasTexture(cv);
-    tile.colorSpace = THREE.SRGBColorSpace;
-    tile.wrapS = tile.wrapT = THREE.RepeatWrapping;
-  }
-  const map = tile.clone();
-  map.repeat.set(rx, ry);
-  map.anisotropy = 4;
-  map.needsUpdate = true;
-  return new THREE.MeshStandardMaterial({ map, roughness: 0.55, side: THREE.DoubleSide });
+      vec3 bump;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 N0 = normalize(vOut), T0 = ${wall ? 'normalize(vec3(-N0.z, 0.0, N0.x))' : 'vec3(1.0, 0.0, 0.0)'}, B0 = ${wall ? 'vec3(0.0, 1.0, 0.0)' : 'vec3(0.0, 0.0, 1.0)'};
+      vec3 look = normalize(vSpot - cameraPosition), d = vec3(dot(look, T0), dot(look, B0), dot(look, N0));
+      if (d.z > 0.0) d.z = -d.z;
+      vec2 o = ${wall ? 'vec2(atan(N0.z, N0.x) * WALL_R, vSpot.y)' : 'vPlan'};
+      vec2 cell = floor(o / ${GRID.toFixed(2)}); vec3 n = vec3(0.0, 0.0, 1.0); float deep = 0.6;
+      bool hit = layer(o, d, 0.0, 0.0, cell, n, deep);
+      if (!hit) hit = layer(o, d, 0.3, 1.0, cell, n, deep);
+      vec3 seen = hit ? tint(cell) * mix(1.0, 0.3, clamp(deep * 1.7, 0.0, 1.0)) : uTint[4] * 0.16;
+      // Très loin, chaque boule est plus petite qu'un point : on passe doucement à leur couleur moyenne.
+      float far = smoothstep(0.35, 1.3, length(fwidth(o)) / ${GRID.toFixed(2)});
+      vec3 mean = (uTint[0] + uTint[1] + uTint[2] + uTint[3] + uTint[4] + uTint[5]) / 6.0;
+      vec3 patch1 = mix(mean, tint(floor(o / 1.1)), 0.1);
+      diffuseColor.rgb = mix(seen, patch1 * 0.8, far);
+      n = normalize(mix(n, vec3(0.0, 0.0, 1.0), far * 0.85));
+      bump = normalize(T0 * n.x + B0 * n.y + N0 * n.z);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      normal = normalize((viewMatrix * vec4(bump, 0.0)).xyz);`);
+    if (wall) s.fragmentShader = s.fragmentShader.replaceAll('WALL_R', wall.toFixed(1));
+  };
+  m.customProgramCacheKey = () => `balles-${wall}`;
+  return m;
 }
 
 // La mer géante : la nappe de balles, et soit un rebord, soit (très profonde) une cuve et son ponton.
@@ -50,7 +73,7 @@ export function paintedBalls(parent, { x, z, R, base, h }) {
     parent.add(mesh);
   };
   // Un carreau couvre quatre mètres.
-  flat(new THREE.CircleGeometry(R - 0.1, 120), balls(R / 2, R / 2), base + Math.max(0.08, h - 0.45));
+  flat(new THREE.CircleGeometry(R - 0.1, 120), balls(), base + Math.max(0.1, h - 0.3));
   const still = group(parent);
   if (!base) {
     for (let i = 0; i < 36; i++) {
@@ -61,9 +84,25 @@ export function paintedBalls(parent, { x, z, R, base, h }) {
     return;
   }
   const height = base + h - 0.3;
-  const tank = new THREE.Mesh(new THREE.CylinderGeometry(R, R, height, 120, 1, true), balls((Math.PI * R) / 2, height / 4));
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(R, R, height, 120, 1, true), balls(R));
   tank.position.set(x, height / 2, z);
   parent.add(tank);
+  // La profondeur se lit sur la cuve : une règle géante, graduée, sur quatre côtés.
+  const step = base + h > 60 ? 20 : base + h > 30 ? 10 : base + h > 12 ? 5 : 1, full = base + h;
+  for (let side = 0; side < 4; side++) {
+    const a = -Math.PI / 2 + (side * Math.PI) / 2, ux = Math.cos(a), uz = Math.sin(a), rx = x + ux * (R + 0.35), rz = z + uz * (R + 0.35), ry = Math.atan2(ux, uz), wide = Math.min(2.4, 1 + full / 40);
+    const rule = put(still, box(wide, height, 0.3, 0.05), paint('#ffffff', { rough: 0.5 }), [rx, height / 2, rz], [0, ry, 0]);
+    rule.userData.rule = true;
+    for (let d = step; d < full; d += step) {
+      const y = full - d;
+      if (y > height - 0.4) continue;
+      put(still, box(wide + 0.5, 0.16, 0.36, 0.03), paint('#e2475f'), [rx, y, rz], [0, ry, 0]);
+      const plate = board(`${d} m`, '#3f7fd8', wide * 3.2, wide * 1.25);
+      plate.position.set(rx + ux * 0.25, Math.max(y - wide * 0.8, wide * 0.65), rz + uz * 0.25);
+      plate.rotation.y = ry;
+      parent.add(plate);
+    }
+  }
   flat(new THREE.RingGeometry(R, R + 9, 96, 1), new THREE.MeshStandardMaterial({ color: '#b9854f', roughness: 0.9, side: THREE.DoubleSide }), base);
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2, px = x + Math.cos(a) * (R + 8), pz = z + Math.sin(a) * (R + 8);
@@ -79,8 +118,18 @@ export function paintedBalls(parent, { x, z, R, base, h }) {
 }
 
 // ---------- Les équipements. y = 0 : le sol où l'on marche ; (x, z) : le centre de la mer ----------
-export function stageFor(kind, { stage, surface, x, z, R, h, base }) {
+// « side » : le côté de la mer où il se dresse, en quarts de tour. Il se construit toujours pareil ;
+// c'est son repère que l'on fait tourner. « top » : les étages du château.
+export function stageFor(kind, { stage: root, surface: lay, x, z, R, h, base, side = 0, floors = 3 }) {
   if (kind === 'aucun') return null;
+  const C = [1, 0, -1, 0][side], S = [0, 1, 0, -1][side];
+  const out = (px, pz) => [x + (px - x) * C + (pz - z) * S, z - (px - x) * S + (pz - z) * C];
+  const inn = (px, pz) => [x + (px - x) * C - (pz - z) * S, z + (px - x) * S + (pz - z) * C];
+  const pivot = group(root), stage = group(pivot);
+  pivot.position.set(x, 0, z);
+  pivot.rotation.y = (side * Math.PI) / 2;
+  stage.position.set(-x, 0, -z);
+  const surface = (x0, z0, x1, z1, top) => lay(...out(x0, z0), ...out(x1, z1), typeof top === 'function' ? (px, pz) => top(...inn(px, pz)) : top);
   // Dans une grande mer, l'équipement se dresse près du centre, là où l'on arrive.
   const E = R > 10 ? 9 : R;
   let trigger = null, push = null;
@@ -122,20 +171,79 @@ export function stageFor(kind, { stage, surface, x, z, R, h, base }) {
       drive(dt, input, w) {
         this.t = Math.min(1, this.t + dt / seconds);
         // Les hauteurs du chemin partent du sol de la mer.
-        const [px, py, pz, ry] = path(this.t);
-        w.pos.set(px, py + base, pz);
-        w.facing = ry;
+        const [px, py, pz, ry] = path(this.t), [wx, wz] = out(px, pz);
+        w.pos.set(wx, py + base, wz);
+        w.facing = ry + (side * Math.PI) / 2;
         if (this.t >= 1) w.stance = null;
       },
     };
   };
   // Le promeneur (à pied, libre) est-il dans ce rectangle, à cette hauteur ?
   const at = (walk, x0, x1, z0, z1, low, high) => {
-    const p = walk.pos, y = p.y - base;
-    return p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && y > low && y < high;
+    const [px, pz] = inn(walk.pos.x, walk.pos.z), y = walk.pos.y - base;
+    return px > x0 && px < x1 && pz > z0 && pz < z1 && y > low && y < high;
   };
 
-  if (kind === 'plongeoir') {
+  // Un toboggan qui descend en tournant autour de son mât, du haut « top » jusque dans les balles.
+  const spiral = (cx, cz, top, turn) => {
+    const low = h + 0.1, radius = 1.4, turns = Math.max(1, Math.round(top / 2.6)) - 0.25, n = Math.round(turns * 32);
+    put(stage, cyl(0.22, 0.22, top + 0.6, 10), gold(), [cx, top / 2 + 0.3, cz]);
+    put(stage, ball(0.4, 14, 10), paint('#ffd23f', { rough: 0.3 }), [cx, top + 0.9, cz]);
+    const spot = (u) => {
+      const a = turn + u * turns * Math.PI * 2;
+      return [cx + Math.cos(a) * radius, top + (low - top) * u, cz + Math.sin(a) * radius, Math.atan2(-Math.sin(a), Math.cos(a))];
+    };
+    for (let k = 0; k < n; k++) {
+      const [px, py, pz, ry] = spot((k + 0.5) / n), tint = paint(COLORS[Math.floor(k / 4) % 6], { rough: 0.2, metal: 0.2 });
+      put(stage, box(0.9, 0.09, 0.36, 0.03), tint, [px, py - 0.08, pz], [0, ry, 0]);
+      const a = turn + ((k + 0.5) / n) * turns * Math.PI * 2;
+      put(stage, box(0.08, 0.34, 0.36, 0.03), tint, [cx + Math.cos(a) * (radius + 0.45), py + 0.06, cz + Math.sin(a) * (radius + 0.45)], [0, ry, 0]);
+    }
+    return spot;
+  };
+  const slide = (walk, spot, seconds) => {
+    carry(walk, spot, seconds, { sit: true });
+    sound.hiss(seconds * 0.8, { freq: 900, q: 0.8, gain: 0.18, to: 2200 });
+  };
+
+  if (kind === 'château à étages') {
+    // Chaque étage a son balcon d'où sauter ; l'escalier tourne derrière ; du sommet part un toboggan.
+    const H = 2.6, z0 = z + E - 1, z1 = z + E + 2.4, lanes = [z + E + 4.4, z + E + 3.1], top = floors * H;
+    const tints = ['#e2475f', '#3f7fd8', '#ffb52e', '#2fbf6a', '#8b4fc4'];
+    for (let k = 0; k < floors; k++) {
+      const y = k * H, way = k % 2 ? -1 : 1, lane = lanes[k % 2], up = y + H, tint = paint(tints[k % 5], { rough: 0.5 });
+      // La volée d'escalier, puis son palier.
+      const run = 4.4, n = 11;
+      for (let i = 0; i < n; i++) put(stage, box(0.46, 0.1, 1.15, 0.02), wood(), [x + way * (-run / 2 + (run * (i + 0.5)) / n), y + (H * (i + 0.5)) / n - 0.02, lane]);
+      const rise = (px) => y + H * THREE.MathUtils.clamp((way * (px - x) + run / 2) / run, 0, 1);
+      surface(x - run / 2, lane - 0.6, x + run / 2, lane + 0.6, rise);
+      for (const e of [-0.6, 0.6]) beam(stage, [x - (way * run) / 2, y + 0.95, lane + e], [x + (way * run) / 2, up + 0.95, lane + e], 0.045, gold(), 6);
+      deck(x + way * (run / 2 - 0.05), z1 - 0.05, x + way * (run / 2 + 1.25), lanes[0] + 0.65, up, tint);
+      // L'étage et son balcon ouvert au milieu.
+      deck(x - 3.4, z0, x + 3.4, z1, up, tint);
+      for (const px of [-3.4, 3.4]) beam(stage, [x + px, up + 0.95, z0], [x + px, up + 0.95, z1], 0.05, gold(), 6);
+      for (const e of [-1, 1]) {
+        beam(stage, [x + e * 3.4, up + 0.95, z0 + 0.05], [x + e * (k === floors - 1 && e > 0 ? 3.3 : 1.1), up + 0.95, z0 + 0.05], 0.05, gold(), 6);
+        beam(stage, [x + e * 1.1, up, z0 + 0.05], [x + e * 1.1, up + 1, z0 + 0.05], 0.05, red(), 6);
+        // Une fenêtre ronde de chaque côté de la tour.
+        put(stage, box(0.08, 0.9, 1.5, 0.03), tint, [x + e * 3.4, up + 0.45, (z0 + z1) / 2]);
+        put(stage, ring(0.34, 0.06, 20), gold(), [x + e * 3.46, up + 0.5, (z0 + z1) / 2], [0, Math.PI / 2, 0]);
+      }
+      const sign = board(`Étage ${k + 1}`, tints[k % 5], 1.9, 0.46);
+      sign.position.set(x - 2.2, up + 0.5, z0 - 0.02);
+      sign.rotation.y = Math.PI;
+      stage.add(sign);
+    }
+    // Deux tourelles pointues encadrent le toit.
+    for (const e of [-1, 1]) {
+      put(stage, cyl(0.55, 0.6, top + 2.4, 14), paint('#fff7ef', { rough: 0.7 }), [x + e * 3.55, (top + 2.4) / 2, z1 - 0.2]);
+      put(stage, cone(0.95, 1.9, 14), paint(e > 0 ? '#3f7fd8' : '#e2475f', { rough: 0.5 }), [x + e * 3.55, top + 3.3, z1 - 0.2]);
+      flag(x + e * 3.55, z1 - 0.2, top + 3.6, e > 0 ? '#ffd23f' : '#2fbf6a');
+      for (let y = 1.4; y < top + 1.6; y += H) put(stage, box(0.26, 0.5, 0.1, 0.05), paint('#31456b', { rough: 0.3 }), [x + e * 3.55, y, z1 - 0.78]);
+    }
+    const spot = spiral(x + 2.2, z0 - 1.5, top, Math.PI / 2);
+    trigger = (walk) => at(walk, x + 1.3, x + 3.2, z0 - 0.2, z0 + 0.75, top - 0.3, top + 0.4) && slide(walk, spot, 1.6 + floors * 0.9);
+  } else if (kind === 'plongeoir') {
     const foot = z + E + 4.4, head = z + E - 0.2, tip = z + E - 2.2;
     stairs(x, foot, x, head, 3, 1.3);
     deck(x - 0.7, tip, x + 0.7, head, 3, blue(), false);
@@ -159,8 +267,9 @@ export function stageFor(kind, { stage, surface, x, z, R, h, base }) {
     // La pente emporte.
     push = (dt, walk) => {
       if (!at(walk, end, mid, z - 0.7, z + 0.7, h - 0.1, 3)) return;
-      walk.vel.x -= 11 * dt;
-      walk.facing = -Math.PI / 2;
+      walk.vel.x -= 11 * dt * C;
+      walk.vel.z += 11 * dt * S;
+      walk.facing = -Math.PI / 2 + (side * Math.PI) / 2;
     };
   } else if (kind === 'tour à sauter') {
     const foot = z + E + 4.4, head = z + E - 0.6, tip = z + E - 2.8;
@@ -170,25 +279,11 @@ export function stageFor(kind, { stage, surface, x, z, R, h, base }) {
     for (let y = 1; y < 6; y += 1.6) for (const s of [-1.1, 1.1]) beam(stage, [x + s, y, tip], [x + s, y + 1.4, head], 0.04, gold(), 6);
     flag(x + 1.1, head, 6, '#ffd23f');
   } else if (kind === 'toboggan en spirale') {
-    const edge = x + E - 1, cx = edge - 1.4, turns = 1.75, low = h + 0.1, radius = 1.4;
+    const edge = x + E - 1;
     stairs(x + E + 4.6, z, x + E + 0.4, z, 5);
     deck(edge, z - 1, x + E + 0.4, z + 1, 5, paint('#2fbf6a'));
-    put(stage, cyl(0.22, 0.22, 5.6, 10), gold(), [cx, 2.8, z]);
-    put(stage, ball(0.4, 14, 10), paint('#ffd23f', { rough: 0.3 }), [cx, 5.9, z]);
-    const spot = (u) => {
-      const a = u * turns * Math.PI * 2;
-      return [cx + Math.cos(a) * radius, 5 + (low - 5) * u, z + Math.sin(a) * radius, Math.atan2(-Math.sin(a), Math.cos(a))];
-    };
-    for (let k = 0; k < 56; k++) {
-      const [px, py, pz, ry] = spot((k + 0.5) / 56);
-      const plank = put(stage, box(0.9, 0.09, 0.36, 0.03), paint(COLORS[Math.floor(k / 4) % 6], { rough: 0.2, metal: 0.2 }), [px, py - 0.08, pz]);
-      plank.rotation.y = ry;
-    }
-    trigger = (walk) => {
-      if (!at(walk, edge - 0.2, edge + 0.9, z - 1, z + 1, 4.7, 5.4)) return;
-      carry(walk, spot, 3.2, { sit: true });
-      sound.hiss(2.6, { freq: 900, q: 0.8, gain: 0.18, to: 2200 });
-    };
+    const spot = spiral(edge - 1.4, z, 5, 0);
+    trigger = (walk) => at(walk, edge - 0.2, edge + 0.9, z - 1, z + 1, 4.7, 5.4) && slide(walk, spot, 3.2);
   } else if (kind === 'pont de singe') {
     const east = x + E - 0.8, west = x - E + 1.6, sag = Math.min(0.6, E * 0.12);
     stairs(x + E + 4, z, x + E + 0.2, z, 2.4);
@@ -255,7 +350,7 @@ export function stageFor(kind, { stage, surface, x, z, R, h, base }) {
         if (!fired) {
           fired = true;
           sound.hiss(0.5, { freq: 500, q: 0.6, gain: 0.6, to: 80 });
-          ctx.effects.confetti.burst(new THREE.Vector3(x, base + 3.1, gz - 1.4), 120, 8, 0.7);
+          ctx.effects.confetti.burst(new THREE.Vector3(out(x, gz - 1.4)[0], base + 3.1, out(x, gz - 1.4)[1]), 120, 8, 0.7);
         }
         const from = gz - 1.2;
         return [x, 2.6 * (1 - v) + (h + 0.6) * v + Math.sin(v * Math.PI) * apex, from + (to - from) * v, Math.PI];
@@ -275,8 +370,16 @@ export function stageFor(kind, { stage, surface, x, z, R, h, base }) {
     flag(x, (front + back) / 2, top + 3.1, '#2fbf6a');
   }
 
+  const [ax, az] = out(x - E - 3, z - 3), [bx, bz] = out(x + E + 5.5, z + E + 5.5);
+  const reach = kind === 'château à étages' ? floors * 2.6 : 2.4;
   return {
-    area: { x0: x - E - 3, x1: x + E + 5.5, z0: z - 3, z1: z + E + 5.5 },
+    kind, reach,
+    area: { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) },
+    // Est-on monté sur cet équipement ? (pour le défi « le grand tour »)
+    on(walk) {
+      const p = walk.pos, [px, pz] = inn(p.x, p.z), east = ['passerelle et toboggan', 'toboggan en spirale', 'pont de singe', 'tyrolienne'].includes(kind);
+      return p.y - base > 1.9 && (east ? px > x && Math.abs(pz - z) < 3 : pz > z && Math.abs(px - x) < 5);
+    },
     update(dt, walk, guest, ctx) {
       push?.(dt, walk);
       if (trigger && !walk.stance && walk.hero.id === 'walk' && !guest.riding) trigger(walk, ctx);

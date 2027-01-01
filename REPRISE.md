@@ -29,7 +29,6 @@ K. Château (excursion) : accès plus clair et plus simple, visuels bien meilleu
 
 ## À faire, dans l'ordre
 
-11. Mer de balles : au loin ce sont des pastilles, mettre de vraies boules ; profondeur visible ; beaucoup plus de boules autour de soi quand on saute ; des étages ; toboggans, escaliers et autres : choisir le nombre (1 à 4), placés automatiquement ; d'autres défis.
 12. Autos tamponneuses : « ballon en équipes » va dans Défi, avec 5 défis ; on entre dans les rampes ou elles prennent trop de place, et elles sont à sens unique ; la balle est introuvable et les autos s'agglutinent à droite.
 13. Parcours sur rails : « Longueur x1, x2 » incompris, en faire une taille de parcours parlante avec plus de montagnes russes ; un nombre de tours qui relance le parcours automatiquement.
 14. Grand Prix : la zone verte au bout est laide et infranchissable ; meilleurs visuels ; bogues dans les virages ; personnaliser la course (plus grande, plus longue, avec ou sans étages). Les modules sont aimés.
