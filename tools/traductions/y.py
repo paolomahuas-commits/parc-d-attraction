@@ -209,10 +209,314 @@ Vous croyez que j’ai la bonne taille ?|Do you think I am tall enough?|¿Cree q
 Plus que cinq minutes !|Only five more minutes!|¡Solo cinco minutos más!|بقيت خمس دقائق فقط!
 Oh, regardez là-haut !|Oh, look up there!|¡Oh, mire allí arriba!|انظروا إلى الأعلى!
 Après, on fait la grande roue.|After this, the big wheel.|Después, la noria.|بعد هذا، نركب الدولاب الكبير.
+Accrochez-vous : vitesse lumière !|Hold on tight: light speed!|¡Agárrense: velocidad luz!|تمسّكوا: سرعة الضوء!
+Allure du bas|Lower deck speed|Ritmo de abajo|سرعة الطابق السفلي
+Allure du haut|Upper deck speed|Ritmo de arriba|سرعة الطابق العلوي
+lente|slow|lenta|بطيئة
+Animaux marins|Sea animals|Animales marinos|حيوانات البحر
+quelques-uns|a few|unos pocos|بعضها
+nombreux|many|numerosos|كثيرة
+en bancs|in shoals|en bancos|في أسراب
+Assembler des pièces|Assemble pieces|Montar piezas|تركيب القطع
+Dessiner à main levée|Draw freehand|Dibujar a mano alzada|الرسم باليد
+Attention, boules de neige !|Watch out, snowballs!|¡Cuidado, bolas de nieve!|انتبهوا، كرات ثلج!
+Attrapez les étoiles lancées par le manège. Les dorées valent triple.|Catch the stars thrown by the ride. Golden ones count triple.|Atrape las estrellas que lanza la atracción. Las doradas valen el triple.|التقطوا النجوم التي تقذفها اللعبة. الذهبية تساوي ثلاثة أضعاف.
+Au temps des dinosaures|In the time of the dinosaurs|En tiempos de los dinosaurios|في زمن الديناصورات
+Averse de sirop !|Syrup shower!|¡Lluvia de sirope!|زخّة من الشراب الحلو!
+Baissez-vous !|Duck!|¡Agáchense!|انحنوا!
+Bzzz…|Bzzz…|Bzzz…|بززز…
+Changer de danse|Change dance|Cambiar de baile|تغيير الرقصة
+Changer de film|Change film|Cambiar de película|تغيير الفيلم
+Danse du bas|Lower deck dance|Baile de abajo|رقصة الطابق السفلي
+Danse du haut|Upper deck dance|Baile de arriba|رقصة الطابق العلوي
+Encore un pour la route !|One more for the road!|¡Uno más para el camino!|واحدة أخيرة للطريق!
+Et voilà la douche !|And here comes the shower!|¡Y aquí llega la ducha!|وها هو الحمّام!
+Fin. Applaudissements !|The end. Applause!|Fin. ¡Aplausos!|النهاية. تصفيق!
+Gare à l’écran|Watch the screen|Cuidado con la pantalla|احذروا الشاشة
+Il revient !|It is back!|¡Ha vuelto!|لقد عاد!
+Il veut jouer !|He wants to play!|¡Quiere jugar!|يريد أن يلعب!
+Il éternue sur nous !|It sneezed on us!|¡Nos ha estornudado encima!|لقد عطس علينا!
+Il vous dit au revoir.|He says goodbye.|Les dice adiós.|إنه يودّعكم.
+La course dans l’espace|The space race|La carrera espacial|السباق في الفضاء
+La feuille où tracer la voie, vue d’en haut|The sheet where you draw the track, seen from above|La hoja donde trazar la vía, vista desde arriba|الورقة التي ترسمون عليها السكة من الأعلى
+La lave monte !|The lava is rising!|¡La lava sube!|الحمم ترتفع!
+La photo au vol|The snapshot in flight|La foto al vuelo|الصورة الخاطفة
+La planète des bonbons|The candy planet|El planeta de los caramelos|كوكب الحلوى
+La pluie de cadeaux|The shower of gifts|La lluvia de regalos|مطر الهدايا
+La tempête en mer|The storm at sea|La tormenta en el mar|العاصفة في البحر
+Le Cinéma 4D|The 4D Cinema|El Cine 4D|السينما رباعية الأبعاد
+Le Double Tourbillon|The Double Whirl|El Doble Torbellino|الدوامة المزدوجة
+Le Grand Plongeon|The Great Dive|La Gran Zambullida|الغطسة الكبرى
+Le Manège Surprise|The Surprise Ride|La Atracción Sorpresa|لعبة المفاجآت
+Le fond de la mer|The sea bed|El fondo del mar|قاع البحر
+Le kraken !|The kraken!|¡El kraken!|الكراكن!
+Le maïs soufflé volant|Flying popcorn|Palomitas voladoras|الفشار الطائر
+Le phare ! Nous sommes sauvés.|The lighthouse! We are saved.|¡El faro! Estamos salvados.|المنارة! لقد نجونا.
+Le réveil du yéti|The yeti awakes|El despertar del yeti|استيقاظ اليتي
+Le stick penche la rangée : esquivez ce qui arrive. Le bouton d’action change de film.|The stick tilts the row: dodge what is coming. The action button changes the film.|El stick inclina la fila: esquive lo que llega. El botón de acción cambia la película.|العصا تميل الصف: تفادوا ما يأتي. زر الفعل يغيّر الفيلم.
+Le tirage éclair|The lightning draw|El sorteo relámpago|السحب الخاطف
+Le volcan en colère|The angry volcano|El volcán enfadado|البركان الغاضب
+Le volcan se réveille !|The volcano is waking up!|¡El volcán despierta!|البركان يستيقظ!
+Le yéti !|The yeti!|¡El yeti!|اليتي!
+Les anneaux des deux étages|The rings of both decks|Los anillos de los dos pisos|حلقات الطابقين
+Les ballons mystère|The mystery balloons|Los globos misteriosos|البالونات الغامضة
+L’étage le plus rapide|The fastest deck|El piso más rápido|الطابق الأسرع
+Même pas peur|Not even scared|Ni pizca de miedo|لا أخاف أبدًا
+Nouveau tirage|New draw|Nuevo sorteo|سحب جديد
+Le bouton d’action change tout en plein vol.|The action button changes everything in mid-air.|El botón de acción lo cambia todo en pleno vuelo.|زر الفعل يغيّر كل شيء أثناء الطيران.
+Penchez-vous pour éviter ce qui sort de l’écran. Trois chocs et c’est fini.|Lean to avoid what comes out of the screen. Three hits and it is over.|Inclínese para evitar lo que sale de la pantalla. Tres golpes y se acabó.|ميلوا لتفادي ما يخرج من الشاشة. ثلاث صدمات وتنتهي اللعبة.
+Appuyez au rythme du cercle pour que votre étage tourne le plus vite.|Press to the beat of the circle so that your deck spins fastest.|Pulse al ritmo del círculo para que su piso gire más rápido.|اضغطوا على إيقاع الدائرة ليدور طابقكم أسرع.
+Photographiez l’autre étage quand le curseur est dans le vert.|Photograph the other deck when the cursor is in the green.|Fotografíe el otro piso cuando el cursor esté en verde.|صوّروا الطابق الآخر عندما يكون المؤشر في الأخضر.
+Visez les ballons qui flottent autour du manège.|Aim at the balloons floating around the ride.|Apunte a los globos que flotan alrededor de la atracción.|صوّبوا على البالونات التي تطفو حول اللعبة.
+Saisissez les anneaux que le Grand Plongeon traverse. Les dorés valent triple.|Grab the rings the Great Dive goes through. Golden ones count triple.|Agarre los anillos que atraviesa la Gran Zambullida. Los dorados valen el triple.|التقطوا الحلقات التي تعبرها الغطسة الكبرى. الذهبية تساوي ثلاثة أضعاف.
+Plongées|Dives|Zambullidas|الغطسات
+Pluie de météorites !|Meteor shower!|¡Lluvia de meteoritos!|مطر من النيازك!
+Plus vite, elle nous rattrape !|Faster, it is catching up with us!|¡Más rápido, nos alcanza!|أسرع، إنها تلحق بنا!
+Quel temps de chien !|What dreadful weather!|¡Qué tiempo de perros!|يا له من طقس سيّئ!
+Quelqu’un arrose le jardin !|Someone is watering the garden!|¡Alguien está regando el jardín!|أحدهم يسقي الحديقة!
+Rattrapez les grains de maïs soufflé qui s’envolent. Les dorés valent triple.|Catch the popcorn flying away. Golden ones count triple.|Atrape las palomitas que salen volando. Las doradas valen el triple.|التقطوا حبات الفشار الطائرة. الذهبية تساوي ثلاثة أضعاف.
+Regardez, un ptéranodon !|Look, a pteranodon!|¡Miren, un pteranodonte!|انظروا، تيرانودون!
+Rythme du film|Film pace|Ritmo de la película|إيقاع الفيلم
+ralenti|slow motion|cámara lenta|بطيء
+accéléré|fast forward|acelerado|مسرّع
+Rétrécis dans le jardin|Shrunk in the garden|Encogidos en el jardín|صغار في الحديقة
+Sauvés, de justesse !|Saved, just in time!|¡Salvados por los pelos!|نجونا بأعجوبة!
+Sièges qui bougent|Moving seats|Asientos que se mueven|مقاعد متحركة
+immobiles|still|inmóviles|ثابتة
+déchaînés|wild|desatados|هائجة
+Stick à gauche ou à droite : votre étage accélère ou repart dans l’autre sens. En haut, en bas : il monte ou s’incline.|Stick left or right: your deck speeds up or goes the other way. Up, down: it rises or sinks.|Stick a la izquierda o a la derecha: su piso acelera o cambia de sentido. Arriba, abajo: sube o baja.|العصا يسارًا أو يمينًا: طابقكم يسرع أو يغيّر اتجاهه. للأعلى أو للأسفل: يرتفع أو ينخفض.
+Surprise !|Surprise!|¡Sorpresa!|مفاجأة!
+Tracez la voie à partir de la flèche|Draw the track from the arrow|Trace la vía a partir de la flecha|ارسموا السكة ابتداءً من السهم
+Tracez la voie vue d’en haut : au doigt, à la souris ou au stick droit.|Draw the track seen from above: with a finger, the mouse or the right stick.|Trace la vía vista desde arriba: con el dedo, el ratón o el stick derecho.|ارسموا السكة من الأعلى: بالإصبع أو الفأرة أو العصا اليمنى.
+Regardez la maquette : le relief et le retour se font tout seuls.|Look at the model: the hills and the way back are made for you.|Mire la maqueta: el relieve y el regreso se hacen solos.|انظروا إلى المجسّم: التضاريس وطريق العودة تُرسم وحدها.
+La feuille est pleine : construisez, ou retirez le dernier trait.|The sheet is full: build it, or remove the last stroke.|La hoja está llena: construya o quite el último trazo.|الورقة ممتلئة: ابنوا أو احذفوا آخر خط.
+Tunnel|Tunnel|Túnel|نفق
+Un ourson géant !|A giant gummy bear!|¡Un osito gigante!|دبّ حلوى عملاق!
+Un saut dans l’hyperespace !|A jump into hyperspace!|¡Un salto al hiperespacio!|قفزة إلى الفضاء الفائق!
+Un tyrannosaure !|A tyrannosaurus!|¡Un tiranosaurio!|تيرانوصور!
+Une fourmi géante !|A giant ant!|¡Una hormiga gigante!|نملة عملاقة!
+Une soucoupe volante !|A flying saucer!|¡Un platillo volante!|صحن طائر!
+Vent et eau|Wind and water|Viento y agua|الريح والماء
+vent seulement|wind only|solo viento|الريح فقط
+eau seulement|water only|solo agua|الماء فقط
+double dose|double dose|doble dosis|جرعة مضاعفة
+tout|everything|todo|كل شيء
+Vrille sous l’eau|Underwater corkscrew|Tirabuzón bajo el agua|لفّة لولبية تحت الماء
+Véhicules du bas|Lower deck vehicles|Vehículos de abajo|مركبات الطابق السفلي
+Véhicules du haut|Upper deck vehicles|Vehículos de arriba|مركبات الطابق العلوي
+soucoupe|saucer|platillo|صحن طائر
+petit gâteau|cupcake|pastelito|كعكة صغيرة
+nuage|cloud|nube|غيمة
+tortue|turtle|tortuga|سلحفاة
+ronde tranquille|gentle round|ronda tranquila|دورة هادئة
+grandes vagues|big waves|grandes olas|أمواج كبيرة
+toupie folle|crazy spinner|peonza loca|دوّامة مجنونة
+montagnes russes|roller coaster|montaña rusa|قطار الملاهي
+grande roue penchée|tilted big wheel|noria inclinada|عجلة كبيرة مائلة
+marche arrière|reverse|marcha atrás|إلى الخلف
+ressort géant|giant spring|muelle gigante|نابض عملاق
+fleur qui s’ouvre|opening flower|flor que se abre|زهرة تتفتح
+ronde|round|ronda|دورة
+vagues|waves|olas|أمواج
+toupie|spinner|peonza|دوّامة
+ressort|spring|muelle|نابض
+serpent|snake|serpiente|ثعبان
+soleil penché|tilted sun|sol inclinado|شمس مائلة
+tout près du sol|close to the ground|cerca del suelo|قرب الأرض
+un arbre|a tree|un árbol|شجرة
+un immeuble|a building|un edificio|مبنى
+un gratte-ciel|a skyscraper|un rascacielos|ناطحة سحاب
+à chaque départ|at every start|en cada salida|عند كل انطلاق
+toutes les 25 secondes|every 25 seconds|cada 25 segundos|كل 25 ثانية
+toutes les 12 secondes|every 12 seconds|cada 12 segundos|كل 12 ثانية
+toutes les 6 secondes|every 6 seconds|cada 6 segundos|كل 6 ثوانٍ
+seulement au bouton|only with the button|solo con el botón|بالزر فقط
+cité engloutie|sunken city|ciudad sumergida|مدينة غارقة
+récif de corail|coral reef|arrecife de coral|شعاب مرجانية
+épaves de pirates|pirate wrecks|naufragios piratas|حطام سفن القراصنة
+abysses lumineux|glowing depths|abismos luminosos|أعماق مضيئة
+grottes de cristal|crystal caves|cuevas de cristal|كهوف الكريستال
+verre|glass|cristal|زجاج
+or et bleu|gold and blue|oro y azul|ذهبي وأزرق
+bulle rose|pink bubble|burbuja rosa|فقاعة وردية
+le Grand Plongeon|the Great Dive|la Gran Zambullida|الغطسة الكبرى
+l’étage du bas|the lower deck|el piso de abajo|الطابق السفلي
+l’étage du haut|the upper deck|el piso de arriba|الطابق العلوي
+Étage du bas|Lower deck|Piso de abajo|الطابق السفلي
+Étage du haut|Upper deck|Piso de arriba|الطابق العلوي
+plongeon géant|giant plunge|gran caída|هبوط عملاق
+collines douces|gentle hills|colinas suaves|تلال لطيفة
+rase-mottes|ground skimmer|a ras de suelo|قريب من الأرض
+un looping|one loop|un looping|حلقة واحدة
+deux loopings|two loops|dos loopings|حلقتان
+trois loopings|three loops|tres loopings|ثلاث حلقات
+quatre loopings|four loops|cuatro loopings|أربع حلقات
+À l’air libre !|Back in the open air!|¡Al aire libre!|إلى الهواء الطلق!
+Plouf ! Bienvenue sous la mer.|Splash! Welcome under the sea.|¡Plaf! Bienvenidos bajo el mar.|طبطشة! أهلاً بكم تحت البحر.
+À travers le beignet !|Through the doughnut!|¡A través de la rosquilla!|عبر الدونات!
+Avancer la grande aiguille|Move the long hand forward|Adelantar la aguja larga|تقديم العقرب الكبير
+Avancer la petite aiguille|Move the short hand forward|Adelantar la aguja corta|تقديم العقرب الصغير
+Reculer la grande aiguille|Move the long hand back|Atrasar la aguja larga|تأخير العقرب الكبير
+Reculer la petite aiguille|Move the short hand back|Atrasar la aguja corta|تأخير العقرب الصغير
+Ce n’est pas son tour. On recommence.|Not this one’s turn. Start again.|No es su turno. Se vuelve a empezar.|ليس دوره. نبدأ من جديد.
+Choisir cet objet|Choose this object|Elegir este objeto|اختيار هذا الشيء
+Choisir la suite|Choose what comes next|Elegir lo que sigue|اختيار ما يلي
+C’est l’intrus|This is the odd one out|Este es el intruso|هذا هو المختلف
+Donner cette réponse|Give this answer|Dar esta respuesta|تقديم هذه الإجابة
+Désigner ce mage|Pick this wizard|Señalar a este mago|اختيار هذا الساحر
+La navette décolle. Cap sur la Terre !|The shuttle lifts off. Next stop, Earth!|La lanzadera despega. ¡Rumbo a la Tierra!|المكوك يقلع. إلى الأرض!
+La porte claque derrière vous. Il faut sortir du donjon !|The door slams behind you. You must escape the keep!|La puerta se cierra de golpe. ¡Hay que salir del torreón!|أُغلق الباب خلفكم. يجب الخروج من البرج!
+La pyramide|The pyramid|La pirámide|الهرم
+La suite|What comes next|La serie|التسلسل
+Le donjon|The keep|El torreón|البرج
+Le manoir|The manor|La mansión|القصر القديم
+Le sous-marin|The submarine|El submarino|الغواصة
+Le vaisseau spatial|The spaceship|La nave espacial|السفينة الفضائية
+Le sphinx|The sphinx|La esfinge|أبو الهول
+Le sable a bouché l’entrée. Le pharaon n’aime pas les visiteurs…|Sand has blocked the entrance. The pharaoh dislikes visitors…|La arena ha tapado la entrada. Al faraón no le gustan las visitas…|سدّ الرمل المدخل. الفرعون لا يحب الزوار…
+Le soleil du désert, enfin !|The desert sun, at last!|¡El sol del desierto, por fin!|شمس الصحراء أخيرًا!
+Le sous-marin remonte à la surface !|The submarine rises to the surface!|¡El submarino sube a la superficie!|الغواصة تصعد إلى السطح!
+Alerte : l’eau monte ! Ouvrez les sas un par un.|Alert: the water is rising! Open the hatches one by one.|Alerta: ¡sube el agua! Abra las esclusas una a una.|إنذار: الماء يرتفع! افتحوا الأبواب واحدًا تلو الآخر.
+Les horloges sonnent minuit. Qui a fermé la porte du manoir ?|The clocks strike midnight. Who locked the manor door?|Los relojes dan la medianoche. ¿Quién ha cerrado la puerta de la mansión?|الساعات تدق منتصف الليل. من أغلق باب القصر؟
+L’ordinateur de bord s’est verrouillé. Rejoignez la navette !|The onboard computer has locked itself. Reach the shuttle!|El ordenador de a bordo se ha bloqueado. ¡Llegue a la lanzadera!|حاسوب السفينة أُقفل. الحقوا بالمكوك!
+Vous sortez du manoir avant l’aube !|You leave the manor before dawn!|¡Sale de la mansión antes del alba!|خرجتم من القصر قبل الفجر!
+Trois erreurs : la porte reste fermée…|Three mistakes: the door stays shut…|Tres errores: la puerta sigue cerrada…|ثلاثة أخطاء: يبقى الباب مغلقًا…
+La grande évasion|The great escape|La gran evasión|الهروب الكبير
+10 salles|10 rooms|10 salas|10 غرف
+Les 20 salles|All 20 rooms|Las 20 salas|كل الغرف العشرين
+Lieu de l’évasion|Escape setting|Lugar de la evasión|مكان الهروب
+Salles du donjon|Keep rooms|Salas del torreón|غرف البرج
+Les caisses|The crates|Las cajas|الصناديق
+Les deux jarres|The two jars|Las dos tinajas|الجرّتان
+Les mages en ordre|The wizards in order|Los magos en orden|ترتيب السحرة
+Les ombres|The shadows|Las sombras|الظلال
+Les paires|The pairs|Las parejas|الأزواج
+L’horloge du donjon|The keep clock|El reloj del torreón|ساعة البرج
+L’intrus|The odd one out|El intruso|المختلف
+Ouvrir le coffret|Open the box|Abrir el cofre|فتح العلبة
+Pousser la caisse|Push the crate|Empujar la caja|دفع الصندوق
+Tourner le tuyau|Turn the pipe|Girar la tubería|تدوير الأنبوب
+Tout remettre en place|Put everything back|Volver a colocarlo todo|إعادة كل شيء إلى مكانه
+Remplir la grande|Fill the large one|Llenar la grande|ملء الكبيرة
+Remplir la petite|Fill the small one|Llenar la pequeña|ملء الصغيرة
+Vider la grande|Empty the large one|Vaciar la grande|إفراغ الكبيرة
+Vider la petite|Empty the small one|Vaciar la pequeña|إفراغ الصغيرة
+Verser la grande dans la petite|Pour the large into the small|Verter la grande en la pequeña|صب الكبيرة في الصغيرة
+Verser la petite dans la grande|Pour the small into the large|Verter la pequeña en la grande|صب الصغيرة في الكبيرة
+remplir la grande|fill the large one|llenar la grande|ملء الكبيرة
+remplir la petite|fill the small one|llenar la pequeña|ملء الصغيرة
+vider la grande|empty the large one|vaciar la grande|إفراغ الكبيرة
+vider la petite|empty the small one|vaciar la pequeña|إفراغ الصغيرة
+verser la grande dans la petite|pour the large into the small|verter la grande en la pequeña|صب الكبيرة في الصغيرة
+verser la petite dans la grande|pour the small into the large|verter la pequeña en la grande|صب الصغيرة في الكبيرة
+dans la grande jarre|in the large jar|en la tinaja grande|في الجرّة الكبيرة
+Tournez les tuyaux pour mener l’eau de la source au bassin.|Turn the pipes to bring water from the spring to the basin.|Gire las tuberías para llevar el agua de la fuente al estanque.|أديروا الأنابيب لإيصال الماء من النبع إلى الحوض.
+Un tuyau vient de se placer tout seul.|A pipe has just moved into place by itself.|Una tubería se ha colocado sola.|أخذ أحد الأنابيب مكانه وحده.
+Quel objet projette cette ombre ? Touchez-le.|Which object casts this shadow? Touch it.|¿Qué objeto proyecta esta sombra? Tóquelo.|أي شيء يلقي هذا الظل؟ المسوه.
+Cette ombre n’est pas la sienne.|That is not its shadow.|Esa sombra no es la suya.|هذا الظل ليس ظله.
+Ouvrez les coffrets deux par deux et retrouvez les paires.|Open the boxes two at a time and find the pairs.|Abra los cofres de dos en dos y encuentre las parejas.|افتحوا العلب اثنتين اثنتين وابحثوا عن الأزواج.
+Regardez vite : une paire se dévoile.|Look quickly: a pair is showing.|Mire rápido: se muestra una pareja.|انظروا بسرعة: زوج ينكشف.
+Placez-vous derrière une caisse et poussez-la sur une dalle jaune.|Stand behind a crate and push it onto a yellow slab.|Colóquese detrás de una caja y empújela hasta una losa amarilla.|قفوا خلف صندوق وادفعوه إلى بلاطة صفراء.
+La caisse est bloquée de ce côté.|The crate is stuck on this side.|La caja está bloqueada por este lado.|الصندوق عالق من هذه الجهة.
+Une caisse s’est rapprochée toute seule.|A crate has moved closer by itself.|Una caja se ha acercado sola.|اقترب صندوق وحده.
+Mettez l’horloge à l’heure du parchemin : rouge pour les heures, bleu pour les minutes.|Set the clock to the time on the scroll: red for hours, blue for minutes.|Ponga el reloj a la hora del pergamino: rojo para las horas, azul para los minutos.|اضبطوا الساعة على وقت الرق: الأحمر للساعات والأزرق للدقائق.
+Quel objet vient après ? Observez l’ordre des formes et des couleurs.|Which object comes next? Watch the order of shapes and colours.|¿Qué objeto viene después? Observe el orden de las formas y los colores.|ما الشيء التالي؟ لاحظوا ترتيب الأشكال والألوان.
+Ce n’est pas la suite.|That does not come next.|Eso no es lo que sigue.|ليس هذا هو التالي.
+Un seul vase est différent des autres. Trouvez-le, trois fois de suite.|Only one vase differs from the others. Find it three times in a row.|Solo un jarrón es distinto de los demás. Encuéntrelo tres veces seguidas.|مزهرية واحدة مختلفة عن البقية. جدوها ثلاث مرات متتالية.
+Ce vase ressemble aux autres.|This vase is like the others.|Este jarrón es como los demás.|هذه المزهرية تشبه البقية.
+les anneaux dorés|the gold rings|los anillos dorados|الحلقات الذهبية
+les anses|the handles|las asas|المقابض
+le joyau|the jewel|la joya|الجوهرة
+la hauteur|the height|la altura|الارتفاع
+la largeur|the width|la anchura|العرض
+Le sphinx secoue la tête.|The sphinx shakes its head.|La esfinge niega con la cabeza.|أبو الهول يهز رأسه.
+Désignez les mages du plus petit au plus grand.|Pick the wizards from smallest to tallest.|Señale a los magos del más bajo al más alto.|اختاروا السحرة من الأقصر إلى الأطول.
+Désignez les mages du plus grand au plus petit.|Pick the wizards from tallest to smallest.|Señale a los magos del más alto al más bajo.|اختاروا السحرة من الأطول إلى الأقصر.
+Plus on en enlève, plus il grandit. Qui suis-je ?|The more you take away, the bigger I get. What am I?|Cuanto más me quitan, más grande soy. ¿Qué soy?|كلما أخذتم مني كبرت. فمن أنا؟
+J’ai des dents mais je ne mords pas.|I have teeth but I do not bite.|Tengo dientes pero no muerdo.|لي أسنان لكنني لا أعض.
+Je monte et je descends sans jamais bouger.|I go up and down without ever moving.|Subo y bajo sin moverme nunca.|أصعد وأنزل دون أن أتحرك.
+On me casse avant de se servir de moi.|You must break me before you can use me.|Hay que romperme antes de usarme.|يجب كسري قبل استعمالي.
+Je suis toujours devant vous, mais vous ne me voyez jamais.|I am always ahead of you, but you never see me.|Siempre estoy delante de usted, pero nunca me ve.|أنا أمامكم دائمًا لكنكم لا ترونني أبدًا.
+Plus je sèche, plus je suis mouillée.|The more I dry, the wetter I get.|Cuanto más seco, más mojada estoy.|كلما جففتُ ازددت بللًا.
+Je parle toutes les langues sans en apprendre aucune.|I speak every language without learning any.|Hablo todos los idiomas sin aprender ninguno.|أتكلم كل اللغات دون أن أتعلم أيًا منها.
+J’ai des villes, mais pas de maisons ; des mers, mais pas d’eau.|I have cities but no houses; seas but no water.|Tengo ciudades pero no casas; mares pero no agua.|لي مدن بلا بيوت وبحار بلا ماء.
+Je me lève sans jambes et je me couche sans lit.|I rise without legs and set without a bed.|Me levanto sin piernas y me acuesto sin cama.|أنهض بلا ساقين وأنام بلا سرير.
+Je suis plein de trous et pourtant je garde l’eau.|I am full of holes, yet I hold water.|Estoy lleno de agujeros y, aun así, retengo el agua.|أنا مليء بالثقوب ومع ذلك أحفظ الماء.
+Quand on me partage, je disparais.|Once shared, I am gone.|Cuando me comparten, desaparezco.|عندما يشاركونني أختفي.
+J’ai un chapeau mais pas de tête, un pied mais pas de chaussure.|I have a cap but no head, a foot but no shoe.|Tengo sombrero pero no cabeza, pie pero no zapato.|لي قبعة بلا رأس وقدم بلا حذاء.
+Je cours toute la journée sans quitter mon lit.|I run all day without leaving my bed.|Corro todo el día sin salir de mi lecho.|أجري طوال اليوم دون أن أغادر مجراي.
+Je suis léger comme une plume, mais personne ne me retient longtemps.|I am light as a feather, yet no one can hold me for long.|Soy ligero como una pluma, pero nadie me retiene mucho tiempo.|أنا خفيف كالريشة لكن لا أحد يحبسني طويلًا.
+Un trou|A hole|Un agujero|حفرة
+Un nuage|A cloud|Una nube|سحابة
+Un arbre|A tree|Un árbol|شجرة
+Un peigne|A comb|Un peine|مشط
+Un loup|A wolf|Un lobo|ذئب
+Une fourchette à fromage|A cheese fork|Un tenedor de queso|شوكة جبن
+Un escalier|A staircase|Una escalera|درج
+Un oiseau|A bird|Un pájaro|طائر
+Un ascenseur|A lift|Un ascensor|مصعد
+Un œuf|An egg|Un huevo|بيضة
+Une clé|A key|Una llave|مفتاح
+Un marteau|A hammer|Un martillo|مطرقة
+L’avenir|The future|El futuro|المستقبل
+Le mur|The wall|La pared|الجدار
+Le vent|The wind|El viento|الريح
+Une serviette|A towel|Una toalla|منشفة
+Une éponge de mer|A sea sponge|Una esponja de mar|إسفنجة بحر
+Une flaque|A puddle|Un charco|بركة ماء
+L’écho|The echo|El eco|الصدى
+Le perroquet|The parrot|El loro|الببغاء
+Le livre|The book|El libro|الكتاب
+Une carte|A map|Un mapa|خريطة
+Un rêve|A dream|Un sueño|حلم
+Une île|An island|Una isla|جزيرة
+Le soleil|The sun|El sol|الشمس
+Le feu|The fire|El fuego|النار
+Une éponge|A sponge|Una esponja|إسفنجة
+Un filet|A net|Una red|شبكة
+Un fromage|A cheese|Un queso|جبنة
+Un secret|A secret|Un secreto|سر
+Un gâteau|A cake|Un pastel|كعكة
+Un trésor|A treasure|Un tesoro|كنز
+Un champignon|A mushroom|Una seta|فطر
+Un roi|A king|Un rey|ملك
+Un parapluie|An umbrella|Un paraguas|مظلة
+Une rivière|A river|Un río|نهر
+Un cheval|A horse|Un caballo|حصان
+Un dormeur|A sleeper|Un dormilón|نائم
+Le souffle|Breath|El aliento|النفَس
+Le sable|Sand|La arena|الرمل
+La neige|Snow|La nieve|الثلج
+étoile|star|estrella|نجمة
+couronne|crown|corona|تاج
+coupe|cup|copa|كأس
+lune|moon|luna|قمر
+épée|sword|espada|سيف
+clé|key|llave|مفتاح
 '''
 
 N = r'([\d.,]+)'
 MODELS_Y = [
+  (r'^Regardez l’objet (rouge|bleu|jaune|vert|violet|orange|rose|turquoise)\.$', 'Look at the $1 object.', 'Mire el objeto $1.', 'انظروا إلى الشيء ال$1.'),
+  (r'^C’est : (étoile|couronne|coupe|lune|épée|clé), (\S+)\.$', 'It is: $1, $2.', 'Es: $1, $2.', 'إنه: $1، $2.'),
+  (r'^Regardez (les anneaux dorés|les anses|le joyau|la hauteur|la largeur)\.$', 'Look at $1.', 'Fíjese en $1.', 'انظروا إلى $1.'),
+  (r'^Le suivant est le mage (\S+)\.$', 'Next is the $1 wizard.', 'El siguiente es el mago $1.', 'التالي هو الساحر ال$1.'),
+  (r'^Ce n’est pas : (.+)\.$', 'It is not: $1.', 'No es: $1.', 'ليس: $1.'),
+  (r'^Essayez : (.+)\.$', 'Try this: $1.', 'Pruebe: $1.', 'جربوا: $1.'),
+  (r'^' + N + r' litres$', '$1 litres', '$1 litros', '$1 لترات'),
+  (r'^La petite aiguille rouge doit montrer le ' + N + r'\.$', 'The short red hand must point to $1.', 'La aguja corta roja debe señalar el $1.', 'يجب أن يشير العقرب الأحمر الصغير إلى $1.'),
+  (r'^La grande aiguille bleue doit montrer le ' + N + r'\.$', 'The long blue hand must point to $1.', 'La aguja larga azul debe señalar el $1.', 'يجب أن يشير العقرب الأزرق الكبير إلى $1.'),
+  (r'^Obtenez exactement ' + N + r' litres dans la grande jarre \(' + N + r' litres\)\. La petite en contient ' + N + r'\.$', 'Get exactly $1 litres in the large jar ($2 litres). The small one holds $3.', 'Consiga exactamente $1 litros en la tinaja grande ($2 litros). La pequeña contiene $3.', 'احصلوا على $1 لترات بالضبط في الجرة الكبيرة ($2 لترات). الصغيرة تسع $3.'),
+  (r'^(.+)\. Grande : ' + N + r' sur ' + N + r' · Petite : ' + N + r' sur ' + N + r'$', '$1. Large: $2 of $3 · Small: $4 of $5', '$1. Grande: $2 de $3 · Pequeña: $4 de $5', '$1. الكبيرة: $2 من $3 · الصغيرة: $4 من $5'),
+  (r'^Tirage : (.+), (.+), (.+) !$', 'Draw: $1, $2, $3!', 'Sorteo: ¡$1, $2, $3!', 'السحب: $1، $2، $3!'),
+  (r'^Pour (l’étage du (?:bas|haut)) : (.+) !$', 'For $1: $2!', 'Para $1: ¡$2!', 'من أجل $1: $2!'),
+  (r'^(Étage du (?:bas|haut)) : (.+)$', '$1: $2', '$1: $2', '$1: $2'),
+  (r'^Silence dans la salle… (.+) !$', 'Silence in the theatre… $1!', 'Silencio en la sala… ¡$1!', 'صمتًا في القاعة… $1!'),
+  (r'^Relief : (.+)$', 'Hills: $1', 'Relieve: $1', 'التضاريس: $1'),
+  (r'^Figures : (.+)$', 'Stunts: $1', 'Figuras: $1', 'الحركات: $1'),
+  (r'^(tout près du sol|un étage|un arbre|un immeuble|un gratte-ciel), ' + N + r' m$', '$1, $2 m', '$1, $2 m', '$1، $2 م'),
+  (r'^' + N + r' m sur ' + N + r'$', '$1 m of $2', '$1 m de $2', '$1 م من $2'),
+  (r'^' + N + r' m de voie$', '$1 m of track', '$1 m de vía', '$1 م من السكة'),
   (r'^Votre carnet de sensations : ' + N + r' manèges essayés sur ' + N + r'\.$', 'Your thrill logbook: $1 rides tried out of $2.', 'Su cuaderno de sensaciones: $1 atracciones probadas de $2.', 'دفتر أحاسيسكم: جربتم $1 من $2 لعبة.'),
   (r'^Déclenché tout seul ! Cadrage : ' + N + r' sur 100\.$', 'It went off by itself! Framing: $1 out of 100.', '¡Se disparó sola! Encuadre: $1 de 100.', 'التُقطت وحدها! التأطير: $1 من 100.'),
   (r'^Photo parfaite ! Cadrage : ' + N + r' sur 100\.$', 'Perfect photo! Framing: $1 out of 100.', '¡Foto perfecta! Encuadre: $1 de 100.', 'صورة مثالية! التأطير: $1 من 100.'),

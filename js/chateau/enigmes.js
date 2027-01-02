@@ -11,17 +11,17 @@ const HUES = [['#e2475f', 'rouge'], ['#3f7fd8', 'bleu'], ['#ffc531', 'jaune'], [
 const gold = () => paint('#ffc531', { rough: 0.3, metal: 0.6 }), dark = () => paint('#2b2440'), steel = () => paint('#b9c0cc', { rough: 0.28, metal: 0.8 }), wood = () => paint('#8a5a34', { rough: 0.9 });
 
 // Un parchemin éclairé, accroché au mur du nord et penché vers nous.
-export function parchemin(s, x, draw, w = 3.5, h = 2.3) {
+export function parchemin(s, x, draw, w = 3.5, h = 2.3, [y, z, tilt] = [2.15, -5.35, -0.42]) {
   const c = document.createElement('canvas');
   c.width = Math.round(w * 150); c.height = Math.round(h * 150);
   const g = c.getContext('2d'), t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t }));
-  m.position.set(x, 2.15, -5.35);
-  m.rotation.x = -0.42;
+  m.position.set(x, y, z);
+  m.rotation.x = tilt;
   s.g.add(m);
-  const frame = group(s.g, x, 2.15, -5.42);
-  frame.rotation.x = -0.42;
+  const frame = group(s.g, x, y, z - 0.07);
+  frame.rotation.x = tilt;
   for (const k of [-1, 1]) { put(frame, cyl(0.11, 0.11, w + 0.4, 10), gold(), [0, (k * h) / 2, 0], [0, 0, Math.PI / 2]); for (const e of [-1, 1]) put(frame, ball(0.16), gold(), [e * (w / 2 + 0.2), (k * h) / 2, 0]); }
   const redraw = (fn = draw) => {
     const grad = g.createLinearGradient(0, 0, c.width, c.height);

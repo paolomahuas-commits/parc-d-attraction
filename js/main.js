@@ -2872,7 +2872,7 @@ const AMBIENT = { nuages: 'montagnes', ocean: 'abysses', espace: 'cosmos', dinos
   muraille: 'dragon', petra: 'desert', christ: 'bossa', machu: 'andes', chichen: 'maya', colisee: 'rome', taj: 'raga' };
 // Chaque manège a son air.
 const RIDE_MUSIC = { roue: 'azur', fleurs: 'azur', petite: 'azur', lucioles: 'azur', nuages: 'azur', titan: 'azur', chute: 'envol', pieuvre: 'marins', mine: 'turbo', carrousel: 'carrousel', chaises: 'envol', tasses: 'tasses', pirate: 'marins', toboggan: 'glissade', autos: 'turbo',
-  grand: 'turbo', faucon: 'envol', rafting: 'lagon', aquagliss: 'glissade', fantome: 'feerie', cibles: 'western', tyrolienne: 'envol', elastique: 'envol', catapulte: 'turbo', soufflerie: 'azur', chenille: 'kermesse', karts: 'turbo', etoiles: 'comptine', atelier: 'turbo' };
+  grand: 'turbo', faucon: 'envol', rafting: 'lagon', aquagliss: 'glissade', fantome: 'feerie', cibles: 'western', tyrolienne: 'envol', elastique: 'envol', catapulte: 'turbo', soufflerie: 'azur', chenille: 'kermesse', karts: 'turbo', etoiles: 'comptine', atelier: 'turbo', surprise: 'carrousel', double: 'musette', plongeon: 'lagon', cinema: 'envol' };
 // Chaque coin du parc aussi : on ne quitte l'air d'un lieu qu'après s'en être un peu éloigné.
 const PLACE_MUSIC = [
   ...WHEELS.map((w) => ({ track: { roue: 'gourmand', fleurs: 'musette', petite: 'comptine', lucioles: 'comptine', titan: 'musette' }[w.id] ?? 'gourmand', x: w.x, z: w.z, r: w.deck + 3 })),

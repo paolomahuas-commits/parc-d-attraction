@@ -1,4 +1,5 @@
 // Ce que partagent les modules des aventures : où poser les choses, et les ronds d'action.
+import { surTrajet } from '../layout.js';
 import { THREE, mat } from '../core.js';
 import { put, ring, group } from '../park/kit.js';
 
@@ -22,13 +23,15 @@ export function gauge(label, value, max) {
 
 // La place libre la plus proche du point voulu ; le parc connaît ses allées, ses jeux et ses décors.
 export function freeSpot(park, x, z, r, reach = 40) {
-  if (park.room(x, z, r)) return [x, z];
+  // Jamais sur le passage des chars du défilé.
+  const clear = (a, b) => park.room(a, b, r) && !surTrajet(a, b, r + 2.2);
+  if (clear(x, z)) return [x, z];
   for (let d = 1.5; d <= reach; d += 1.5) {
     const turns = Math.max(8, Math.round((Math.PI * 2 * d) / 2));
     for (let i = 0; i < turns; i++) {
       const a = (i / turns) * Math.PI * 2;
       const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
-      if (park.room(px, pz, r)) return [px, pz];
+      if (clear(px, pz)) return [px, pz];
     }
   }
   return [x, z];

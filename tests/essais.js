@@ -301,6 +301,65 @@ const results = [];
     });
   }
 
+  // Les nouveaux manèges : chaque réglage est essayé pendant le trajet, sans place perdue ni erreur.
+  for (const id of ['surprise', 'double', 'plongeon', 'cinema']) {
+    await test('manèges', `tous les réglages : ${id}`, () => run((id) => {
+      const p = window.__parc, guest = p.players[0].guest;
+      if (p.app.mode !== 'walk') p.setMode('walk');
+      guest.leave();
+      p.advance(1);
+      const ride = p.park.allRides.find((r) => r.id === id);
+      p.ensemble.goRide(ride);
+      if (guest.base !== ride) return 'on ne monte pas';
+      for (let i = 0; i < 120 && ride.waiting; i++) p.advance(0.25, 0.05);
+      const bad = () => ride.seat.matrixWorld.elements.some((v) => !Number.isFinite(v));
+      for (const o of ride.options) {
+        if (['attente', 'photo'].includes(o.id)) continue;
+        for (let i = o.names.length - 1; i >= 0; i--) {
+          o.at = i;
+          o.set?.(i, guest);
+          p.advance(0.4, 0.1);
+          if (bad()) return `${o.title} : ${o.names[i]} déplace le siège hors du monde`;
+        }
+      }
+      for (let i = 0; i < 4; i++) guest.act(), p.advance(1.2, 0.1);
+      if (guest.base !== ride) return 'le passager a perdu sa place';
+      const y = ride.seat.matrixWorld.elements[13];
+      guest.leave();
+      p.advance(1);
+      return !bad() && Math.abs(p.walk.pos.x - ride.spot.x) < 6 || `mauvaise descente (${y})`;
+    }, id));
+  }
+  await test('manèges', 'grand huit dessiné à main levée', () => run(() => {
+    const p = window.__parc, guest = p.players[0].guest, w = p.park.plus.workshop, $ = (d) => document.querySelector(`#atelier [data-do="${d}"]`);
+    guest.leave();
+    p.advance(1);
+    for (let k = 0; k < 5; k++) {
+      w.open(guest);
+      $('sketch').click();
+      if (!w.drawing) return 'la feuille ne s’ouvre pas';
+      $('relief').click();
+      $('figures').click();
+      if (k) $('random').click();
+      else {
+        $('clear').click();
+        for (let i = 0; i < 260; i++) w.steer(Math.cos(i / 45), Math.sin(i / 45), 0.033);
+        w.steer(0, 0, 0.03);
+      }
+      $('ride').click();
+      const ride = guest.base;
+      if (ride?.id !== 'atelier') return 'on ne monte pas';
+      for (let i = 0; i < 120 && ride.waiting; i++) p.advance(0.25, 0.05);
+      const from = ride.laps;
+      let t = 0;
+      for (; t < 150 && ride.laps === from; t += 0.5) p.advance(0.5, 0.1);
+      if (t >= 150) return `tracé ${k} : le train ne revient pas (${Math.round(ride.length)} m)`;
+      guest.leave();
+      p.advance(0.5);
+    }
+    return true;
+  }));
+
   // Le turbo : bouton affiché partout où il sert, et un trajet nettement plus long quand on l'emploie.
   for (const id of ['carrousel', 'toboggan', 'tyrolienne', 'elastique', 'catapulte', 'chenille', 'etoiles']) {
     await test('manèges', `turbo : ${id}`, async () => {
@@ -1217,10 +1276,10 @@ const results = [];
         }
       }
       const q = go('Tenter l’évasion');
-      q.settings.find((s) => s.id === 'salles').set(4, one);
+      q.settings.find((s) => s.id === 'salles').set(5, one);
       c.defis.play(one, c.placeHost(one, q), q.defis[0]);
       const run = c.defis.runs.get(one);
-      if (run.s.rooms.length !== 10 || new Set(run.s.rooms.map((r) => r.puzzle.name)).size !== 10) return 'les dix énigmes ne sont pas toutes là';
+      if (run.s.rooms.length !== 20 || new Set(run.s.rooms.map((r) => r.puzzle.name)).size !== 20) return 'les vingt énigmes ne sont pas toutes là';
       run.s.rooms.forEach((room, k) => { if (!room.puzzle.hint()) return; room.puzzle.solve(); p.advance(1.6, 0.05); const next = run.s.rooms[k + 1]; if (next) { one.walk.pos.set(next.wx, 0, next.wz + 3); p.advance(0.4, 0.05); } });
       p.advance(3, 0.05);
       if (!run.over?.win) return `l’évasion n’est pas gagnée (${run.s.solved} salles)`;

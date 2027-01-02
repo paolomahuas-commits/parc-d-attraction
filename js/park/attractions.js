@@ -55,7 +55,7 @@ export function signpost(root, still, x, z, name, color, facing) {
   plate.position.set(x, 3.72, z);
   plate.rotation.y = facing;
   const back = plate.clone();
-  back.rotation.y = facing + Math.PI;
+  back.rotation.set(0, facing + Math.PI, 0);
   plate.translateZ(0.03);
   back.translateZ(0.03);
   root.add(plate, back);

@@ -6,6 +6,9 @@ import { nearCycle } from '../layout.js';
 import { lamps, bakeByArea, group } from '../park/kit.js';
 import { buildPlaces } from './lieux.js';
 import { buildRailRides } from './rail.js';
+import { manegeSurprise, doubleTourbillon } from './surprise.js';
+import { grandPlongeon } from './plongeon.js';
+import { cinema4d } from './cinema4d.js';
 import { buildSensations } from './sensations.js';
 import { buildWorkshop } from './atelier.js';
 import { enrich } from './enrichis.js';
@@ -65,6 +68,10 @@ export class Plus {
     buildPlaces(ctx);
     buildRailRides(ctx);
     buildSensations(ctx);
+    manegeSurprise(ctx);
+    doubleTourbillon(ctx);
+    grandPlongeon(ctx);
+    cinema4d(ctx);
     this.workshop = buildWorkshop(ctx);
 
     this.rides = ctx.rides;

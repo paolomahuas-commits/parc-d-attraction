@@ -54,6 +54,22 @@ export const DEFIS = {
   grand: coaster('le Tourbillon Royal'),
   faucon: coaster('le Faucon'),
   atelier: coaster('votre grand huit'),
+  plongeon: coaster('le Grand Plongeon'),
+  surprise: [
+    d('cadeaux', 'La pluie de cadeaux', 'saisir', 'Attrapez les étoiles lancées par le manège. Les dorées valent triple.', { prop: 'etoile' }),
+    d('reflexe', 'Le tirage éclair', 'eclair', 'Au signal, levez les bras : le dernier à réagir est éliminé.', { signal: 'Surprise !', verb: 'Lever les bras', move: 'bras' }),
+    d('ballons', 'Les ballons mystère', 'viser', 'Visez les ballons qui flottent autour du manège.', { prop: 'balle', colors: ['#ff4f6a', '#3ee8ff', '#5aff9a', '#b07cff'], shot: 'balle' }),
+  ],
+  double: [
+    d('anneaux', 'Les anneaux des deux étages', 'saisir', 'Saisissez les anneaux au passage. Les dorés valent triple.', { prop: 'anneau', colors: ['#3ee8ff', '#ff6ad5'] }),
+    d('course', 'L’étage le plus rapide', 'course', 'Appuyez au rythme du cercle pour que votre étage tourne le plus vite.', { verb: 'Plus vite !' }),
+    d('photo', 'La photo au vol', 'jauge', 'Photographiez l’autre étage quand le curseur est dans le vert.', { unit: 'Photos réussies', goal: 6, verb: 'Photographier' }),
+  ],
+  cinema: [
+    d('popcorn', 'Le maïs soufflé volant', 'saisir', 'Rattrapez les grains de maïs soufflé qui s’envolent. Les dorés valent triple.', { prop: 'balle', colors: ['#fff4d0', '#ffe9a8'] }),
+    d('esquive', 'Gare à l’écran', 'esquiver', 'Penchez-vous pour éviter ce qui sort de l’écran. Trois chocs et c’est fini.', { prop: 'roche', dirs: ['left', 'right', 'down'] }),
+    d('frisson', 'Même pas peur', 'eclair', 'Au signal, levez les bras : le dernier à réagir est éliminé.', { signal: 'Attention !', verb: 'Lever les bras', move: 'bras' }),
+  ],
   karts: [
     d('sprint', 'Le sprint', 'course', 'Passez les vitesses en rythme et franchissez la ligne le premier.', { verb: 'Vitesse !' }),
     d('bananes', 'Les peaux de banane', 'esquiver', 'Évitez les bananes d’un coup de volant. Trois glissades et c’est fini.', { prop: 'banane', dirs: sides }),
@@ -180,6 +196,10 @@ export const GESTES = {
   grand: coasterMoves,
   faucon: coasterMoves,
   atelier: coasterMoves,
+  plongeon: { up: coasterMoves.up, down: splash },
+  surprise: coasterMoves,
+  double: coasterMoves,
+  cinema: coasterMoves,
   mine: { up: arms, down: move('Se baisser', 'baisse') },
   toboggan: {
     up: move('Se coucher', 'couche', (g, tools) => {

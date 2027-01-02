@@ -29,8 +29,8 @@ Les points marqués « FAIT » sont dans le jeu ; les autres ne sont pas réalis
 1. Un tournoi de joutes à cheval : viser le bouclier, tenir la lance, choisir ses couleurs.
 2. Un banquet où l'on compose son assiette et où les convives réagissent.
 3. Votre blason : forme, animal, couleurs et devise, affiché ensuite sur les bannières du château.
-4. Dix énigmes de plus dans l'évasion, pour ne jamais retrouver la même partie.
-5. Une évasion d'un autre thème : pyramide, sous-marin, vaisseau ou manoir.
+4. FAIT : Dix énigmes de plus dans l'évasion, pour ne jamais retrouver la même partie.
+5. FAIT : Une évasion d'un autre thème : pyramide, sous-marin, vaisseau ou manoir.
 6. L'attaque du château : défendre les remparts avec la catapulte contre des assaillants en mousse.
 7. Votre dragon : taille, cornes, ailes, motifs, nom, et un œuf à faire éclore.
 8. Un bal masqué le soir, avec une danse à suivre et un masque au choix.
@@ -39,15 +39,15 @@ Les points marqués « FAIT » sont dans le jeu ; les autres ne sont pas réalis
 
 ### Les manèges
 11. FAIT : Le turbo sur les manèges qui ne l'affichent pas encore : carrousel, toboggan géant, tyrolienne, élastique, catapulte, chenille et manège des étoiles.
-12. Un manège surprise : thème, mouvement, hauteur et musique tirés au hasard.
-13. Le dessin du grand huit au doigt ou au stick, puis l'essai immédiat.
-14. Un grand huit dans l'eau, qui plonge dans un tunnel sous-marin.
+12. FAIT : Un manège surprise : thème, mouvement, hauteur et musique tirés au hasard.
+13. FAIT : Le dessin du grand huit au doigt ou au stick, puis l'essai immédiat.
+14. FAIT : Un grand huit dans l'eau, qui plonge dans un tunnel sous-marin.
 15. FAIT : Des photos souvenirs à cadrer soi-même pendant le tour.
 16. FAIT : Un carnet de sensations : chaque manège noté en vitesse, hauteur et frisson, avec votre classement.
 17. FAIT : Une file d'attente animée, avec un jeu différent chaque jour.
 18. FAIT : Des passagers qui commentent le tour selon leur caractère.
-19. Un manège à deux étages où chaque joueur règle le sien.
-20. Un simulateur : choisir un film, des sièges qui bougent, du vent et de l'eau.
+19. FAIT : Un manège à deux étages où chaque joueur règle le sien.
+20. FAIT : Un simulateur : choisir un film, des sièges qui bougent, du vent et de l'eau.
 
 ### La plage et l'eau
 21. Une plongée avec tuba : poissons à reconnaître, épave et trésor.

@@ -6,6 +6,7 @@ import { PLUS } from '../layout.js';
 import { cloth, ball, cone, ring, beam, lamps, swag } from '../park/kit.js';
 import { paint, box, cyl, put, group, bake, board, gold, white, dark, chrome, wood, stone, COLORS, neighbour, banner } from './outils.js';
 import { trackRide, buildTrack } from './rail.js';
+import { composeDrawing, makeSheet, empty, RELIEFS, FIGURES } from './dessin.js';
 
 const GROUND = { x: 0, z: 2600 };
 export const PIECES = {
@@ -23,16 +24,8 @@ const picture = (d) => `<svg viewBox="0 0 64 44" aria-hidden="true"><path d="${d
 const COLOURS = [['Cerise', '#e2475f', '#3f2a8e'], ['Lagon', '#17a8d8', '#0b3a5a'], ['Prairie', '#2fbf6a', '#0b4a3a'], ['Soleil', '#ffb52e', '#8a4a10'], ['Raisin', '#9a55d8', '#2a1a4a']];
 const DEFAULT = ['descente', 'looping', 'gauche', 'bosses', 'gauche', 'vrille', 'droit', 'gauche'];
 
-// La voie complète : le quai, la première montée, vos éléments, puis le retour tout seul.
-export function compose(pieces) {
-  const b = new Builder(GROUND.x, 2, GROUND.z, 90);
-  b.mark('quai').straight(16, 0, FLAG.STATION).straight(40, 22, FLAG.LIFT).straight(6, 0);
-  const parts = [];
-  for (const id of pieces) {
-    const from = b.pts.length - 1;
-    PIECES[id]?.add(b);
-    parts.push([from, b.pts.length - 1]);
-  }
+// Le retour tout seul : une grande courbe douce du dernier élément jusqu'au quai.
+export function boucle(b) {
   const start = b.p0.clone(), dir0 = new THREE.Vector3(1, 0, 0);
   const from = b.pos.clone(), dir = new THREE.Vector3(Math.sin(b.yaw), 0, Math.cos(b.yaw));
   const reach = Math.max(36, from.distanceTo(start) * 0.55);
@@ -46,6 +39,19 @@ export function compose(pieces) {
     b.v = u > 0.82 ? 7 : 14;
     b.push(p, UP, u > 0.9 ? FLAG.BRAKE : FLAG.GLIDE);
   }
+}
+
+// La voie complète : le quai, la première montée, vos éléments, puis le retour tout seul.
+export function compose(pieces) {
+  const b = new Builder(GROUND.x, 2, GROUND.z, 90);
+  b.mark('quai').straight(16, 0, FLAG.STATION).straight(40, 22, FLAG.LIFT).straight(6, 0);
+  const parts = [];
+  for (const id of pieces) {
+    const from = b.pts.length - 1;
+    PIECES[id]?.add(b);
+    parts.push([from, b.pts.length - 1]);
+  }
+  boucle(b);
   const track = b.open();
   track.raw = b.pts.map((o) => o.p);
   track.parts = parts;
@@ -53,10 +59,12 @@ export function compose(pieces) {
 }
 
 export function buildWorkshop(ctx) {
-  let pieces = [], colour = 0;
+  let pieces = [], colour = 0, hand = false; // « hand » : la voie est dessinée à main levée
+  const draw = empty();
   try {
     const saved = JSON.parse(ctx.recall('huit') ?? 'null');
     if (saved?.pieces?.every((id) => PIECES[id])) (pieces = saved.pieces), (colour = saved.colour % COLOURS.length || 0);
+    if (saved?.draw?.pts?.every((p) => p.length === 2 && p.every(Number.isFinite))) Object.assign(draw, { pts: saved.draw.pts.slice(0, 400), relief: RELIEFS[saved.draw.relief] ? saved.draw.relief : 0, figures: FIGURES[saved.draw.figures] ? saved.draw.figures : 1, seed: saved.draw.seed || 1 }), (hand = Boolean(saved.hand && draw.pts.length));
   } catch { /* plan illisible : on repart du modèle */ }
   if (!pieces.length) pieces = [...DEFAULT];
 
@@ -121,7 +129,8 @@ export function buildWorkshop(ctx) {
     applyStyle(built);
   };
 
-  let track = compose(pieces);
+  const plan = () => (hand && draw.pts.length ? composeDrawing(GROUND, draw) : compose(pieces));
+  let track = plan();
   build(track);
   const tracks = [track];
   const car = (g, n) => {
@@ -151,10 +160,12 @@ export function buildWorkshop(ctx) {
   panel.setAttribute('aria-label', 'Atelier des grands huit');
   panel.innerHTML = `<div class="feuille">
     <header><h2>Votre grand huit</h2>
+      <p class="modes"><button type="button" class="chip" data-do="assemble">Assembler des pièces</button><button type="button" class="chip" data-do="sketch">Dessiner à main levée</button></p>
       <p class="etapes"><span><b>1</b> Choisissez une pièce</span><span><b>2</b> Elle s’ajoute au bout, en jaune</span><span><b>3</b> Construisez et montez</span></p></header>
     <div class="corps">
       <div class="maquette"><canvas role="img" aria-label="La maquette de votre grand huit"></canvas><p class="dit" role="status"></p></div>
       <div class="palette"></div>
+      <div class="planche"><p class="choix"><button type="button" class="chip" data-do="relief"></button><button type="button" class="chip" data-do="figures"></button></p></div>
     </div>
     <div class="ruban"><span class="titre"></span><ol class="suite"></ol></div>
     <footer><button type="button" class="chip" data-do="close">Fermer</button><button type="button" class="chip" data-do="undo">Retirer la dernière</button><button type="button" class="chip" data-do="random">Au hasard</button><button type="button" class="chip" data-do="clear">Tout effacer</button><button type="button" class="chip" data-do="colour">Couleur</button><strong class="resume"></strong><button type="button" class="chip big" data-do="ride">Construire et monter</button></footer>
@@ -163,6 +174,12 @@ export function buildWorkshop(ctx) {
   const canvas = panel.querySelector('canvas'), list = panel.querySelector('.suite'), palette = panel.querySelector('.palette'), says = panel.querySelector('.dit');
   const MOST = 18;
   const say = (text) => (says.textContent = text);
+  const sheet = makeSheet(draw, (full) => {
+    redraw();
+    if (full) say('La feuille est pleine : construisez, ou retirez le dernier trait.');
+    else if (draw.pts.length) say('Regardez la maquette : le relief et le retour se font tout seuls.');
+  });
+  panel.querySelector('.planche').prepend(sheet.canvas);
   for (const [id, piece] of Object.entries(PIECES)) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -270,8 +287,13 @@ export function buildWorkshop(ctx) {
     frame = requestAnimationFrame(animate);
   };
   const redraw = (added = -1) => {
-    track = compose(pieces);
+    track = plan();
     fresh = added;
+    panel.classList.toggle('libre', hand);
+    for (const [name, on] of [['assemble', !hand], ['sketch', hand]]) panel.querySelector(`[data-do="${name}"]`).classList.toggle('on', on);
+    panel.querySelector('[data-do="relief"]').textContent = `Relief : ${RELIEFS[draw.relief][0]}`;
+    panel.querySelector('[data-do="figures"]').textContent = `Figures : ${FIGURES[draw.figures][0]}`;
+    if (hand) sheet.paint();
     // Le ruban : la gare, vos pièces dans l'ordre, puis le retour.
     list.textContent = '';
     const end = (text) => {
@@ -300,15 +322,20 @@ export function buildWorkshop(ctx) {
     // La dernière pièce posée reste en vue.
     list.scrollLeft = list.scrollWidth;
     panel.querySelector('.titre').textContent = `Votre parcours : ${pieces.length} sur ${MOST}`;
-    panel.querySelector('.resume').textContent = `${pieces.length} éléments, ${Math.round(track.length)} m de voie`;
+    panel.querySelector('.resume').textContent = hand ? `${Math.round(track.length)} m de voie` : `${pieces.length} éléments, ${Math.round(track.length)} m de voie`;
     panel.querySelector('[data-do="colour"]').textContent = `Couleur : ${COLOURS[colour][0]}`;
     paintModel(performance.now() / 1000);
   };
   const actions = {
     close: () => workshop.close(),
-    undo: () => (pieces.pop(), redraw()),
-    clear: () => ((pieces = []), redraw()),
+    undo: () => (hand ? sheet.undo() : (pieces.pop(), redraw())),
+    clear: () => (hand ? sheet.clear() : ((pieces = []), redraw())),
+    assemble: () => ((hand = false), redraw(), say('Choisissez une pièce à droite. Touchez une pièce du ruban pour la retirer.')),
+    sketch: () => ((hand = true), redraw(), say('Tracez la voie vue d’en haut : au doigt, à la souris ou au stick droit.')),
+    relief: () => ((draw.relief = (draw.relief + 1) % RELIEFS.length), (draw.seed += 1), redraw()),
+    figures: () => ((draw.figures = (draw.figures + 1) % FIGURES.length), redraw()),
     random: () => {
+      if (hand) return sheet.random();
       const ids = Object.keys(PIECES);
       pieces = Array.from({ length: 8 + Math.floor(Math.random() * 5) }, () => ids[Math.floor(Math.random() * ids.length)]);
       redraw();
@@ -319,7 +346,7 @@ export function buildWorkshop(ctx) {
       tracks[0] = track;
       ride.length = track.length;
       build(track);
-      ctx.store('huit', JSON.stringify({ pieces, colour }));
+      ctx.store('huit', JSON.stringify({ pieces, colour, hand, draw }));
       const who = workshop.who;
       workshop.close();
       ctx.events.board(who, ride);
@@ -331,11 +358,13 @@ export function buildWorkshop(ctx) {
     who: null,
     selector: '#atelier button',
     get isOpen() { return !panel.hidden; },
+    get drawing() { return !panel.hidden && hand; },
+    steer: (x, y, dt) => sheet.steer(x, y, dt),
     open(who) {
       this.who = who;
       panel.hidden = false;
       redraw();
-      say('Choisissez une pièce à droite. Touchez une pièce du ruban pour la retirer.');
+      say(hand ? 'Tracez la voie vue d’en haut : au doigt, à la souris ou au stick droit.' : 'Choisissez une pièce à droite. Touchez une pièce du ruban pour la retirer.');
       last = 0;
       if (!frame) frame = requestAnimationFrame(animate);
       this.onOpen?.();

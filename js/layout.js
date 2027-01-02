@@ -70,6 +70,11 @@ export const PLUS = {
   cibles: { x: 137, z: 114, w: 40, d: 40 },
   atelier: { x: -50, z: 32, r: 5 },
   rare: { x: -22, z: 47, r: 11 },
+  // Les nouveaux venus : le Manège Surprise, le Double Tourbillon, le Grand Plongeon, le Cinéma 4D.
+  surprise: { x: -99, z: -47, r: 7, sx: 6.6, sz: 4.4 },
+  double: { x: 96, z: 74, r: 8, sx: -6.4, sz: -5.4 },
+  plongeon: { x: 120, z: -73, r: 9 },
+  cinema: { x: -80, z: -79, w: 11, d: 8 },
 };
 
 // Les quartiers du parc : un nom et une couleur, repris sur la carte et sur les panneaux.

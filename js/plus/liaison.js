@@ -14,7 +14,7 @@ const ICONS = {
   carrousel: 'carrousel', chaises: 'carrousel', tasses: 'tasse', pirate: 'eau', toboggan: 'toboggan', autos: 'auto',
   chute: 'tour', pieuvre: 'pieuvre', mine: 'huit', grand: 'huit', faucon: 'huit', atelier: 'huit',
   rafting: 'eau', aquagliss: 'toboggan', fantome: 'fantome', cibles: 'cible', tyrolienne: 'cable',
-  elastique: 'saut', catapulte: 'saut', soufflerie: 'vent', chenille: 'huit', karts: 'auto', etoiles: 'etoile',
+  elastique: 'saut', catapulte: 'saut', soufflerie: 'vent', chenille: 'huit', karts: 'auto', etoiles: 'etoile', surprise: 'etoile', double: 'carrousel', plongeon: 'huit', cinema: 'cible',
 };
 // La visite guidée : cinq manèges très différents, dans l'ordre où l'on tourne autour de la place.
 const TOUR = ['fantome', 'roue', 'grand', 'carrousel', 'chute'];
@@ -232,6 +232,7 @@ export function createLiaison(game) {
 
     // Sur le grand plan : gâchettes pour zoomer, stick droit pour viser, X pour choisir, Y pour se situer.
     mapPad(pad, dt, on) {
+      if (workshop.drawing) return workshop.steer(pad.rx, pad.ry, dt);
       if (!carte.isOpen) return;
       const step = (on('rt') || on('rb') ? 1 : 0) - (on('lt') || on('lb') ? 1 : 0);
       if (step) carte.zoomStep(step);

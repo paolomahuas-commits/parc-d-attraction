@@ -5,11 +5,15 @@ import { sound } from '../audio.js';
 import { paint, glow, box, cyl, ball, cone, put, group, bake, board } from '../park/kit.js';
 import { cue as line } from '../hiver/commun.js';
 import { C, KEEP, SALLES, addRooms, attraction, survol, chrono, wipe, repose, oeil, pierre, pave, bloc } from './lieu.js';
-import { ENIGMES } from './enigmes.js';
+import { ENIGMES as ANCIENNES } from './enigmes.js';
+import { ENIGMES2 } from './enigmes2.js';
+import { HISTOIRES, LOOK2, decors } from './histoires.js';
+
+const ENIGMES = { ...ANCIENNES, ...ENIGMES2 };
 
 const AT = [0, KEEP.z + KEEP.d / 2 + 3.2], W = 15, D = 12.4, PITCH = 17, DOOR = 1.5;
 const DUREES = [['Sans limite', 0], ['5 minutes', 5], ['8 minutes', 8], ['12 minutes', 12], ['20 minutes', 20]];
-const NOMBRE = [['3 salles', 3], ['4 salles', 4], ['5 salles', 5], ['7 salles', 7], ['Les 10 salles', 10]];
+const NOMBRE = [['3 salles', 3], ['4 salles', 4], ['5 salles', 5], ['7 salles', 7], ['10 salles', 10], ['Les 20 salles', 20]];
 const NIVEAU = [['Très facile', 0], ['Facile', 1], ['Moyenne', 2], ['Difficile', 3], ['Diabolique', 4]];
 const AMBIANCES = [['Une par salle', null], ['La crypte aux chandelles', 'crypte'], ['Le laboratoire d’alchimie', 'labo'], ['La bibliothèque ensorcelée', 'livres'], ['La glacière de cristal', 'glace'], ['La salle au trésor', 'tresor']];
 const INDICES = [['Aucun', 0], ['1 indice', 1], ['3 indices', 3], ['5 indices', 5], ['Illimités', 99]];
@@ -19,6 +23,7 @@ const DUO = [['On coopère', 'coop'], ['On fait la course', 'course']];
 const LOOK = {
   crypte: { floor: ['#5f5878', '#3a3450'], wall: ['#8d84a8', '#5b5374'], trim: '#c9b6ff' }, labo: { floor: ['#5f7a66', '#37493c'], wall: ['#8fae97', '#5a7461'], trim: '#8dffa8' }, livres: { floor: ['#a5714a', '#6a4427'], wall: ['#c9a27a', '#8a6646'], trim: '#ffcf8a' },
   glace: { floor: ['#a9d8f0', '#6aa8cc'], wall: ['#d3eefb', '#8fc4e0'], trim: '#8fe4ff' }, tresor: { floor: ['#b98f45', '#7a5a24'], wall: ['#dcc08a', '#a5854c'], trim: '#ffd86a' },
+  ...LOOK2,
 };
 
 export function evasion(ctx) {
@@ -34,6 +39,8 @@ export function evasion(ctx) {
     sign.position.set(0, 7.3, KEEP.z + KEEP.d / 2 + 1.05);
     ctx.live.add(sign);
   }
+  const looksOf = (run) => { const h = HISTOIRES[set.chosen.histoire] ?? HISTOIRES[0]; return h[1] === 'surprise' ? run.pick(HISTOIRES.slice(1)) : h; };
+  const dehors = decors(root);
   const rects = () => { const all = []; for (const g of games.values()) all.push(...g.rects); addRooms(all); };
 
   // ---------- Bâtir une salle ----------
@@ -55,7 +62,7 @@ export function evasion(ctx) {
       for (const z of [-2.6, 2.7]) {
         const p = group(fixed, s * (W / 2 - 1.05), 0, z);
         if (look === 'glace') for (let i = 0; i < 5; i++) put(p, cone(0.3 + run.random() * 0.2, 1.4 + run.random() * 1.6, 6), i % 2 ? glow('#9fe8ff', 0.5, 1.3) : paint('#dff6ff', { rough: 0.1 }), [s * 0.3 + (run.random() - 0.5) * 0.8, 0.8, -1.3 + i * 0.65], [(run.random() - 0.5) * 0.4, 0, (run.random() - 0.5) * 0.4]);
-        else { ctx.props[look](p, s, run.random); if (look === 'tresor') { p.scale.setScalar(0.74); p.position.x += s * 0.3; } }
+        else { (LOOK2[look]?.props ?? ctx.props[look])(p, s, run.random); if (look === 'tresor') { p.scale.setScalar(0.74); p.position.x += s * 0.3; } }
       }
     }
     const passage = put(fixed, new THREE.PlaneGeometry(DOOR * 2, PITCH - D).rotateX(-Math.PI / 2), pave(...L.floor), [0, 0.005, -D / 2 - (PITCH - D) / 2]);
@@ -72,7 +79,7 @@ export function evasion(ctx) {
       rect: [wx - 5.1, wz - D / 2 + 0.75, wx + 5.1, wz + D / 2 - 0.7], hall: [wx - DOOR + 0.55, wz - PITCH + D / 2 - 1.2, wx + DOOR - 0.55, wz - D / 2 + 1.2],
       solid(x, z, r) { const o = { x: wx + x, z: wz + z, r }; room.solids.push(o); ctx.solids.push(o); },
       say: (text) => say(game, text),
-      oops(text) { run.flash(); sound.tone(150, 0.3, { type: 'triangle', gain: 0.14, to: 80 }); say(game, text); game.slips++; if (run.lives !== null && --run.lives <= 0) game.lost = 'Trois erreurs : le donjon vous garde…'; },
+      oops(text) { run.flash(); sound.tone(150, 0.3, { type: 'triangle', gain: 0.14, to: 80 }); say(game, text); game.slips++; if (run.lives !== null && --run.lives <= 0) game.lost = 'Trois erreurs : la porte reste fermée…'; },
       win() { if (room.won) return; room.won = true; game.solved++; game.opened = 0; sound.star(); eye.userData.pair = glow('#5dff9a', 1.5, 3); applyStyle(eye); ctx.confetti.burst(new THREE.Vector3(wx, 2.4, wz - 3), 50, 5, 0.5, '#ffd23f'); say(game, k + 1 < game.total ? 'La herse se lève !' : 'La dernière porte s’ouvre !'); if (k + 1 < game.total) { game.rects.push(room.hall, game.rooms[k + 1].rect); rects(); } },
     };
     room.puzzle = ENIGMES[id](room);
@@ -81,7 +88,7 @@ export function evasion(ctx) {
   }
   const say = (game, text, long = 4) => { game.talk = { text, left: long }; };
 
-  const DEFS = { evasion: ['L’évasion du donjon', 'Résolvez l’énigme de chaque salle pour sortir'], eclair: ['L’évasion éclair', 'Toutes les salles, le plus vite possible'], coeurs: ['Trois erreurs, pas une de plus', 'Réfléchissez avant d’agir'] };
+  const DEFS = { evasion: ['La grande évasion', 'Résolvez l’énigme de chaque salle pour sortir'], eclair: ['L’évasion éclair', 'Toutes les salles, le plus vite possible'], coeurs: ['Trois erreurs, pas une de plus', 'Réfléchissez avant d’agir'] };
   const defi = (mode) => ({
     id: `evasion-${mode}`, name: DEFS[mode][0], kind: 'monde', verb: 'Toucher', rule: DEFS[mode][1], low: mode === 'eclair',
     get team() { return set.opt('duo') === 'coop'; },
@@ -91,9 +98,11 @@ export function evasion(ctx) {
       const g = group(root), lane = run.match && !run.def.team ? run.p.n - 1 : 0, total = set.opt('salles'), one = set.opt('ambiance');
       const game = (run.s = { run, g, lane, total, rooms: [], rects: [], solved: 0, slips: 0, at: 0, t: 0, hints: set.opt('indices'), talk: null, close: false, saved: [], opened: 1 });
       root.visible = true;
-      const looks = run.shuffle(Object.keys(LOOK)), ids = run.shuffle(Object.keys(ENIGMES));
+      const tale = looksOf(run);
+      game.tale = tale;
+      const looks = run.shuffle(tale[2]), ids = run.shuffle(Object.keys(ENIGMES));
       if (mode === 'coeurs') run.lives = 3;
-      for (let k = 0; k < total; k++) game.rooms.push(salle(game, k, one ?? looks[k % looks.length], ids[k]));
+      for (let k = 0; k < total; k++) game.rooms.push(salle(game, k, (tale[1] === 'donjon' ? one : null) ?? looks[k % looks.length], ids[k % ids.length]));
       game.rects = [game.rooms[0].rect];
       games.set(run, game);
       rects();
@@ -108,6 +117,8 @@ export function evasion(ctx) {
         w.vel.set(0, 0, 0); w.facing = Math.PI; w.camYaw = 0; w.camPitch = 0.36;
       });
       run.p.guest.cut = true;
+      dehors.show(tale[1]);
+      say(game, tale[3], 5);
       ctx.rideau();
       sound.tone(98, 1.2, { type: 'triangle', gain: 0.16, to: 73 });
       tick(run, 0, mode);
@@ -139,6 +150,7 @@ export function evasion(ctx) {
       for (const { w, indoor, eye } of game.saved) { w.indoor = indoor ?? null; eye.rendre(); }
       for (const p of run.def.team && run.match ? run.match.players : [run.p]) { repose(p, AT[0], AT[1] + 2, 0); p.guest.cut = true; }
       root.visible = games.size > 0;
+      if (!games.size) dehors.show(null);
     },
   });
   const local = { x: 0, z: 0 };
@@ -147,6 +159,7 @@ export function evasion(ctx) {
   function tick(run, dt, mode) {
     const game = run.s, limit = mode === 'evasion' ? set.opt('duree') * 60 : 0;
     game.t += dt;
+    dehors.update(dt, run.time, game.rooms[game.at].wx - C.x - SALLES.x, game.rooms[game.at].wz - C.z - SALLES.z);
     let room = game.rooms[game.at];
     // On passe dans la salle suivante dès que l'un de nous y entre.
     const next = game.rooms[game.at + 1];
@@ -178,7 +191,7 @@ export function evasion(ctx) {
     if (limit && left <= 0) { run.score = game.solved; return run.end(false, 'Le temps est écoulé !'); }
     if (game.solved >= game.total && (game.out = (game.out ?? 0) + dt) > 2.2) {
       run.score = mode === 'eclair' ? Math.max(0.1, Math.round(game.t * 10) / 10) : game.total * 10 + (limit ? Math.round(left / 15) : 0) - game.slips;
-      run.end(true, 'Vous êtes libres !');
+      run.end(true, game.tale[4]);
     }
   }
   ctx.dark.push((guest) => { for (const [run] of games) if (run.p.guest === guest || (run.def.team && run.match?.players.some((p) => p.guest === guest))) return 0.3; return 0; });
@@ -186,7 +199,7 @@ export function evasion(ctx) {
   let show = null;
   Object.assign(set, attraction(ctx, {
     id: 'evasion', name: 'L’évasion du donjon', at: [AT[0], AT[1] + 1, 4.4], label: 'Tenter l’évasion', verb: 'Entrer',
-    settings: [['duree', 'Temps', DUREES, 3], ['salles', 'Nombre de salles', NOMBRE, 1], ['niveau', 'Difficulté', NIVEAU, 1], ['ambiance', 'Ambiance', AMBIANCES], ['indices', 'Indices', INDICES, 2], ['duo', 'À deux', DUO]],
+    settings: [['histoire', 'Lieu de l’évasion', HISTOIRES], ['duree', 'Temps', DUREES, 3], ['salles', 'Nombre de salles', NOMBRE, 1], ['niveau', 'Difficulté', NIVEAU, 1], ['ambiance', 'Salles du donjon', AMBIANCES], ['indices', 'Indices', INDICES, 2], ['duo', 'À deux', DUO]],
     defis: ['evasion', 'eclair', 'coeurs'].map(defi),
     gestes: () => ({ up: ctx.cour.up, down: ctx.cour.down }),
     apercu: survol(ctx, {
@@ -195,10 +208,12 @@ export function evasion(ctx) {
         show?.();
         const g = group(root), random = Math.random, run = { random, rand: (a, b) => a + random() * (b - a), pick: (l) => l[Math.floor(random() * l.length)], shuffle: (l) => l.map((v) => [random(), v]).sort((a, b) => a[0] - b[0]).map((e) => e[1]), lives: null, flash() {} };
         g.position.x = 300;
-        const game = { run, g, lane: 0, total: 1, rooms: [], rects: [], solved: 0, slips: 0 }, room = salle(game, 0, set.opt('ambiance') ?? run.pick(Object.keys(LOOK)), run.pick(Object.keys(ENIGMES)));
+        const game = { run, g, lane: 0, total: 1, rooms: [], rects: [], solved: 0, slips: 0 }, room = (game.tale = looksOf(run), salle(game, 0, (game.tale[1] === 'donjon' ? set.opt('ambiance') : null) ?? run.pick(game.tale[2]), run.pick(Object.keys(ENIGMES))));
         room.puzzle.update(0.01, 0, []);
+        dehors.show(game.tale[1]);
+        dehors.update(0.01, 0, 300, 0);
         root.visible = true;
-        show = () => { for (const o of room.solids) ctx.solids.splice(ctx.solids.indexOf(o), 1); ctx.area.grid?.dirty(); wipe(g); show = null; root.visible = games.size > 0; };
+        show = () => { for (const o of room.solids) ctx.solids.splice(ctx.solids.indexOf(o), 1); ctx.area.grid?.dirty(); wipe(g); show = null; if (!games.size) dehors.show(null); root.visible = games.size > 0; };
       },
       around: () => ({ x: C.x + SALLES.x + 300, y: 0.6, z: C.z + SALLES.z - 0.6, far: 10.5, high: 10.5, from: 0, span: 0.35 }),
       close() { show?.(); },
