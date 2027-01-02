@@ -172,11 +172,11 @@ const bend = (v, a) => {
 
 export function beachLife(ctx, c) {
   const root = group(ctx.moving);
-  const people = []; // { v, run(dt, t), far }
-  const add = (x, z, ry, run, { scale = null, still = true } = {}) => {
+  const people = (ctx.bathers = []); // { v, run(v, t, dt), sort }
+  const add = (x, z, ry, run, { scale = null, still = true, sort = 'debout' } = {}) => {
     const v = actor(root, x, z, ry, scale ?? 0.95 + Math.random() * 0.2);
     if (still) quiet(v);
-    people.push({ v, run });
+    people.push({ v, run, sort });
     return v;
   };
   const sea = MER.x0;
@@ -206,7 +206,7 @@ export function beachLife(ctx, c) {
       if (catching(mate, v, dt)) return;
       const splash = Math.sin(t * 0.6 + i * 2) > 0.3;
       v.arms.forEach((arm, k) => arm.rotation.set(splash ? -1 + Math.sin(t * 9 + k * 2 + i) * 0.7 : -0.25, 0, (k ? 1 : -1) * (splash ? 0.4 : 0.7)));
-    }, { scale: s });
+    }, { scale: s, sort: 'eau' });
   });
   // Une ronde qui se renvoie un ballon.
   for (const [cx, cz, color] of [[sea + 6, c.z - 17, '#e2475f'], [sea + 9.5, c.z + 1, '#2b7fd6']]) {
@@ -217,7 +217,7 @@ export function beachLife(ctx, c) {
       if (catching((v.mate ??= partner(x, z)), v, dt)) return;
       const up = state.to === i && state.k > 0.55, throwing = state.from === i && state.k < 0.3;
       v.arms.forEach((arm, k) => arm.rotation.set(up || throwing ? -2.5 : -0.35, 0, (k ? 1 : -1) * (up ? 0.35 : 0.5)));
-    }, { scale: 1 }));
+    }, { scale: 1, sort: 'eau' }));
     const ballon = balls(color);
     people.push({ run: (dt, t) => {
       state.k += dt / 1.15;
@@ -243,7 +243,7 @@ export function beachLife(ctx, c) {
       bend(w, -0.35);
       w.legs.forEach((leg) => (leg.rotation.x = -1.25));
       w.arms.forEach((arm, k) => arm.rotation.set(-0.3, 0, (k ? 1 : -1) * 1.15));
-    }, { scale: 0.95 });
+    }, { scale: 0.95, sort: 'flotte' });
     v.group.rotation.y = i * 1.7;
   });
   // Des nageurs qui font leurs longueurs.
@@ -257,7 +257,7 @@ export function beachLife(ctx, c) {
       w.group.rotation.set(1.3, back ? Math.PI : 0, 0, 'YXZ');
       w.arms.forEach((arm, k) => arm.rotation.set(-t * 4 * speed + k * Math.PI, 0, (k ? 1 : -1) * 0.2));
       w.legs.forEach((leg, k) => (leg.rotation.x = Math.sin(t * 9 + k * Math.PI) * 0.4));
-    });
+    }, { sort: 'nage' });
     v.group.rotation.order = 'YXZ';
   });
   // Deux équipes au water-polo.
@@ -267,7 +267,7 @@ export function beachLife(ctx, c) {
       w.group.position.set(x + Math.sin(t * 0.9 + i * 2) * 1.1, -0.84 + Math.sin(t * 2.6 + i) * 0.06, z + Math.cos(t * 0.7 + i) * 0.9);
       const up = Math.sin(t * 1.7 + i * 2.1) > 0.5;
       w.arms.forEach((arm, k) => arm.rotation.set(up ? -2.7 : -0.9 + Math.sin(t * 6 + k * 3) * 0.4, 0, (k ? 1 : -1) * 0.4));
-    }, { scale: 1.05 });
+    }, { scale: 1.05, sort: 'eau' });
     put(v.body, ball(0.15, 12, 8), paint(team ? '#e2475f' : '#2b6fd6'), [0, 1.64, -0.02], null, [1.05, 0.7, 1.05]);
   });
 
@@ -308,7 +308,7 @@ export function beachLife(ctx, c) {
         v.legs.forEach((leg) => (leg.rotation.x = -1.5));
         bend(v, 0.32 + Math.sin(t * 1.3 + n) * 0.08);
         v.arms.forEach((arm, k) => arm.rotation.set(-1.05 + Math.sin(t * 7 + k * 3.1 + n) * 0.28, 0, (k ? 1 : -1) * 0.12));
-      }, { scale: s });
+      }, { scale: s, sort: 'assis' });
     }
     // On peut s'asseoir avec eux et les aider.
     spot(ctx, x - Math.sin(site * 2) * 1.4, z - Math.cos(site * 2) * 1.4, 'Bâtir avec eux', 'Les aider', (guest) => {
@@ -332,7 +332,7 @@ export function beachLife(ctx, c) {
       w.arms[0].rotation.set(-2.7, 0, -0.5);
       w.arms[1].rotation.set(-0.1 - Math.max(0, Math.sin(t * 0.4 + i)) * 0.5, 0, 0.2);
       w.legs[0].rotation.x = Math.max(0, Math.sin(t * 0.33 + i * 2)) * -0.35;
-    }, { scale: 1 });
+    }, { scale: 1, sort: 'allonge' });
     // Sur le dos, la tête à l'arrière, les pieds vers la mer.
     v.group.position.set(x + Math.sin(ry) * 0.75, 0.2, z + Math.cos(ry) * 0.75);
     v.group.rotation.set(-Math.PI / 2, ry, 0, 'YXZ');
@@ -373,7 +373,15 @@ export function beachLife(ctx, c) {
     for (const p of people) {
       if (p.v) p.v.group.visible = walkers.some((w) => Math.hypot(w.walk.pos.x - p.v.group.position.x, w.walk.pos.z - p.v.group.position.z) < 62);
       if (!p.v) p.run(dt, time, dt);
-      else if (p.v.group.visible) p.run(p.v, time + p.v.phase, dt);
+      else if (p.v.group.visible) {
+        // Qui répond à un joueur s'interrompt, puis reprend exactement là où il en était.
+        const acting = p.v.acting;
+        p.clock = (p.clock ?? time + p.v.phase) + (acting ? 0 : dt);
+        p.v.body.rotation.set(0, 0, 0);
+        if (p.sort === 'allonge') p.v.legs[1].rotation.x = 0;
+        p.run(p.v, p.clock, acting ? 0 : dt);
+        acting?.pose(p.v);
+      }
     }
   });
   return root;

@@ -33,7 +33,6 @@ N11. Montagne : une troisième épreuve (l'auteur attend des propositions).
 
 ## À faire, dans l'ordre
 
-20. Plage : vagues qui partent de plus loin, moins nombreuses près du bord, tailles variées (par exemple 6 grosses au plus, puis 3 deux fois plus grandes) ; concours de sable où l'on choisit le sable à poser et où un juge note à son goût ; passants qui réagissent comme des humains quand on les éclabousse, danse, leur parle ou les prend dans les bras.
 21. Fin du lot :
     - traductions, essais complets, `js/version.js` (nouveautés de la 5.2 à la 5.4) ;
     - compte rendu : durée réelle, ce qui est vérifié et ses limites (manettes simulées seulement) ; dans la marée, des surprises ont été ajoutées sans demande (réglage « Aucune » possible) ;

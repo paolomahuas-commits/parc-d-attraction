@@ -198,7 +198,7 @@ export class Visitor {
           if (end) this.step = -this.step;
           this.next += this.step;
         }
-      } else if (b.hit <= 0.3 && !(this.pause > 0)) {
+      } else if (b.hit <= 0.3 && !(this.pause > 0) && !this.acting) {
         at.x += (dx / d) * this.speed * dt;
         at.y += (dz / d) * this.speed * dt;
         const turn = Math.atan2(dx, dz) - this.group.rotation.y;
@@ -249,6 +249,7 @@ export class Visitor {
     }
     if (!stride && this.mood !== 'sweep') this.body.rotation.y = Math.sin(t * 0.55) * 0.18;
     if (b.hit > 0) this.reel(b.who ?? who, t, size, fixed);
+    else this.acting?.pose(this); // il répond à un joueur (js/fete/rencontres.js)
   }
 
   reel(who, t, size, fixed) {

@@ -131,6 +131,7 @@ export function swimming(ctx) {
     ...(walk.pos.x > MER.x0 - 0.5 ? [{ id: 'pied', title: 'On marche', names: WADE_NAMES, at: walk.wadeMax, set: (i, p) => { p.walk.wadeMax = i; p.walk.swimNow = false; ctx.open('toast', p.guest, ['Dès le bord, vous nagez.', 'Vous marchez tant que l’eau reste aux genoux.', 'Vous marchez tant que l’eau reste à la taille.', 'Vous marchez tant que l’eau reste à la poitrine.', 'Vous marchez jusqu’à avoir de l’eau au cou.'][i]); } }] : []),
     { id: 'reactions', title: 'Réactions', names: REACTIONS, at: walk.reactions, set: (i, p) => { p.walk.reactions = i; p.walk.react = null; ctx.open('toast', p.guest, ['Le personnage réagit à l’eau tout seul.', 'Réactions discrètes, sans remarques.', 'Réactions très vives !', 'Il saute et éclabousse comme un enfant.', 'Aucune réaction : à vous de choisir vos gestes.'][i]); } },
     { id: 'bouee', title: 'Bouée', names: BUOYS, at: look(walk).buoy, set: (i, p) => { look(p.walk).buoy = i; ctx.open('toast', p.guest, i ? 'Bouée enfilée : vous flottez tranquillement.' : 'Sans bouée.'); } },
+    ctx.rencontres.setting(),
   ];
 
   const gestes = {

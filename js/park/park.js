@@ -292,7 +292,7 @@ export class Guest {
     const walk = this.walk, who = this.who;
     who.x = walk.pos.x;
     who.z = walk.pos.z;
-    who.y = this.riding || walk.mate ? 99 : walk.pos.y; // le passager ne bouscule personne
+    who.y = this.riding || walk.mate || walk.hero.act?.id === 'calin' ? 99 : walk.pos.y; // le passager ne bouscule personne
     who.vx = walk.vel.x;
     who.vz = walk.vel.z;
     who.speed = Math.hypot(walk.vel.x, walk.vel.z);

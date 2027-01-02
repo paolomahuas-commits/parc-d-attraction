@@ -373,6 +373,7 @@ export function sandPlay(ctx) {
       { id: 'autour', title: 'Décor autour', names: AROUNDS, at: around, set: (i, p) => { around = i; redress(p, { around: i }); } },
       { id: 'sable', title: 'Sable', names: SANDS.map((s) => s.name), at: sand, set: (i, p) => { sand = i; redress(p, { sand: i }); } },
     ]),
+    ctx.rencontres.setting(),
   ];
   const gestes = (walk) => ({
     up: thing ? { label: 'Poser', run: (p) => setDown(p) } : { label: 'Bâtir', run: (p) => build(p) },

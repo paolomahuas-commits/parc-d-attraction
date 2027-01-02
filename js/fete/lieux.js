@@ -30,6 +30,7 @@ import { miniGolf } from './golf.js';
 import { CARTES, compose } from './comptoir.js';
 import { bigWaves, waveDesk, seaPower } from './vagues.js';
 import { beachLife, gear } from './baigneurs.js';
+import { meetings } from './rencontres.js';
 import { sunLounge } from './bronzette.js';
 import { volleyball, COURT } from './volley.js';
 import { sandContests } from './concours.js';
@@ -439,6 +440,7 @@ function beach(ctx) {
   palm(ctx, 160, 85, 0.2);
   palm(ctx, 160, 112, -0.25);
   beachLife(ctx, c);
+  meetings(ctx);
   sunLounge(ctx);
   volleyball(ctx);
   sandContests(ctx);

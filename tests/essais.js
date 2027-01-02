@@ -218,6 +218,45 @@ const results = [];
     });
   });
 
+  // La plage : chacun répond selon son caractère, puis reprend sa place ; les jurés ont des goûts.
+  await test('parc', 'la plage : les gens répondent, et les jurés ont des goûts', async () => {
+    await walkMode();
+    return run(() => {
+      const P = window.__parc, c = P.park.croix, p = P.players[0], w = p.walk, R = P.park.fete.rencontres, B = P.park.fete.bathers;
+      w.wear('walk');
+      for (const sort of ['eau', 'debout', 'assis', 'allonge']) for (let mood = 1; mood < 7; mood++) {
+        R.setting().set(mood, p);
+        const b = B.find((q) => q.sort === sort).v;
+        const go = () => { w.stance = null; w.pos.set(b.group.position.x - 1, 0, b.group.position.z); w.vel.set(0, 0, 0); P.advance(0.1, 0.05); };
+        go();
+        const was = b.group.position.clone();
+        for (const way of ['up', 'down']) {
+          go();
+          const a = c.actions(p)?.[way];
+          if (!/Parler|bras/.test(a?.label ?? '')) return `${sort} : pas de geste (${a?.label})`;
+          a.run();
+          P.advance(0.6, 0.05);
+          if (![...R.scenes].length) return `${sort} : aucune réponse`;
+          w.pos.x -= 6;
+          P.advance(9, 0.05);
+          if (b.acting) return `${sort} : ne reprend pas ses occupations`;
+        }
+        if (sort !== 'debout' && Math.hypot(b.group.position.x - was.x, b.group.position.z - was.z) > 0.1) return `${sort} : n'est pas revenu à sa place`;
+      }
+      const home = () => { w.stance = null; w.pos.set(167, 0, 87); w.vel.set(0, 0, 0); P.advance(0.3, 0.05); return c.here(p); };
+      for (let taste = 0; taste < 6; taste++) for (const forme of [0, 2, 4]) {
+        for (const [id, v] of [['gouts', taste], ['forme', forme], ['etages', 0]]) home().settings.find((s) => s.id === id).set(v, p);
+        const h = home();
+        c.defis.play(p, c.placeHost(p, h), h.defis[0]);
+        const r = c.defis.runs.get(p);
+        for (let t = 0; t < 40 && !r.over; t += 0.5) { c.press(p, t % 1 ? 'right' : 'down'); P.advance(0.5, 0.05); c.confirm(p); }
+        if (!r.over || !(r.score >= 3 && r.score <= 30)) return `concours, goûts ${taste} : note ${r.score}`;
+        c.defis.close(p);
+        P.advance(0.1, 0.05);
+      }
+    });
+  });
+
   // L'accrobranche s'est un jour fermée à ses propres grimpeurs : on refait le chemin jusqu'au sommet.
   await test('parc', 'monter à l’accrobranche', async () => {
     await walkMode();

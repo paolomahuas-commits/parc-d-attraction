@@ -584,6 +584,10 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 /* La consigne : une petite ligne discrète sous le titre, pour laisser voir le jeu. */
 .defi p.consigne { top: 146px; width: max-content; max-width: min(620px, 80%); white-space: normal; text-align: center; font-size: 0.9rem; padding: 4px 14px; border-radius: 14px; background: #1d2150d9; box-shadow: none; animation: defi-pop 0.3s ease-out; }
 .defi p.consigne:empty { display: none; }
+.defi .gouts { position: absolute; left: 16px; bottom: 130px; display: grid; gap: 5px; justify-items: start; width: min(290px, 34%); }
+.defi .gouts span { background: #1d2150d9; color: #fff6e6; font-weight: 700; font-size: 0.8rem; line-height: 1.25; padding: 5px 12px; border-radius: 12px; }
+.defi p.choix { position: absolute; left: 50%; top: auto; bottom: 96px; transform: translateX(-50%); margin: 0; display: flex; align-items: center; gap: 8px; background: #fffaf2; color: #1d2150; border: 3px solid #1d2150; border-radius: 16px; padding: 4px 14px; font-weight: 800; font-size: 0.95rem; white-space: nowrap; }
+.defi p.choix i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #1d2150; }
 .defi .carte-ciel { position: absolute; left: 16px; bottom: 150px; width: min(230px, 30%); padding: 10px 12px; border-radius: 18px; background: #0d1338d9; border: 2px solid #9fc8ff66; color: #fff; text-align: center; pointer-events: none; }
 .defi .carte-ciel[hidden] { display: none; }
 .defi .carte-ciel svg { display: block; width: 100%; height: auto; max-height: 24vh; }
