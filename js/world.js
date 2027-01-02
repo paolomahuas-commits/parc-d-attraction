@@ -6,6 +6,8 @@ import { realTrees, grassTufts } from './nature.js';
 import { buildHorizon } from './horizon.js';
 import { noise3 } from './core.js';
 
+import { dressWater } from './fx/onde.js';
+
 // ---------- Eau ----------
 export const waterUniforms = { time: { value: 0 }, dusk: { value: 0 } };
 
@@ -72,6 +74,7 @@ export function water() {
   toon.uniforms.dusk = waterUniforms.dusk;
   const normals = makeWaterNormals();
   const real = new THREE.MeshStandardMaterial({ color: '#23505a', roughness: 0.07, metalness: 0.55, normalMap: normals, normalScale: new THREE.Vector2(0.17, 0.17) });
+  dressWater(real, waterUniforms);
   waterPair = { toon, real, normals };
   return waterPair;
 }

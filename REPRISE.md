@@ -27,9 +27,25 @@ Point 6 fait et mis dans le jeu : bataille de boules de neige (`js/hiver/bataill
 
 K. Château (excursion) : accès plus clair et plus simple, visuels bien meilleurs, de vraies activités (attractions ou jeu d'évasion) ; questions posées à l'auteur, attendre ses réponses.
 
+## Demandes du 2/01 (images à l'appui), à faire avant les points 16 à 21
+
+N1. Acrobranche : voir devant soi le parcours changer pendant qu'on choisit ; 5 à 10 parcours vraiment différents, certains longs (5 à 10 min) et difficiles ; personnalisation plus poussée.
+N2. Chars de la parade : visuels à améliorer ; ils ne doivent jamais traverser les passants.
+N3. Retirer les passages piétons et la ligne blanche du défilé au sol (aucune route) ; déplacer les lampadaires plantés au milieu du passage.
+N4. Transat et serviette : gestes propres à la position allongée (changer de position, bronzer, lunettes de soleil) au lieu de saluer, danser, salto.
+N5. Portail des neiges : à placer au bout du téléphérique, là où il nous emmène à la neige.
+N6. Patinoire : les patineurs glissent de côté et restent au bord ; qu'ils patinent partout, avec des figures, comme des humains.
+N7. Chalets des neiges (crêpes) : visuel amélioré, carte du menu beaucoup plus grande et lisible.
+N8. Écran de fin de partie et de défi : à refaire ; d'abord « Vous avez gagné », puis A (Suite) et seulement ensuite les choix.
+N9. Parc des neiges : beaucoup plus de petites décorations (bonshommes de neige, sculptures de glace).
+N10. Traîneau à chiens : on ne comprend pas comment se déplacer ; montrer l'attelage et la race pendant le choix ; longueur de la course réglable.
+N11. Montagne : une troisième épreuve (l'auteur attend des propositions).
+N12. Mer de balles : on traverse les toboggans et les escaliers ; on doit monter dessus en marchant et être arrêté par le côté ou le dessous.
+N13. Panneau des défis à refaire ; difficulté (niveau et vitesse des adversaires) ; taille des équipements réglable séparément (jusqu'à 3 ou 4 fois), plus de 200 combinaisons.
+N14. Stands de nourriture et de cosmétiques : 3 ou 4 choix au plus, sans « pour combien de personnes » ni supplément en cinquième ou sixième choix.
+
 ## À faire, dans l'ordre
 
-15. Escalade : on ne comprend pas comment sauter, trouver une mécanique logique et l'expliquer ; au moins 5 réglages.
 16. Stands de jeu : des lots flottent sans décor ; pas de plafond (on voit le ciel).
 17. Comptoirs gourmands (limonade, bretzels, fraises, chocolat) : visuels à refaire, avec un fond, de vraies limonades, des images de bretzels.
 18. Colline aux constellations : trois images seulement ; il faut la nuit, chercher des constellations dans le ciel et s'y promener.

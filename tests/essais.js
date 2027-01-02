@@ -373,6 +373,42 @@ const results = [];
     const blocked = p.walk.solids.find((s) => s.hw > 10 && Math.abs(s.x - ride.spot.x - 8) < 20 && Math.abs(s.z - ride.spot.z - 21) < 14);
     return !blocked || 'le circuit est encore fermé aux promeneurs';
   }));
+  await test('parc', 'escalade : les bandes lisses se franchissent en sautant, de trois façons', async () => run(async () => {
+    const P = window.__parc, p = P.players[0], c = P.park.croix;
+    if (p.walk.course) P.ensemble.passToPark();
+    const wall = (await import(new URL('js/layout.js', location.href))).FETE.escalade;
+    const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+    const near = () => { p.walk.stance = null; p.walk.pos.set(wall.x, 0.3, wall.z - 1.1); P.advance(0.3, 0.05); };
+    near();
+    const list = c.here(p)?.settings ?? [];
+    if (list.length < 6 || list.some((s) => s.names.length < 5)) return 'moins de six réglages à cinq choix';
+    const set = (id, i) => c.here(p).settings.find((s) => s.id === id).set(i, p);
+    for (const mode of [0, 1, 2]) {
+      near();
+      set('rochers', 0);
+      set('sauts', mode);
+      p.guest.spot.use(p.guest);
+      P.advance(0.8, 0.05);
+      if (!p.walk.stance) return 'on ne monte pas';
+      key('keydown', 'KeyW');
+      for (let n = 0; n < 900 && !p.walk.stance?.top; n++) {
+        const s = p.walk.stance;
+        if (!s) return `mode ${mode} : tombé`;
+        if (mode === 1 && n % 12 === 0 && !s.goal) { key('keydown', 'Space'); P.advance(0.05, 0.05); key('keyup', 'Space'); }
+        if (mode === 2 && !s.goal) {
+          if (n % 4 === 0 && s.charge === null && s.cool <= 0) key('keydown', 'Space');
+          else if (s.charge > 0.05 && Math.abs(s.force() - 1) < 0.08) key('keyup', 'Space');
+        }
+        P.advance(0.05, 0.05);
+      }
+      key('keyup', 'KeyW');
+      key('keyup', 'Space');
+      if (!p.walk.stance?.top) return `mode ${mode} : sommet jamais atteint`;
+    }
+    near();
+    set('sauts', 0);
+    return true;
+  }));
   await test('neiges', 'patinoire et luge', async () => {
     await run(async () => { await window.__parc.ensemble.goSnow(true); window.__parc.advance(5); });
     const there = await run(() => window.__parc.walk.course?.id === 'neiges');

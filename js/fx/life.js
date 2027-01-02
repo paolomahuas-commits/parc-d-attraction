@@ -375,36 +375,56 @@ function waterShow(parent, jets, perJet, size) {
       attribute vec3 info;
       uniform float uTime, uStep, uDusk, scale;
       varying vec3 vColor;
+      varying vec3 vForm; // direction de la goutte à l'écran, et sa nature (1 : brume)
       varying float vAlpha;
       vec3 hue(float h) { return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
+      // Huit tableaux qui s'enchaînent : la hauteur des jets, et de combien ils se penchent.
+      vec2 dance(float show, float ring, float angle, float odd) {
+        float t = uTime;
+        if (show < 0.5) return vec2(0.6 + 0.4 * sin(t * 2.0 - angle * 2.0 - ring), 1.0);
+        if (show < 1.5) return vec2(0.18 + 0.82 * smoothstep(-0.3, 0.3, sin(t * 2.4 + odd * 3.14159)), 1.0);
+        if (show < 2.5) return vec2(0.3 + 0.7 * pow(abs(sin(t * 1.25 + ring * 1.1)), 2.0), 1.0);
+        if (show < 3.5) return vec2(0.35 + 0.65 * (1.0 - fract(uStep / 4.0)), 1.0);
+        if (show < 4.5) return vec2(0.25 + 0.75 * pow(0.5 + 0.5 * sin(angle * 3.0 + ring * 1.4 - t * 2.2), 2.0), 1.5);
+        if (show < 5.5) return vec2(0.8, 2.4 * sin(t * 1.5 + ring * 0.8));
+        if (show < 6.5) return vec2(0.45 + 0.55 * smoothstep(0.1, 0.9, fract(t * 0.35 - ring * 0.25)), -0.6);
+        return vec2(0.85 + 0.35 * step(0.55, fract(t * 1.9 + odd * 0.5 + ring * 0.25)), 1.3);
+      }
       void main() {
         float ring = info.x, angle = info.y, odd = info.z;
-        float show = mod(floor(uTime / 11.0), 4.0);
-        float m = show < 0.5 ? 0.6 + 0.4 * sin(uTime * 2.0 - angle * 2.0 - ring)
-          : show < 1.5 ? 0.18 + 0.82 * smoothstep(-0.3, 0.3, sin(uTime * 2.4 + odd * 3.14159))
-          : show < 2.5 ? 0.3 + 0.7 * pow(abs(sin(uTime * 1.25 + ring * 1.1)), 2.0)
-          : 0.35 + 0.65 * (1.0 - fract(uStep / 4.0));
-        float h = shoot.z * m;
-        float life = fract(uTime * (0.95 / sqrt(max(1.0, shoot.z * 0.35))) + shoot.w);
+        float beat = uTime / 11.0, show = mod(floor(beat), 8.0);
+        vec2 m = mix(dance(mod(show + 7.0, 8.0), ring, angle, odd), dance(show, ring, angle, odd), smoothstep(0.0, 0.12, fract(beat)));
+        float h = shoot.z * m.x, pace = 0.95 / sqrt(max(1.0, shoot.z * 0.35));
+        float life = fract(uTime * pace + shoot.w), mist = step(0.9, fract(shoot.w * 91.7));
         vec3 p = position;
-        p.xz += shoot.xy * life;
+        p.xz += shoot.xy * life * m.y * (1.0 + mist * 0.6);
         p.y += 4.0 * h * life * (1.0 - life * 0.93);
+        vec3 q = p + vec3(shoot.x * m.y, 4.0 * h * (1.0 - life * 1.86), shoot.y * m.y) * 0.02;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = min(42.0, ${size.toFixed(3)} * (0.6 + life) * scale / -mv.z);
+        vec4 ahead = projectionMatrix * modelViewMatrix * vec4(q, 1.0);
+        vec2 way = ahead.xy / ahead.w - gl_Position.xy / gl_Position.w;
+        vForm = vec3(normalize(way + vec2(0.0, 0.00001)), mist);
+        gl_PointSize = clamp(${size.toFixed(3)} * mix(0.75 + life * 0.5, 3.6, mist) * scale / -mv.z, 1.6, mix(46.0, 120.0, mist));
         vec3 night = hue(fract(uTime * 0.045 + ring * 0.17 + angle * 0.08 + odd * 0.04));
         float lit = smoothstep(0.25, 0.8, uDusk);
-        vColor = mix(vec3(0.88, 0.96, 1.0), night * 1.35 + 0.12, lit * (1.0 - life * 0.35));
-        vAlpha = (1.0 - life * 0.6) * (0.55 + lit * 0.2);
+        vColor = mix(mix(vec3(0.97, 0.995, 1.0), vec3(0.74, 0.92, 1.0), life * 0.7), night * 1.7 + 0.16, lit * (1.0 - life * 0.3));
+        vAlpha = mist > 0.5 ? 0.07 * (1.0 - life) * smoothstep(0.0, 0.15, life) : (1.0 - life * 0.45) * (0.82 + lit * 0.15);
       }`,
     fragmentShader: `
       varying vec3 vColor;
+      varying vec3 vForm;
       varying float vAlpha;
       void main() {
-        float d = length(gl_PointCoord - 0.5) * 2.0;
-        float a = (1.0 - smoothstep(0.2, 1.0, d)) * vAlpha;
+        vec2 c = gl_PointCoord * 2.0 - 1.0;
+        c.y = -c.y;
+        // Une goutte étirée dans le sens de sa course, au bord net ; la brume reste ronde et douce.
+        float along = dot(c, vForm.xy), over = dot(c, vec2(-vForm.y, vForm.x));
+        float d = vForm.z > 0.5 ? length(c) : length(vec2(along * 1.02, over * (2.7 + along * 0.9)));
+        float a = (1.0 - smoothstep(vForm.z > 0.5 ? 0.0 : 0.68, 1.0, d)) * vAlpha;
         if (a < 0.01) discard;
-        gl_FragColor = vec4(vColor, a);
+        float shine = vForm.z > 0.5 ? 0.0 : smoothstep(0.5, 0.0, length(vec2(along - 0.2, over * 3.4)));
+        gl_FragColor = vec4(vColor + shine * 0.25, a);
         #include <colorspace_fragment>
       }`,
   });
@@ -416,7 +436,8 @@ function waterShow(parent, jets, perJet, size) {
 
 function fountains(parent) {
   const lagoon = [{ x: LAGOON.x, y: 0.2, z: LAGOON.z, dx: 0, dz: 0, h: 21, spread: 1.2, ring: 0, angle: 0 }];
-  [[5, 8, 12, -0.8], [11, 16, 8, -2.4], [18, 24, 4.6, 3.2]].forEach(([radius, count, h, lean], ring) => {
+  // Trois couronnes, et de grandes arches qui se rejoignent vers le milieu.
+  [[5, 10, 13, -0.8], [11, 20, 8.5, -2.4], [18, 36, 5, 3.2], [18.6, 12, 9.5, -10]].forEach(([radius, count, h, lean], ring) => {
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2;
       lagoon.push({ x: LAGOON.x + Math.cos(a) * radius, y: 0.2, z: LAGOON.z + Math.sin(a) * radius, dx: Math.cos(a) * lean, dz: Math.sin(a) * lean, h, spread: 0.45, ring: ring + 1, angle: a });
@@ -426,7 +447,7 @@ function fountains(parent) {
     const a = (i / 14) * Math.PI * 2;
     return { x: Math.cos(a) * 2.45, y: 0.72, z: -55.75 + Math.sin(a) * 2.45, dx: -Math.cos(a) * 1.7, dz: -Math.sin(a) * 1.7, h: 2.3, spread: 0.12, ring: 1, angle: a };
   });
-  return [waterShow(parent, lagoon, 90, 0.42), waterShow(parent, midway, 46, 0.11)];
+  return [waterShow(parent, lagoon, 230, 0.36), waterShow(parent, midway, 90, 0.1)];
 }
 
 export class Life {

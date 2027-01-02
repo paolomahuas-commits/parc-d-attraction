@@ -401,34 +401,15 @@ function seaLife(ctx, c) {
   });
 }
 
-// Plus on avance, plus c'est profond : clair sur le sable, bleu nuit au large.
-function depthVeil(ctx) {
-  const wide = MER.x1 - MER.x0, geo = new THREE.PlaneGeometry(wide, MER.half * 2, 40, 1).rotateX(-Math.PI / 2);
-  const at = geo.attributes.position, colors = new Float32Array(at.count * 4);
-  const stops = [[0, '#a6f0dc', 0.55], [7, '#5fd6cc', 0.3], [18, '#1a86b8', 0.2], [38, '#0a3f7d', 0.55], [62, '#082c66', 0.62], [wide, '#1f7fb4', 0.1]];
-  const c = new THREE.Color(), next = new THREE.Color();
-  for (let i = 0; i < at.count; i++) {
-    const d = at.getX(i) + wide / 2;
-    let k = 0;
-    while (k < stops.length - 2 && d > stops[k + 1][0]) k++;
-    const [a, from, alpha] = stops[k], [b, to, beta] = stops[k + 1], t = Math.min(1, Math.max(0, (d - a) / (b - a)));
-    c.set(from).lerp(next.set(to), t);
-    colors.set([c.r, c.g, c.b, alpha + (beta - alpha) * t], i * 4);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 4));
-  const veil = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
-  veil.position.set(MER.x0 + wide / 2, 0.055, MER.z);
-  ctx.moving.add(veil);
-}
-
 // ---------- 133. La plage ----------
 function beach(ctx) {
   const c = FETE.plage, x0 = c.x - 15, z0 = c.z - 41, z1 = c.z + 41;
   patch(ctx, c.x - 4, c.z, 22, 82, sand(), 0.03);
   const wide = MER.x1 - MER.x0 + 1;
-  const sea = put(ctx.moving, new THREE.PlaneGeometry(wide, MER.half * 2), water(), [MER.x0 - 1 + wide / 2, 0.05, MER.z], [-Math.PI / 2, 0, 0]);
+  // Le fond : du sable clair près du bord, puis le bleu. Les vagues (vagues.js) sont dessinées par-dessus.
+  patch(ctx, MER.x0 + 7, MER.z, 20, MER.half * 2, sand(), 0.028);
+  const sea = put(ctx.moving, new THREE.PlaneGeometry(wide - 16, MER.half * 2), water(), [MER.x0 + 15 + (wide - 16) / 2, 0.05, MER.z], [-Math.PI / 2, 0, 0]);
   sea.receiveShadow = false;
-  depthVeil(ctx);
   // La grève, à droite : le sable continue derrière le mini-golf.
   for (const g of GREVE) patch(ctx, g.x, g.z, g.w, g.d, sand(), 0.032);
   // Le sable borde la baie de chaque côté : pas d'herbe qui trempe.
@@ -438,8 +419,6 @@ function beach(ctx) {
   seaLife(ctx, c);
   bigWaves(ctx);
   waveDesk(ctx, c.x - 0.4, c.z - 6);
-  const foam = put(ctx.moving, box(0.5, 0.04, MER.half * 2), white(), [c.x + 7, 0.07, MER.z]);
-  ctx.updaters.push((dt, time) => (foam.position.x = c.x + 6.6 + Math.sin(time * 1.3) * 0.5));
   // Neuf parasols, chacun avec son transat tourné vers la mer : on peut s'y allonger.
   for (let i = 0; i < 9; i++) {
     const x = c.x - 6 + (i % 3) * 3.6, z = z0 + 8 + i * 8.2;

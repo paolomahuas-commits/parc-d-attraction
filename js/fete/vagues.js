@@ -7,6 +7,8 @@ import { THREE } from '../core.js';
 import { MER, FETE } from '../layout.js';
 import { spot, banner } from './outils.js';
 import { sound } from '../audio.js';
+import { water, waterUniforms } from '../world.js';
+import { dressWater } from '../fx/onde.js';
 
 const HEIGHTS = [
   { name: 'mer d’huile', label: 'Mer d’huile', h: 0.05 },
@@ -23,7 +25,7 @@ const PACES = [
   { name: 'déchaînée', label: 'Déchaînée', k: 2 },
 ];
 const TINTS = [
-  { name: 'turquoise', label: 'Lagon turquoise', deep: '#1795ad', high: '#57dccb' },
+  { name: 'turquoise', label: 'Lagon turquoise', deep: '#0b7f9e', high: '#3fd0cb' },
   { name: 'bleu océan', label: 'Bleu océan', deep: '#1b4fa8', high: '#4d9ae8' },
   { name: 'émeraude', label: 'Vert émeraude', deep: '#0f7a58', high: '#4fd39a' },
   { name: 'couchant', label: 'Rose du couchant', deep: '#a84a86', high: '#ffa18f' },
@@ -32,13 +34,20 @@ const TINTS = [
 
 const sea = { height: 2, pace: 2, tint: 0, now: HEIGHTS[2].h, clock: 0 };
 
-const FROM = MER.x0 + 16.5, TO = FROM + 56, SIDE = MER.half - 0.6; // au-delà : le grand large, calme et profond
+const FROM = MER.x0 + 16.5, TO = MER.x1 - 2, SIDE = MER.half - 0.6; // la ligne de bouées, et le large d'où partent les vagues
 const smooth = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
-// Plate au ras des bouées et sur les bords, pleine au large.
-const envelope = (x, z) => smooth(FROM, FROM + 8, x) * (1 - smooth(TO - 5, TO, x)) * (1 - smooth(SIDE - 8, SIDE, Math.abs(z - MER.z)));
-// De 0 (creux) à 1 (crête) : des rouleaux un peu tordus qui avancent vers le sable.
-const swell = (x, z, t) => (Math.sin(x * 0.58 + t * 1.25 + Math.sin(z * 0.11) * 1.3 + Math.sin(z * 0.043 + 1.7) * 1.1) + 1) / 2;
-export const waveHeight = (x, z, ahead = 0) => sea.now * envelope(x, z) * swell(x, z, sea.clock + ahead) ** 2.2;
+// Les vagues naissent au large, grossissent, déferlent avant les bouées et meurent en clapotis sur le sable.
+const envelope = (x, z) => (0.1 * smooth(MER.x0 - 1, MER.x0 + 5, x) + 0.9 * smooth(FROM - 3, FROM + 13, x)) * (1 - 0.75 * smooth(FROM + 30, TO, x)) * (1 - smooth(TO - 6, TO, x)) * (1 - smooth(SIDE - 8, SIDE, Math.abs(z - MER.z)));
+// Jamais deux pareilles de suite : six moyennes, trois deux fois plus hautes, puis trois petites pour souffler.
+const SIZES = [0.5, 0.38, 0.55, 0.42, 0.5, 0.46, 1, 0.92, 1.06, 0.22, 0.3, 0.2];
+const GAP = 15.5, SPEED = 3.1; // mètres entre deux crêtes, mètres par seconde
+// Une vague : le front raide du côté de la plage, le dos en pente douce. De 0 (creux) à 1 (crête).
+const swell = (x, z, t) => {
+  const u = (x + Math.sin(z * 0.11) * 1.5 + Math.sin(z * 0.043 + 1.7) * 2.2 + t * SPEED) / GAP, k = Math.floor(u), d = u - k - 0.5;
+  const w = d < 0 ? 0.115 : 0.2;
+  return SIZES[((k % 12) + 12) % 12] * Math.exp(-(d * d) / (w * w));
+};
+export const waveHeight = (x, z, ahead = 0) => sea.now * envelope(x, z) * swell(x, z, sea.clock + ahead);
 
 export const seaPower = () => sea.now; // la force de la mer, en mètres de crête
 const BIG = 1.1; // au-delà, une crête renverse qui la prend de face
@@ -46,30 +55,6 @@ const RUNUP = [0, 0.8, 2.2, 4.2, 6.5]; // de combien l'eau avance sur le sable, 
 let reach = RUNUP[2];
 // Le bord de l'eau sur la plage : il avance quand une crête arrive, puis se retire.
 const shore = (z) => MER.x0 - reach * (0.3 + 0.7 * swell(MER.x0, z, sea.clock - 0.5));
-
-// L'eau qui monte sur le sable, et son liseré d'écume.
-function runup(ctx) {
-  const strip = (color, opacity, y, order) => {
-    const geo = new THREE.PlaneGeometry(1, MER.half * 2, 1, 180).rotateX(-Math.PI / 2);
-    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.25, transparent: true, opacity, depthWrite: false });
-    const mesh = new THREE.Mesh(geo, material);
-    mesh.position.set(0, y, MER.z);
-    mesh.renderOrder = order;
-    mesh.frustumCulled = false;
-    ctx.moving.add(mesh);
-    return Object.assign(geo.attributes.position, { material });
-  };
-  const water = strip('#57dccb', 0.55, 0.075, 1), foam = strip('#ffffff', 0.85, 0.09, 2);
-  const shape = () => {
-    for (let i = 0; i < water.count; i++) {
-      const z = water.getZ(i) + MER.z, front = shore(z), left = i % 2 === 0;
-      water.setX(i, left ? front : MER.x0 + 1.2);
-      foam.setX(i, left ? front - 0.1 : front + Math.min(0.45, 0.1 + reach * 0.09));
-    }
-    water.needsUpdate = foam.needsUpdate = true;
-  };
-  return { shape, tint: (color) => water.material.color.set(color) };
-}
 
 const choose = (ctx, guest, key, list, i, text) => {
   sea[key] = i;
@@ -91,45 +76,78 @@ export const waveSettings = (ctx, walk) => [
 }));
 
 export function bigWaves(ctx) {
-  const wide = TO - FROM, deep = SIDE * 2, nx = 76, nz = 150;
-  const geo = new THREE.PlaneGeometry(wide, deep, nx, nz).rotateX(-Math.PI / 2);
-  const count = geo.attributes.position.count;
-  const colors = new THREE.BufferAttribute(new Float32Array(count * 4), 4);
-  geo.setAttribute('color', colors);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.08, transparent: true, depthWrite: true }));
-  mesh.position.set(FROM + wide / 2, 0.065, MER.z);
-  mesh.receiveShadow = false;
+  // Une seule nappe, du sable jusqu'au large ; la carte graphique dessine les vagues, avec la même
+  // formule que « waveHeight » pour que les nageurs montent et descendent avec elles.
+  const west = MER.x0 - 9, wide = TO + 2 - west, deep = MER.half * 2;
+  const geo = new THREE.PlaneGeometry(wide, deep, 250, 120).rotateX(-Math.PI / 2);
+  const f = (v) => v.toFixed(4);
+  const material = new THREE.MeshStandardMaterial({ transparent: true, normalMap: water().normals });
+  dressWater(material, waterUniforms, { calm: 0.3 });
+  const own = { uMer: { value: sea.now }, uTemps: { value: 0 }, uBord: { value: reach } };
+  const plain = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    plain(shader, renderer);
+    Object.assign(shader.uniforms, own);
+    const wave = `
+      uniform float uMer, uTemps, uBord;
+      float merTaille(float k) {
+        float i = mod(k, 12.0);
+        ${SIZES.map((v, i) => `${i ? 'else ' : ''}if (i < ${i}.5) return ${f(v)};`).join('\n        ')}
+        return 0.0;
+      }
+      float merPli(vec2 p) { return p.x + sin(p.y * 0.11) * 1.5 + sin(p.y * 0.043 + 1.7) * 2.2; }
+      float merHoule(vec2 p) {
+        float u = (merPli(p) + uTemps * ${f(SPEED)}) / ${f(GAP)}, k = floor(u), d = u - k - 0.5, w = d < 0.0 ? 0.115 : 0.2;
+        return merTaille(k) * exp(-(d * d) / (w * w));
+      }
+      float merPlace(vec2 p) {
+        return (0.1 * smoothstep(${f(MER.x0 - 1)}, ${f(MER.x0 + 5)}, p.x) + 0.9 * smoothstep(${f(FROM - 3)}, ${f(FROM + 13)}, p.x)) * (1.0 - 0.75 * smoothstep(${f(FROM + 30)}, ${f(TO)}, p.x))
+          * (1.0 - smoothstep(${f(TO - 6)}, ${f(TO)}, p.x)) * (1.0 - smoothstep(${f(SIDE - 8)}, ${f(SIDE)}, abs(p.y - ${f(MER.z)})));
+      }
+      float merHaut(vec2 p) { return uMer * merPlace(p) * merHoule(p); }`;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${wave}`)
+      .replace('#include <beginnormal_vertex>', `
+        vec2 lieu = position.xz + vec2(${f(west + wide / 2)}, ${f(MER.z)});
+        float haut = merHaut(lieu);
+        vec3 objectNormal = normalize(vec3(haut - merHaut(lieu + vec2(0.35, 0.0)), 0.35, haut - merHaut(lieu + vec2(0.0, 0.35))));`)
+      .replace('#include <begin_vertex>', `
+        vec3 transformed = vec3(position.x, haut, position.z);
+        vOnde = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    shader.fragmentShader = shader.fragmentShader.replace('uniform vec3 uDeep, uClear;', `uniform vec3 uDeep, uClear;\n${wave}`)
+      .replace('float froth = 0.0;', `
+        vec2 lieu = vOnde.xz;
+        float u = (merPli(lieu) + uTemps * ${f(SPEED)}) / ${f(GAP)}, rang = floor(u), d = u - rang - 0.5, place = merPlace(lieu), taille = merTaille(rang);
+        float creux = merHoule(lieu), force = clamp(uMer * taille * 1.1, 0.0, 1.0);
+        // Le fond clair près du sable ; la vague laisse passer la lumière sous sa crête.
+        float pres = 1.0 - smoothstep(${f(MER.x0)}, ${f(MER.x0 + 30)}, lieu.x);
+        eau = mix(mix(eau, uDeep * 0.72, smoothstep(${f(FROM + 14)}, ${f(TO)}, lieu.x) * 0.8), uClear * 1.08 + web * uClear * 0.35, pres * 0.75);
+        eau = mix(eau, uClear * 1.25, smoothstep(0.15, 0.9, creux / max(0.2, taille)) * place * 0.75);
+        // L'écume : un liseré net sur la crête, un rideau qui coule sur le front, une dentelle derrière.
+        float grain = ondeN(vec2(lieu.y * 1.1, lieu.x * 2.4) + rang * 3.1) * 0.5 + ondeN(lieu * 4.3 + vec2(uTemps * 0.6, 0.0)) * 0.32 + ondeN(lieu * 11.0) * 0.18;
+        float casse = force * place * (1.0 - smoothstep(${f(FROM + 12)}, ${f(FROM + 42)}, lieu.x) * 0.65);
+        float crete = smoothstep(0.05, 0.0, abs(d + 0.012) - 0.018 * casse) * smoothstep(0.12, 0.3, casse + grain * 0.2);
+        float rideau = smoothstep(-0.16, -0.02, d) * step(d, 0.0) * smoothstep(0.62 - casse * 0.3, 0.72 - casse * 0.24, grain + casse * 0.16);
+        float traine = smoothstep(0.34, 0.0, d) * step(0.0, d) * smoothstep(0.66 - casse * 0.17, 0.72 - casse * 0.15, grain);
+        float froth = max(crete, max(rideau * smoothstep(0.15, 0.5, casse), traine * smoothstep(0.1, 0.4, casse) * 0.85));
+        // Le bord de l'eau sur le sable : il avance et se retire avec chaque vague.
+        float bord = lieu.x - (${f(MER.x0)} - uBord * (0.3 + 0.7 * merHoule(vec2(${f(MER.x0)}, lieu.y) - vec2(0.5 * ${f(SPEED)}, 0.0)))) + (grain - 0.5) * 0.9;
+        if (bord < 0.0) discard;
+        froth = max(froth, smoothstep(0.55, 0.3, bord) + smoothstep(0.62, 0.68, grain) * (1.0 - smoothstep(0.5, 3.4, bord)) * 0.8);
+        diffuseColor.a = max(mix(0.4, 1.0, smoothstep(0.0, 9.0, bord)), clamp(froth, 0.0, 1.0)) * (1.0 - smoothstep(${f(TO - 3)}, ${f(TO + 2)}, lieu.x));`);
+  };
+  material.customProgramCacheKey = () => 'mer';
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.position.set(west + wide / 2, 0.085, MER.z);
+  mesh.receiveShadow = true;
   ctx.moving.add(mesh);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.5, 0), Math.hypot(wide, deep) / 2 + 3);
-  const at = geo.attributes.position;
-  const low = new THREE.Color(), high = new THREE.Color(), white = new THREE.Color('#f4fdff'), c = new THREE.Color();
   const tmp = new THREE.Vector3(), up = new THREE.Vector3(0, 3, 0);
-  let shown = -1;
-
-  const shape = () => {
-    const tint = TINTS[sea.tint];
-    low.set(tint.deep);
-    high.set(tint.high);
-    const foam = Math.min(1, sea.now * 1.3);
-    for (let i = 0; i < count; i++) {
-      const x = at.getX(i) + mesh.position.x, z = at.getZ(i) + MER.z;
-      const env = envelope(x, z), s = swell(x, z, sea.clock);
-      at.setY(i, sea.now * env * s ** 2.2);
-      // Plus on est loin, plus l'eau est profonde, et sombre.
-      c.copy(low).lerp(high, s * s).multiplyScalar(1 - 0.5 * smooth(FROM + 6, TO - 6, x));
-      // L'écume coiffe les crêtes, d'autant plus que la mer est forte.
-      const lip = Math.max(0, s - 0.86) / 0.14;
-      c.lerp(white, lip * lip * foam * env);
-      colors.setXYZW(i, c.r, c.g, c.b, Math.min(1, env * 1.6) * 0.94);
-    }
-    at.needsUpdate = colors.needsUpdate = true;
-    geo.computeVertexNormals();
-    shown = sea.tint;
+  const tinted = (i) => {
+    material.userData.onde.uDeep.value.set(TINTS[i].deep);
+    material.userData.onde.uClear.value.set(TINTS[i].high);
   };
-  shape();
 
   const rumble = new WeakMap(), crests = new WeakMap(), taught = new WeakSet();
-  const beach = runup(ctx);
   let wet = -1;
 
   // La crête renverse le nageur : il se débat, remonte en appuyant sur A, puis reprend son souffle.
@@ -183,15 +201,14 @@ export function bigWaves(ctx) {
 
   ctx.updaters.push((dt, time) => {
     const walkers = [...ctx.walkers()];
-    // La houle ne se recalcule que si quelqu'un peut la voir.
-    const near = walkers.some(({ walk }) => Math.hypot(walk.pos.x - mesh.position.x, walk.pos.z - MER.z) < 150);
     sea.clock += dt * PACES[sea.pace].k;
     const want = HEIGHTS[sea.height].h;
     sea.now += (want - sea.now) * Math.min(1, dt * 1.6);
-    if (near || shown !== sea.tint) shape();
     reach += (RUNUP[sea.height] - reach) * Math.min(1, dt * 0.8);
-    if (wet !== sea.tint) beach.tint(TINTS[(wet = sea.tint)].high);
-    if (near) beach.shape();
+    if (wet !== sea.tint) tinted((wet = sea.tint));
+    own.uMer.value = sea.now;
+    own.uTemps.value = sea.clock % ((GAP * 12) / SPEED); // douze vagues, et la série recommence
+    own.uBord.value = reach;
     for (const { walk, guest } of walkers) {
       const s = walk.stance;
       if (!s && walk.hero.id === 'walk' && Math.abs(walk.pos.z - MER.z) < MER.half && walk.pos.x < MER.x0 + 1 && walk.pos.x > shore(walk.pos.z)) {

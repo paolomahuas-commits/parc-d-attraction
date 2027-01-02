@@ -762,11 +762,17 @@ function dress(still, route, x, H, front, r) {
 }
 
 const WEATHERS = ['soleil', 'pluie glissante', 'neige', 'nuit à la frontale', 'grand vent'];
+// Les bandes lisses : rien à quoi s'accrocher, il faut sauter par-dessus jusqu'à la prise jaune.
+const GAPS = [['aucune', 0], ['une seule', 1], ['quelques-unes', 2], ['beaucoup', 3], ['partout', 5]];
+const LEAPS = ['tout seuls', 'd’une pression', 'à bien doser', 'à bien viser', 'd’expert : doser et viser'];
+const STONES = [['aucun', Infinity], ['rares', 2.2], ['normal', 1], ['pluie de rochers', 0.5], ['avalanche', 0.28]];
+const PACES = [['tranquille', 0.7], ['normale', 1], ['vive', 1.4], ['éclair', 1.9], ['araignée', 2.8]];
+const REACH = 1.7; // des pieds aux mains
 const ROPES = [{ name: 'sable et rouge', color: '#f4e3b0', glove: '#e2475f' }, { name: 'bleu', color: '#3f7fd8', glove: '#1c9fc4' }, { name: 'rose', color: '#ff7ab8', glove: '#b0489f' }, { name: 'vert fluo', color: '#8dff6a', glove: '#2fae5f' }, { name: 'doré', color: '#ffc531', glove: '#c98a1a' }];
 const ropeTop = new THREE.Vector3(), ropeEnd = new THREE.Vector3(), ropeDir = new THREE.Vector3(), upAxis = new THREE.Vector3(0, 1, 0);
 
 export function climbingWalls(ctx) {
-  let weather = 0, rope = 0;
+  let weather = 0, rope = 0, smooths = 2, leaping = 1, stones = 2, pace = 1;
   const c = FETE.escalade, front = c.z + 0.9;
   const still = group(ctx.still);
   const star = new THREE.OctahedronGeometry(0.24);
@@ -829,8 +835,51 @@ export function climbingWalls(ctx) {
       const m = put(moving, star, glow('#ffd23a', 1.2, 2.8), [x - 1.1 + r() * 2.2, ((k + 1) / 5) * (H - 1) + 1.2, front - 0.35]);
       return m;
     });
-    return { route, x, H, rocks, stars, bell, rope, gloves, ringing: 0, wait: 1, who: null };
+    // L'anneau jaune : là où le prochain saut vous mènera. L'anneau blanc : la force du saut que l'on dose.
+    const aim = group(moving), power = group(moving);
+    put(aim, ring(0.34, 0.06, 28).rotateX(Math.PI / 2), glow('#ffe14a', 1.5, 3), [0, 0, 0]);
+    put(aim, cone(0.16, 0.26, 3), glow('#ffe14a', 1.5, 3), [0, 0.62, 0]);
+    put(power, ring(0.24, 0.05, 24).rotateX(Math.PI / 2), glow('#ffffff', 1.5, 3), [0, 0, 0]);
+    aim.visible = power.visible = false;
+    return { route, x, H, rocks, stars, bell, rope, gloves, aim, power, bands: group(ctx.moving), gaps: [], ringing: 0, wait: 1, who: null };
   });
+  // Pose les bandes lisses de chaque voie ; « lo » et « hi » : la hauteur des pieds avant et après le saut.
+  const smoothen = () => {
+    for (const tower of towers) {
+      const { x, H, route, bands } = tower;
+      bands.traverse((m) => m.isMesh && m.geometry.dispose());
+      bands.clear();
+      const count = Math.min(Math.floor((H - 4) / 3.1), Math.round(GAPS[smooths][1] * (H / 14) + (smooths ? 0.3 : 0))), tall = 1.5;
+      const slick = paint({ mousse: '#dfe9d8', glace: '#eaf7ff', volcan: '#2b2530' }[route.theme], { rough: 0.08, metal: 0.25 });
+      tower.gaps = Array.from({ length: count }, (_, k) => {
+        const from = 2.9 + ((k + 0.5) / count) * (H - 4.6) - tall / 2, at = x + [0.5, -0.6, 0.1, 0.75, -0.3][k % 5];
+        put(bands, box(3.1, tall, 0.34, 0.05), slick, [x, from + tall / 2, front - 0.14]);
+        for (const dy of [0.05, tall - 0.05]) for (let i = 0; i < 8; i++) put(bands, box(0.38, 0.1, 0.05), paint(i % 2 ? '#26222e' : '#ffd23f'), [x - 1.36 + i * 0.388, from + dy, front - 0.33]);
+        for (const dy of [0.45, 0.8]) for (const e of [-1, 1]) put(bands, box(0.42, 0.11, 0.05), glow('#ffe14a', 0.9, 2), [at + e * 0.15, from + dy, front - 0.34], [0, 0, -e * 0.75]);
+        const hold = group(bands, at, from + tall + 0.12, front - 0.24);
+        put(hold, ball(0.24, 12, 9), glow('#ffd23f', 0.8, 1.8), [0, 0, 0], null, [1.5, 0.7, 0.8]);
+        return { lo: from - REACH, hi: from + tall + 0.15 - REACH, x: at, home: at, hold };
+      });
+      applyStyle(bands);
+    }
+  };
+  // Où mène un saut depuis ici ? Par-dessus la bande lisse si l'on est dessous, un bond plus haut sinon.
+  const landing = (tower, climb) => {
+    const gap = tower.gaps.find((g) => climb.y <= g.lo + 0.03 && g.lo - climb.y < 1);
+    if (gap) return { y: gap.hi, x: gap.x, gap };
+    const next = tower.gaps.find((g) => g.lo >= climb.y);
+    return { y: Math.min(tower.H - REACH, next ? next.lo : Infinity, climb.y + 1.6), x: climb.x, gap: null };
+  };
+  // Le saut lui-même. « force » : 1 quand il est juste assez fort.
+  const jumpTo = (tower, climb, force = 1) => {
+    const to = landing(tower, climb), rise = (to.y - climb.y) * force, careful = climb.easy ? 1 : leaping;
+    climb.cool = 0.9;
+    climb.charge = null;
+    sound.hiss(0.25, { freq: 700, q: 1, gain: 0.2, to: 1900 });
+    const missed = to.gap && ((careful === 2 || careful === 4) && Math.abs(rise - (to.y - climb.y)) > 0.45 || careful >= 3 && Math.abs(to.x - climb.x) > 0.55);
+    climb.miss = Boolean(missed);
+    climb.goal = { y: missed ? climb.y + Math.min(rise, 1.6) : to.gap ? to.y : Math.min(climb.y + rise, to.y), x: to.gap && !missed ? to.x : climb.x };
+  };
   ctx.solids.push({ x: c.x, z: front + 0.45, hw: 5.2, hd: 0.45, tall: 20 });
   banner(ctx, c.x + 7.2, c.z - 0.6, 'Escalade', '#ff7a45', -Math.PI / 2, 3.6);
   ctx.points.escalade = { x: c.x, z: front - 4.2 };
@@ -853,23 +902,50 @@ export function climbingWalls(ctx) {
           this.shake = Math.max(0, this.shake - dt * 3);
           this.hug = Math.max(0, (this.hug ?? 0) - dt);
           this.cool = Math.max(0, (this.cool ?? 0) - dt);
-          // S'élancer : un bond vers la prise d'au-dessus.
-          if (this.leap > 0 && !this.down) {
-            const step = Math.min(this.leap, 7 * dt);
-            this.leap -= step;
-            this.y = Math.min(H - 1.7, this.y + step);
+          const mode = this.easy ? 1 : leaping, doses = mode === 2 || mode === 4;
+          if (this.goal) {
+            // En plein saut vers l'anneau jaune.
+            const left = this.goal.y - this.y, step = Math.min(Math.max(0, left), 6.5 * dt);
+            this.y += step;
+            this.x += (this.goal.x - this.x) * Math.min(1, dt * 9);
+            if (left - step < 0.02) {
+              if (this.miss) {
+                // Raté : la corde retient la chute deux mètres plus bas.
+                this.y = Math.max(0, this.y - 2.4);
+                this.shake = 1;
+                sound.boing();
+                ctx.open('toast', guest, doses ? 'Raté ! Relâchez A quand l’anneau blanc est dans l’anneau jaune.' : 'Raté ! Sautez quand la prise jaune est juste au-dessus de vous.');
+              } else (this.x = this.goal.x), sound.click(1.2);
+              this.goal = null;
+              this.settle();
+            }
+          } else if (!this.down && this.cool <= 0) {
+            if (doses && input.jump) this.charge = 0;
+            else if (!doses && input.jump) jumpTo(tower, this);
+            if (this.charge !== null) {
+              this.charge += dt / 0.9;
+              if (!input.held && this.charge > 0.05) jumpTo(tower, this, this.force());
+            }
+            // Le réglage « tout seuls » : il suffit de continuer à monter.
+            if (mode === 0 && input.my > 0.5 && !this.goal && landing(tower, this).gap && landing(tower, this).gap.lo - this.y < 0.05) jumpTo(tower, this);
           }
-          if (input.jump && !this.down) this.down = 0.01;
           if (this.down) {
             this.down += dt;
             // En haut, on savoure un instant avant de redescendre en rappel.
             if (this.down > (this.top ? 1.6 : 0)) this.y = Math.max(0, this.y - 8 * dt);
-          } else {
-            const up = Math.max(-1, Math.min(1, input.my)), side = Math.max(-1, Math.min(1, input.mx));
+          } else if (!this.goal) {
+            const up = this.only ? 0 : Math.max(-1, Math.min(1, input.my)), side = Math.max(-1, Math.min(1, input.mx));
             const before = this.y;
             // Sous la neige on monte moins vite ; sous la pluie on glisse dès qu'on s'arrête.
-            this.y = Math.max(0, this.y + up * (up > 0 ? (weather === 2 ? 1.9 : weather === 4 ? 2.05 : 2.4) : 3) * dt);
-            if (weather === 1 && up <= 0.1 && this.leap <= 0 && this.y > 0.2) this.y = Math.max(0, this.y - 0.45 * dt);
+            this.y = Math.max(0, this.y + up * (up > 0 ? (weather === 2 ? 1.9 : weather === 4 ? 2.05 : 2.4) : 3) * PACES[pace][1] * dt);
+            // Une bande lisse arrête la montée ; en descendant, on la franchit d'un pas.
+            const wall = tower.gaps.find((g) => before <= g.lo + 0.001 && this.y > g.lo);
+            if (wall) {
+              this.y = wall.lo;
+              if (up > 0.3 && !this.told) (this.told = true), ctx.open('toast', guest, ['Bande lisse : continuez à monter, vous sautez tout seul.', 'Bande lisse, rien à quoi s’accrocher : appuyez sur A pour sauter jusqu’à la prise jaune.', 'Bande lisse : gardez A enfoncé, relâchez quand l’anneau blanc est dans l’anneau jaune.', 'Bande lisse : la prise jaune bouge, appuyez sur A quand elle est au-dessus de vous.', 'Bande lisse : gardez A enfoncé, relâchez quand l’anneau blanc est dans l’anneau jaune.'][mode]);
+            }
+            this.settle();
+            if (weather === 1 && up <= 0.1 && this.y > 0.2) this.y = Math.max(0, this.y - 0.45 * dt);
             this.x = Math.max(x - 1.2, Math.min(x + 1.2, this.x - side * 2.6 * dt));
             if (Math.floor(before * 2) !== Math.floor(this.y * 2)) sound.click(0.45);
             if (this.y >= H - 1.7) {
@@ -887,18 +963,27 @@ export function climbingWalls(ctx) {
           w.facing = 0;
           // La vue reste face au mur, un peu en retrait, pour voir venir les rochers.
           if (w.dragged <= 0) {
-            w.camYaw += Math.atan2(Math.sin(Math.PI - w.camYaw), Math.cos(Math.PI - w.camYaw)) * Math.min(1, dt * 4);
+            const look = this.gaze > 0 ? 0.5 : Math.PI;
+            w.camYaw += Math.atan2(Math.sin(look - w.camYaw), Math.cos(look - w.camYaw)) * Math.min(1, dt * 4);
             w.camPitch += (0.04 - w.camPitch) * Math.min(1, dt * 2);
           }
-          w.camDist = 9;
+          // Admirer la vue : on se retourne vers le parc un moment.
+          this.gaze = Math.max(0, (this.gaze ?? 0) - dt);
+          w.camDist = this.gaze > 0 ? 3.4 : 9;
           if (this.down && this.y <= 0) leave(w);
         },
       };
-      climb.leap = 0;
+      Object.assign(climb, {
+        goal: null, charge: null, miss: false, cool: 0.5, easy: false, a: 'Sauter',
+        // La force monte et redescend tant que l'on garde le bouton enfoncé : 1 au milieu de la course.
+        force() { const u = this.charge % 2; return 0.35 + (u < 1 ? u : 2 - u) * 1.1; },
+        // Jamais suspendu au milieu d'une bande lisse.
+        settle() { const g = tower.gaps.find((q) => this.y > q.lo && this.y < q.hi - 0.02); if (g) this.y = g.lo; },
+      });
       walk.stance = climb;
       tower.who = walk;
       sound.click(1);
-      ctx.open('toast', guest, 'Haut : grimper. Gauche et droite : éviter les rochers. A : redescendre.');
+      ctx.open('toast', guest, 'Haut : grimper. A : sauter jusqu’à l’anneau jaune. Gauche et droite : éviter les rochers. B : redescendre.');
   };
   for (const tower of towers) {
     const { route, x, H } = tower;
@@ -911,28 +996,28 @@ export function climbingWalls(ctx) {
   const begin = (run) => {
     const walk = run.p.walk, tower = towerOf(walk);
     const now = climbOf(walk);
-    if (now) Object.assign(now, { y: 0, down: 0, top: false, time: 0, leap: 0 });
+    if (now) Object.assign(now, { y: 0, down: 0, top: false, time: 0, goal: null, charge: null });
     else {
       tower.who = null;
       walk.stance = null;
       mount(tower, run.p.guest);
     }
     run.tower = tower;
+    // Pendant un défi, une pression suffit toujours.
+    climbOf(walk).easy = true;
   };
   const leap = (walk) => {
     const climb = climbOf(walk);
-    if (!climb || climb.down || climb.cool > 0) return;
-    climb.cool = 1.8;
-    climb.leap = 1.6;
-    sound.voice('hop');
+    if (!climb || climb.down || climb.goal || climb.cool > 0) return;
+    jumpTo(towers.find((t) => t.who === walk), climb);
   };
   const rival = new Visitor(group(ctx.moving), { scale: 1.05, wear: { top: '#ff8a2a', pants: '#2b2748', cap: '#ffd23f' } });
   rival.group.visible = false;
 
   const defis = [
     {
-      id: 'grimpeur', name: 'La course contre Sacha', kind: 'monde', verb: 'S’élancer', low: true,
-      rule: 'Atteignez la cloche avant Sacha, qui grimpe à côté. Montez avec le stick, et élancez-vous pour gagner du terrain.',
+      id: 'grimpeur', name: 'La course contre Sacha', kind: 'monde', verb: 'Sauter', low: true,
+      rule: 'Atteignez la cloche avant Sacha, qui grimpe à côté. Montez avec le stick, et sautez pour gagner du terrain et passer les bandes lisses.',
       result: (run) => `Temps : ${seconds(run.score)}`,
       start(run) {
         begin(run);
@@ -971,7 +1056,7 @@ export function climbingWalls(ctx) {
       stop(run) { if (run.alone) rival.group.visible = false; },
     },
     {
-      id: 'effritent', name: 'Les prises qui s’effritent', kind: 'monde', verb: 'S’élancer', low: true,
+      id: 'effritent', name: 'Les prises qui s’effritent', kind: 'monde', verb: 'Sauter', low: true,
       rule: 'Ne restez jamais au même endroit : la prise cède. Atteignez le sommet avec trois chutes au plus.',
       result: (run) => `Temps : ${seconds(run.score)}`,
       start(run) {
@@ -993,6 +1078,8 @@ export function climbingWalls(ctx) {
         if (run.still > 1.7) {
           run.still = 0;
           climb.y = Math.max(0, climb.y - 2.4);
+          climb.goal = null;
+          climb.settle();
           run.mark = climb.y;
           run.lives--;
           run.flash();
@@ -1008,7 +1095,7 @@ export function climbingWalls(ctx) {
       },
     },
     {
-      id: 'cristaux', name: 'Les cristaux de nuit', kind: 'monde', verb: 'S’élancer',
+      id: 'cristaux', name: 'Les cristaux de nuit', kind: 'monde', verb: 'Sauter',
       rule: 'La nuit tombe sur la paroi. Décrochez huit cristaux lumineux en une minute.',
       result: (run) => `Cristaux : ${run.score} / 8`,
       start(run) {
@@ -1043,10 +1130,31 @@ export function climbingWalls(ctx) {
       },
       stop(run) { if (run.alone) weather = run.shared.weather; },
     },
+    {
+      id: 'bonds', name: 'Rien qu’en sautant', kind: 'monde', verb: 'Sauter', low: true,
+      rule: 'Le stick ne fait plus monter : il faut tout gravir en sautant, sans se faire toucher par les rochers. Le moins de temps possible !',
+      result: (run) => `Temps : ${seconds(run.score)}`,
+      start(run) { begin(run); climbOf(run.p.walk).only = true; run.clock = 0; },
+      action(run) { leap(run.p.walk); },
+      update(run, dt) {
+        const climb = climbOf(run.p.walk);
+        if (!climb) return run.end(false, 'Vous avez quitté la paroi');
+        climb.only = true;
+        run.clock += dt;
+        run.status(`${Math.round(climb.y)} / ${Math.round(run.tower.H - REACH)} m`, seconds(run.clock));
+        if (climb.y >= run.tower.H - REACH - 0.05) (run.score = Math.round(run.clock * 10) / 10), run.end(true, 'Au sommet en sautant !');
+        else if (run.clock > 90) run.end(false, 'Temps écoulé');
+      },
+      stop(run) { const climb = climbOf(run.p.walk); if (climb) climb.only = climb.easy = false; },
+    },
   ];
 
   const settings = () => [
     { id: 'meteo', title: 'Météo', names: WEATHERS, at: weather, set: (i) => { weather = i; } },
+    { id: 'sauts', title: 'Sauts', names: LEAPS, at: leaping, set: (i) => { leaping = i; } },
+    { id: 'bandes', title: 'Bandes lisses à sauter', names: GAPS.map((g) => g[0]), at: smooths, set: (i) => { smooths = i; smoothen(); for (const t of towers) t.who?.stance?.settle?.(); } },
+    { id: 'rochers', title: 'Rochers qui tombent', names: STONES.map((g) => g[0]), at: stones, set: (i) => { stones = i; } },
+    { id: 'allure', title: 'Allure du grimpeur', names: PACES.map((g) => g[0]), at: pace, set: (i) => { pace = i; } },
     { id: 'corde', title: 'Corde et gants', names: ROPES.map((r) => r.name), at: rope, set: (i) => { rope = i; dressRopes(); } },
   ];
   const dressRopes = () => {
@@ -1058,11 +1166,12 @@ export function climbingWalls(ctx) {
       }
     }
   };
+  smoothen();
   ctx.zones.push((p) => {
     const at = p.walk.pos, climb = climbOf(p.walk);
     if (!onFoot(p) || (p.walk.stance && !climb) || Math.abs(at.x - c.x) > 7 || at.z < front - 7 || at.z > front + 1) return null;
-    const gestes = climb ? { up: { label: 'S’élancer', run: () => leap(p.walk) }, down: { label: 'Se plaquer', run: () => { if (climbOf(p.walk)) (climbOf(p.walk).hug = 1.6), sound.click(0.6); } } } : {};
-    return { place: { id: 'escalade', name: 'Le mur d’escalade', settings: settings(), defis, gestes } };
+    const gestes = climb ? { up: { label: 'Admirer la vue', run: () => { if (climbOf(p.walk)) climbOf(p.walk).gaze = climbOf(p.walk).gaze > 0 ? 0 : 5; } }, down: { label: 'Se plaquer', run: () => { if (climbOf(p.walk)) (climbOf(p.walk).hug = 1.6), sound.click(0.6); } } } : {};
+    return { place: { id: 'escalade', name: 'Le mur d’escalade', settings: settings(), defis, gestes }, ...(climb && !climb.down ? { b: { label: 'Redescendre', run: () => { const now = climbOf(p.walk); if (now && !now.down) (now.down = 0.01), (now.goal = now.charge = null); } } } : {}) };
   });
   ctx.dark.push((guest) => (weather === 3 && guest && !guest.riding && Math.abs(guest.walk.pos.x - c.x) < 14 && guest.walk.pos.z > front - 14 && guest.walk.pos.z < front + 2 ? 0.75 : 0));
   // La frontale, pour voir les prises la nuit.
@@ -1106,6 +1215,21 @@ export function climbingWalls(ctx) {
         headlamp.intensity = 9;
         headlamp.position.set(climb.x, climb.y + 2.2, front - 1.4);
       }
+      // Les prises jaunes qui bougent, et les anneaux qui montrent où mène le saut.
+      const sways = leaping >= 3 && !climb?.easy;
+      for (const [k, g] of tower.gaps.entries()) {
+        g.x = sways ? x + Math.sin(time * 1.1 + k * 2) * 1.05 : g.home;
+        g.hold.position.x = g.x;
+      }
+      const shows = climb && !climb.down && !climb.goal;
+      tower.aim.visible = Boolean(shows);
+      tower.power.visible = Boolean(shows && climb.charge !== null);
+      if (shows) {
+        const to = landing(tower, climb), beat = 1 + Math.sin(time * 7) * 0.12;
+        tower.aim.position.set(to.x, to.y + REACH, front - 0.62);
+        tower.aim.scale.setScalar(to.gap ? beat * 1.25 : 0.7);
+        if (climb.charge !== null) tower.power.position.set(climb.x, climb.y + REACH + (to.y - climb.y) * climb.force(), front - 0.66);
+      }
       tower.ringing = Math.max(0, tower.ringing - dt * 0.45);
       tower.bell.rotation.z = Math.sin(time * 11) * 0.7 * tower.ringing;
       for (const s of stars) {
@@ -1118,9 +1242,9 @@ export function climbingWalls(ctx) {
       }
       if (climb && !climb.down) {
         tower.wait -= dt;
-        const free = tower.wait <= 0 && rocks.find((k) => k.t < 0);
+        const free = tower.wait <= 0 && stones > 0 && rocks.find((k) => k.t < 0);
         if (free) {
-          tower.wait = route.every * (0.75 + Math.random() * 0.5);
+          tower.wait = route.every * STONES[stones][1] * (0.75 + Math.random() * 0.5);
           free.t = 0;
           // Le plus souvent, le rocher vise le grimpeur : il faut bouger.
           free.x = Math.random() < 0.65 ? climb.x + (Math.random() - 0.5) * 0.4 : x - 1.2 + Math.random() * 2.4;
@@ -1141,6 +1265,8 @@ export function climbingWalls(ctx) {
         k.m.rotation.set(k.t * 5, k.t * 3, 0);
         if (climb && !climb.down && !(climb.hug > 0) && Math.abs(k.x - climb.x) < 0.55 && Math.abs(k.y - (climb.y + 1.3)) < 0.6) {
           climb.y = Math.max(0, climb.y - 2.2);
+          climb.goal = climb.charge = null;
+          climb.settle();
           climb.shake = 1;
           sound.voice('aie');
           k.t = -1;

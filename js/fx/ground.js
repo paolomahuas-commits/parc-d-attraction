@@ -3,7 +3,8 @@
 import { THREE, U, patch, rng, canvasMap, glowTexture, place, puffTexture } from './common.js';
 import { mat, mesh, applyStyle } from '../core.js';
 import { paint, glow, box, cyl, ball, cone, put, group, bake, board } from '../park/kit.js';
-import { water, worldUV } from '../world.js';
+import { water, worldUV, waterUniforms } from '../world.js';
+import { dressWater } from './onde.js';
 import { PLAZA_RADIUS, LAGOON, MEDALLIONS, nearCycle } from '../layout.js';
 import { CubePhoto } from './photo.js';
 import { sound } from '../audio.js';
@@ -451,10 +452,8 @@ export class Ground {
       const real = water().real.clone();
       real.normalMap = water().normals;
       real.envMap = this.mirror.texture;
-      real.envMapIntensity = 1.15;
-      real.color.set('#3a6a74');
-      real.roughness = 0.05;
-      real.metalness = 0.75;
+      real.envMapIntensity = 1;
+      dressWater(real, waterUniforms, { lagoon: true });
       this.lagoon.userData.pair = { toon: water().toon, real };
       if (style === 'real') this.lagoon.material = real;
     }
