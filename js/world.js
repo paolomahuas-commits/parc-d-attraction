@@ -324,6 +324,16 @@ export class World {
     }
   }
 
+  // Un lieu s'installe après coup : les arbres qui le cacheraient s'effacent, et n'arrêtent plus personne.
+  fell(x, z, radius) {
+    const none = new THREE.Matrix4().makeScale(0, 0, 0), gone = this.treeSpots.map((t) => Math.hypot(t.x - x, t.z - z) < radius);
+    for (const s of this.solids) if (s.tree !== undefined && gone[s.tree]) s.ghost = true;
+    for (const { mesh: m, spots } of this.treeMeshes) {
+      spots.forEach((i, k) => { if (gone[i]) m.setMatrixAt(k, none); });
+      m.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   // Une grande roue tournée vers la place : de vraies nacelles ouvertes, avec deux bancs face à face.
   buildFerris({ x, z, R, cabins, color }) {
     const root = new THREE.Group();

@@ -2533,7 +2533,7 @@ function walkPose(v, out) {
     }
     return;
   }
-  const [a, b] = players, chooser = players.find((o) => o.walk.vitrine);
+  const [a, b] = players, chooser = players.find((o) => o.walk.vitrine && !o.walk.vitrine.own);
   if (chooser) return void chooser.walk.cameraPose(out);
   const A = focusOf(a, spots[0]), B = focusOf(b, spots[1]);
   if (a.guest.riding && b.guest.riding && a.guest.base === b.guest.base) {
@@ -3210,11 +3210,11 @@ function drawView(v, i) {
   // La pénombre est gardée par la caméra : les vues, elles, sont refaites à chaque image.
   const gloom = (v.cam.gloom = (v.cam.gloom ?? 0) + (dark - (v.cam.gloom ?? 0)) * 0.14);
   const lit = gloom > 0.02 ? atmosphere.darken(gloom * (1 - 0.7 * park.lightning)) : null;
-  // Il ne neige pas à l'intérieur.
-  const flakes = ensemble?.saisons.points, falling = flakes?.visible;
-  if (lit && flakes) flakes.visible = false;
+  // Il ne neige ni ne pleut à l'intérieur, et pas davantage entre les étoiles.
+  const falling = lit ? [ensemble?.saisons.points, show.weather.rain.object, show.weather.flakes.object].filter((o) => o?.visible) : [];
+  for (const o of falling) o.visible = false;
   present(v, scene, lit ? 0.4 : app.dusk > 0.3 || fireworks.active ? halo : 0);
-  if (flakes) flakes.visible = falling;
+  for (const o of falling) o.visible = true;
   lit?.();
 }
 

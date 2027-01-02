@@ -2,6 +2,7 @@
 // marché gourmand (134), boutique (135), concert (136), accrobranche (137), labyrinthe (138),
 // piscine à balles (139), mur d'escalade (140, dans aventures.js), trampolines (141), arcade (142), chantier (148).
 import { dressCounter } from './vitrines.js';
+import { starry } from './constellations.js';
 import { THREE, applyStyle, rng, canvasTexture, instanced, setInstance, mat, rocky } from '../core.js';
 import { FETE, ILE, PASSERELLE, MER, GREVE } from '../layout.js';
 import { water } from '../world.js';
@@ -20,7 +21,8 @@ import { trampolinePark } from './jouer.js';
 import { ballPool } from './balles.js';
 import { swimming } from './nage.js';
 import { floating } from './flottants.js';
-import { stepSquats } from './epreuves.js';
+import { stepSquats, squat } from './epreuves.js';
+import { sound } from '../audio.js';
 import { sandPlay } from './sable.js';
 import { farm } from './ferme.js';
 import { miniGolf } from './golf.js';
@@ -782,6 +784,23 @@ function medals(ctx) {
   }
 }
 
+// ---------- La colline aux constellations ----------
+// Son observatoire est bâti avec les autres lieux de la promenade (js/envie/monde.js), qui donne sa place.
+function stargazing(ctx) {
+  const home = { x: -62, z: 86 };
+  const gestes = {
+    up: { label: 'Faire un vœu', run: (p) => { sound.star(); ctx.effects.confetti.burst(new THREE.Vector3(p.walk.pos.x, p.walk.pos.y + 2.4, p.walk.pos.z), 50, 4, 0.4, '#fff1a8'); } },
+    down: { label: 'S’accroupir, les yeux au ciel', run: (p) => { squat(p.walk, 3); p.walk.camPitch = -0.9; } },
+  };
+  const sky = starry(ctx, { home, gestes: () => gestes });
+  ctx.etoiles = sky;
+  ctx.zones.push((p) => {
+    if (p.guest.riding) return null;
+    const at = p.walk.pos;
+    return sky.playing(p) || (!p.walk.stance && !p.walk.course && at.y < 2 && Math.hypot(at.x - home.x, at.z - home.z) < 5.6) ? { place: sky.place(p) } : null;
+  });
+}
+
 export function buildFete(park, world, effects) {
   const root = group(park.group), still = group(root), moving = group(root);
   const ctx = {
@@ -816,6 +835,7 @@ export function buildFete(park, world, effects) {
   posters(ctx);
   figures(ctx);
   medals(ctx);
+  stargazing(ctx);
   swimming(ctx);
   floating(ctx); // après la baignade : ses gestes passent devant
   // Ce que l'on promène à la main : la croix croque, lâche le ballon ou range.

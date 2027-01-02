@@ -584,6 +584,14 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 /* La consigne : une petite ligne discrète sous le titre, pour laisser voir le jeu. */
 .defi p.consigne { top: 146px; width: max-content; max-width: min(620px, 80%); white-space: normal; text-align: center; font-size: 0.9rem; padding: 4px 14px; border-radius: 14px; background: #1d2150d9; box-shadow: none; animation: defi-pop 0.3s ease-out; }
 .defi p.consigne:empty { display: none; }
+.defi .carte-ciel { position: absolute; left: 16px; bottom: 150px; width: min(230px, 30%); padding: 10px 12px; border-radius: 18px; background: #0d1338d9; border: 2px solid #9fc8ff66; color: #fff; text-align: center; pointer-events: none; }
+.defi .carte-ciel[hidden] { display: none; }
+.defi .carte-ciel svg { display: block; width: 100%; height: auto; max-height: 24vh; }
+.defi .carte-ciel line { stroke: #9fc8ff; stroke-width: 0.035; }
+.defi .carte-ciel circle { fill: #fff; }
+.defi .carte-ciel circle.rouge { fill: #ff9a6a; }
+.defi .carte-ciel strong { display: block; font-family: var(--display); font-size: 1.1rem; }
+.defi .carte-ciel small { display: block; font-size: 0.76rem; line-height: 1.3; color: #d6e6ff; }
 /* La jauge du bronzage : une bande dorée à ne pas manquer. */
 .defi .cuisson { position: absolute; top: 150px; left: 50%; width: min(440px, 78%); height: 30px; transform: translateX(-50%); border-radius: 15px; background: linear-gradient(90deg, #fff3dc, #ffd9a0 45%, #d98a4a 78%, #a33a24); border: 3px solid #fff8ef; box-shadow: 0 4px 14px #1d215055; overflow: hidden; }
 .defi .cuisson i { position: absolute; top: 0; bottom: 0; left: var(--a, 60%); width: 17%; background: #ffcf2ecc; border: solid #1d2150; border-width: 0 3px; }

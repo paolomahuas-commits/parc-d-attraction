@@ -19,7 +19,7 @@ const ZONES = [
   { rank: 1, name: 'Le jardin des lucioles', at: [-30, 40], r: 4.5, verb: 'Suivre les lucioles' },
   { rank: 2, name: 'L’atelier des bulles', at: [42, 36], r: 3.5, verb: 'Souffler des bulles' },
   { rank: 3, name: 'Le coin des géants', at: [-44, -96], r: 5, verb: 'Poser avec la peluche géante' },
-  { rank: 4, name: 'La colline aux constellations', at: [-62, 86], r: 4.5, verb: 'Regarder les constellations' },
+  { rank: 0, name: 'La colline aux constellations', at: [-62, 86], r: 5, verb: 'Monter dans les étoiles' },
   { rank: 5, name: 'Le trône des légendes', at: [22, 96], r: 3.5, verb: 'S’asseoir sur le trône' },
 ];
 // Un terrain assez dégagé pour que les six aménagements restent ensemble.
@@ -45,7 +45,7 @@ export class Monde {
     this.buildGarlands();
     this.buildZones();
     this.buildRoom();
-    for (let r = 1; r <= envie.rank; r++) this.unlock(r, false);
+    for (let r = 0; r <= envie.rank; r++) this.unlock(r, false);
     this.light(envie.data.chapter - 1, false);
     for (const item of envie.data.owned) if (item.startsWith('parc:')) this.addParcel(item.slice(5));
     this.drawRoom();
@@ -185,9 +185,15 @@ export class Monde {
       zone.wall = { x, z, r: 2.1 };
       walk.solids.push(zone.wall);
       for (const s of [-1.9, 1.9]) solid(walk, x + s, z - def.r + 0.55, 0.22);
-      zone.spot = addSpot(park, x, z + def.r - 1.1, def.verb, def.verb, () => this.enjoy(zone));
+      zone.spot = addSpot(park, x, z + def.r - 1.1, def.verb, def.verb, (guest) => this.enjoy(zone, guest));
       zone.spot.r = 0;
       zone.spot.mark.visible = false;
+      if (def.rank === 0) {
+        // Rien ne cache le ciel : ni arbre, ni herbe haute sur la terrasse.
+        this.envie.game.world?.fell(x, z + 1, 9);
+        mow(this.envie.game.scene, x, z, 5, 5);
+      }
+      if (def.rank === 0 && park.fete.etoiles) Object.assign(park.fete.etoiles.home, { x, z: z + def.r - 1.1 });
       return zone;
     });
   }
@@ -257,16 +263,32 @@ export class Monde {
       giant.position.set(0, 0, -1.2);
       g.add(giant);
       solid(walk, x, z - 1.2, 1.3);
-    } else if (zone.rank === 4) {
-      put(g, ball(2, 24, 14), paint('#2b2f55', { rough: 0.9 }), [0, 0, -1.4], undefined, [1, 0.8, 1]);
-      for (let i = 0; i < 24; i++) {
-        const a = i * 2.39, b = 0.2 + (i % 8) * 0.16;
-        put(g, ball(0.06, 6, 5), glow('#fff1a8', 0.8, 2.2), [Math.cos(a) * Math.cos(b) * 2.03, Math.sin(b) * 1.63, -1.4 + Math.sin(a) * Math.cos(b) * 2.03]);
+    } else if (zone.rank === 0) {
+      // L'observatoire : sa coupole fendue, la grande lunette qui en sort, et les transats pour lever les yeux.
+      const night = paint('#2b2f66', { rough: 0.7 }), brass = paint('#ffc531', { rough: 0.25, metal: 0.7 }), pale = paint('#f4efe6', { rough: 0.9 }), wood = paint('#9a6a3c', { rough: 0.9 }), deep = paint('#171a3c', { rough: 0.9 });
+      put(g, cyl(4.3, 4.7, 0.16, 40), paint('#3b3f78', { rough: 0.95 }), [0, 0.06, 0]);
+      put(g, ring(4.3, 0.07, 48), brass, [0, 0.15, 0]);
+      // Au sol, une rose des vents semée d'étoiles.
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; put(g, cone(i % 2 ? 0.2 : 0.3, i % 2 ? 1 : 1.7, 4), i % 2 ? pale : brass, [Math.sin(a) * (i % 2 ? 1.1 : 1.5), 0.15, 0.9 + Math.cos(a) * (i % 2 ? 1.1 : 1.5)], [Math.PI / 2, a, 0, 'YXZ'], [1, 1, 0.12]); }
+      for (let i = 0; i < 40; i++) { const a = i * 2.4, d = 0.7 + Math.sqrt(i / 40) * 3.3; put(g, ball(0.035 + (i % 3) * 0.015, 6, 4), glow('#fff1a8', 0.9, 2.4), [Math.cos(a) * d, 0.15, Math.sin(a) * d]); }
+      const hut = group(g, 0, 0, -2.2);
+      put(hut, cyl(1.55, 1.65, 1.9, 28), pale, [0, 1, 0]);
+      for (const y of [0.2, 1.92]) put(hut, ring(1.62, 0.08, 32), brass, [0, y, 0]);
+      put(hut, box(0.8, 1.4, 0.12, 0.05), wood, [0, 0.85, 1.58]);
+      for (const s of [-1, 1]) { put(hut, cyl(0.27, 0.27, 0.1, 20), glow('#ffdf9a', 0.8, 2.4), [s * 1.02, 1.15, 1.22], [Math.PI / 2, 0, -s * 0.7]); }
+      put(hut, new THREE.SphereGeometry(1.7, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2), night, [0, 1.95, 0]);
+      for (let i = 0; i < 9; i++) { const b = 0.12 + i * 0.155; put(hut, box(0.62, 0.05, 0.3, 0.01), deep, [0, 1.95 + Math.sin(b) * 1.7, Math.cos(b) * 1.7], [-b + Math.PI / 2, 0, 0]); }
+      for (let i = 0; i < 46; i++) { const a = i * 2.39, b = 0.15 + (i % 9) * 0.14, x = Math.cos(a) * Math.cos(b), z = Math.sin(a) * Math.cos(b); if (z > 0.1 && Math.abs(x) < 0.3) continue; put(hut, ball(0.03 + (i % 3) * 0.014, 6, 5), glow('#fff1a8', 0.9, 2.6), [x * 1.71, 1.95 + Math.sin(b) * 1.71, z * 1.71]); }
+      put(hut, cyl(0.3, 0.24, 2.2, 20), brass, [0, 3.35, 1.1], [0.72, 0, 0]);
+      put(hut, cyl(0.35, 0.35, 0.16, 20), deep, [0, 4.14, 1.79], [0.72, 0, 0]);
+      for (const [s, c] of [[-1, '#e2475f'], [1, '#3f7fd8']]) {
+        const chair = group(g, s * 2.7, 0.14, 0.4, s * -0.5);
+        put(chair, box(0.62, 0.08, 1.1, 0.03), paint(c), [0, 0.36, 0.25]);
+        put(chair, box(0.62, 0.08, 1, 0.03), paint(c), [0, 0.6, -0.62], [0.55, 0, 0]);
+        for (const x of [-0.3, 0.3]) for (const z of [-0.5, 0.65]) put(chair, cyl(0.03, 0.03, 0.4, 7), wood, [x, 0.18, z]);
       }
-      put(g, cyl(0.2, 0.28, 2.2, 14), paint('#ffc531', { rough: 0.3, metal: 0.6 }), [1.6, 1.9, 0.6], [0.7, 0, -0.5]);
-      put(g, cyl(0.05, 0.05, 1.5, 8), paint('#33294a'), [1.6, 0.75, 0.6]);
-      solid(walk, x, z - 1.4, 2.1);
-      solid(walk, x + 1.6, z + 0.6, 0.3);
+      solid(walk, x, z - 2.2, 1.75);
+      for (const s of [-1, 1]) solid(walk, x + s * 2.7, z + 0.3, 0.6);
     } else {
       const gold = paint('#ffc531', { rough: 0.3, metal: 0.6 });
       put(g, box(3.2, 0.3, 2.4, 0.1), paint('#c0405a'), [0, 0.15, -0.6]);
@@ -278,7 +300,7 @@ export class Monde {
     }
   }
 
-  enjoy(zone) {
+  enjoy(zone, guest) {
     const { confetti, wait, fireworks } = this.envie.game;
     const at = new THREE.Vector3(zone.x, 2.2, zone.z);
     const daily = (key, n, text) => {
@@ -298,37 +320,14 @@ export class Monde {
     } else if (zone.rank === 3) {
       this.envie.game.fete().photo.want = true;
       sound.click();
-    } else if (zone.rank === 4) {
-      this.constellations();
+    } else if (zone.rank === 0) {
+      this.park.fete.playPlace(guest);
     } else {
       sound.cheer();
       confetti.burst(at, 200, 7, 0.8);
       for (let i = 0; i < 6; i++) wait(i * 300, () => fireworks.shell(new THREE.Vector3(zone.x + i - 3, 0, zone.z - 10), new THREE.Vector3(zone.x + (i - 3) * 2, 20, zone.z - 10), '#ffd23f', 'star'));
       daily('trône', 25, 'Longue vie à la Légende de la fête !');
     }
-  }
-
-  constellations() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 480;
-    canvas.height = 300;
-    const c = canvas.getContext('2d');
-    c.fillStyle = '#0d1030';
-    c.fillRect(0, 0, 480, 300);
-    const figures = [['La Grande Roue', [[70, 60], [110, 40], [150, 70], [145, 120], [100, 140], [62, 108], [70, 60]]], ['Le Domino', [[260, 40], [330, 40], [330, 150], [260, 150], [260, 40]]], ['La Carpe', [[200, 220], [260, 190], [330, 220], [360, 195], [360, 250], [330, 220], [260, 250], [200, 220]]]];
-    c.fillStyle = 'rgba(255,255,255,0.5)';
-    for (let i = 0; i < 120; i++) c.fillRect((i * 137) % 480, (i * 89) % 300, 1.5, 1.5);
-    for (const [name, points] of figures) {
-      c.strokeStyle = 'rgba(255,230,150,0.6)';
-      c.beginPath();
-      points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-      c.stroke();
-      c.fillStyle = '#fff1a8';
-      for (const [x, y] of points) { c.beginPath(); c.arc(x, y, 3.5, 0, Math.PI * 2); c.fill(); }
-      c.font = '600 14px sans-serif';
-      c.fillText(name, points[0][0] - 30, points[0][1] - 14);
-    }
-    this.envie.show('Les constellations du parc', 'La Grande Roue, le Domino et la Carpe veillent sur la fête.', [{ label: 'Fermer', sub: 'Revenir au parc', run: () => this.envie.close() }], canvas);
   }
 
   // ---------- 180. La parcelle que l'on agrandit ----------

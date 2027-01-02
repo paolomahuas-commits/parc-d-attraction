@@ -1498,11 +1498,12 @@ export class Walk {
       out.target.copy(this.vitrine.target);
       // Le panneau occupe la droite (le bas sur un téléphone) : le sujet se range dans la place libre.
       const look = out.target.clone().sub(out.pos), far = look.length();
-      if (this.aspect > 1) out.target.addScaledVector(look.cross(UP).normalize(), far * Math.min(0.5, this.aspect * 0.23));
+      if (this.vitrine.own); // une vue de jeu, sans panneau : elle reste centrée
+      else if (this.aspect > 1) out.target.addScaledVector(look.cross(UP).normalize(), far * Math.min(0.5, this.aspect * 0.23));
       else out.target.y -= far * 0.26;
       out.up.copy(UP);
       out.fov = this.vitrine.fov;
-      out.stiff = 7;
+      out.stiff = this.vitrine.stiff ?? 7;
       out.cut = this.vitrine.cut;
       this.vitrine.cut = false;
       this.lens.copy(out.pos);

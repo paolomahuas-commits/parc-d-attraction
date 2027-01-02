@@ -155,6 +155,35 @@ const results = [];
     });
   });
 
+  // La colline aux constellations : on trouve chaque figure, on y monte, on allume toutes ses étoiles.
+  await test('parc', 'le voyage dans les étoiles', async () => {
+    await walkMode();
+    return run(() => {
+      const P = window.__parc, c = P.park.croix, p = P.players[0], w = p.walk, E = P.park.fete.etoiles;
+      const begin = (i, o) => { c.defis.close(p); w.pos.set(E.home.x, 0, E.home.z); P.advance(0.3, 0.05); const h = c.here(p); if (h?.id !== 'etoiles') return null; for (const k in o) h.settings.find((q) => q.id === k).set(o[k], p); c.defis.play(p, c.placeHost(p, h), h.defis[i]); return c.defis.runs.get(p); };
+      for (const figure of [1, 6, 14]) {
+        const r = begin(0, { figure, taille: 0 }), s = r?.s;
+        if (!s) return `figure ${figure} : rien ne démarre`;
+        P.advance(1.2, 0.05);
+        s.az = Math.atan2(s.goal.dir.x, s.goal.dir.z);
+        s.el = Math.asin(s.goal.dir.y);
+        P.advance(5.6, 0.05);
+        if (s.phase !== 'marche') return `figure ${figure} : elle n'est pas trouvée`;
+        // D'étoile en étoile, par les passerelles.
+        for (const q of E.edges) for (const n of [q.a, q.b]) { s.x = E.nodes[n].x; s.z = E.nodes[n].z; P.advance(0.1, 0.05); }
+        P.advance(6, 0.05);
+        if (!r.over?.win) return `figure ${figure} : ses étoiles allumées, la partie continue`;
+      }
+      const r = begin(2, { figure: 1, taille: 1 });
+      r.s.ride.steer = () => ({ x: 0, y: 1 });
+      P.advance(3, 0.05);
+      if (!r.score) return 'aucune poussière ramassée';
+      c.defis.close(p);
+      P.advance(0.1, 0.05);
+      if (w.vitrine || Math.hypot(w.pos.x - E.home.x, w.pos.z - E.home.z) > 3) return "on ne revient pas à l'observatoire";
+    });
+  });
+
   // L'accrobranche s'est un jour fermée à ses propres grimpeurs : on refait le chemin jusqu'au sommet.
   await test('parc', 'monter à l’accrobranche', async () => {
     await walkMode();

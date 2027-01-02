@@ -33,7 +33,6 @@ N11. Montagne : une troisième épreuve (l'auteur attend des propositions).
 
 ## À faire, dans l'ordre
 
-18. Colline aux constellations : trois images seulement ; il faut la nuit, chercher des constellations dans le ciel et s'y promener.
 19. Skatepark (« La Glisse ») : un vrai lieu ; gauche : Personnaliser (taille, modules hauts ou bas) ; droite : Défi ; haut et bas propres au lieu au lieu des confettis.
 20. Plage : vagues qui partent de plus loin, moins nombreuses près du bord, tailles variées (par exemple 6 grosses au plus, puis 3 deux fois plus grandes) ; concours de sable où l'on choisit le sable à poser et où un juge note à son goût ; passants qui réagissent comme des humains quand on les éclabousse, danse, leur parle ou les prend dans les bras.
 21. Fin du lot :
