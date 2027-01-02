@@ -295,7 +295,7 @@ export class Stands {
       const b = booth({ id: def.id, title: def.name, colors: look.colors ?? def.colors, accent: look.accent, depth: def.depth, floor: def.floor ?? true, cast: def.cast ?? true, painted: def.painted ?? true, gift: lots === 'peluches' ? null : (size) => pickPrize(lots, size).view });
       if (def.floor === false) mesh(box(8.8, 0.1, depth + 1.2), mat('#3a2f52', { rough: 0.8 }), { parent: b.group, pos: [0, -0.22, -depth / 2 + 0.4] });
       dress(b.group, look.id, depth);
-      made = { stand: b.group, lights: b.lights, hanging: b.hanging, people: b.people, front: b.front, depth };
+      made = { stand: b.group, lights: b.lights, hanging: b.hanging, people: b.people, front: b.front, roof: b.roof, depth };
       this.booths.set(key, made);
     }
     return made;
@@ -418,7 +418,15 @@ export class Stands {
     const z = -this.current.depth + 0.3;
     const shown = this.prizes.slice(-14);
     // L'étagère de vos gains n'apparaît qu'avec le premier lot.
-    if (shown.length) mesh(box(5.1, 0.06, 0.34), wood(), { parent: this.shelf, pos: [0, 2.82, z] });
+    if (shown.length) {
+      mesh(box(5.1, 0.06, 0.34), wood(), { parent: this.shelf, pos: [0, 2.82, z] });
+      // Deux chaînes la tiennent à la charpente.
+      const chain = mat('#ffcf4a', { rough: 0.3, metal: 0.8 });
+      for (const x of [-2.42, 2.42]) {
+        for (const e of [-0.13, 0.13]) mesh(cyl(0.014, 0.014, 1.45, 6), chain, { parent: this.shelf, pos: [x, 3.55, z + e], cast: false });
+        mesh(box(0.06, 0.05, 0.4), chain, { parent: this.shelf, pos: [x, 2.79, z], cast: false });
+      }
+    }
     shown.forEach((p, i) => {
       const toy = lot(p.kind, p.color, p.giant ? 0.62 : p.big ? 0.42 : 0.3);
       toy.position.copy(this.slot(i));
@@ -559,6 +567,7 @@ export class Stands {
     const game = this.game;
     // Vue de près et par-dessus : l'auvent s'efface pour ne pas cacher le jeu.
     this.current.front.visible = camera.position.y < 3.2 || camera.position.z > 4.5;
+    this.current.roof.visible = camera.position.y < 3.6 || camera.position.z > 3;
     // LT éloigne la vue, RT la rapproche ; on retient le zoom de chaque stand.
     if (ctl.zoom) this.choose('zoom', THREE.MathUtils.clamp(this.zoom * Math.exp(ctl.zoom * dt * 1.2), 0.55, 2.3));
     // Le stick droit tourne la machine quand elle s'y prête ; sinon il aide à viser.

@@ -33,7 +33,6 @@ N11. Montagne : une troisième épreuve (l'auteur attend des propositions).
 
 ## À faire, dans l'ordre
 
-16. Stands de jeu : des lots flottent sans décor ; pas de plafond (on voit le ciel).
 17. Comptoirs gourmands (limonade, bretzels, fraises, chocolat) : visuels à refaire, avec un fond, de vraies limonades, des images de bretzels.
 18. Colline aux constellations : trois images seulement ; il faut la nuit, chercher des constellations dans le ciel et s'y promener.
 19. Skatepark (« La Glisse ») : un vrai lieu ; gauche : Personnaliser (taille, modules hauts ou bas) ; droite : Défi ; haut et bas propres au lieu au lieu des confettis.

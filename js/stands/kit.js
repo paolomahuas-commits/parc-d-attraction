@@ -349,6 +349,39 @@ function prizeShelf(parent, width, seed, gift) {
   }
 }
 
+// Le chapiteau au-dessus du stand : deux pans de toile, leurs chevrons, le pignon du fond et ses lanternes.
+const EAVE = 3.72, RIDGE = 5.05;
+function canopy(half, back, colors, accent, deep) {
+  const g = new THREE.Group(), lift = RIDGE - EAVE, slope = Math.hypot(half, lift), tilt = Math.atan2(lift, half), long = 0.3 - back, mid = (0.3 + back) / 2;
+  const cloth = awning(colors[0], colors[1], 5), timber = wood(), gold = glow('#ffd34a', 0.25, 0.8);
+  const add = (geo, pair, pos, o = {}) => mesh(geo, pair, { parent: g, pos, cast: false, ...o });
+  for (const s of [-1, 1]) {
+    // La toile : ses bandes descendent du faîte vers les côtés.
+    const sheet = new THREE.PlaneGeometry(long, slope).rotateX(Math.PI / 2).rotateY(Math.PI / 2);
+    add(sheet, cloth, [s * half / 2, EAVE + lift / 2, mid], { rot: [0, 0, -s * tilt] });
+    add(box(0.12, 0.14, long, 0.03), timber, [s * half, EAVE, mid]);
+    const n = Math.max(3, Math.round(long / 1.5));
+    for (let i = 0; i <= n; i++) add(box(slope, 0.09, 0.09, 0.02), timber, [s * half / 2, EAVE + lift / 2 - 0.07, back + 0.05 + ((long - 0.1) * i) / n], { rot: [0, 0, -s * tilt] });
+  }
+  add(box(0.14, 0.18, long, 0.03), timber, [0, RIDGE - 0.1, mid]);
+  // Le pignon, derrière l'enseigne du fond : velours, galon et rosace.
+  const gable = new THREE.Shape([new THREE.Vector2(-half, EAVE - 0.05), new THREE.Vector2(half, EAVE - 0.05), new THREE.Vector2(0, RIDGE)]);
+  add(new THREE.ShapeGeometry(gable), paint(shade(deep, 0.62), 0.95), [0, 0, back + 0.01]);
+  add(new THREE.CircleGeometry(0.42, 32), gold, [0, EAVE + 0.55, back + 0.03]);
+  add(new THREE.CircleGeometry(0.34, 5, Math.PI / 2), paint(accent), [0, EAVE + 0.55, back + 0.05]);
+  // Des lanternes au bout de leur cordon, le long du faîte.
+  for (let i = 0; i < Math.round(long / 1.6); i++) {
+    const z = back + 1 + i * 1.6;
+    for (const s of [-1, 1]) {
+      const x = s * half * 0.5, top = RIDGE - lift * 0.5, drop = 0.34 + (i % 2) * 0.16;
+      add(cyl(0.01, 0.01, drop, 5), paint('#2a2148'), [x, top - drop / 2, z]);
+      add(ball(0.13, 14, 10), glow(['#ffdf8a', '#ffc27a', '#fff1c4'][(i + (s > 0 ? 1 : 0)) % 3], 0.9, 1.5), [x, top - drop - 0.1, z], { scale: [1, 1.15, 1] });
+      for (const e of [-0.125, 0.125]) add(cyl(0.06, 0.06, 0.035, 10), gold, [x, top - drop - 0.1 + e * 1.1, z]);
+    }
+  }
+  return { g, under: (x) => RIDGE - (Math.abs(x) / half) * lift - 0.12 };
+}
+
 // Une personne au fond du stand. Elle ne compte pas parmi les promeneurs du parc.
 export function extra(parent, x, z, ry, scale, wear = null) {
   const v = new Visitor(parent, { scale, wear });
@@ -381,7 +414,8 @@ export function booth({ id = 'canards', title, colors = ['#e2475f', '#fff4e4'], 
     g.add(picture);
   }
   for (const s of [-1, 1]) {
-    mesh(new THREE.PlaneGeometry(depth * 0.62, 3.7), velvet(deep, 1), { parent: g, pos: [s * half, 1.85, back + depth * 0.31], rot: [0, -s * Math.PI / 2, 0] });
+    // Le rideau va jusqu'au comptoir : les lots du devant ont eux aussi leur mur.
+    mesh(new THREE.PlaneGeometry(depth + 0.3, 3.75), velvet(deep, 2), { parent: g, pos: [s * half, 1.87, back + (depth + 0.3) / 2], rot: [0, -s * Math.PI / 2, 0], cast: false });
     for (const z of [0.25, back]) {
       mesh(cyl(0.09, 0.1, 3.75, 14), paint(accent), { parent: g, pos: [s * half, 1.87, z] });
       mesh(ball(0.15), glow('#fff1a8', 0.35, 0.9), { parent: g, pos: [s * half, 3.85, z] });
@@ -403,6 +437,8 @@ export function booth({ id = 'canards', title, colors = ['#e2475f', '#fff4e4'], 
       g.add(shelf);
     });
   }
+  const roof = canopy(half, back, colors, accent, deep);
+  g.add(roof.g);
   // Auvent : une toile en pente puis une frise de festons. À part, pour pouvoir l'effacer.
   const front = new THREE.Group();
   g.add(front);
@@ -434,10 +470,18 @@ export function booth({ id = 'canards', title, colors = ['#e2475f', '#fff4e4'], 
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
       const toy = gift ? gift(0.5) : plush(PLUSH_KINDS[(i * 3 + (s > 0 ? 1 : 5)) % PLUSH_KINDS.length], undefined, 0.5);
-      toy.position.set(s * (half - 0.45), 2.62 - i * 0.62, -0.15 - i * 0.4);
+      // Chacun pend d'un crochet de la charpente, au bout de son cordon.
+      const x = s * (half - 0.45), z = -0.15 - i * 0.55, top = roof.under(x), hook = new THREE.Group();
+      hook.position.set(x, top, z);
+      const drop = top - (2.62 - i * 0.55) - 0.5;
+      toy.position.set(0, -drop - 0.5, 0);
       toy.rotation.y = -s * 0.55;
-      g.add(toy);
-      hanging.push(toy);
+      hook.add(toy);
+      mesh(cyl(0.012, 0.012, drop, 6), paint('#ffd86a', 0.5), { parent: hook, pos: [0, -drop / 2, 0], cast: false });
+      mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 14), metal('#ffcf4a'), { parent: hook, pos: [0, -0.02, 0], cast: false });
+      mesh(new THREE.TorusGeometry(0.05, 0.014, 6, 14), glow('#ffd34a', 0.2, 0.5), { parent: hook, pos: [0, -drop, 0], rot: [Math.PI / 2, 0, 0], cast: false });
+      g.add(hook);
+      hanging.push(hook);
     }
   }
   // Au fond : le forain d'un côté, un enfant et un visiteur de l'autre.
@@ -447,7 +491,7 @@ export function booth({ id = 'canards', title, colors = ['#e2475f', '#fff4e4'], 
     people.push(extra(g, half - 0.65, back + 0.75, -0.45, 0.98));
     people.push(extra(g, half - 1.15, back + 1.1, -0.3, 0.72));
   }
-  return { group: g, lights, hanging, people, front };
+  return { group: g, lights, hanging, people, front, roof: roof.g };
 }
 
 // La petite vie du fond : on salue, on regarde, et l'on applaudit quand le lot tombe.

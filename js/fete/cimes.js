@@ -675,7 +675,7 @@ export function treetops(ctx, { home, gestes }) {
     },
   });
   let mist = null;
-  const new_mist = () => { if (!mist) { mist = mat('#d8c8a0', { rough: 1, transparent: true, opacity: 0.22, side: THREE.DoubleSide }); for (const m of [mist.toon, mist.real]) m.depthWrite = false; } return mist; };
+  const new_mist = () => { if (!mist) { mist = mat('#d8c8a0', { rough: 1, side: THREE.DoubleSide }); for (const m of [mist.toon, mist.real]) Object.assign(m, { transparent: true, opacity: 0.24, depthWrite: false }); } return mist; };
 
   const pose = (run, dt) => {
     const s = run.s, p = at(clamp(s.m, 0, length - 0.01), s.lat);
