@@ -788,7 +788,7 @@ export class Defis {
     const record = counts && (!best || (low ? run.score < best : run.score > best));
     if (record) this.store(key, String(run.score));
     run.record = record ? 'Nouveau record !' : best ? `Record : ${low ? (def.kind === 'eclair' ? `${best} ms` : seconds(best)) : best}` : '';
-    const points = win ? (low ? 200 : Math.round(run.score * 20)) : Math.round(low ? 20 : run.score * 10);
+    const points = run.def.gain ? run.def.gain(win) : win ? (low ? 200 : Math.round(run.score * 20)) : Math.round(low ? 20 : run.score * 10);
     p.walk.score += points;
     run.gain = points;
     run.status('', '');

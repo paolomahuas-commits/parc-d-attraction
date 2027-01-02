@@ -3,6 +3,7 @@
 // piscine à balles (139), mur d'escalade (140, dans aventures.js), trampolines (141), arcade (142), chantier (148).
 import { dressCounter } from './vitrines.js';
 import { starry } from './constellations.js';
+import { glide } from './glisse.js';
 import { THREE, applyStyle, rng, canvasTexture, instanced, setInstance, mat, rocky } from '../core.js';
 import { FETE, ILE, PASSERELLE, MER, GREVE } from '../layout.js';
 import { water } from '../world.js';
@@ -836,6 +837,7 @@ export function buildFete(park, world, effects) {
   figures(ctx);
   medals(ctx);
   stargazing(ctx);
+  glide(ctx);
   swimming(ctx);
   floating(ctx); // après la baignade : ses gestes passent devant
   // Ce que l'on promène à la main : la croix croque, lâche le ballon ou range.

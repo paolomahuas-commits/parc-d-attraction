@@ -489,7 +489,7 @@ export class Walk {
     this.reward(done.name, done.points);
   }
 
-  perform(slot, grounded = (this.course ? this.onGround : this.pos.y < 0.9) && this.vy <= 0) {
+  perform(slot, grounded = (this.onGround || (!this.course && this.pos.y < 0.9)) && this.vy <= 0) {
     const def = this.hero.actions[slot];
     if (!def || this.hero.act || this.hero.fall || this.stance?.kind === 'swim') return;
     if (grounded && (def.hop || def.air)) {
@@ -688,7 +688,7 @@ export class Walk {
     const ring = swimming && this.gear?.buoy ? 0.72 : 1;
     // Après avoir bu la tasse, on nage moins vite le temps de reprendre son souffle.
     const kick = swimming ? (1 + (this.stance.sprint ?? 0) * 0.35) * (this.stance.tired > 0 ? 0.55 : 1) : 1;
-    const top = (swimming ? (run ? stroke.run : stroke.walk) * fins * ring * kick : onFoot ? (run ? travel.sprint : travel.top) * (1 - Math.min(0.55, this.sunk * 0.42)) : travel.top * (run ? TURBO : 1)) * gentle * (this.crouch ? 0.45 : 1);
+    const top = (swimming ? (run ? stroke.run : stroke.walk) * fins * ring * kick : onFoot ? (run ? travel.sprint : travel.top) * (1 - Math.min(0.55, this.sunk * 0.42)) : travel.top * (run ? TURBO : 1) * (this.zest ?? 1)) * gentle * (this.crouch ? 0.45 : 1);
     if (this.crouch) jump = false; // baissé, on ne saute pas
     if (run && !onFoot && my > -0.15) my = 1; // le bouton d'accélération suffit à rouler
     if (onFoot) {
@@ -822,7 +822,7 @@ export class Walk {
     else if (act !== null && this.wading && this.sunk > 0.3) this.wadeTrick(act);
     else if (act !== null) this.perform(act);
     if (jump && grounded && this.wading) this.splash(0.7);
-    this.vy -= 25 * dt;
+    this.vy -= 25 * (this.airy ?? 1) * dt;
     if (travel.fly) {
       // Tant que le bouton est tenu, on monte ; lâché, on redescend en douceur.
       if (held && active && !this.hero.fall) this.vy = Math.min(travel.fly.lift, this.vy + 55 * dt);
@@ -1438,6 +1438,7 @@ export class Walk {
     this.combo = this.comboLeft > 0 ? Math.min(10, this.combo + 1) : 1;
     this.comboLeft = 4;
     const won = Math.round(points * this.combo * (this.level === 'expert' ? 1.5 : 1));
+    this.onReward?.(name, won);
     this.score += won;
     this.events.trick(name, this.combo, won, this.score);
   }

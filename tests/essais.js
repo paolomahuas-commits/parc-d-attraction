@@ -184,6 +184,40 @@ const results = [];
     });
   });
 
+  // La Glisse : tous les plans se bâtissent, le dessin et le sol se suivent, on s'élance et les défis partent.
+  await test('parc', 'le skatepark : huit plans, et cinq défis', async () => {
+    await walkMode();
+    return run(() => {
+      const P = window.__parc, c = P.park.croix, p = P.players[0], w = p.walk, G = P.park.fete.glisse;
+      const home = () => { w.pos.set(-14, 0, 96.5); w.vel.set(0, 0, 0); P.advance(0.2, 0.05); return c.here(p); };
+      const set = (o) => { for (const k in o) c.here(p).settings.find((q) => q.id === k).set(o[k], p); };
+      if (home()?.id !== 'glisse') return 'le skatepark n’est pas un lieu';
+      for (let plan = 0; plan < 8; plan++) for (const [taille, hauteur] of [[0, 4], [3, 2], [4, 0]]) {
+        set({ plan, taille, hauteur });
+        if (!G.relief.modules.length || !G.relief.lips.some((l) => l.quarter)) return `plan ${plan} : rien où rouler`;
+        home().gestes.down.run(p);
+        const top = w.pos.y;
+        P.advance(2, 0.05);
+        if (top < 0.5 || w.pos.y > top + 4 || !Number.isFinite(w.pos.x)) return `plan ${plan}, taille ${taille} : on ne descend pas de la rampe`;
+        home();
+      }
+      set({ plan: 0, taille: 3, hauteur: 2, engin: 0 });
+      for (let i = 0; i < 5; i++) {
+        const h = home();
+        c.defis.play(p, c.placeHost(p, h), h.defis[i]);
+        P.advance(2, 0.05);
+        const r = c.defis.runs.get(p);
+        if (!r || r.over || w.hero.id !== 'skate') return `défi ${i + 1} : il ne démarre pas`;
+        c.confirm(p);
+        P.advance(0.2, 0.05);
+        if (w.pos.y < 0.3) return `défi ${i + 1} : on ne saute pas`;
+        c.defis.close(p);
+        P.advance(0.1, 0.05);
+      }
+      w.wear('walk');
+    });
+  });
+
   // L'accrobranche s'est un jour fermée à ses propres grimpeurs : on refait le chemin jusqu'au sommet.
   await test('parc', 'monter à l’accrobranche', async () => {
     await walkMode();

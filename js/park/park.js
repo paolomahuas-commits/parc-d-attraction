@@ -82,7 +82,7 @@ export class Park {
     this.excursions = buildExcursions(this.fete, this);
     this.spots.push(...this.fete.spots.filter((s) => s.area));
     this.themes = buildThemes(this.group, world, this.spots, walk.solids);
-    this.skate = buildSkate(this.group, walk.solids);
+    this.skate = buildSkate(this.group, walk.solids, walk.grid);
     // Les cabines des forains prennent la place qui reste.
     const before = this.plus.ctx.solids.length;
     this.plus.ctx.spots.length = 0;
