@@ -1345,6 +1345,96 @@ const results = [];
     });
   });
 
+  await test('baie', 'la baie du Phare : réglages, épreuves et portail dans les deux sens', async () => {
+    await walkMode();
+    await envie(async () => { window.__parc.immediate = true; await window.__parc.ensemble.goBaie(); });
+    const bad = await envie(() => {
+      const p = window.__parc, one = p.players[0], c = p.park.croix, O = { x: -3000, z: 3000 };
+      p.advance(0.5, 0.05);
+      p.fete.cine?.stop?.();
+      if (one.walk.course?.id !== 'baie') return 'on n’arrive pas à la baie';
+      const jeux = ['Mettre le tuba', 'Prendre une planche', 'Monter à bord', 'Ramasser un galet', 'Allumer le barbecue', 'Sauter sur les boudins', 'Prendre un seau', 'Monter au phare'];
+      const go = (label) => { const s = p.park.spots.find((o) => o.label === label); c.defis.close(one); one.walk.pos.set(s.x, s.y, s.z); p.advance(0.2, 0.05); return c.here(one); };
+      for (const label of jeux) {
+        const q = go(label);
+        if (!q?.id.startsWith('baie-')) return `« ${label} » : aucun lieu reconnu`;
+        const court = q.settings.find((s) => s.names.length < 5);
+        if (court) return `« ${label} », réglage ${court.id} : moins de cinq choix`;
+        q.apercu.open(one);
+        for (const s of q.settings) for (let i = s.names.length - 1; i >= 0; i--) { s.set(i, one); q.apercu.changed(s.id, one); p.advance(0.05, 0.05); }
+        q.apercu.close(one);
+        for (let i = 0; i < q.defis.length; i++) {
+          const h = go(label), stood = one.walk.pos.clone();
+          c.defis.play(one, c.placeHost(one, h), h.defis[i]);
+          if (!c.defis.runs.get(one)) return `${h.defis[i].name} ne démarre pas`;
+          p.advance(2, 0.05);
+          c.defis.close(one);
+          p.advance(0.2, 0.05);
+          if (one.walk.vitrine || one.walk.away) return `${h.defis[i].name} : le joueur n’est pas rendu`;
+          if (Math.hypot(one.walk.pos.x - stood.x, one.walk.pos.z - stood.z) > 8) return `${h.defis[i].name} : on n’est pas rendu au lieu`;
+        }
+      }
+      if (p.park.ciel) return 'le ciel de la baie reste forcé';
+      // Chaque épreuve peut se gagner : un joueur calculé la joue jusqu'au bout.
+      let st = { x: 0, y: 0 };
+      Object.defineProperty(one, 'steer', { configurable: true, get: () => st, set() {} });
+      const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), vers = (s, x, z) => { const a = wrap(Math.atan2(x - s.x, z - s.z) - s.yaw); st = { x: -Math.max(-1, Math.min(1, a * 2.5)), y: 0 }; };
+      const nage = (s, t) => { const a = wrap(Math.atan2(t.x - s.p.x, t.z - s.p.z) - s.yaw), d = Math.hypot(t.x - s.p.x, t.z - s.p.z), up = s.air < s.full * 0.35 ? 1 : Math.max(-1, Math.min(1, (t.y - s.p.y) / Math.max(1, d * 0.6))); st = { x: -Math.max(-1, Math.min(1, a * 2)), y: up }; };
+      const pos = (x, z) => one.walk.pos.set(O.x + x, one.walk.pos.y, O.z + z);
+      const regler = { 'Mettre le tuba': { air: 0 }, 'Prendre une planche': { hauteur: 2, temps: 0, note: 0 }, 'Monter à bord': { long: 0, mer: 0, equipier: 0, temps: 0 }, 'Ramasser un galet': { mer: 0, vent: 0, rival: 0, lancers: 1 }, 'Allumer le barbecue': { niveau: 1 }, 'Sauter sur les boudins': { long: 0, glisse: 0, houle: 0, taille: 0, saut: 1 }, 'Prendre un seau': { maree: 0, abondance: 3 }, 'Monter au phare': { largeur: 0, mer: 0, bateaux: 0 } };
+      const bot = {
+        'tuba-noms': (s, r) => { const f = p.ensemble.baie.tuba.vie.filter((o) => o.k === s.goal).sort((a, b) => a.g.position.distanceTo(s.p) - b.g.position.distanceTo(s.p))[0]; nage(s, f.g.position); if (f.g.position.distanceTo(s.p) < 3.6) r.def.action(r); },
+        'tuba-tresor': (s) => nage(s, s.things[0] ?? { x: 4.2, y: -12, z: 9.4 }),
+        'tuba-perles': (s) => nage(s, [...s.things].sort((a, b) => a.i - b.i)[0]),
+        'surf-libre': (s, r) => { if (s.u > 0.75) s.monte = true; if (s.u < 0.1 || s.air > 0) s.monte = false; st = { x: 0, y: s.air > 0 ? 0 : s.monte ? 1 : -1 }; if (s.air > 0.05 && !s.trick) r.def.dir(r, ['up', 'down', 'left', 'right'][Math.floor(s.t) % 4]); },
+        'surf-ecume': (s) => (st = { x: 1, y: Math.sin(s.t * 2.2) * 0.5 - 0.1 }),
+        'surf-bouees': (s) => { const q = s.gates[0]; st = { x: 1, y: q ? Math.max(-1, Math.min(1, (s.u - q.u) * 9 + s.vu * 0.5)) : 0 }; if (s.u < 0.1 && st.y > 0) st.y = 0; },
+        'pedalo-course': (s, r) => { const q = s.gates[0]; if (q) vers(s, q.x, q.z); if (Math.abs(s.clock) < 0.06) r.def.action(r, null, one); },
+        'pedalo-canards': (s, r) => { const q = [...s.ducks].sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0]; vers(s, q.x, q.z); if (Math.abs(s.clock) < 0.06 && s.v < 4) r.def.action(r, null, one); },
+        'pedalo-rythme': (s, r) => { if (Math.abs(s.clock) < 0.06) r.def.action(r, null, one); },
+        ricochets: (s, r) => { if (s.phase === 'vise') { const q = s.targets[0]; if (q) s.yaw = Math.atan2(q.x - 30.4, q.z - 16); r.def.action(r); } else if (s.phase === 'force' && Math.abs(s.force - 0.78) < 0.1) r.def.action(r); else if (s.phase === 'vol' && s.v.y < 0 && s.p.y < 0.1) r.def.action(r); },
+        'barbecue-gril': (s, r) => { const o = s.slots.filter(Boolean).find((q) => q.k > 0.8); if (o) { s.at = o.i; r.def.action(r); } },
+        'barbecue-danse': (s, r) => { const n = s.b.notes.find((o) => !o.done && Math.abs(o.t - s.b.t) < 0.03); if (n) r.def.dir(r, n.w); },
+        'barbecue-piques': (s, r) => { if (!(s.wait > 0) && s.order[s.pic.length]) r.def.dir(r, s.order[s.pic.length]); },
+        'gonflable-parcours': (s, r) => { const t = s.list[s.safe.n + 1]; if (!t) return; const dx = t.x - s.p.x, dz = t.z - s.p.z, d = Math.hypot(dx, dz) || 1; st = { x: dx / d, y: -dz / d }; if (s.on && s.p.z < s.on.z - s.on.hz + 0.5) r.def.action(r); if (!s.on && d < 0.8) st = { x: 0, y: 0 }; },
+        'gonflable-etoiles': (s, r) => { const t = [...s.stars].sort((a, b) => Math.hypot(a.q.x - s.p.x, a.q.z - s.p.z) - Math.hypot(b.q.x - s.p.x, b.q.z - s.p.z))[0].q, d = Math.hypot(t.x - s.p.x, t.z - s.p.z); st = d < 0.5 ? { x: 0, y: 0 } : { x: (t.x - s.p.x) / d, y: -(t.z - s.p.z) / d }; if (s.on && (d < 0.8 || Math.abs(s.p.x - s.on.x) > s.on.hx - 0.5 || Math.abs(s.p.z - s.on.z) > s.on.hz - 0.5)) r.def.action(r); },
+        'gonflable-dalles': (s, r) => { const free = s.list.filter((q) => !q.hit && q !== s.on).sort((a, b) => Math.hypot(a.x - s.p.x, a.z - s.p.z) - Math.hypot(b.x - s.p.x, b.z - s.p.z)); if (s.on || !s.cible || s.cible.hit) s.cible = free[0]; const t = s.cible; if (!t) return; const d = Math.hypot(t.x - s.p.x, t.z - s.p.z) || 1; st = d < 0.25 ? { x: 0, y: 0 } : { x: (t.x - s.p.x) / d, y: -(t.z - s.p.z) / d }; if (s.on && s.on.dip > 0.35) r.def.action(r); },
+        'peche-panier': (s, r) => { if (s.bag.length >= 4) pos(-49.9, 11); else pos(s.things[0].x, s.things[0].z - 0.5); r.def.action(r); },
+        'peche-crabes': (s, r) => { pos(s.things[0].x, s.things[0].z); r.def.action(r); },
+        'peche-commande': (s, r) => { const t = s.things.find((o) => s.order.includes(o.k)); const near = (o) => s.things.every((q) => q === o || Math.hypot(q.x - o.x, q.z - o.z) > 0.01); if (t && near(t)) { pos(t.x, t.z); r.def.action(r); } },
+        'phare-guide': (s) => { const b = [...s.boats].sort((m, n) => m.z - n.z)[0]; if (b) { s.yaw = Math.atan2(b.x - 55, b.z - 16); s.far = Math.hypot(b.x - 55, b.z - 16); } },
+        'phare-secours': (s) => { const b = s.boats[0]; if (b) { s.yaw = Math.atan2(b.x - 55, b.z - 16); s.far = Math.hypot(b.x - 55, b.z - 16); } },
+        'phare-code': (s, r) => { if (s.phase === 'choix') r.def.dir(r, s.seq[s.step]); },
+      };
+      const perdus = [];
+      for (const label of jeux) {
+        for (const [k, i] of Object.entries(regler[label])) go(label).settings.find((s) => s.id === k).set(i, one);
+        for (let i = 0; i < 3; i++) {
+          let run = null;
+          // Le hasard peut jouer un mauvais tour au joueur calculé : trois parties au plus.
+          for (let n = 0; n < 3 && !run?.over?.win; n++) {
+            const h = go(label); st = { x: 0, y: 0 }; c.defis.play(one, c.placeHost(one, h), h.defis[i]); run = c.defis.runs.get(one);
+            const play = bot[run.def.id] ?? bot[run.def.id.split('-')[0]];
+            for (let t = 0; t < 4200 && !run.over; t++) { play(run.s, run); p.advance(0.04, 0.04); }
+          }
+          if (!run.over?.win) perdus.push(`${run.def.id} (${run.score})`);
+        }
+      }
+      c.defis.close(one);
+      delete one.steer; one.steer = { x: 0, y: 0 };
+      p.advance(0.3, 0.05);
+      if (perdus.length) return `jamais gagnés : ${perdus.join(', ')}`;
+      if (!JSON.parse(localStorage.getItem('parc.coquillages') ?? '[]').length) return 'la collection de coquillages n’est pas gardée';
+    });
+    if (bad) return bad;
+    return envie(async () => {
+      const p = window.__parc, w = p.players[0].walk, passe = async (gate, c, arrive) => { for (let i = 0; i < 80 && !arrive(); i++) { const b = gate.at(4 - i * 0.12); w.pos.set(b.x + c.x, 0, b.z + c.z); p.advance(0.05, 0.05); await new Promise((r) => setTimeout(r, 15)); } return arrive(); };
+      if (!(await passe(p.ensemble.baie.gate, p.ensemble.baie.center, () => !w.course))) return 'le portail ne ramène pas au parc';
+      p.advance(0.5, 0.05);
+      if (!(await passe(p.ensemble.baieGate, { x: 0, z: 0 }, () => w.course?.id === 'baie'))) return 'le portail du parc ne mène pas à la baie';
+      p.fete.cine?.stop?.();
+    });
+  });
   await test('chateau', 'grande salle, costumes et passage secret', async () => {
     await walkMode();
     await envie(async () => { window.__parc.immediate = true; await window.__parc.ensemble.goCastle('Essayer un costume'); });

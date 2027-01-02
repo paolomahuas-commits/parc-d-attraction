@@ -1,7 +1,7 @@
 // Décor : sol, allées, lagon, arbres, collines, grande roue, carrousel, chapiteaux, guirlandes.
 import { chasing, rippling } from './fx/common.js';
 import { THREE, RoundedBoxGeometry, mergeGeometries, mat, mesh, instanced, setInstance, rng, rocky, canvasTexture } from './core.js';
-import { PLAZA_RADIUS, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WHEELS, WORLD_RADIUS, occupied, inBeach, MER, onBridge, PORTAIL, CHATEAU } from './layout.js';
+import { PLAZA_RADIUS, LAGOON, FERRIS, CAROUSEL, ICE_CREAM, WHEELS, WORLD_RADIUS, occupied, inBeach, MER, onBridge, PORTAIL, CHATEAU, BAIE } from './layout.js';
 import { realTrees, grassTufts } from './nature.js';
 import { buildHorizon } from './horizon.js';
 import { noise3 } from './core.js';
@@ -196,7 +196,7 @@ export class World {
       if (Math.abs(x) - 45 < 5 && Math.abs(x) - 45 > -5 && z > 10 && z < 36) return false; // gares
       if (this.riverSamples.some((p) => d(p) < 8)) return false;
       if (d(PORTAIL) < 7 || PORTAIL.allee.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.6)) return false;
-      if (d(CHATEAU) < 7.5) return false;
+      if (d(CHATEAU) < 7.5 || (x > 150 && x < 168 && Math.abs(z - BAIE.z) < 4.6)) return false;
       return !this.pathSamples.some((p) => d(p) < 3.2);
     };
     this.group.add(grassTufts(free));

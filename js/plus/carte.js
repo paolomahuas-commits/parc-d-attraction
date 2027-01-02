@@ -542,12 +542,26 @@ export class Carte {
   }
 
   // Au parc des neiges : un plan blanc, la montagne, les patinoires et un point par activité.
-  castleMap(walk) {
+  castleMap(walk, baie = false) {
     const css = this.canvas.clientWidth || 176, ratio = Math.min(2, window.devicePixelRatio || 1), size = Math.round(css * ratio);
     if (this.canvas.width !== size) this.canvas.width = this.canvas.height = size;
-    const { x: cx, z: cz } = walk.course.center, g = this.canvas.getContext('2d'), k = 1.5, at = (x, z) => [100 + x * k, 82 + z * k];
+    const { x: cx, z: cz } = walk.course.center, g = this.canvas.getContext('2d'), k = baie ? 1.42 : 1.5, at = (x, z) => [100 + x * k, (baie ? 84 : 82) + z * k];
     const block = (color, x, z, w, d) => { g.fillStyle = color; g.fillRect(...at(x - w / 2, z - d / 2), w * k, d * k); };
     g.setTransform(size / 200, 0, 0, size / 200, 0, 0);
+    if (baie) {
+      g.fillStyle = '#f0d9a4';
+      g.fillRect(0, 0, 200, 200);
+      block('#9cc46a', 0, -48, 200, 30);
+      block('#3fc4cf', 0, 64, 200, 96); // la mer
+      block('#2a9fc4', 0, 96, 200, 80);
+      block('#d9bd84', -49, 30, 22, 31); // l'estran
+      block('#e0cd9c', 55, 12, 20, 28); // le cap
+      block('#9a6a3c', -27, 27, 5, 40); // la jetée
+      g.fillStyle = '#ff5d97';
+      for (const [x, z] of [[-15, 25], [-10, 30], [-14, 35], [-9, 40]]) { g.beginPath(); g.arc(...at(x, z), 4, 0, 7); g.fill(); }
+      g.fillStyle = '#d8364a'; g.beginPath(); g.arc(...at(55, 16), 7, 0, 7); g.fill();
+      g.fillStyle = '#fff7ef'; g.beginPath(); g.arc(...at(55, 16), 4, 0, 7); g.fill();
+    } else {
     g.fillStyle = '#a9cf7a';
     g.fillRect(0, 0, 200, 200);
     block('#6cc3d8', 0, -3, 88, 86); // les douves
@@ -560,6 +574,7 @@ export class Carte {
     block('#8c7f9c', 0, -20, 18, 14); // le donjon
     g.fillStyle = '#3f5fae';
     for (const [x, z] of [[-34, -36], [34, -36], [-34, 30], [34, 30], [-7, 30], [7, 30]]) { g.beginPath(); g.arc(...at(x, z), 5.5, 0, Math.PI * 2); g.fill(); }
+    }
     let best = null, far = Infinity;
     for (const spot of walk.course.spots ?? []) {
       g.fillStyle = '#ff4f8b';
@@ -571,8 +586,8 @@ export class Carte {
     }
     this.marks(g, (x, z) => at(x - cx, z - cz), 1);
     const name = this.el.querySelector('.lieu');
-    name.textContent = tr('Le château');
-    name.style.background = '#c0405a';
+    name.textContent = tr(baie ? 'La baie du Phare' : 'Le château');
+    name.style.background = baie ? '#1c9fc4' : '#c0405a';
     const cap = this.el.querySelector('.cap');
     cap.hidden = !best || far > 120;
     if (best) {
@@ -580,7 +595,7 @@ export class Carte {
       if (cap.dataset.text !== text) {
         cap.dataset.text = text;
         cap.textContent = text;
-        cap.style.setProperty('--c', '#c0405a');
+        cap.style.setProperty('--c', baie ? '#1c9fc4' : '#c0405a');
       }
     }
   }
@@ -673,6 +688,7 @@ export class Carte {
     this.el.dataset.style = this.style;
     if (walk.course?.id === 'neiges') return this.snowMap(walk);
     if (walk.course?.id === 'chateau') return this.castleMap(walk);
+    if (walk.course?.id === 'baie') return this.castleMap(walk, true);
     const pos = walk.pos, q = quartierAt(pos.x, pos.z);
     this.el.querySelector('.lieu').textContent = q?.name ?? 'Le parc';
     this.el.querySelector('.lieu').style.background = q?.color ?? INK;

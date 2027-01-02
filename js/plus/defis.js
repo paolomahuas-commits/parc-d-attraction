@@ -1001,6 +1001,12 @@ export class Defis {
     }
   }
 
+  // Ce joueur joue de son côté : l'autre ne voit ni son double, ni sa pastille.
+  alone(p) {
+    const run = this.runs.get(p);
+    return Boolean(run?.match && !run.def.team && !run.def.shared && run.s?.g && p.walk.away);
+  }
+
   // À deux, les objets de l'épreuve ne se voient que dans la moitié de leur joueur (calque 1 ou 2).
   layer(run) {
     const tint = (mesh) => {
@@ -1009,6 +1015,8 @@ export class Defis {
       mesh.userData.calque = run.p.n;
     };
     for (const t of run.things) tint(t.mesh);
+    // Les jeux de lieu rangent leurs objets dans « run.s.g ».
+    if (!run.def.shared && run.s?.g) for (const g of [run.s.g, run.s.ride?.thing]) g?.traverse((o) => o.layers.set(run.p.n));
     for (const shot of run.shots ?? []) tint(shot.mesh);
   }
 }

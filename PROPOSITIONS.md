@@ -50,14 +50,14 @@ Les points marqués « FAIT » sont dans le jeu ; les autres ne sont pas réalis
 20. FAIT : Un simulateur : choisir un film, des sièges qui bougent, du vent et de l'eau.
 
 ### La plage et l'eau
-21. Une plongée avec tuba : poissons à reconnaître, épave et trésor.
-22. Du surf sur de vraies vagues, avec hauteur, force et figures au choix.
-23. Un pédalo ou un canoë à deux, où il faut pagayer ensemble.
-24. Un concours de ricochets.
-25. Un barbecue au coucher du soleil, avec musique et danse.
-26. Un parc gonflable en mer, avec parcours tiré au hasard.
-27. La pêche à pied à marée basse : coquillages, crabes et collection.
-28. Un phare à allumer la nuit pour guider les bateaux.
+21. FAIT : Une plongée avec tuba : poissons à reconnaître, épave et trésor.
+22. FAIT : Du surf sur de vraies vagues, avec hauteur, force et figures au choix.
+23. FAIT : Un pédalo ou un canoë à deux, où il faut pagayer ensemble.
+24. FAIT : Un concours de ricochets.
+25. FAIT : Un barbecue au coucher du soleil, avec musique et danse.
+26. FAIT : Un parc gonflable en mer, avec parcours tiré au hasard.
+27. FAIT : La pêche à pied à marée basse : coquillages, crabes et collection.
+28. FAIT : Un phare à allumer la nuit pour guider les bateaux.
 
 ### La fête et les spectacles
 29. Un feu d'artifice à composer : couleurs, formes, ordre et musique.

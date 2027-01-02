@@ -16,12 +16,14 @@ import { VERSION } from './version.js';
 import { RIDES } from './rides/index.js';
 import { RIVERS } from './boats/index.js';
 import { GAMES } from './stands/index.js';
-import { QUARTIERS, PORTAIL, CHATEAU } from './layout.js';
+import { QUARTIERS, PORTAIL, CHATEAU, BAIE } from './layout.js';
 import { ribbon } from './world.js';
 import { paint, ball, put, group, bake } from './park/kit.js';
 import { buildPortal } from './hiver/portail.js';
 import { porte } from './chateau/portail.js';
 import { CHATEAU_JEUX } from './chateau/lieu.js';
+import { portique } from './baie/portail.js';
+import { BAIE_JEUX } from './baie/lieu.js';
 import { parler } from './voix.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,12 +48,14 @@ export class Ensemble {
     this.spectator = null;
     this.neiges = null;
     this.chateau = null;
+    this.baie = null;
     this.idle = 0;
     this.shareWait = 30;
     this.saisons = new Saisons(scene, park, walk, { store, recall });
     park.saisons = this.saisons; // les défilés suivent la saison choisie
     this.buildGate();
     park.versChateau = () => this.goCastle();
+    park.versBaie = (label) => this.goBaie(label);
     this.transports = buildTransports(park, walk, { say: toast, time: () => this.game.time(), arrived: (back) => this.arrived(back) });
     this.compte = new Compte({
       show: (options) => game.fete().show(options), close: () => game.fete().screen.close(), toast,
@@ -93,6 +97,7 @@ export class Ensemble {
     this.landmarks = el('<div class="reperes"></div>');
     const points = QUARTIERS.filter((q) => LANDMARKS.includes(q.id)).map((q) => ({ name: q.name, x: q.x, z: q.z, run: () => this.goPlace(q.x, q.z, q.name) }));
     points.push({ name: 'Parc des neiges', x: PORTAIL.x, z: PORTAIL.z, y: 9, run: () => this.goSnow() });
+    points.push({ name: 'La baie du Phare', x: BAIE.x, z: BAIE.z, y: 9, run: () => this.goBaie() });
     points.push({ name: 'Le château', x: CHATEAU.x, z: CHATEAU.z, y: 13, run: () => this.goCastle() });
     this.marks = points.map((p) => {
       const button = el('<button type="button" class="repere" tabindex="-1"></button>');
@@ -152,6 +157,7 @@ export class Ensemble {
       { label: 'Les manèges du parc', sub: `${rides.length + 1} manèges`, run: list('Les manèges du parc', [...rides.map((r) => ({ label: r.name, run: () => this.goRide(r) })), { label: 'La luge', sub: 'au Parc des neiges', run: () => this.goSnow(true) }]) },
       { label: 'Les activités de neige', sub: `${SNOW_ACTIVITIES.length} jeux`, run: list('Les activités de neige', SNOW_ACTIVITIES.map(([name, spot]) => ({ label: name, run: () => this.goSnow(false, spot) }))) },
       { label: 'Le château des Tourbillon', sub: `${CHATEAU_JEUX.length} attractions`, run: list('Le château des Tourbillon', [{ label: 'La cour du château', run: () => this.goCastle() }, ...CHATEAU_JEUX.map(([name, spot]) => ({ label: name, run: () => this.goCastle(spot) }))]) },
+      { label: 'La baie du Phare', sub: `${BAIE_JEUX.length} activités`, run: list('La baie du Phare', [{ label: 'La plage de la baie', run: () => this.goBaie() }, ...BAIE_JEUX.map(([name, spot]) => ({ label: name, run: () => this.goBaie(spot) }))]) },
       { label: 'Les grands voyages', sub: `${RIDES.length} voyages`, run: list('Les grands voyages', RIDES.map((r, i) => ({ label: r.name, run: () => { this.close(); this.game.openVoyage(i); } }))) },
       { label: 'Les balades en bateau', sub: `${RIVERS.length} balades`, run: list('Les balades en bateau', RIVERS.map((r, i) => ({ label: r.name, run: () => { this.close(); this.game.openRiver(i); } }))) },
       { label: 'Les stands', sub: `${GAMES.length} jeux`, run: list('Les stands', GAMES.map((g, i) => ({ label: g.name, run: () => this.goStand(i) }))) },
@@ -302,6 +308,52 @@ export class Ensemble {
       } finally { this.passing = false; }
     });
   }
+  // ---------- La baie du Phare : une plage entière au bout de son portail ----------
+  async buildBaie() {
+    if (!this.baie) {
+      const { buildBaie } = await import('./baie/index.js');
+      const { park, confetti, toast } = this.game;
+      park.rideau ??= () => this.game.show.curtain.show('walk');
+      park.joueurs ??= () => this.game.players.length;
+      this.baie ??= buildBaie(park, { say: toast, confetti });
+    }
+    return this.baie;
+  }
+  async goBaie(activity = null) {
+    this.close();
+    if (!this.baie) this.game.toast('La baie se prépare…');
+    const area = await this.buildBaie();
+    this.enterArea(area);
+    this.game.toast(area.story);
+    this.game.carnet()?.note('manèges', 'La baie du Phare');
+    const to = activity && this.game.park.spots.find((s) => s.label === activity);
+    if (!to) return;
+    this.game.players.forEach((p, i) => this.game.putAt(p.walk, to.x + i * 1.2, to.z, 0));
+    this.game.snap();
+  }
+  passToBaie() {
+    this.passing = true;
+    sound.star();
+    this.game.show.curtain.show('walk');
+    this.later(0.05, async () => {
+      try {
+        const area = await this.buildBaie(), first = !this.baignade, O = area.center, v = (x, y, z) => [O.x + x, y, O.z + z];
+        this.enterArea(area);
+        this.game.carnet()?.note('manèges', 'La baie du Phare');
+        this.baignade = true;
+        if (!first) return void this.game.toast('La baie du Phare');
+        parler('Bienvenue à la baie du Phare !', { pitch: 1.1, force: true });
+        this.game.fete().cine.play({
+          kind: 'baie', tapStops: true, music: 'marins', help: 'Appuyez pour commencer',
+          shots: [
+            { title: 'La baie du Phare', sub: 'Bienvenue !', from: v(78, 30, 62), to: v(30, 20, 70), at: v(40, 12, 6), at2: v(20, 5, 2), long: 3.8, fov: 54 },
+            { title: 'Surf, tuba, pédalos et feu de camp', sub: 'Suivez les ronds dorés', from: v(-44, 11, 36), to: v(-10, 8, 34), at: v(-12, 1, 8), at2: v(8, 1, 0), long: 3.6, fov: 58 },
+          ],
+          onStop: () => { const a = area.spawn; this.game.confetti.burst(new THREE.Vector3(a.x, 2.6, a.z), 60, 4, 0.5, '#8fe0ff'); this.game.toast(area.story); },
+        });
+      } finally { this.passing = false; }
+    });
+  }
   // L'arrivée au château : on survole les tours, puis l'on redescend devant le pont-levis.
   greet() {
     const { fete, confetti } = this.game, first = !this.greeted, O = this.chateau.center, v = (x, y, z) => [O.x + x, y, O.z + z];
@@ -338,14 +390,19 @@ export class Ensemble {
     this.castleGate = porte(park.group, { x: CHATEAU.x, z: CHATEAU.z, ry: CHATEAU.ry, title: 'Le Château', color: '#c0405a', castle: true });
     walk.solids.push(...this.castleGate.solids);
     mesh(ribbon(new THREE.CatmullRomCurve3(CHATEAU.allee.map(([x, z]) => new THREE.Vector3(x, 0, z))), 12, -2.1, 2.1, 0.04, 4), paving, { parent: park.group, cast: false });
+    this.baieGate = portique(park.group, { x: BAIE.x, z: BAIE.z, ry: BAIE.ry, title: 'La Baie', color: '#1c9fc4', baie: true });
+    walk.solids.push(...this.baieGate.solids);
+    mesh(ribbon(new THREE.CatmullRomCurve3(BAIE.allee.map(([x, z]) => new THREE.Vector3(x, 0, z))), 14, -2.3, 2.3, 0.045, 4), paint('#e8cf94', { rough: 1 }), { parent: park.group, cast: false });
   }
-  // Chaque passage sous l'un des deux portails.
+  // Chaque passage sous l'un des portails.
   watchGates(time) {
-    const { app, players, park } = this.game, snow = this.neiges, castle = this.chateau;
+    const { app, players, park } = this.game, snow = this.neiges, castle = this.chateau, baie = this.baie;
     this.gate.update(time);
     this.castleGate.update(time);
     snow?.gate.update(time);
     castle?.gate.update(time);
+    this.baieGate.update(time);
+    baie?.gate.update(time);
     if (app.mode !== 'walk' || this.passing) return;
     for (const p of players) {
       const w = p.walk;
@@ -353,8 +410,10 @@ export class Ensemble {
       if (!w.course) {
         if (this.gate.crossed(w)) return void this.passToSnow();
         if (this.castleGate.crossed(w)) return void this.passToCastle();
+        if (this.baieGate.crossed(w)) return void this.passToBaie();
       } else if (w.course === snow && snow.gate.crossed(w)) return void this.passToPark();
       else if (castle && w.course === castle && castle.gate.crossed(w)) return void this.passToPark(this.castleGate);
+      else if (baie && w.course === baie && baie.gate.crossed(w)) return void this.passToPark(this.baieGate);
     }
   }
   passToSnow() {
@@ -514,6 +573,7 @@ export class Ensemble {
     this.watchGates(time);
     const snow = this.neiges;
     if (snow) snow.update(dt, time, app.mode === 'walk' ? players.filter((p) => p.walk.course === snow).map((p) => p.walk) : []);
+    this.baie?.update(dt, time, app.mode === 'walk' ? players.filter((p) => p.walk.course === this.baie).map((p) => p.walk) : []);
     this.chateau?.update(dt, time, app.mode === 'walk' ? players.filter((p) => p.walk.course === this.chateau).map((p) => p.walk) : []);
     const own = this.creations.area;
     if (own) {

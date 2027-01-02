@@ -169,7 +169,7 @@ export const waveFlags = (time) => {
 // ---------- Une attraction : ses réglages, ses défis, son rond doré ----------
 export function attraction(ctx, { id, name, at: [x, z, r], label, verb, settings, defis, onSet, apercu, gestes, swap, lire }) {
   const chosen = Object.fromEntries(settings.map(([key, , , start = 0]) => [key, start])), lists = Object.fromEntries(settings.map(([key, , list]) => [key, list]));
-  const opt = (key) => lists[key][chosen[key]][1], host = `chateau-${id}`;
+  const opt = (key) => lists[key][chosen[key]][1], pre = `${ctx.prefix ?? 'chateau'}-`, host = pre + id, O = ctx.center ?? C;
   for (const d of defis) d.gain ??= (win) => (win ? 200 : 50);
   const place = (p) => ({
     id: host, name, defis, apercu, gestes: gestes?.(p), swap,
@@ -185,11 +185,11 @@ export function attraction(ctx, { id, name, at: [x, z, r], label, verb, settings
   ctx.zone((p) => {
     if (p.guest.riding || p.walk.course !== ctx.area) return null;
     const run = ctx.park.croix?.defis.runs.get(p);
-    if (run && String(run.host.id).startsWith('chateau-')) {
+    if (run && String(run.host.id).startsWith(pre)) {
       const spot = run.over ? (run.endedAt ??= p.walk.pos.clone()) : null;
       if (!run.over || p.walk.pos.distanceTo(spot) < 5) return run.host.id === host ? { place: place(p) } : null;
     }
-    return Math.hypot(p.walk.pos.x - C.x - x, p.walk.pos.z - C.z - z) < r ? { place: place(p) } : null;
+    return Math.hypot(p.walk.pos.x - O.x - x, p.walk.pos.z - O.z - z) < r ? { place: place(p) } : null;
   });
   ctx.spot(x, z, label, verb, (guest) => ctx.play(guest), 1.6);
   ctx.names.push([x, z, r + 2, name]);

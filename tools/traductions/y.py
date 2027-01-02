@@ -999,10 +999,490 @@ Glacial|Freezing|Helado|متجمد
 7 trésors|7 treasures|7 tesoros|7 كنوز
 10 trésors|10 treasures|10 tesoros|10 كنوز
 15 trésors|15 treasures|15 tesoros|15 كنزًا
+Abondante|Plentiful|Abundante|وفيرة
+Agitée|Rough|Agitada|هائج
+Agrumes|Citrus|Cítricos|حمضيات
+Aiguille|Needle|Aguja|إبرة
+Allumer|Light it|Encender|أشعلوا
+Allumer le barbecue|Light the barbecue|Encender la barbacoa|إشعال الشواء
+Ananas|Pineapple|Piña|أناناس
+Attrapez les crabes qui filent de côté : approchez par derrière|Catch the crabs scuttling sideways: come from behind|Atrape los cangrejos que huyen de lado: acérquese por detrás|أمسكوا السرطانات الهاربة جانبًا: اقتربوا من الخلف
+Attrapez les étoiles au-dessus des boudins avant la fin du temps|Grab the stars above the inflatables before time runs out|Atrape las estrellas sobre los flotadores antes de que acabe el tiempo|التقطوا النجوم فوق العوامات قبل انتهاء الوقت
+Attrapé !|Caught it!|¡Atrapado!|أمسكتموه!
+Au menu|On the menu|En el menú|في القائمة
+Aube rose|Pink dawn|Alba rosa|فجر وردي
+Avion|Plane|Avión|طائرة
+Balayez la mer. La corne de brume fait tirer une fusée au plus proche.|Sweep the sea. The foghorn makes the nearest one fire a flare.|Recorra el mar. La sirena hace que el más cercano lance una bengala.|امسحوا البحر. بوق الضباب يجعل الأقرب يطلق شهابًا.
+Barbecue|Barbecue|Barbacoa|شواء
+Barque de pêche|Fishing boat|Barca de pesca|قارب صيد
+Bateaux|Boats|Barcos|القوارب
+Bien gonflé, prêt à rebondir !|Nicely pumped, ready to bounce!|¡Bien inflado, listo para rebotar!|منفوخ جيدًا وجاهز للقفز!
+Bien secs|Nice and dry|Bien secos|جافة تمامًا
+Bienvenue à la baie du Phare !|Welcome to Lighthouse Bay!|¡Bienvenido a la bahía del Faro!|مرحبًا بكم في خليج المنارة!
+Bigorneau|Periwinkle|Bígaro|حلزون بحري
+Blanc pur|Pure white|Blanco puro|أبيض نقي
+Bleu profond|Deep blue|Azul profundo|أزرق عميق
+Bondissant|Bouncy|Saltarín|قافز
+Bonne|Good|Buena|جيدة
+Bougez sans arrêt !|Keep moving!|¡No pare de moverse!|تحركوا بلا توقف!
+Brise de droite|Breeze from the right|Brisa de la derecha|نسيم من اليمين
+Brise de gauche|Breeze from the left|Brisa de la izquierda|نسيم من اليسار
+Bulot|Whelk|Bocina|حلزون كبير
+Burgers|Burgers|Hamburguesas|برغر
+Canoë|Canoe|Canoa|زورق
+Chacun son tour contre votre rival : le plus de rebonds l’emporte|Take turns with your rival: most bounces wins|Por turnos contra su rival: gana quien logre más rebotes|بالتناوب مع منافسكم: الفوز لصاحب أكثر القفزات
+Chaque dalle touchée s’enfonce : ne restez jamais en place|Every tile you touch sinks: never stand still|Cada losa que pisa se hunde: no se quede quieto|كل بلاطة تلمسونها تغرق: لا تتوقفوا أبدًا
+Cherchez les radeaux dans la nuit et éclairez-les jusqu’à l’arrivée des secours|Find the rafts in the dark and light them until rescue arrives|Busque las balsas en la noche e ilumínelas hasta que llegue el rescate|ابحثوا عن الأطواف ليلًا وأضيئوها حتى وصول النجدة
+Clapot|Choppy|Marejadilla|موج خفيف
+Coin-coin|Quack|Cuac cuac|كواك كواك
+Conque rose|Pink conch|Caracola rosa|محارة وردية
+Coque|Cockle|Berberecho|محار صغير
+Coquillages|Shells|Conchas|الأصداف
+Corne de brume|Foghorn|Sirena de niebla|بوق الضباب
+Corne grave|Deep horn|Bocina grave|بوق عميق
+Couchant|Sunset|Puesta de sol|غروب
+Couleur du feu|Fire colour|Color del fuego|لون النار
+Courant|Current|Corriente|التيار
+Couteau|Razor clam|Navaja|محار السكين
+Crabes|Crabs|Cangrejos|السرطانات
+Crevette|Shrimp|Gamba|روبيان
+Croustillant et fondant !|Crisp and tender!|¡Crujiente y tierno!|مقرمش وطري!
+Crépuscule|Dusk|Crepúsculo|الشفق
+C’est bien celui-là !|That’s the one!|¡Es ese!|هذا هو المطلوب!
+Dans le seau !|In the bucket!|¡Al cubo!|في الدلو!
+Dans l’anneau !|Through the ring!|¡Dentro del anillo!|داخل الحلقة!
+Devant l’écume|Ahead of the foam|Delante de la espuma|أمام الزبد
+Distrait|Absent-minded|Distraído|شارد
+Dix brochettes, un festin !|Ten skewers, what a feast!|¡Diez brochetas, un festín!|عشرة أسياخ، يا لها من وليمة!
+Dollar des sables|Sand dollar|Dólar de arena|دولار الرمل
+Douze amis|Twelve friends|Doce amigos|اثنا عشر صديقًا
+Elle a brûlé !|It burnt!|¡Se ha quemado!|لقد احترقت!
+Enchaînez vingt coups de pagaie parfaitement ensemble|Make twenty perfectly matched strokes in a row|Encadene veinte paladas perfectamente juntos|عشرون ضربة مجداف متزامنة تمامًا
+Encourager|Cheer|Animar|تشجيع
+Endiablé|Wild|Endiablado|صاخب
+Endormis|Sleepy|Dormidos|نائمة
+Ensemble !|Together!|¡Juntos!|معًا!
+Faire coucher le soleil|Make the sun set|Hacer que se ponga el sol|غروب الشمس
+Faire tanguer|Rock the boat|Balancear|هزّ القارب
+Faire tomber la nuit|Make night fall|Hacer caer la noche|حلول الليل
+Faisceau|Beam|Haz de luz|الشعاع
+Faites rebondir le galet dans les anneaux flottants|Bounce the pebble into the floating rings|Haga rebotar la piedra en los anillos flotantes|اجعلوا الحصاة تقفز داخل الحلقات العائمة
+Farter la planche|Wax the board|Encerar la tabla|تشميع اللوح
+Feu bleu|Blue fire|Fuego azul|نار زرقاء
+Feu doré|Golden fire|Fuego dorado|نار ذهبية
+Feu rose|Pink fire|Fuego rosa|نار وردية
+Feu vert|Green fire|Fuego verde|نار خضراء
+Feu violet|Purple fire|Fuego violeta|نار بنفسجية
+Fin d’après-midi|Late afternoon|Final de la tarde|آخر العصر
+Flâneur|Dawdler|Paseante|متمهّل
+Forte houle|Heavy swell|Mar gruesa|موج عالٍ
+Fous|Crazy|Locos|مجنونة
+Galet|Pebble|Piedra|الحصاة
+Galet arc-en-ciel|Rainbow pebble|Piedra arcoíris|حصاة قوس قزح
+Galet doré|Golden pebble|Piedra dorada|حصاة ذهبية
+Galet plat|Flat pebble|Piedra plana|حصاة مسطحة
+Galion|Galleon|Galeón|سفينة شراعية
+Gardez la lumière sur les bateaux : dans le noir, ils dérivent vers les rochers|Keep the light on the boats: in the dark they drift onto the rocks|Mantenga la luz sobre los barcos: a oscuras derivan hacia las rocas|أبقوا الضوء على القوارب: في الظلام تنجرف نحو الصخور
+Glisse|Slipperiness|Deslizamiento|الانزلاق
+Gonfler à la pompe|Pump it up|Inflar con la bomba|النفخ بالمضخة
+Goûter une grillade|Taste the grill|Probar la parrillada|تذوق الشواء
+Grand vent de droite|Strong wind from the right|Viento fuerte de la derecha|ريح قوية من اليمين
+Grand vent de gauche|Strong wind from the left|Viento fuerte de la izquierda|ريح قوية من اليسار
+Grands|Large|Grandes|كبيرة
+Grillade précédente|Previous item|Pieza anterior|القطعة السابقة
+Grillade suivante|Next item|Pieza siguiente|القطعة التالية
+Griller|Grill|Asar|اشووا
+Gros temps|Heavy weather|Temporal|طقس عاصف
+Grosse houle|Big swell|Gran oleaje|موج كبير
+Guider les bateaux|Guide the boats|Guiar los barcos|إرشاد القوارب
+Guitare de plage|Beach guitar|Guitarra de playa|غيتار الشاطئ
+Hauteur des vagues|Wave height|Altura de las olas|ارتفاع الأمواج
+Humides|Damp|Húmedos|رطبة
+Huître|Oyster|Ostra|محارة
+Il faut respirer, parfois !|You do have to breathe sometimes!|¡Hay que respirar de vez en cuando!|لا بد من التنفس أحيانًا!
+Infatigable|Tireless|Incansable|لا يتعب
+Invités|Guests|Invitados|الضيوف
+Joli parcours !|Nice run!|¡Buen recorrido!|مسار جميل!
+Kangourou|Kangaroo|Canguro|كنغر
+La Baie|The Bay|La Bahía|الخليج
+La baie du Phare|Lighthouse Bay|La bahía del Faro|خليج المنارة
+La baie du Phare : la mer est à vous. Suivez les ronds dorés !|Lighthouse Bay: the sea is yours. Follow the golden rings!|La bahía del Faro: el mar es suyo. ¡Siga los círculos dorados!|خليج المنارة: البحر لكم. اتبعوا الدوائر الذهبية!
+La baie se prépare…|The bay is getting ready…|La bahía se prepara…|الخليج يستعد…
+La commande du cuisinier|The cook’s order|El pedido del cocinero|طلب الطباخ
+La course aux crabes|The crab chase|La carrera de cangrejos|مطاردة السرطانات
+La danse du feu|The fire dance|La danza del fuego|رقصة النار
+La légende de la baie|The legend of the bay|La leyenda de la bahía|أسطورة الخليج
+La mer renonce : vous êtes insubmersible !|The sea gives up: you are unsinkable!|¡El mar se rinde: es usted insumergible!|استسلم البحر: لا يمكن إغراقكم!
+La méduse|The jellyfish|La medusa|قنديل البحر
+La plage de la baie|The bay beach|La playa de la bahía|شاطئ الخليج
+La plage vous acclame !|The beach cheers for you!|¡La playa le aclama!|الشاطئ يهتف لكم!
+La plongée au tuba|Snorkelling|Buceo con tubo|الغوص بالأنبوب
+La pêche à pied|Shore fishing|Marisqueo|الصيد على الأقدام
+La raie|The ray|La raya|الشفنين
+La tortue|The turtle|La tortuga|السلحفاة
+Lac tranquille|Calm lake|Lago tranquilo|بحيرة هادئة
+Lagon clair|Clear lagoon|Laguna clara|بحيرة صافية
+Lampions dorés|Golden lanterns|Farolillos dorados|فوانيس ذهبية
+Lancer une ola|Start a wave|Hacer la ola|موجة الجمهور
+Lancer, relancer|Throw, relaunch|Lanzar, relanzar|رمي وإعادة دفع
+Lancers|Throws|Lanzamientos|الرميات
+Lancez dans la zone verte !|Throw in the green zone!|¡Lance en la zona verde!|ارموا في المنطقة الخضراء!
+Le barbecue du soir|The evening barbecue|La barbacoa de la tarde|شواء المساء
+Le bateau parle…|The boat is signalling…|El barco habla…|القارب يتكلم…
+Le carnet des poissons|The fish notebook|El cuaderno de los peces|دفتر الأسماك
+Le chirurgien bleu|The blue tang|El cirujano azul|السمكة الجراحة الزرقاء
+Le code des marins|The sailors’ code|El código de los marineros|شيفرة البحارة
+Le coffre est à côté de l’épave !|The chest is beside the wreck!|¡El cofre está junto al pecio!|الصندوق بجانب الحطام!
+Le collier est entier !|The necklace is complete!|¡El collar está completo!|اكتمل العقد!
+Le concours|The contest|El concurso|المسابقة
+Le cuisinier est ravi !|The cook is delighted!|¡El cocinero está encantado!|الطباخ سعيد!
+Le feu danse avec vous !|The fire dances with you!|¡El fuego baila con usted!|النار ترقص معكم!
+Le gardien du phare|The lighthouse keeper|El farero|حارس المنارة
+Le grand parcours|The big course|El gran recorrido|المسار الكبير
+Le gril fume un peu trop…|The grill is smoking a bit too much…|La parrilla humea demasiado…|الشواية تدخن كثيرًا…
+Le maître du gril|The grill master|El maestro de la parrilla|سيد الشواء
+Le panier de la marée|The tide basket|La cesta de la marea|سلة المد
+Le parc gonflable|The inflatable park|El parque inflable|الحديقة المطاطية
+Le phare|The lighthouse|El faro|المنارة
+Le plateau de la mer est complet !|The seafood platter is complete!|¡La mariscada está completa!|اكتمل طبق البحر!
+Le plus de rebonds|Most bounces|Más rebotes|أكثر القفزات
+Le poisson-ange|The angelfish|El pez ángel|السمكة الملاك
+Le poisson-clown|The clownfish|El pez payaso|السمكة المهرجة
+Le poisson-globe|The pufferfish|El pez globo|السمكة المنتفخة
+Le poisson-lune|The sunfish|El pez luna|سمكة القمر
+Le poisson-perroquet|The parrotfish|El pez loro|سمكة الببغاء
+Le pédalo et le canoë|Pedalo and canoe|El patín y la canoa|البدّال والزورق
+Le roi du ricochet !|The skipping-stone champion!|¡El rey de los rebotes!|ملك قفز الحصى!
+Le slalom|The slalom|El eslalon|التعرج
+Le sol qui coule|The sinking floor|El suelo que se hunde|الأرض الغارقة
+Le surf|Surfing|El surf|ركوب الأمواج
+Le trésor de l’épave|The wreck’s treasure|El tesoro del pecio|كنز الحطام
+Lente|Slow|Lenta|بطيئة
+Les bouées-cibles|The target rings|Las boyas diana|العوامات الأهداف
+Les brochettes|The skewers|Las brochetas|الأسياخ
+Les marins n’ont pas compris. Ils recommencent.|The sailors did not understand. They are starting again.|Los marineros no han entendido. Vuelven a empezar.|لم يفهم البحارة. سيعيدون الإشارة.
+Les naufragés|The castaways|Los náufragos|الناجون
+Les naufragés répondent !|The castaways answer!|¡Los náufragos responden!|الناجون يجيبون!
+Les neuf crabes sont au seau… et repartiront ce soir !|All nine crabs are in the bucket… and go free tonight!|¡Los nueve cangrejos están en el cubo… y se irán esta noche!|السرطانات التسعة في الدلو… وستعود الليلة!
+Les perles du courant|Pearls in the current|Las perlas de la corriente|لآلئ التيار
+Les ricochets|Skipping stones|Piedras rebotadoras|قفز الحصى
+Les étoiles sautées|Star jumps|Estrellas al salto|نجوم القفز
+Lourd|Heavy|Pesado|ثقيل
+Lumière|Light|Luz|الضوء
+Léger|Light|Ligero|خفيف
+L’hippocampe|The seahorse|El caballito de mar|فرس البحر
+L’écume arrive : descendez !|The foam is coming: ride down!|¡Llega la espuma: baje!|الزبد قادم: انزلوا!
+L’écume vous rattrape !|The foam has caught you!|¡La espuma le alcanza!|لحق بكم الزبد!
+L’équipage parfait|The perfect crew|La tripulación perfecta|الطاقم المثالي
+Ma collection|My collection|Mi colección|مجموعتي
+Mains pleines : retournez au seau !|Hands full: back to the bucket!|¡Manos llenas: vuelva al cubo!|اليدان ممتلئتان: عودوا إلى الدلو!
+Marathon|Marathon|Maratón|ماراثون
+Marée montante|Rising tide|Marea creciente|المد الصاعد
+Masque corail|Coral mask|Máscara coral|قناع مرجاني
+Masque et palmes|Mask and fins|Máscara y aletas|القناع والزعانف
+Masque menthe|Mint mask|Máscara menta|قناع نعناعي
+Masque noir|Black mask|Máscara negra|قناع أسود
+Masque océan|Ocean mask|Máscara océano|قناع محيطي
+Masque soleil|Sun mask|Máscara sol|قناع شمسي
+Masque violet|Purple mask|Máscara violeta|قناع بنفسجي
+Maïs grillés|Grilled corn|Maíz asado|ذرة مشوية
+Mer|Sea|Mar|البحر
+Mer agitée|Rough sea|Mar agitado|بحر هائج
+Mer et lumière|Sea and light|Mar y luz|البحر والضوء
+Message reçu !|Message received!|¡Mensaje recibido!|وصلت الرسالة!
+Mettre le tuba|Put on the snorkel|Ponerse el tubo|ارتداء أنبوب الغوص
+Miraculeuse|Miraculous|Milagrosa|خارقة
+Miroir|Mirror|Espejo|مرآة
+Modeste|Modest|Modesta|متواضعة
+Moment|Time of day|Momento|الوقت
+Monter au phare|Climb the lighthouse|Subir al faro|صعود المنارة
+Monter à bord|Climb aboard|Subir a bordo|الصعود على متن القارب
+Mouillés|Wet|Mojados|مبللة
+Moule|Mussel|Mejillón|بلح البحر
+Métronome|Metronome|Metrónomo|منتظم الإيقاع
+Nautile|Nautilus|Nautilo|نوتيلوس
+Neuf amis|Nine friends|Nueve amigos|تسعة أصدقاء
+Nuit de feux d’artifice|Firework night|Noche de fuegos artificiales|ليلة الألعاب النارية
+Nuit d’aurores|Aurora night|Noche de auroras|ليلة الشفق القطبي
+Nuit à la lanterne|Lantern night|Noche con farol|ليلة الفانوس
+Oursin|Sea urchin|Erizo de mar|قنفذ البحر
+Pagayez ensemble avec A : en même temps, le bateau file deux fois plus vite|Paddle together with A: in time, the boat goes twice as fast|Reme a la vez con A: juntos, el barco va el doble de rápido|جدّفوا معًا بالزر A: بالتزامن يسير القارب أسرع مرتين
+Palourde|Clam|Almeja|محار
+Parc gonflable|Inflatable park|Parque inflable|حديقة مطاطية
+Parfaitement relancé !|Perfectly relaunched!|¡Relanzada a la perfección!|دفعة مثالية!
+Passez entre les bouées, en haut ou en bas de la vague|Pass between the buoys, high or low on the wave|Pase entre las boyas, arriba o abajo de la ola|مرّوا بين العوامات أعلى الموجة أو أسفلها
+Patelle|Limpet|Lapa|بطلينوس
+Percussions|Drums|Percusión|إيقاع
+Perle noire|Black pearl|Perla negra|لؤلؤة سوداء
+Petit cargo|Small cargo ship|Pequeño carguero|سفينة شحن صغيرة
+Petites rides|Small ripples|Ondas pequeñas|تموجات صغيرة
+Petites vagues|Small waves|Olas pequeñas|أمواج صغيرة
+Petits|Small|Pequeños|صغيرة
+Peu|Few|Pocos|قليل
+Planche attrapée|Board grab|Tabla agarrada|مسك اللوح
+Plein jour|Broad daylight|Pleno día|وضح النهار
+Plonger en avant|Dive forward|Zambullida|الغوص للأمام
+Plus de pellicule…|Out of film…|Sin carrete…|انتهى الفيلم…
+Plus haut|Higher|Más alto|أعلى
+Plus tendu|Flatter|Más tenso|أكثر استقامة
+Poissons|Fish|Peces|الأسماك
+Poivron|Pepper|Pimiento|فلفل
+Prendre un seau|Take a bucket|Coger un cubo|أخذ دلو
+Prendre une planche|Take a board|Coger una tabla|أخذ لوح
+Pédalo cygne|Swan pedalo|Patín cisne|بدّال البجعة
+Pédalo toboggan|Slide pedalo|Patín con tobogán|بدّال بمنزلق
+Pédalos et canoës|Pedalos and canoes|Patines y canoas|بدّالات وزوارق
+Pétoncle violet|Purple scallop|Volandeira violeta|إسكالوب بنفسجي
+Quatre amis|Four friends|Cuatro amigos|أربعة أصدقاء
+Quelle ambiance !|What a party!|¡Qué ambiente!|يا لها من أجواء!
+Quelques poissons|A few fish|Algunos peces|بضع أسماك
+Quinze|Fifteen|Quince|خمس عشرة
+Radeau de naufragé|Castaway raft|Balsa de náufrago|طوف الناجي
+Ramassez douze trésors et revenez au seau avant que la mer ne remonte|Collect twelve treasures and return to the bucket before the sea comes back|Recoja doce tesoros y vuelva al cubo antes de que suba el mar|اجمعوا اثني عشر كنزًا وعودوا إلى الدلو قبل ارتفاع البحر
+Ramassez les canards qui dérivent avant la fin du temps|Pick up the drifting ducks before time runs out|Recoja los patos a la deriva antes de que acabe el tiempo|التقطوا البط العائم قبل انتهاء الوقت
+Ramener le jour|Bring back daylight|Devolver el día|إعادة النهار
+Rangée de devant|Front row|Fila delantera|الصف الأمامي
+Rangée du fond|Back row|Fila trasera|الصف الخلفي
+Rapportez exactement les coquillages demandés|Bring back exactly the shells requested|Traiga exactamente las conchas pedidas|أحضروا الأصداف المطلوبة بالضبط
+Rare|Scarce|Escasa|نادرة
+Recommencer la brochette|Restart the skewer|Repetir la brocheta|إعادة السيخ
+Recomposez la brochette commandée, dans le bon ordre|Rebuild the ordered skewer in the right order|Rehaga la brocheta pedida, en el orden correcto|أعيدوا تركيب السيخ المطلوب بالترتيب الصحيح
+Regardez les éclats…|Watch the flashes…|Mire los destellos…|شاهدوا الومضات…
+Remontez respirer !|Come up for air!|¡Suba a respirar!|اصعدوا للتنفس!
+Requin|Shark|Tiburón|قرش
+Restez devant la vague qui se brise : montez et descendez pour prendre de la vitesse|Stay ahead of the breaking wave: ride up and down to gain speed|Manténgase delante de la ola que rompe: suba y baje para ganar velocidad|ابقوا أمام الموجة المتكسرة: اصعدوا وانزلوا لزيادة السرعة
+Retourner, servir|Flip, serve|Dar la vuelta, servir|قلب وتقديم
+Retournez et servez chaque grillade quand elle est dorée, avant qu’elle ne brûle|Flip and serve each item when golden, before it burns|Dé la vuelta y sirva cada pieza cuando esté dorada, antes de que se queme|اقلبوا كل قطعة وقدموها حين تحمرّ، قبل أن تحترق
+Retrouvez le poisson de la carte, approchez-vous et photographiez-le|Find the fish on the card, get close and photograph it|Encuentre el pez de la tarjeta, acérquese y fotografíelo|ابحثوا عن سمكة البطاقة واقتربوا والتقطوا صورتها
+Revenir au jour|Back to daylight|Volver al día|العودة إلى النهار
+Ricochets|Skipping stones|Rebotes|قفز الحصى
+Rose du soir|Evening pink|Rosa del atardecer|وردي المساء
+Réception ratée !|Bad landing!|¡Mal aterrizaje!|هبوط فاشل!
+Réserve d’air|Air supply|Reserva de aire|احتياطي الهواء
+Saint-Jacques|Scallop|Vieira|إسكالوب
+Salsa|Salsa|Salsa|سالسا
+Saucisses|Sausages|Salchichas|نقانق
+Sauter dans les vagues|Jump in the waves|Saltar en las olas|القفز في الأمواج
+Sauter sur les boudins|Jump on the inflatables|Saltar a los flotadores|القفز على العوامات
+Sautez dans les étoiles !|Jump into the stars!|¡Salte hacia las estrellas!|اقفزوا إلى النجوم!
+Sautez de boudin en boudin jusqu’à l’arche : il change à chaque partie|Jump from float to float to the arch: it changes every game|Salte de flotador en flotador hasta el arco: cambia en cada partida|اقفزوا من عوامة إلى أخرى حتى القوس: يتغير كل مرة
+Savonneux|Soapy|Jabonosos|زلقة بالصابون
+Seau|Bucket|Cubo|الدلو
+Seau bleu|Blue bucket|Cubo azul|دلو أزرق
+Seau jaune|Yellow bucket|Cubo amarillo|دلو أصفر
+Seau rose|Pink bucket|Cubo rosa|دلو وردي
+Seau rouge|Red bucket|Cubo rojo|دلو أحمر
+Seau vert|Green bucket|Cubo verde|دلو أخضر
+Seau violet|Purple bucket|Cubo violeta|دلو بنفسجي
+Serré|Tight|Ajustado|ضيق
+Servie à point !|Served just right!|¡Servida en su punto!|قُدمت في أوانها!
+Siffler les mouettes|Whistle to the gulls|Silbar a las gaviotas|الصفير للنوارس
+Sifflet|Whistle|Silbato|صفارة
+Six amis|Six friends|Seis amigos|ستة أصدقاء
+Slow|Slow dance|Lento|رقصة بطيئة
+Sonner la corne|Sound the horn|Tocar la sirena|نفخ البوق
+Sportif|Sporty|Deportista|رياضي
+Suivez le chemin de perles sans manquer d’air|Follow the trail of pearls without running out of air|Siga el camino de perlas sin quedarse sin aire|اتبعوا درب اللآلئ دون نفاد الهواء
+Surf|Surf|Surf|ركوب الأمواج
+Surf, tuba, pédalos et feu de camp|Surf, snorkel, pedalos and campfire|Surf, buceo, patines y hoguera|أمواج وغوص وبدّالات ونار مخيم
+Taille des boudins|Float size|Tamaño de los flotadores|حجم العوامات
+Tenez la lumière : les secours arrivent !|Hold the light: rescue is coming!|¡Mantenga la luz: llega el rescate!|ثبّتوا الضوء: النجدة قادمة!
+Tomate|Tomato|Tomate|طماطم
+Tourner à droite|Turn right|Girar a la derecha|الدوران يمينًا
+Tourner à gauche|Turn left|Girar a la izquierda|الدوران يسارًا
+Tous les bateaux dorment au port !|Every boat is asleep in port!|¡Todos los barcos duermen en el puerto!|كل القوارب نائمة في الميناء!
+Tout le monde est sain et sauf !|Everyone is safe and sound!|¡Todos están sanos y salvos!|الجميع سالمون!
+Tout le monde s’est régalé !|Everyone loved it!|¡Todos han disfrutado!|استمتع الجميع بالطعام!
+Tout l’océan|The whole ocean|Todo el océano|المحيط كله
+Toute la famille est à bord !|The whole family is aboard!|¡Toda la familia está a bordo!|العائلة كلها على متن القارب!
+Toute la plage|The whole beach|Toda la playa|الشاطئ كله
+Toute la plage lève les bras !|The whole beach raises its arms!|¡Toda la playa levanta los brazos!|الشاطئ كله يرفع ذراعيه!
+Toute l’armada|The whole armada|Toda la armada|الأسطول كله
+Tranquilles|Calm|Tranquilos|هادئة
+Trempé jusqu’aux os !|Soaked to the skin!|¡Calado hasta los huesos!|مبللون تمامًا!
+Trop cuite…|Overcooked…|Demasiado hecha…|نضجت أكثر من اللازم…
+Tropiques|Tropics|Trópicos|استوائي
+Troque rayé|Striped top shell|Peonza rayada|صدفة مخططة
+Très fort|Very strong|Muy fuerte|قوي جدًا
+Très serré|Very tight|Muy ajustado|ضيق جدًا
+Tuba|Snorkel|Tubo|أنبوب الغوص
+Ukulélé|Ukulele|Ukelele|يوكوليلي
+Un bateau au hasard|A random boat|Un barco al azar|قارب عشوائي
+Un bateau au port !|A boat safely in port!|¡Un barco en el puerto!|قارب في الميناء!
+Un bateau envoie des éclats de couleur : répondez par les mêmes|A boat sends coloured flashes: answer with the same ones|Un barco envía destellos de color: responda con los mismos|قارب يرسل ومضات ملونة: أجيبوا بالمثل
+Un beau banc|A fine shoal|Un buen banco|سرب جميل
+Un beau reportage !|A fine photo report!|¡Un buen reportaje!|تقرير مصور جميل!
+Un chef, un vrai !|A true chef!|¡Un chef de verdad!|طاهٍ حقيقي!
+Un ciel entier dans les poches !|A whole sky in your pockets!|¡Un cielo entero en los bolsillos!|سماء كاملة في جيوبكم!
+Un enfant|A child|Un niño|طفل
+Un galet au hasard|A random pebble|Una piedra al azar|حصاة عشوائية
+Un grand trafic|Heavy traffic|Mucho tráfico|حركة كثيفة
+Un parc au hasard|A random park|Un parque al azar|حديقة عشوائية
+Un petit banc|A small shoal|Un pequeño banco|سرب صغير
+Un pêcheur|A fisherman|Un pescador|صياد
+Un récif au hasard|A random reef|Un arrecife al azar|شعاب عشوائية
+Un slalom magnifique !|A magnificent slalom!|¡Un eslalon magnífico!|تعرج رائع!
+Un vrai gardien !|A true keeper!|¡Un verdadero farero!|حارس حقيقي!
+Un équilibriste !|What balance!|¡Todo un equilibrista!|يا له من توازن!
+Une belle nuit de sauvetage !|A fine night’s rescue!|¡Una gran noche de rescate!|ليلة إنقاذ رائعة!
+Une belle pêche aux perles !|A fine pearl haul!|¡Una buena pesca de perlas!|صيد لآلئ جميل!
+Une belle tablée !|A happy table!|¡Una gran mesa!|مائدة عامرة!
+Une flottille|A flotilla|Una flotilla|أسطول صغير
+Une promeneuse|A stroller|Una paseante|متنزهة
+Une vague au hasard|A random wave|Una ola al azar|موجة عشوائية
+Vaguelettes|Wavelets|Olitas|مويجات
+Vagues de légende|Legendary waves|Olas de leyenda|أمواج أسطورية
+Vifs|Lively|Vivos|نشيطة
+Virage serré|Tight turn|Giro cerrado|انعطاف حاد
+Voir ma collection|See my collection|Ver mi colección|رؤية مجموعتي
+Votre carnet est complet !|Your notebook is complete!|¡Su cuaderno está completo!|اكتمل دفتركم!
+Les ronds vides attendent les autres.|The empty circles await the others.|Los círculos vacíos esperan al resto.|الدوائر الفارغة تنتظر البقية.
+Elle est complète !|It is complete!|¡Está completa!|إنها مكتملة!
+Votre collection est vide : la marée est basse, allez-y !|Your collection is empty: the tide is out, go for it!|Su colección está vacía: la marea está baja, ¡adelante!|مجموعتكم فارغة: المد منخفض، هيا!
+Votre rival s’incline !|Your rival bows out!|¡Su rival se rinde!|منافسكم ينحني!
+Vous parlez la langue des marins !|You speak the sailors’ language!|¡Habla el idioma de los marineros!|تتحدثون لغة البحارة!
+Vous ramez comme une seule personne !|You row as one!|¡Reman como una sola persona!|تجدفون كشخص واحد!
+Vrille à droite|Spin right|Giro a la derecha|دوران يمينًا
+Vrille à gauche|Spin left|Giro a la izquierda|دوران يسارًا
+À l’eau !|Into the water!|¡Al agua!|إلى الماء!
+Éclairer plus loin|Shine farther|Iluminar más lejos|إضاءة أبعد
+Éclairer plus près|Shine closer|Iluminar más cerca|إضاءة أقرب
+Écouter un coquillage|Listen to a shell|Escuchar una concha|الاستماع إلى صدفة
+Élan en avant|Push forward|Impulso adelante|اندفاع للأمام
+Élan à droite|Push right|Impulso a la derecha|اندفاع يمينًا
+Élan à gauche|Push left|Impulso a la izquierda|اندفاع يسارًا
+Équipier|Teammate|Compañero|الزميل
+Étoile bleue|Blue starfish|Estrella azul|نجمة زرقاء
+Étoile de mer|Starfish|Estrella de mar|نجم البحر
+Étoiles blanches|White stars|Estrellas blancas|نجوم بيضاء
+Étroit|Narrow|Estrecho|ضيق
+Appuyez sur A quand le galet touche l’eau.|Press A when the pebble touches the water.|Pulse A cuando la piedra toque el agua.|اضغطوا A عندما تلمس الحصاة الماء.
+Appuyez sur A quand l’anneau se referme.|Press A when the ring closes.|Pulse A cuando se cierre el anillo.|اضغطوا A عندما تنغلق الحلقة.
+Appuyez tous les deux sur A en même temps.|Both press A at the same time.|Pulsen ambos A a la vez.|اضغطا معًا على A في الوقت نفسه.
+Attendez votre équipier : suivez l’anneau.|Wait for your teammate: follow the ring.|Espere a su compañero: siga el anillo.|انتظروا زميلكم: اتبعوا الحلقة.
+Au large, un bateau répond.|Out at sea, a boat replies.|Mar adentro, un barco responde.|في عرض البحر، يجيب قارب.
+Belle photo ! Au suivant.|Lovely shot! Next one.|¡Buena foto! El siguiente.|صورة جميلة! التالي.
+Biscuit|Biscuit|Galleta|بسكويت
+Cherchez ce poisson dans le récif.|Look for this fish in the reef.|Busque este pez en el arrecife.|ابحثوا عن هذه السمكة في الشعاب.
+Coupez la route aux crabes, puis appuyez sur A.|Cut the crabs off, then press A.|Corte el paso a los cangrejos y pulse A.|اقطعوا طريق السرطانات ثم اضغطوا A.
+Encore !|Again!|¡Otra vez!|مجددًا!
+Encore quelques figures, et ce sera gagné.|A few more tricks and you will have it.|Unas figuras más y lo conseguirá.|بضع حركات أخرى وتفوزون.
+Il reste des affamés.|Some guests are still hungry.|Aún quedan hambrientos.|ما زال هناك جائعون.
+Il reste des naufragés au large.|There are still castaways at sea.|Aún quedan náufragos en el mar.|ما زال هناك ناجون في البحر.
+La mer a gagné cette manche.|The sea won this round.|El mar ha ganado esta ronda.|ربح البحر هذه الجولة.
+La mer est remontée.|The tide is in.|El mar ha subido.|ارتفع البحر.
+La nuit tombe sur la baie.|Night falls over the bay.|Cae la noche sobre la bahía.|يحل الليل على الخليج.
+La planche est prête à glisser.|The board is ready to glide.|La tabla está lista para deslizar.|اللوح جاهز للانزلاق.
+Le bateau danse sur l’eau.|The boat dances on the water.|El barco baila sobre el agua.|القارب يرقص على الماء.
+Le courant a gagné.|The current won.|La corriente ha ganado.|ربح التيار.
+Le cuisinier s’arrache la toque.|The cook is tearing off his hat.|El cocinero se tira de los pelos.|الطباخ ينزع قبعته غضبًا.
+Le galet a coulé trop tôt.|The pebble sank too soon.|La piedra se hundió demasiado pronto.|غرقت الحصاة مبكرًا.
+Le jour revient.|Daylight returns.|Vuelve el día.|يعود النهار.
+Le message s’est perdu en mer.|The message was lost at sea.|El mensaje se perdió en el mar.|ضاعت الرسالة في البحر.
+Le plateau du cuisinier montre ce qu’il attend.|The cook’s tray shows what is wanted.|La bandeja del cocinero muestra lo que espera.|صينية الطباخ تُظهر ما يريده.
+Le rival a le bras plus sûr.|Your rival has a steadier arm.|El rival tiene el brazo más firme.|ذراع المنافس أثبت.
+Le sable est mou, sans doute.|The sand must be too soft.|La arena está blanda, sin duda.|لعل الرمل طري جدًا.
+Le soleil se couche sur la baie.|The sun sets over the bay.|El sol se pone sobre la bahía.|تغرب الشمس على الخليج.
+Le stick pour courir, A pour sauter, X pour plonger plus loin.|Stick to run, A to jump, X to dive farther.|Palanca para correr, A para saltar, X para lanzarse más lejos.|العصا للجري، A للقفز، X للاندفاع أبعد.
+Les bateaux s’arrêtent et écoutent.|The boats stop and listen.|Los barcos se detienen y escuchan.|القوارب تتوقف وتصغي.
+Les bouées vous échappent encore.|The buoys still elude you.|Las boyas aún se le escapan.|ما زالت العوامات تفلت منكم.
+Les braises se sont éteintes.|The embers have gone out.|Las brasas se han apagado.|انطفأ الجمر.
+Les clés brillent au fond du récif.|The keys shine on the reef floor.|Las llaves brillan en el fondo del arrecife.|المفاتيح تلمع في قاع الشعاب.
+Les mains sont pleines : videz-les dans le seau.|Your hands are full: empty them into the bucket.|Tiene las manos llenas: vacíelas en el cubo.|اليدان ممتلئتان: أفرغوهما في الدلو.
+Les marins saluent.|The sailors wave.|Los marineros saludan.|البحارة يلوحون.
+Les mouettes répondent.|The gulls answer.|Las gaviotas responden.|النوارس تجيب.
+Les rochers ont gagné cette nuit.|The rocks won tonight.|Las rocas han ganado esta noche.|ربحت الصخور هذه الليلة.
+Les étoiles brillent encore là-haut.|The stars still shine up there.|Las estrellas aún brillan allá arriba.|ما زالت النجوم تلمع في الأعلى.
+Montez en haut de la vague pour décoller, puis choisissez une figure en l’air|Ride to the top of the wave to take off, then pick a trick in the air|Suba a lo alto de la ola para despegar y elija una figura en el aire|اصعدوا قمة الموجة للانطلاق ثم اختاروا حركة في الهواء
+On y entend la mer.|You can hear the sea in it.|Se oye el mar.|يُسمع فيها البحر.
+Pas dans le bon ordre : trois secondes perdues.|Wrong order: three seconds lost.|Orden incorrecto: tres segundos perdidos.|الترتيب خاطئ: ضاعت ثلاث ثوانٍ.
+Pas encore dorée.|Not golden yet.|Aún no está dorada.|لم تحمرّ بعد.
+Plongez et suivez les perles.|Dive and follow the pearls.|Bucee y siga las perlas.|اغطسوا واتبعوا اللآلئ.
+Plouf ! On repart du dernier boudin.|Splash! Back to the last float.|¡Plof! Vuelve al último flotador.|طاخ! نعود إلى آخر عوامة.
+Plouf ! Quatre secondes perdues.|Splash! Four seconds lost.|¡Plof! Cuatro segundos perdidos.|طاخ! ضاعت أربع ثوانٍ.
+Plus d’air ! Vous remontez en vitesse.|Out of air! You rush to the surface.|¡Sin aire! Sube a toda prisa.|نفد الهواء! تصعدون بسرعة.
+Porte manquée.|Gate missed.|Puerta fallada.|بوابة ضائعة.
+Quatre trésors à la fois, puis retour au seau.|Four treasures at a time, then back to the bucket.|Cuatro tesoros cada vez y vuelta al cubo.|أربعة كنوز في كل مرة ثم العودة إلى الدلو.
+Ramasser un galet|Pick up a pebble|Coger una piedra|التقاط حصاة
+Recopiez la brochette, morceau par morceau, avec les flèches.|Copy the skewer piece by piece with the arrows.|Copie la brocheta, trozo a trozo, con las flechas.|انسخوا السيخ قطعة قطعة بالأسهم.
+Retournée ! L’autre face maintenant.|Flipped! Now the other side.|¡Vuelta dada! Ahora el otro lado.|قُلبت! الآن الوجه الآخر.
+Servie ! Au suivant.|Served! Next.|¡Servida! El siguiente.|قُدمت! التالي.
+Stick en bas pour accélérer, en haut pour décoller.|Stick down to speed up, up to take off.|Palanca abajo para acelerar, arriba para despegar.|العصا للأسفل للتسارع وللأعلى للانطلاق.
+Touché ! L’équipage rentre à la nage.|Hit! The crew swims home.|¡Tocado! La tripulación vuelve a nado.|اصطدام! الطاقم يعود سباحة.
+Trop loin : approchez-vous.|Too far: get closer.|Demasiado lejos: acérquese.|بعيد جدًا: اقتربوا.
+Trouvez les trois clés autour du récif, puis ouvrez le coffre de l’épave|Find the three keys around the reef, then open the wreck’s chest|Encuentre las tres llaves por el arrecife y abra el cofre del pecio|ابحثوا عن المفاتيح الثلاثة حول الشعاب ثم افتحوا صندوق الحطام
+Vert : c’est doré. Retournez, puis servez.|Green means golden. Flip, then serve.|Verde: está dorado. Dé la vuelta y sirva.|الأخضر يعني جاهز. اقلبوا ثم قدموا.
+Visez avec le stick, puis appuyez sur A.|Aim with the stick, then press A.|Apunte con la palanca y pulse A.|صوّبوا بالعصا ثم اضغطوا A.
+Visez, lancez, puis appuyez sur A à chaque rebond pour relancer le galet|Aim, throw, then press A at each bounce to relaunch the pebble|Apunte, lance y pulse A en cada rebote para relanzar la piedra|صوّبوا وارموا ثم اضغطوا A عند كل قفزة لدفع الحصاة
+À vous ! Gauche rouge, haut blanc, droite vert, bas bleu.|Your turn! Left red, up white, right green, down blue.|¡Su turno! Izquierda rojo, arriba blanco, derecha verde, abajo azul.|دوركم! يسار أحمر، أعلى أبيض، يمين أخضر، أسفل أزرق.
+Éclairez un bateau jusqu’aux deux bouées du port.|Light a boat all the way to the two harbour buoys.|Ilumine un barco hasta las dos boyas del puerto.|أضيئوا قاربًا حتى عوامتي الميناء.
 '''
 
 N = r'([\d.,]+)'
 MODELS_Y = [
+  (r'^Air : ' + N + r' %$', 'Air: $1%', 'Aire: $1 %', 'الهواء: $1٪'),
+  (r'^Air : ' + N + r' % · ' + N + r' s$', 'Air: $1% · $2 s', 'Aire: $1 % · $2 s', 'الهواء: $1٪ · $2 ث'),
+  (r'^Arrivée en ' + N + r' s, et ' + N + r' vies en poche !$', 'Finished in $1 s with $2 lives left!', '¡Llegada en $1 s, con $2 vidas!', 'وصلتم في $1 ث ومعكم $2 حيوات!'),
+  (r'^Au port : ' + N + r' · En mer : ' + N + r'$', 'In port: $1 · At sea: $2', 'En puerto: $1 · En el mar: $2', 'في الميناء: $1 · في البحر: $2'),
+  (r'^Bateaux au port : ' + N + r'$', 'Boats in port: $1', 'Barcos en puerto: $1', 'القوارب في الميناء: $1'),
+  (r'^Boudins : ' + N + r' sur ' + N + r'$', 'Floats: $1 of $2', 'Flotadores: $1 de $2', 'العوامات: $1 من $2'),
+  (r'^Boudins passés : ' + N + r'$', 'Floats passed: $1', 'Flotadores pasados: $1', 'العوامات المجتازة: $1'),
+  (r'^Bouées : ' + N + r' sur ' + N + r'$', 'Buoys: $1 of $2', 'Boyas: $1 de $2', 'العوامات: $1 من $2'),
+  (r'^Bouées franchies : ' + N + r'$', 'Buoys passed: $1', 'Boyas superadas: $1', 'العوامات المجتازة: $1'),
+  (r'^Brochettes : ' + N + r'$', 'Skewers: $1', 'Brochetas: $1', 'الأسياخ: $1'),
+  (r'^Brochettes : ' + N + r' sur 10$', 'Skewers: $1 of 10', 'Brochetas: $1 de 10', 'الأسياخ: $1 من 10'),
+  (r'^But : ' + N + r' s$', 'Goal: $1 s', 'Meta: $1 s', 'الهدف: $1 ث'),
+  (r'^Canards : ' + N + r'$', 'Ducks: $1', 'Patos: $1', 'البط: $1'),
+  (r'^Canards : ' + N + r' sur ' + N + r'$', 'Ducks: $1 of $2', 'Patos: $1 de $2', 'البط: $1 من $2'),
+  (r'^Cibles : ' + N + r'$', 'Targets: $1', 'Dianas: $1', 'الأهداف: $1'),
+  (r'^Cibles : ' + N + r' sur 6$', 'Targets: $1 of 6', 'Dianas: $1 de 6', 'الأهداف: $1 من 6'),
+  (r'^Clé ' + N + r' sur 3 !$', 'Key $1 of 3!', '¡Llave $1 de 3!', 'المفتاح $1 من 3!'),
+  (r'^Clés : ' + N + r' sur 3$', 'Keys: $1 of 3', 'Llaves: $1 de 3', 'المفاتيح: $1 من 3'),
+  (r'^Commandes : ' + N + r'$', 'Orders: $1', 'Pedidos: $1', 'الطلبات: $1'),
+  (r'^Commandes : ' + N + r' sur 4$', 'Orders: $1 of 4', 'Pedidos: $1 de 4', 'الطلبات: $1 من 4'),
+  (r'^Coups ensemble : ' + N + r'$', 'Strokes together: $1', 'Paladas juntas: $1', 'الضربات معًا: $1'),
+  (r'^Crabes : ' + N + r'$', 'Crabs: $1', 'Cangrejos: $1', 'السرطانات: $1'),
+  (r'^Crabes : ' + N + r' sur 9$', 'Crabs: $1 of 9', 'Cangrejos: $1 de 9', 'السرطانات: $1 من 9'),
+  (r'^Encore ' + N + r' à venir$', '$1 still to come', 'Faltan $1', 'بقي $1'),
+  (r'^Ensemble ! Série de ' + N + r'$', 'Together! Streak of $1', '¡Juntos! Serie de $1', 'معًا! سلسلة من $1'),
+  (r'^Grillades réussies : ' + N + r'$', 'Perfect grills: $1', 'Piezas logradas: $1', 'المشويات الناجحة: $1'),
+  (r'^Lancer ' + N + r' sur ' + N + r'$', 'Throw $1 of $2', 'Lanzamiento $1 de $2', 'الرمية $1 من $2'),
+  (r'^Le trésor est à vous, en ' + N + r' s !$', 'The treasure is yours, in $1 s!', '¡El tesoro es suyo, en $1 s!', 'الكنز لكم في $1 ث!'),
+  (r'^Marée : ' + N + r' s$', 'Tide: $1 s', 'Marea: $1 s', 'المد: $1 ث'),
+  (r'^Meilleur lancer : ' + N + r' rebonds$', 'Best throw: $1 bounces', 'Mejor lanzamiento: $1 rebotes', 'أفضل رمية: $1 قفزة'),
+  (r'^Messages : ' + N + r' sur 9$', 'Messages: $1 of 9', 'Mensajes: $1 de 9', 'الرسائل: $1 من 9'),
+  (r'^Messages compris : ' + N + r'$', 'Messages understood: $1', 'Mensajes entendidos: $1', 'الرسائل المفهومة: $1'),
+  (r'^Naufragés sauvés : ' + N + r'$', 'Castaways rescued: $1', 'Náufragos salvados: $1', 'الناجون المنقذون: $1'),
+  (r'^Panier rempli, et ' + N + r' découvertes !$', 'Basket full, and $1 discoveries!', '¡Cesta llena y $1 descubrimientos!', 'امتلأت السلة مع $1 اكتشافات!'),
+  (r'^Parcours bouclé, ' + N + r' s d’avance !$', 'Course finished with $1 s to spare!', '¡Recorrido terminado con $1 s de ventaja!', 'انتهى المسار مع $1 ث متبقية!'),
+  (r'^Perles : ' + N + r'$', 'Pearls: $1', 'Perlas: $1', 'اللآلئ: $1'),
+  (r'^Photos : ' + N + r' sur 8$', 'Photos: $1 of 8', 'Fotos: $1 de 8', 'الصور: $1 من 8'),
+  (r'^Points : ' + N + r' · Série : × ' + N + r'$', 'Points: $1 · Streak: × $2', 'Puntos: $1 · Serie: × $2', 'النقاط: $1 · السلسلة: × $2'),
+  (r'^Poissons photographiés : ' + N + r'$', 'Fish photographed: $1', 'Peces fotografiados: $1', 'الأسماك المصورة: $1'),
+  (r'^Portes : ' + N + r' sur ' + N + r'$', 'Gates: $1 of $2', 'Puertas: $1 de $2', 'البوابات: $1 من $2'),
+  (r'^Portes franchies : ' + N + r'$', 'Gates passed: $1', 'Puertas superadas: $1', 'البوابات المجتازة: $1'),
+  (r'^Rebonds : ' + N + r'$', 'Bounces: $1', 'Rebotes: $1', 'القفزات: $1'),
+  (r'^Rival : ' + N + r' rebonds\.$', 'Rival: $1 bounces.', 'Rival: $1 rebotes.', 'المنافس: $1 قفزة.'),
+  (r'^' + N + r' rebonds\.$', '$1 bounces.', '$1 rebotes.', '$1 قفزة.'),
+  (r'^' + N + r' rebonds, magnifique !$', '$1 bounces, magnificent!', '¡$1 rebotes, magnífico!', '$1 قفزة، رائع!'),
+  (r'^Réception parfaite ! + ' + N + r'$', 'Perfect landing! + $1', '¡Aterrizaje perfecto! + $1', 'هبوط مثالي! + $1'),
+  (r'^Sauvés : ' + N + r' sur ' + N + r'$', 'Rescued: $1 of $2', 'Salvados: $1 de $2', 'المنقذون: $1 من $2'),
+  (r'^Seau : ' + N + r' sur 12 · Mains : ' + N + r' sur 4$', 'Bucket: $1 of 12 · Hands: $2 of 4', 'Cubo: $1 de 12 · Manos: $2 de 4', 'الدلو: $1 من 12 · اليدان: $2 من 4'),
+  (r'^Servies : ' + N + r'$', 'Served: $1', 'Servidas: $1', 'المقدمة: $1'),
+  (r'^Série : ' + N + r' sur 20$', 'Streak: $1 of 20', 'Serie: $1 de 20', 'السلسلة: $1 من 20'),
+  (r'^Série : ' + N + r'$', 'Streak: $1', 'Serie: $1', 'السلسلة: $1'),
+  (r'^Tenue : ' + N + r' s$', 'Held: $1 s', 'Aguante: $1 s', 'الصمود: $1 ث'),
+  (r'^Trésors rapportés : ' + N + r'$', 'Treasures brought back: $1', 'Tesoros traídos: $1', 'الكنوز المجلوبة: $1'),
+  (r'^Votre collection : ' + N + r' espèces sur 18\. (.+)$', 'Your collection: $1 species of 18. $2', 'Su colección: $1 especies de 18. $2', 'مجموعتكم: $1 من 18 نوعًا. $2'),
+  (r'^Nouveau dans votre collection : (.+) \(' + N + r' sur 18\)\.$', 'New in your collection: $1 ($2 of 18).', 'Nuevo en su colección: $1 ($2 de 18).', 'جديد في مجموعتكم: $1 ($2 من 18).'),
+  (r'^Celui-ci, c’est : (.+)\.$', 'This one is: $1.', 'Este es: $1.', 'هذه هي: $1.'),
+  (r'^Le cuisinier n’a pas demandé : (.+)\.$', 'The cook did not ask for: $1.', 'El cocinero no ha pedido: $1.', 'لم يطلب الطباخ: $1.'),
+  (r'^Éclat ' + N + r' sur ' + N + r'$', 'Flash $1 of $2', 'Destello $1 de $2', 'الومضة $1 من $2'),
+  (r'^Écume à ' + N + r' m$', 'Foam $1 m away', 'Espuma a $1 m', 'الزبد على بعد $1 م'),
+  (r'^' + N + r' s · Écume à ' + N + r' m$', '$1 s · Foam $2 m away', '$1 s · Espuma a $2 m', '$1 ث · الزبد على بعد $2 م'),
+  (r'^Vous : ' + N + r' · Rival : ' + N + r'$', 'You: $1 · Rival: $2', 'Usted: $1 · Rival: $2', 'أنتم: $1 · المنافس: $2'),
+  (r'^Record : ' + N + r'$', 'Record: $1', 'Récord: $1', 'الرقم القياسي: $1'),
+  (r'^Étoiles : ' + N + r'$', 'Stars: $1', 'Estrellas: $1', 'النجوم: $1'),
   (r'^Client ' + N + r' sur ' + N + r'$', 'Customer $1 of $2', 'Cliente $1 de $2', 'الزبون $1 من $2'),
   (r'^Commande ' + N + r' sur ' + N + r'$', 'Order $1 of $2', 'Pedido $1 de $2', 'الطلب $1 من $2'),
   (r'^Figure ' + N + r' sur 10$', 'Figure $1 of 10', 'Figura $1 de 10', 'الحركة $1 من 10'),

@@ -2852,7 +2852,7 @@ function card(p) {
     }
   }
   // La croix, quand elle sert à autre chose qu'à la fête.
-  for (const way of ['left', 'up', 'right', 'down']) if (place?.[way]) actions.push(chip(way, place[way].label));
+  for (const way of ['left', 'up', 'right', 'down']) if (place?.[way] && place[way].label !== '—') actions.push(chip(way, place[way].label));
   let hint = '';
   const a = label(p, 'a'), b = label(p, 'b'), y = label(p, 'y');
   if (meet) {
@@ -2937,9 +2937,10 @@ function update(dt) {
   } else {
     // Le jour avance tout seul dans le parc ; les voyages gardent leur propre ciel.
     const hour = riding ? 0 : show.weather.dusk;
-    const wanted = app.mode === 'balade' ? nightly() : app.evening ? 1 : !riding && fireworks.active ? Math.max(0.85, hour) : hour;
+    // Un lieu peut demander son propre ciel le temps d'un jeu (« park.ciel » : soir et nuit).
+    const wanted = app.mode === 'balade' ? nightly() : !riding && park.ciel ? park.ciel.dusk : app.evening ? 1 : !riding && fireworks.active ? Math.max(0.85, hour) : hour;
     app.dusk += Math.sign(wanted - app.dusk) * Math.min(Math.abs(wanted - app.dusk), dt * 0.9);
-    const sparkling = riding || app.mode === 'balade' ? 0 : Math.max(fireworks.active ? 1 : 0, show.weather.night);
+    const sparkling = riding || app.mode === 'balade' ? 0 : park.ciel ? park.ciel.night : Math.max(fireworks.active ? 1 : 0, show.weather.night);
     app.night = (app.night ?? 0) + Math.sign(sparkling - (app.night ?? 0)) * Math.min(Math.abs(sparkling - (app.night ?? 0)), dt * 0.8);
 
     if (app.mode !== 'balade') boatPlay.leave();
@@ -3198,7 +3199,7 @@ function drawView(v, i) {
       for (const o of players) o.walk.hero.group.visible = !o.guest.riding && !o.walk.away && !(wardrobe.open && o !== dresser) && !fete?.cine.aloft;
     }
     // Sa propre pastille ne sert à rien sur sa propre image.
-    marks.forEach((mark, n) => (mark.visible = app.mode === 'walk' && !wardrobe.open && !(views.length > 1 && v.p?.n === n + 1)));
+    marks.forEach((mark, n) => (mark.visible = app.mode === 'walk' && !wardrobe.open && !(views.length > 1 && (v.p?.n === n + 1 || croix.defis.alone(players[n])))));
     if (views.length > 1) sky(v);
   } else if (app.mode === 'walk') {
     // Seul aussi : à bord, on ne voit pas son propre corps (la caméra serait dans sa tête).
