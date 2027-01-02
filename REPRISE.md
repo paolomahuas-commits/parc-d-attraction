@@ -27,17 +27,15 @@ Château fait et mis dans le jeu (`js/chateau/`, centre (3200, 500) du parc, con
 
 ## Demandes du 2/01 (images à l'appui), à faire avant les points 16 à 21
 
-N11. Montagne : une troisième épreuve (l'auteur attend des propositions).
+N11. Montagne : une troisième épreuve : propositions M1 à M5 faites, choix de l'auteur attendu.
 
 ## À faire, dans l'ordre
 
-21. Fin du lot :
-    - fait : traductions (`w.py`, `x.py`), essais complets (146 au total), `js/version.js` ;
-    - compte rendu : durée réelle, ce qui est vérifié et ses limites (manettes simulées seulement) ; dans la marée, des surprises ont été ajoutées sans demande (réglage « Aucune » possible) ;
-    - proposer 10 nouvelles activités de neige, sans les réaliser sans choix ;
-    - explications dues : « Votre mot » des dominos (`js/shows.js`), le turbo (16 manèges l'ont, proposer les autres), la question du raccourci vers la carte ;
-    - demander ce que voulait dire la remarque sur la « chasse aux étoiles d'or » (la chasse n'a pas été modifiée) ;
-    - puis 50 propositions (design, personnalisation, ajouts) dans le style des 10 à 15 dernières demandes ; l'auteur choisira lesquelles réaliser.
+Plus aucun point en cours : l'auteur choisit la suite dans `PROPOSITIONS.md` (troisième épreuve de montagne, dix activités de neige, cinquante propositions). Ne rien réaliser sans son choix.
+
+Essais complets sur la 5.5 : 146 sur 146. Lancer au plus deux navigateurs à la fois (environ 4 Go chacun), sinon « Target crashed ».
+
+Jamais vérifié : vraies manettes, sons entendus, fluidité sur l'appareil de l'auteur, difficulté ressentie.
 
 ## Repères techniques
 
