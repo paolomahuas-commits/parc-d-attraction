@@ -787,6 +787,17 @@ body.pad #plan .manette { display: block; }
 #plan .notes { list-style-position: inside; display: flex; flex-direction: column; gap: 4px; }
 #plan .notes li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 10px; background: #fff; font-size: 0.82rem; font-weight: 700; }
 #plan .notes li span { flex: 1; }
+#plan .tri { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+#plan .tri .chip[aria-pressed='true'] { background: var(--sun); color: var(--ink); }
+#plan .carnet { list-style: none; padding: 0; }
+#plan .carnet li { flex-wrap: wrap; align-items: center; }
+#plan .rang { min-width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: #e6e2f2; font-style: normal; font-size: 0.78rem; }
+#plan .rang1 { background: #ffcf3a; } #plan .rang2 { background: #cfd6e2; } #plan .rang3 { background: #e0a46a; }
+#plan .mesures { flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+#plan .mesures p { display: grid; grid-template-columns: 4.6em 1fr 4.6em; gap: 6px; align-items: center; font-size: 0.72rem; }
+#plan .mesures em { font-style: normal; opacity: 0.75; } #plan .mesures small { text-align: right; }
+#plan .mesures u { height: 8px; border-radius: 9px; background: linear-gradient(90deg, #ff4f8b calc(var(--k) * 100%), #e6e2f2 0); }
+
 #plan .notes b { white-space: nowrap; color: #b4560a; }
 #plan footer, #atelier footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 #plan footer strong, #atelier footer strong { margin-right: auto; font-size: 0.86rem; }
@@ -870,6 +881,21 @@ body:not([data-mode='walk']) #ride-panel, body.dressing #ride-panel, body.sky #r
 #ride-game i { position: absolute; top: 0; bottom: 0; }
 #ride-game .near { background: var(--sun); }
 #ride-game .zone { background: #4fd07a; }
+#ride-game .force .zone { background: linear-gradient(90deg, #ffd23f, #ff5a3c); }
+#ride-game [hidden] { display: none; }
+#ride-game .autre { display: flex; gap: 8px; align-items: center; }
+#ride-game .feu { width: 62px; height: 62px; border-radius: 50%; border: 5px solid var(--sugar); background: #e2304a; box-shadow: 0 4px 0 var(--ink); }
+#ride-game .feu.vert { background: #3ddc6a; box-shadow: 0 0 26px #3ddc6a; }
+#ride-game .chiffre, #ride-game .rouleau { min-width: 62px; padding: 6px 12px; border-radius: 12px; border: 4px solid var(--sugar); background: var(--ink); color: var(--sun); font-weight: 800; font-size: 1.9rem; line-height: 1.1; text-align: center; }
+#ride-game .rouleau.pose { background: #2f9e52; color: #fff; }
+.viseur { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+.viseur i { position: absolute; width: 13%; height: 17%; border: 5px solid #fff; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)); }
+.viseur i:nth-of-type(1) { left: 27%; top: 16%; border-right: 0; border-bottom: 0; }
+.viseur i:nth-of-type(2) { right: 27%; top: 16%; border-left: 0; border-bottom: 0; }
+.viseur i:nth-of-type(3) { left: 27%; bottom: 24%; border-right: 0; border-top: 0; }
+.viseur i:nth-of-type(4) { right: 27%; bottom: 24%; border-left: 0; border-top: 0; }
+.viseur p { position: absolute; left: 50%; bottom: 25%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 7px 15px; border-radius: 999px; background: var(--sugar); box-shadow: 0 3px 0 var(--ink); font-weight: 800; font-size: 0.86rem; white-space: nowrap; }
+.viseur em { min-width: 1.2em; font-style: normal; color: #c2185b; }
 #ride-game u { position: absolute; top: 0; bottom: 0; width: 7px; margin-left: -4px; background: #fff; border-radius: 4px; box-shadow: 0 0 8px #fff; }
 @media (max-width: 899px) { #ride-game { bottom: calc(300px + env(safe-area-inset-bottom)); } }
 @media (max-height: 520px) { #ride-game { bottom: auto; top: 96px; } }

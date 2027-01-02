@@ -167,6 +167,7 @@ export class Park {
 
   // « ctls » : pour chaque joueur, s'il a la main, et ses commandes en manège.
   update(dt, time, ctls) {
+    this.clock = time;
     const guests = this.guests, [first, second] = guests;
     for (const g of guests) g.sense();
     first.who.other = second ? second.who : null;
@@ -550,6 +551,8 @@ export class Guest {
   }
 
   cameraPose(out) {
+    // On cadre sa photo : la vue passe devant le siège, dans le viseur.
+    if (this.park.plus.experience.bord.pose(this, out, this.park.clock ?? 0)) return (out.cut = this.cut), (this.cut = false), out;
     const ride = this.riding, walk = this.walk, k = this.base.scale ?? 1;
     ride.seat.updateWorldMatrix(true, false);
     if (this.view === 'bord') {

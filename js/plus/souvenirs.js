@@ -66,21 +66,22 @@ export class Souvenirs {
 
   // ---------- La photo ----------
   // On note la demande ; l'image est tirée juste avant le prochain dessin.
-  shoot(guest) {
+  shoot(guest, view = null) {
     const shot = { url: null };
-    this.queue.push({ guest, shot });
+    this.queue.push({ guest, shot, view });
     return shot;
   }
 
   // Un appareil posé devant le siège, comme au bout des vraies montagnes russes.
   develop(renderer, scene, prepare) {
     if (!this.queue.length) return;
-    for (const { guest, shot } of this.queue.splice(0)) {
+    for (const { guest, shot, view } of this.queue.splice(0)) {
       const seat = guest.riding?.seat;
       if (!seat?.parent) continue;
       seat.updateWorldMatrix(true, false);
       this.camera.position.fromArray(guest.base.photoFrom ?? [0.35, 1.7, 2.9]).applyMatrix4(seat.matrixWorld);
       this.camera.lookAt(look.set(0, 0.92, 0).applyMatrix4(seat.matrixWorld));
+      if (view) this.camera.position.copy(view.pos), this.camera.lookAt(look.copy(view.target));
       // Ce qui passe juste devant l'objectif (mât, voiture de devant) n'est pas dessiné.
       this.camera.near = Math.max(0.15, this.camera.position.distanceTo(look) - 1.4);
       const source = renderer.domElement;

@@ -39,7 +39,7 @@ export function createLiaison(game) {
     routes: game.world.routes, cycle: CYCLEWAY, players, recall: game.recall, store: game.store,
     onTravel: (place) => travel(place),
     onTour: () => startTour(),
-    ranking: () => experience.ranking(),
+    ranking: () => experience.carnet(),
   });
   // Les ronds dorés du parc des neiges, pour sa petite carte.
   carte.snowSpots = () => park.spots.filter((s) => s.z < -1500 && s.label !== 'Rentrer');
@@ -194,7 +194,9 @@ export function createLiaison(game) {
     // (« who » : un visiteur, ou un manège pour tous ceux qui sont à bord)
     fright: (who) => players.filter((p) => p.guest && (p.guest === who || p.guest.base === who)).forEach((p) => p.pad?.rumble(0.8, 0.9, 320)),
     toast: (text) => toast(text),
-    photo: (guest) => souvenirs.shoot(guest),
+    photo: (guest, view) => souvenirs.shoot(guest, view),
+    keep: (data) => souvenirs.keep(data),
+    rect: (guest) => game.rectOf(guest),
     souvenir(guest, data) {
       souvenirs.keep(data);
       hud.cardOf = guest;

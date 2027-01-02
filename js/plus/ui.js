@@ -1,6 +1,8 @@
 // Ce que les nouveautés posent à l'écran : les annonces, le tableau de bord d'un manège, le mini-jeu
 // d'attente, la photo souvenir et la visite guidée. Rien ici ne touche au monde en 3D.
 
+import { showWait } from './bord.js';
+
 const el = (html) => {
   const box = document.createElement('template');
   box.innerHTML = html.trim();
@@ -91,6 +93,8 @@ export class Hud {
   showGame(game) {
     this.game.hidden = !game;
     if (!game) return;
+    showWait(this.game, game);
+    if (game.kind === 'marteau') return void (this.game.querySelector('.zone').style.cssText = `left:0;width:${game.pos * 100}%`, this.game.querySelector('.near').style.width = '0', this.game.querySelector('u').style.left = `${game.pos * 100}%`);
     const zone = this.game.querySelector('.zone'), near = this.game.querySelector('.near');
     zone.style.left = `${(game.zone - game.width / 2) * 100}%`;
     zone.style.width = `${game.width * 100}%`;

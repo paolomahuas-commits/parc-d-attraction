@@ -7,6 +7,7 @@ import { Visitor } from '../park/crowd.js';
 import { glow, cloth, cone, ball, ring } from '../park/kit.js';
 import { paint, box, cyl, put, group, bake, gold, dark, neighbours, announce, jingle, ease, pick } from './outils.js';
 import { sample, frame } from '../track.js';
+import { Bord, newWait, stepWait, pressWait } from './bord.js';
 
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 const HARNESS = ['grand', 'faucon', 'pirate', 'chute', 'chaises', 'pieuvre', 'mine', 'catapulte', 'etoiles'];
@@ -77,6 +78,7 @@ export class Experience {
     this.laughed = 0;
     let stored = {};
     try { stored = JSON.parse(ctx.recall('frissons') ?? '{}'); } catch { stored = {}; }
+    this.bord = new Bord(ctx);
     this.records = stored;
     for (const ride of rides) this.addOptions(ride);
   }
@@ -128,6 +130,7 @@ export class Experience {
         ctx.events.say(base, ['Tout doucement : on admire le paysage.', 'Tout en douceur, pour toute la famille.', 'Voilà des sensations !', 'Extrême : accrochez-vous !', 'Vertigineux : bonne chance !'][i]);
       },
     });
+    own.push(...this.bord.options(ride));
     own.push({ id: 'musique', title: 'Musique', names: MUSIC.map((m) => m[0]), at: 0, set: (i, guest) => (guest.base.music = MUSIC[i][1]) });
     own.push({ id: 'couleur', title: 'Couleur des lumières', names: COLOURS.map((c) => c[0]), at: 0, set: (i, guest) => this.light(guest.base, { colour: COLOURS[i][1] }) });
     own.push({ id: 'spectacle', title: 'Spectacle de nuit', names: ['non', 'faisceaux', 'feux d’artifice', 'lucioles', 'grand spectacle'], at: 0, set: (i, guest) => this.light(guest.base, { night: i > 0, style: i }) });
@@ -412,8 +415,8 @@ export class Experience {
       this.call(base, `${base.name}. ${pick(CALLS)}`);
       // Un petit jeu d'adresse en attendant le départ.
       if (base.starts && !base.waiting) {
-        base.waiting = true;
-        state.game = { pos: 0, dir: 1, left: 6, zone: 0.2 + Math.random() * 0.55, width: 0.17 };
+        state.game = newWait(base);
+        base.waiting = Boolean(state.game);
       }
     }
     for (const option of base.options ?? []) if (option.id === 'intensite') option.at = 2;
@@ -421,6 +424,7 @@ export class Experience {
 
   end(guest, state) {
     this.aboard.delete(guest);
+    this.bord.close(guest);
     state.harness?.removeFromParent();
     const base = state.base;
     if (base.rest) return;
@@ -444,14 +448,19 @@ export class Experience {
       this.buddy.hidden.group.visible = true;
       this.buddy.hidden = null;
     }
+    this.bord.farewell(guest);
     if (state.t < 9) return;
     const score = Math.round(Math.min(100, state.maxSpeed * 1.7 + (state.maxG - 1) * 15 + Math.min(42, state.maxH * 0.5) + Math.min(12, state.air * 4) + 6));
     const stars = Math.max(1, Math.min(5, Math.ceil(score / 20)));
-    const before = this.records[base.id]?.score ?? 0;
-    if (score > before) {
-      this.records[base.id] = { name: base.name, score };
-      this.ctx.store('frissons', JSON.stringify(this.records));
-    }
+    // 16. Le carnet de sensations : le meilleur de chaque mesure, et le nombre de tours.
+    const old = this.records[base.id] ?? {}, before = old.score ?? 0;
+    const top = (key, value) => Math.max(old[key] ?? 0, value);
+    this.records[base.id] = {
+      name: base.name, score: Math.max(before, score), speed: top('speed', Math.round(state.maxSpeed * 3.6)), height: top('height', Math.round(state.maxH)),
+      g: top('g', Math.round(state.maxG * 10) / 10), tours: (old.tours ?? 0) + 1,
+    };
+    this.ctx.store('frissons', JSON.stringify(this.records));
+    for (const shot of state.shots ?? []) if (shot !== state.photo) this.ctx.events.keep({ name: base.name, photo: shot, stars });
     this.ctx.events.souvenir(guest, {
       name: base.name, photo: state.photo, score, stars, record: score > before && before > 0,
       speed: Math.round(state.maxSpeed * 3.6), g: state.maxG, height: Math.round(state.maxH), time: state.t,
@@ -459,24 +468,33 @@ export class Experience {
   }
 
   // Le classement personnel, du plus frissonnant au plus sage.
+  carnet() {
+    return this.rides.filter((r) => !r.rest).map((r) => ({ id: r.id, tours: 0, ...this.records[r.id], name: r.name }));
+  }
   ranking() {
     return Object.values(this.records).sort((a, b) => b.score - a.score).map((r) => ({ name: r.name, note: `${'★'.repeat(Math.max(1, Math.ceil(r.score / 20)))}  ${r.score}` }));
   }
 
   // Le bouton A pendant le mini-jeu : on arrête le curseur, puis on part.
   press(guest) {
+    if (this.bord.holding(guest)) return this.bord.shutter(guest);
     const state = this.aboard.get(guest);
     const game = state?.game;
     if (!game) return false;
-    const off = Math.abs(game.pos - game.zone);
-    const points = off < game.width / 2 ? 250 : off < game.width ? 100 : 0;
+    const done = pressWait(game);
+    if (!done) return true;
+    this.settle(guest, state, done);
+    return true;
+  }
+
+  // Le jeu d'attente est fini : les points, le mot du forain, et l'on part.
+  settle(guest, state, { points, text }) {
     guest.walk.score += points;
     if (points) sound.star();
-    else sound.boing();
-    this.ctx.events.say(state.base, points === 250 ? 'En plein dans le vert : 250 points !' : points ? 'Pas loin : 100 points.' : 'Raté, mais on part quand même !');
+    else if (text) sound.boing();
+    if (text) this.ctx.events.say(state.base, text);
     state.game = null;
     state.base.waiting = false;
-    return true;
   }
 
   // Des étoiles flottent autour du passager : on en garde une au centre de la vue pour l'attraper.
@@ -623,6 +641,7 @@ export class Experience {
       if (spot.mark) spot.mark.visible = false;
     });
     this.followBuddy(dt, time);
+    this.bord.line(dt, time, this.guests, this.rides);
   }
 
   feel(dt, time, guest, state) {
@@ -664,13 +683,8 @@ export class Experience {
     // Le mini-jeu : un curseur qui va et vient.
     const game = state.game;
     if (game) {
-      game.pos += game.dir * dt * 1.15;
-      if (game.pos > 1 || game.pos < 0) (game.dir *= -1), (game.pos = THREE.MathUtils.clamp(game.pos, 0, 1));
-      game.left -= dt;
-      if (game.left <= 0) {
-        state.game = null;
-        state.base.waiting = false;
-      }
+      const done = stepWait(game, dt);
+      if (done) this.settle(guest, state, done);
     }
 
     if (settled) this.catchStars(dt, time, guest, state, state.last);
@@ -678,7 +692,9 @@ export class Experience {
     // La photo du moment le plus fort.
     state.shot -= dt;
     const strength = Math.abs(state.g - 1) * 3 + state.speed / 6 + state.h / 25;
-    if (settled && !game && state.t > 3.5 && state.shot <= 0 && strength > state.best * 1.12 + 0.15) {
+    const framed = settled && this.bord.aim(dt, guest, state, strength);
+    this.bord.talk(dt, guest, state);
+    if (!framed && settled && !game && state.t > 3.5 && state.shot <= 0 && strength > state.best * 1.12 + 0.15) {
       state.best = strength;
       state.shot = 2.5;
       state.photo = this.ctx.events.photo(guest) ?? state.photo;

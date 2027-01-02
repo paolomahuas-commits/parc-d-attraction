@@ -42,10 +42,10 @@ Les points marqués « FAIT » sont dans le jeu ; les autres ne sont pas réalis
 12. Un manège surprise : thème, mouvement, hauteur et musique tirés au hasard.
 13. Le dessin du grand huit au doigt ou au stick, puis l'essai immédiat.
 14. Un grand huit dans l'eau, qui plonge dans un tunnel sous-marin.
-15. Des photos souvenirs à cadrer soi-même pendant le tour.
-16. Un carnet de sensations : chaque manège noté en vitesse, hauteur et frisson, avec votre classement.
-17. Une file d'attente animée, avec un jeu différent chaque jour.
-18. Des passagers qui commentent le tour selon leur caractère.
+15. FAIT : Des photos souvenirs à cadrer soi-même pendant le tour.
+16. FAIT : Un carnet de sensations : chaque manège noté en vitesse, hauteur et frisson, avec votre classement.
+17. FAIT : Une file d'attente animée, avec un jeu différent chaque jour.
+18. FAIT : Des passagers qui commentent le tour selon leur caractère.
 19. Un manège à deux étages où chaque joueur règle le sien.
 20. Un simulateur : choisir un film, des sièges qui bougent, du vent et de l'eau.
 

@@ -52,7 +52,9 @@ export class Plus {
         fright: (guest) => this.hooks.fright?.(guest),
         tell: (ride, text) => this.hooks.say(this.seen(ride), text),
         board: (who, ride) => this.hooks.board(who, ride),
-        photo: (guest) => this.hooks.photo(guest),
+        photo: (guest, view) => this.hooks.photo(guest, view),
+        keep: (data) => this.hooks.keep?.(data),
+        rect: (guest) => this.hooks.rect?.(guest),
         toast: (text) => this.hooks.toast?.(text),
         souvenir: (guest, data) => this.hooks.souvenir(guest, data),
       },
@@ -69,6 +71,7 @@ export class Plus {
     this.all = [...park.attractions.rides, ...park.rides2.rides, ...ctx.rides];
     enrich(ctx, this.all);
     this.experience = new Experience(ctx, this.all);
+    this.experience.bord.solids = () => [...taken, ...ctx.solids];
   }
 
   // Après les thèmes : les cabines des forains et les invitations prennent la place qui reste.

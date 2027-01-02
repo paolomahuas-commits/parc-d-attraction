@@ -119,6 +119,8 @@ function drawGround(g, routes, cycle) {
   g.fill();
 }
 
+const SORTS = [['score', 'Frisson', ''], ['speed', 'Vitesse', ' km/h'], ['height', 'Hauteur', ' m'], ['g', 'Force', ' g'], ['tours', 'Tours', '']];
+
 export class Carte {
   constructor(scene, { routes, cycle, players, recall, store, onTravel, onTour, ranking }) {
     Object.assign(this, { players, store, onTravel, onTour, ranking });
@@ -157,7 +159,7 @@ export class Carte {
     this.plan.setAttribute('role', 'dialog');
     this.plan.setAttribute('aria-label', 'Plan du parc');
     this.plan.innerHTML = `<div class="feuille">
-      <header><h2>Le plan du parc</h2><div class="onglets"><button type="button" class="chip" data-tab="lieux" aria-pressed="true">Les lieux</button><button type="button" class="chip" data-tab="notes" aria-pressed="false">Classement</button></div><button type="button" class="chip" id="plan-close">Fermer</button></header>
+      <header><h2>Le plan du parc</h2><div class="onglets"><button type="button" class="chip" data-tab="lieux" aria-pressed="true">Les lieux</button><button type="button" class="chip" data-tab="notes" aria-pressed="false">Carnet</button></div><button type="button" class="chip" id="plan-close">Fermer</button></header>
       <div class="corps"><div class="vue"><div class="cadre"><canvas></canvas><div class="zooms"><button type="button" class="chip" data-zoom="-1" aria-label="Dézoomer">−</button><b id="plan-echelle">×1</b><button type="button" class="chip" data-zoom="1" aria-label="Zoomer">+</button><button type="button" class="chip" data-zoom="moi">Me situer</button></div></div><div class="legende" role="group" aria-label="Montrer un seul genre">${GENRES.map((g) => `<button type="button" data-genre="${g.id}" aria-pressed="false" style="--c:${g.color}"><i></i><span>${g.name}</span></button>`).join('')}</div><p class="manette">Gâchettes : zoomer. Stick droit : déplacer le plan.</p></div><div class="liste"></div></div>
       <footer><strong id="plan-choix">Choisissez un lieu</strong><button type="button" class="chip" id="plan-guide">Montrer le chemin</button><button type="button" class="chip big" id="plan-go">M’y emmener</button><button type="button" class="chip" id="plan-tour">Visite guidée de 5 manèges</button></footer>
     </div>`;
@@ -261,14 +263,35 @@ export class Carte {
       return el;
     };
     if (this.tab === 'notes') {
-      const rows = this.ranking();
-      add('p', this.list, rows.length ? 'Vos meilleurs tours : étoiles de frissons et note sur 100.' : 'Faites un tour de manège : sa note de frissons apparaîtra ici.', 'aide');
-      const table = add('ol', this.list, '', 'notes');
-      for (const row of rows) {
-        const li = add('li', table);
-        add('span', li, row.name);
-        add('b', li, String(row.note));
+      // 16. Le carnet de sensations : chaque manège mesuré, rangé selon ce que l'on préfère.
+      const rows = this.ranking(), key = (this.sortKey ??= 'score');
+      const done = rows.filter((r) => r.tours || r.score).sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0));
+      add('p', this.list, done.length ? `Votre carnet de sensations : ${done.length} manèges essayés sur ${rows.length}.` : 'Faites un tour de manège : ses sensations apparaîtront ici.', 'aide');
+      const sorts = add('div', this.list, '', 'tri');
+      for (const [id, name] of SORTS) {
+        const b = add('button', sorts, name, 'chip');
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(id === key));
+        b.addEventListener('click', () => { this.sortKey = id; this.fill(); });
       }
+      const table = add('ol', this.list, '', 'notes carnet');
+      const most = Object.fromEntries(SORTS.map(([id]) => [id, Math.max(1, ...done.map((r) => r[id] ?? 0))]));
+      done.forEach((row, i) => {
+        const li = add('li', table);
+        add('i', li, String(i + 1), i < 3 ? `rang rang${i + 1}` : 'rang');
+        add('span', li, row.name);
+        add('b', li, `${'★'.repeat(Math.max(1, Math.ceil((row.score ?? 0) / 20)))}`);
+        const bars = add('div', li, '', 'mesures');
+        for (const [id, name, unit] of SORTS.slice(0, 4)) {
+          const m = add('p', bars);
+          add('em', m, name);
+          const bar = add('u', m);
+          bar.style.setProperty('--k', String((row[id] ?? 0) / most[id]));
+          add('small', m, row[id] === undefined ? '–' : `${String(row[id]).replace('.', ',')}${unit}`);
+        }
+      });
+      const left = rows.filter((r) => !r.tours && !r.score);
+      if (left.length) add('p', this.list, `À découvrir : ${left.map((r) => r.name).join(', ')}.`, 'aide');
     } else {
       // La liste est rangée par genre ; « only » n'en garde qu'un.
       for (const genre of GENRES) {
