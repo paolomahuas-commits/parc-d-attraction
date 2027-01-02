@@ -55,7 +55,7 @@ export function patin(ctx) {
     k.position.set(O.x + x, 0.8, O.z + z);
   };
 
-  const people = new Patineurs(ctx, R);
+  const people = (ctx.park.patineurs = new Patineurs(ctx, R));
 
   // ---------- Ce que tous les défis partagent : chausser, glisser, faire des figures ----------
   function begin(run, { crowded = false } = {}) {
@@ -354,17 +354,16 @@ export function patin(ctx) {
     }
     // À pied sur la glace, on patine pour de bon : une jambe après l'autre, les bras ouverts.
     for (const w of walkers) {
+      w.iceDt = dt;
       const on = !w.away && w.pos.y < 0.3 && inside(w.pos.x - O.x, w.pos.z - O.z, -0.2) < 1;
       if (on && !w.hero.extraPose) {
         w.skating = (h) => {
           if (w.hero.act || w.hero.fall) return;
-          const v = Math.min(8, w.speed ?? 0), t = (w.glideStep = (w.glideStep ?? 0) + v * 0.02), k = Math.sin(t * 2.4) * Math.min(1, v / 2);
-          h.posture(0.84, 0, 0.14, 0, k * 0.1);
-          for (let i = 0; i < 2; i++) {
-            const side = i ? 1 : -1, out = Math.max(0, k * side);
-            h.foot(i, side * (0.13 + out * 0.3), 0.03 + out * 0.08, -out * 0.3, 0.1 + out * 0.5);
-            h.hand(i, side * (0.5 + out * 0.15), 1.02, 0.1 - k * side * 0.2);
-          }
+          const b = (w.skate ??= {}), v = Math.min(8, w.speed ?? 0);
+          b.speed = v;
+          b.effort = v > (w.iceWas ?? 0) - 0.04 ? 1 : 0.15; // on pousse, ou l'on se laisse glisser
+          w.iceWas = v;
+          Passenger.prototype.skating.call(b, h, w.iceDt ?? 0.016);
           if (people.partners.has(w)) h.hand(1, 0.42, 0.92, 0.04);
         };
         w.hero.extraPose = w.skating;

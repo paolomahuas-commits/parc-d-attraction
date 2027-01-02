@@ -48,7 +48,7 @@ export class Ensemble {
     this.saisons = new Saisons(scene, park, walk, { store, recall });
     park.saisons = this.saisons; // les défilés suivent la saison choisie
     this.buildGate();
-    this.transports = buildTransports(park, walk, { say: toast, arrived: (back) => this.arrived(back) });
+    this.transports = buildTransports(park, walk, { say: toast, time: () => this.game.time(), arrived: (back) => this.arrived(back) });
     this.compte = new Compte({
       show: (options) => game.fete().show(options), close: () => game.fete().screen.close(), toast,
       renderer: game.renderer, journal: () => game.carnet()?.data, download: (name, ext, data) => game.souvenirs().download(name, ext, data),
@@ -260,10 +260,10 @@ export class Ensemble {
       this.game.snap();
     }
   }
-  // Le portail, à deux pas de l'entrée : on le traverse à pied, et l'on est aux neiges.
+  // Le portail, au pied de la gare d'arrivée du téléphérique : on le traverse à pied, et l'on est aux neiges.
   buildGate() {
     const { park, walk, paving } = this.game;
-    this.gate = buildPortal(park.group, { x: PORTAIL.x, z: PORTAIL.z, ry: Math.PI / 2, title: 'Les Neiges', color: '#2f6fb8', snowy: true });
+    this.gate = buildPortal(park.group, { x: PORTAIL.x, z: PORTAIL.z, ry: PORTAIL.ry, title: 'Les Neiges', color: '#2f6fb8', snowy: true });
     walk.solids.push(...this.gate.solids);
     const curve = new THREE.CatmullRomCurve3(PORTAIL.allee.map(([x, z]) => new THREE.Vector3(x, 0, z)));
     mesh(ribbon(curve, 40, -1.9, 1.9, 0.04, 7), paving, { parent: park.group, cast: false });
@@ -271,7 +271,7 @@ export class Ensemble {
     const snow = paint('#ffffff', { rough: 0.95 }), drift = group(park.group), r = rng(2027);
     for (let i = 0; i < 46; i++) {
       const u = r() ** 1.5, side = (r() - 0.5) * (9 - u * 4.5), k = (1 - u * 0.75) * (0.5 + r() * 0.9);
-      put(drift, ball(1, 12, 6).scale(k * 1.5, 0.05 + k * 0.03, k), snow, [PORTAIL.x + 0.4 + u * 15, 0.03, PORTAIL.z + u * 1.6 + side], [0, r() * 3, 0]);
+      put(drift, ball(1, 12, 6).scale(k * 1.5, 0.05 + k * 0.03, k), snow, ((at) => [at.x, 0.03, at.z])(this.gate.at(0.4 + u * 11, side)), [0, r() * 3, 0]);
     }
     bake(drift, { cast: false });
     applyStyle(drift);
@@ -308,7 +308,7 @@ export class Ensemble {
     players.forEach((p, i) => {
       p.guest.leave();
       p.walk.course = null;
-      const at = this.gate.at(13, players.length > 1 ? (i ? 1 : -1) : 0);
+      const at = this.gate.at(10.6, players.length > 1 ? (i ? 1 : -1) : 0);
       putAt(p.walk, at.x, at.z, this.gate.facing);
       p.walk.pos.y = 0;
     });
@@ -347,8 +347,19 @@ export class Ensemble {
   }
   arrived(back) {
     if (back) return this.game.toast('Vous voilà de retour au parc.');
-    this.buildSnow(); // le temps que la cabine s'ouvre
-    this.later(1.3, () => this.goSnow().then(() => this.welcome()));
+    // On descend de la cabine face à l'arche : il ne reste qu'à la traverser à pied.
+    this.buildSnow();
+    const { players, putAt, toast, snap } = this.game, { cable } = this.transports;
+    this.later(0.9, () => {
+      const [ride, out] = [cable.ride, cable.exits[1]];
+      players.forEach((p, i) => {
+        if (p.guest.base !== ride && Math.hypot(p.walk.pos.x - out.x, p.walk.pos.z - out.z) > 12) return;
+        if (p.guest.riding) p.guest.leave();
+        putAt(p.walk, out.x, out.z + (i ? 1.2 : 0), Math.atan2(PORTAIL.x - out.x, PORTAIL.z - out.z));
+      });
+      snap();
+      toast('Terminus ! Traversez l’arche de glace pour entrer au Parc des neiges.');
+    });
   }
 
   // ---------- 278. Le spectateur ----------

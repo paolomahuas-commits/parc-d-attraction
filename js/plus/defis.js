@@ -444,6 +444,20 @@ const KINDS = {
   },
 };
 
+// La difficulté d'un défi : l'allure des adversaires, des objets et du chronomètre. Un record par niveau.
+// Les épreuves qui règlent déjà le niveau de leurs adversaires gardent leur propre réglage.
+const ALLURES = [
+  ['Tranquille', 0.72, 'Tout va plus lentement : idéal pour découvrir.'],
+  ['Facile', 0.86, 'Un peu de marge pour bien faire.'],
+  ['Normal', 1, 'L’allure prévue.'],
+  ['Difficile', 1.2, 'Adversaires et objets plus vifs, moins de temps.'],
+  ['Champion', 1.42, 'Tout s’emballe : réservé aux meilleurs.'],
+];
+const TEINTES = ['#ff4f8b', '#2f6fd6', '#0c8f84', '#d9730d', '#7c5cd6', '#c2334d', '#3a8f3a'];
+const levelled = (host, def) => def.kind === 'eclair' || def.still || [...(host.settings ?? []), ...(def.settings ?? [])].some((o) => /niveau|difficult|^force|leur niveau/i.test(Array.isArray(o) ? `${o[0]} ${o[1]}` : `${o?.id ?? ''} ${o?.title ?? o ?? ''}`));
+const COUPE = '<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M32 22H14c0 24 9 36 26 38M88 22h18c0 24-9 36-26 38" fill="none" stroke="#1d2150" stroke-width="14" stroke-linecap="round"/><path d="M32 22H14c0 24 9 36 26 38M88 22h18c0 24-9 36-26 38" fill="none" stroke="#ffc531" stroke-width="7" stroke-linecap="round"/><path d="M30 12h60v30c0 24-13 36-30 36S30 66 30 42z" fill="#ffc531" stroke="#1d2150" stroke-width="5" stroke-linejoin="round"/><path d="M40 20h9v24c0 10 3 17 8 22-11-3-17-12-17-25z" fill="#fff3b8"/><path d="M53 76h14v14H53z" fill="#e79a12" stroke="#1d2150" stroke-width="5"/><path d="M36 90h48v17H36z" rx="4" fill="#ff4f8b" stroke="#1d2150" stroke-width="5" stroke-linejoin="round"/><path d="m60 27 5 10 11 1-8 8 2 11-10-5-10 5 2-11-8-8 11-1z" fill="#fff8f0" stroke="#1d2150" stroke-width="3" stroke-linejoin="round"/></svg>';
+const RUBAN = '<svg viewBox="0 0 120 120" aria-hidden="true"><path d="m42 66-14 44 20-9 12 15 12-15 20 9-14-44z" fill="#2f6fd6" stroke="#1d2150" stroke-width="5" stroke-linejoin="round"/><circle cx="60" cy="46" r="36" fill="#dfe6f2" stroke="#1d2150" stroke-width="5"/><circle cx="60" cy="46" r="25" fill="#fff8f0" stroke="#1d2150" stroke-width="3"/><path d="M48 42v2M72 42v2M48 57c7-7 17-7 24 0" fill="none" stroke="#1d2150" stroke-width="5" stroke-linecap="round"/></svg>';
+
 export class Defis {
   constructor({ scene, toast, store, recall, rectOf }) {
     Object.assign(this, { scene, toast, store, recall, rectOf });
@@ -496,36 +510,53 @@ export class Defis {
   verb(p) {
     const run = this.runs.get(p);
     if (run?.waiting) return 'Spectateur';
-    if (run) return run.over ? 'Rejouer' : run.def.verb ?? run.kind.verb;
+    if (run?.over) return run.choices ? run.choices[run.at].short : 'Suite';
+    if (run) return run.def.verb ?? run.kind.verb;
     return this.menus.has(p) ? 'Lancer' : null;
   }
 
-  // ---------- Les cartes ----------
+  // ---------- La difficulté ----------
+  level(host, def) {
+    if (levelled(host, def)) return null;
+    const kept = this.recall(`defi-niveau-${host.id}-${def.id}`);
+    return kept ? Math.min(4, Math.max(0, Number(kept) || 0)) : 2;
+  }
+  record(host, def) {
+    const n = this.level(host, def);
+    return `defi-${host.id}-${def.id}${n === null || n === 2 ? '' : `-n${n}`}`;
+  }
+
+  // ---------- Le panneau des défis ----------
   // host : { id, name, list: les défis, extras: [{ label, run }], valid: () => toujours sur place ? }
+  // À gauche la liste ; à droite la fiche du défi choisi, en grand, avec sa difficulté et son record.
   open(p, host) {
     this.close(p);
-    const best = (def) => this.recall(`defi-${host.id}-${def.id}`);
-    const show = (def, value) => ((def.low ?? KINDS[def.kind].low) ? (def.kind === 'eclair' ? `${value} ms` : seconds(Number(value))) : value);
+    const extras = host.extras ?? [];
     const root = el(`<div class="defi-menu" role="dialog" aria-label="Défis"><div class="feuille">
-      <h3></h3>
-      <div class="cartes">${host.list.map((def) => `<button type="button" class="carte"><strong></strong><span></span><small></small></button>`).join('')}</div>
-      <div class="extras">${(host.extras ?? []).map(() => '<button type="button" class="chip"></button>').join('')}</div>
-      <p class="aide">◀ ▶ choisir · A lancer · B fermer</p>
+      <h3><b>Défis</b><span></span></h3>
+      <div class="corps"><div class="cartes">${host.list.map((def, i) => `<button type="button" class="carte" style="--teinte:${TEINTES[i % TEINTES.length]}"><i>${i + 1}</i><strong></strong><small></small></button>`).join('')}
+        ${extras.map(() => '<button type="button" class="carte autre"><i></i><strong></strong><small></small></button>').join('')}</div>
+      <section class="fiche"><em></em><h4></h4><p class="regle"></p>
+        <div class="niveau"><span>Difficulté</span><button type="button" data-do="moins" aria-label="Plus facile">‹</button><strong></strong><button type="button" data-do="plus" aria-label="Plus difficile">›</button><u>${ALLURES.map(() => '<i></i>').join('')}</u><small></small></div>
+        <p class="record"></p><div class="paliers">${ALLURES.map((a) => `<span>${a[0]}<b></b></span>`).join('')}</div>
+        <button type="button" class="lancer"><span></span><i data-touche="a">A</i></button></section></div>
+      <p class="aide">▲ ▼ choisir · ◀ ▶ difficulté · <i data-touche="a">A</i> lancer · <i data-touche="b">B</i> fermer</p>
     </div></div>`);
-    write(root.querySelector('h3'), `Défis : ${host.name}`);
-    const buttons = [...root.querySelectorAll('.carte'), ...root.querySelectorAll('.extras button')];
-    host.list.forEach((def, i) => {
-      write(buttons[i].querySelector('strong'), def.name);
-      write(buttons[i].querySelector('span'), def.rule);
-      const value = best(def);
-      write(buttons[i].querySelector('small'), value ? `Record : ${show(def, value)}` : 'Pas encore de record');
-    });
-    (host.extras ?? []).forEach((extra, i) => write(buttons[host.list.length + i], extra.label));
+    write(root.querySelector('h3 span'), host.name);
+    const buttons = [...root.querySelectorAll('.carte')];
+    host.list.forEach((def, i) => write(buttons[i].querySelector('strong'), def.name));
+    extras.forEach((extra, i) => write(buttons[host.list.length + i].querySelector('strong'), extra.label));
     buttons.forEach((b, i) => b.addEventListener('click', () => {
       b.blur();
       const menu = this.menus.get(p);
-      if (menu) (menu.at = i), this.confirm(p);
+      if (!menu) return;
+      if (menu.at === i && i >= host.list.length) return void this.confirm(p);
+      menu.at = i;
+      this.mark(p);
+      sound.click(1);
     }));
+    root.querySelector('.lancer').addEventListener('click', () => this.confirm(p));
+    for (const b of root.querySelectorAll('.niveau button')) b.addEventListener('click', () => this.tune(p, b.dataset.do === 'plus' ? 1 : -1));
     document.body.append(root);
     this.menus.set(p, { host, root, buttons, at: 0 });
     this.mark(p);
@@ -535,7 +566,48 @@ export class Defis {
 
   mark(p) {
     const menu = this.menus.get(p);
-    menu?.buttons.forEach((b, i) => b.classList.toggle('choisi', i === menu.at));
+    if (!menu) return;
+    const { host, root, buttons, at } = menu, def = host.list[at], extra = def ? null : host.extras[at - host.list.length];
+    const show = (d, value) => ((d.low ?? KINDS[d.kind].low) ? (d.kind === 'eclair' ? `${value} ms` : seconds(Number(value))) : value);
+    buttons.forEach((b, i) => {
+      b.classList.toggle('choisi', i === at);
+      const d = host.list[i], value = d && this.recall(this.record(host, d));
+      write(b.querySelector('small'), value ? String(show(d, value)) : '');
+    });
+    buttons[at].scrollIntoView?.({ block: 'nearest' });
+    const fiche = root.querySelector('.fiche'), level = def ? this.level(host, def) : null, best = def && this.recall(this.record(host, def));
+    fiche.style.setProperty('--teinte', def ? TEINTES[at % TEINTES.length] : '#5b6080');
+    write(fiche.querySelector('em'), def ? `Défi ${at + 1} sur ${host.list.length}` : 'En plus');
+    write(fiche.querySelector('h4'), def?.name ?? extra.label);
+    write(fiche.querySelector('.regle'), def?.rule ?? extra.rule ?? '');
+    const bar = fiche.querySelector('.niveau');
+    bar.hidden = level === null;
+    if (level !== null) {
+      write(bar.querySelector('strong'), ALLURES[level][0]);
+      write(bar.querySelector('small'), ALLURES[level][2]);
+      bar.querySelectorAll('u i').forEach((o, i) => o.classList.toggle('plein', i <= level));
+    }
+    write(fiche.querySelector('.record'), !def ? '' : best ? `Record : ${show(def, best)}` : 'Aucun record : à vous de l’ouvrir !');
+    // Un record par difficulté : de quoi revenir.
+    const steps = fiche.querySelector('.paliers');
+    steps.hidden = level === null;
+    if (level !== null) steps.querySelectorAll('span').forEach((o, i) => {
+      const value = this.recall(`defi-${host.id}-${def.id}${i === 2 ? '' : `-n${i}`}`);
+      o.classList.toggle('ici', i === level);
+      write(o.querySelector('b'), value ? String(show(def, value)) : '–');
+    });
+    write(fiche.querySelector('.lancer span'), def ? (host.prepare && (def.settings || !host.list.some((d) => d.settings)) ? 'Préparer' : 'Lancer') : 'Ouvrir');
+  }
+
+  // Un cran de difficulté de plus ou de moins.
+  tune(p, d) {
+    const menu = this.menus.get(p), def = menu?.host.list[menu.at], level = def ? this.level(menu.host, def) : null;
+    if (level === null) return false;
+    const next = Math.min(ALLURES.length - 1, Math.max(0, level + d));
+    if (next !== level) this.store(`defi-niveau-${menu.host.id}-${def.id}`, String(next));
+    this.mark(p);
+    sound.note?.(5 + next * 2, 0.08);
+    return true;
   }
 
   place(node, p) {
@@ -594,13 +666,15 @@ export class Defis {
 
   begin(p, host, def, match = null) {
     const kind = KINDS[def.kind];
+    // À deux, la même difficulté pour les deux : celle que choisit le premier.
+    const level = this.level(host, def), tempo = match ? (match.tempo ??= ALLURES[level ?? 2][1]) : ALLURES[level ?? 2][1];
     const random = match ? seeded(match.seed) : Math.random;
     const root = el(`<div class="defi"><p class="bandeau"><b></b><span class="points"></span><span class="vies"></span><span class="reste"></span></p>
       <div class="scene"></div><i class="viseur" hidden></i>
       <button type="button" class="quitter">Arrêter</button><button type="button" class="agir"></button></div>`);
     document.body.append(root);
     const run = {
-      p, host, def, kind, root, match, scene: this.scene, time: 0, score: 0, lives: null, things: [], over: null,
+      p, host, def, kind, root, match, tempo, scene: this.scene, time: 0, score: 0, lives: null, things: [], over: null,
       random,
       rand: (a, b) => a + random() * (b - a),
       pick: (list) => list[Math.floor(random() * list.length)],
@@ -680,14 +754,13 @@ export class Defis {
     const run = this.runs.get(p);
     if (!run || this.menus.has(p)) return false;
     const lead = run.lead && !run.lead.over ? run.lead : run;
-    // Sur la carte de fin, Y rouvre la liste des défis.
+    // Sur la carte de fin : d'abord « Suite », puis chaque bouton a son choix.
     if (lead.over) {
-      const prepare = key === 'x' && run.host.prepare;
-      if (key !== 'y' && !prepare) return false;
-      if (run.time - run.over?.since > 0.8) {
-        if (prepare) (this.close(p), prepare(run.def));
-        else this.open(p, run.host);
-      }
+      if (run.waiting) return key !== 'b';
+      if (!run.choices) return key === 'x' || key === 'y';
+      const choice = run.choices.find((c) => c.key === key);
+      if (!choice || key === 'a') return false;
+      if (run.time - run.over.since > 0.35) choice.run();
       return true;
     }
     if (!lead.def.buttons?.some((b) => b.key === key)) return false;
@@ -709,7 +782,7 @@ export class Defis {
     run.root.querySelector('.touches')?.remove();
     run.root.querySelector('.agir').hidden = true;
     run.root.querySelector('.quitter').hidden = true;
-    const key = `defi-${host.id}-${def.id}`, low = def.low ?? kind.low, best = Number(this.recall(key)) || 0;
+    const key = this.record(host, def), low = def.low ?? kind.low, best = Number(this.recall(key)) || 0;
     // Une course ou un duel perdus ne comptent pas pour le record.
     const counts = low ? win && run.score > 0 : run.score > 0;
     const record = counts && (!best || (low ? run.score < best : run.score > best));
@@ -717,6 +790,7 @@ export class Defis {
     run.record = record ? 'Nouveau record !' : best ? `Record : ${low ? (def.kind === 'eclair' ? `${best} ms` : seconds(best)) : best}` : '';
     const points = win ? (low ? 200 : Math.round(run.score * 20)) : Math.round(low ? 20 : run.score * 10);
     p.walk.score += points;
+    run.gain = points;
     run.status('', '');
     if (win) {
       sound.star();
@@ -726,7 +800,7 @@ export class Defis {
     // En équipe, le second reçoit le même résultat.
     if (def.team) {
       this.card(run);
-      if (other) Object.assign(other, { over: { ...run.over }, score: run.score, record: run.record }), this.card(other);
+      if (other) Object.assign(other, { over: { ...run.over }, score: run.score, record: run.record, gain: points }), this.card(other);
       return;
     }
     if (other && !other.over) return this.wait(run, other);
@@ -755,28 +829,59 @@ export class Defis {
     run.stage.textContent = '';
     const format = def.result ?? kind.result ?? ((r) => `Score : ${r.score}`);
     const low = def.low ?? kind.low;
-    let title = run.over.title, detail = low && !run.over.win ? '' : format(run.lead ?? run);
+    const win = run.over.win;
+    let head = win ? 'Vous avez gagné !' : run.score > 0 && !low ? 'Partie terminée !' : 'Perdu, cette fois !', rows = [], first = win;
+    let detail = low && !win ? '' : format(run.lead ?? run);
     if (other?.over) {
       const best = this.winner(run, other);
-      title = !best ? 'Égalité !' : `Le joueur ${best.p.n} gagne !`;
-      const line = (r) => `Joueur ${r.p.n} : ${low && !r.over.win && !r.score ? r.over.title : format(r)}`;
-      detail = [run, other].sort((a, b) => a.p.n - b.p.n).map(line).join(' · ');
+      first = best === run;
+      head = !best ? 'Égalité !' : first ? 'Vous avez gagné !' : `Le joueur ${best.p.n} gagne !`;
+      rows = [run, other].sort((a, b) => a.p.n - b.p.n).map((r) => [`Joueur ${r.p.n}`, low && !r.over.win && !r.score ? r.over.title : format(r), r === best]);
+      detail = '';
     }
-    const card = el('<div class="fin"><h3></h3><p class="detail"></p><p class="record"></p><div><button type="button" class="chip" data-do="again">Rejouer (A)</button><button type="button" class="chip" data-do="prep">Réglages (X)</button><button type="button" class="chip" data-do="menu">Autres défis (Y)</button><button type="button" class="chip" data-do="close">Fermer (B)</button></div></div>');
-    write(card.querySelector('h3'), title);
+    run.choices = null;
+    run.at = 0;
+    const card = el(`<div class="fin ${first ? 'gagne' : 'perdu'}"><div class="rayons"></div><div class="coupe">${first ? COUPE : RUBAN}</div><h3></h3><p class="mot"></p><p class="detail"></p>
+      <div class="duo">${rows.map(([, , up]) => `<span class="${up ? 'premier' : ''}"><b></b><em></em></span>`).join('')}</div>
+      <div class="gains"><span class="record"></span><span class="points-gagnes"></span></div>
+      <button type="button" class="suite-fin"><span>Suite</span><i data-touche="a">A</i></button></div>`);
+    write(card.querySelector('h3'), head);
+    write(card.querySelector('.mot'), run.over.title === head ? '' : run.over.title);
     write(card.querySelector('.detail'), detail);
+    rows.forEach(([who, what], i) => { const line = card.querySelectorAll('.duo span')[i]; write(line.querySelector('b'), who); write(line.querySelector('em'), what); });
     write(card.querySelector('.record'), run.record ?? '');
-    if (!host.prepare || (!def.settings && host.list.some((d) => d.settings))) card.querySelector('[data-do="prep"]').remove();
-    card.addEventListener('click', (e) => {
-      const what = e.target.closest('button')?.dataset.do;
-      if (what === 'again') this.play(p, host, def);
-      else if (what === 'prep') (this.close(p), host.prepare(def));
-      else if (what === 'menu') this.open(p, host);
-      else if (what === 'close') this.close(p);
-    });
+    card.querySelector('.record').classList.toggle('neuf', run.record === 'Nouveau record !');
+    write(card.querySelector('.points-gagnes'), run.gain ? `+${run.gain} points` : '');
+    card.querySelector('.suite-fin').addEventListener('click', () => this.next(run));
     run.root.querySelector('.fin')?.remove();
     run.root.append(card);
   }
+
+  // Après le résultat, et seulement ensuite : que fait-on maintenant ?
+  next(run) {
+    const { p, def, host } = run;
+    if (run.choices || !run.over) return;
+    run.over.since = run.time;
+    const tuned = host.prepare && (def.settings || !host.list.some((d) => d.settings));
+    run.choices = [
+      { key: 'a', label: 'Rejouer', short: 'Rejouer', note: 'La même épreuve, tout de suite', run: () => this.play(p, host, def) },
+      tuned && { key: 'x', label: 'Changer les réglages', short: 'Réglages', note: 'Durée, taille, adversaires…', run: () => (this.close(p), host.prepare(def)) },
+      { key: 'y', label: 'Choisir un autre défi', short: 'Autre défi', note: host.list.length > 1 ? `${host.list.length} défis ici, cinq difficultés` : 'Changer la difficulté', run: () => this.open(p, host) },
+      { key: 'b', label: 'Continuer la promenade', short: 'Continuer', note: 'Retour au parc', run: () => this.close(p) },
+    ].filter(Boolean);
+    run.at = 0;
+    const card = el(`<div class="fin choix"><h3>Et maintenant ?</h3><div class="suites">${run.choices.map((c) => `<button type="button" data-key-de="${c.key}"><i data-touche="${c.key}">${c.key.toUpperCase()}</i><strong></strong><small></small></button>`).join('')}</div></div>`);
+    [...card.querySelectorAll('.suites button')].forEach((b, i) => {
+      write(b.querySelector('strong'), run.choices[i].label);
+      write(b.querySelector('small'), run.choices[i].note);
+      b.addEventListener('click', () => run.choices[i].run());
+    });
+    run.root.querySelector('.fin')?.remove();
+    run.root.append(card);
+    this.point(run);
+    sound.click(1);
+  }
+  point(run) { run.root.querySelectorAll('.suites button').forEach((b, i) => b.classList.toggle('choisi', i === run.at)); }
 
   // Réussir vaut mieux que rater ; ensuite le score, puis la durée tenue.
   winner(a, b) {
@@ -793,15 +898,23 @@ export class Defis {
   press(p, way) {
     const menu = this.menus.get(p);
     if (menu) {
-      const n = menu.buttons.length, cards = menu.host.list.length;
-      if (way === 'left' || way === 'right') menu.at = (menu.at + (way === 'right' ? 1 : -1) + n) % n;
-      else if (n > cards) menu.at = menu.at < cards ? cards : 0;
+      const n = menu.buttons.length;
+      if (way === 'left' || way === 'right') return this.tune(p, way === 'right' ? 1 : -1), true;
+      if (way !== 'up' && way !== 'down') return true;
+      menu.at = (menu.at + (way === 'down' ? 1 : -1) + n) % n;
       this.mark(p);
       sound.click(1);
       return true;
     }
     let run = this.runs.get(p);
     if (!run) return false;
+    if (run.over && !run.waiting) {
+      if (!run.choices || !['up', 'down', 'left', 'right'].includes(way)) return Boolean(run.choices);
+      run.at = (run.at + (way === 'down' || way === 'right' ? 1 : -1) + run.choices.length) % run.choices.length;
+      this.point(run);
+      sound.click(1);
+      return true;
+    }
     run = run.lead ?? run;
     if (!run.over) run.kind.dir?.(run, way, p);
     return true;
@@ -824,12 +937,14 @@ export class Defis {
     let run = this.runs.get(p);
     if (!run) return false;
     if (run.waiting) return true;
-    if (run.lead && !run.lead.over) run = run.lead;
-    // Le temps d'un instant, la fin ne se relance pas toute seule sur un appui en trop.
+    // Le temps d'un instant, la fin ne défile pas toute seule sur un appui en trop.
     if (run.over) {
-      if (run.time - run.over.since > 0.8) this.play(p, run.host, run.def);
+      if (run.time - run.over.since <= (run.choices ? 0.35 : 0.8)) return true;
+      if (run.choices) run.choices[run.at].run();
+      else this.next(run);
       return true;
     }
+    if (run.lead && !run.lead.over) run = run.lead;
     run.kind.action?.(run, p.camera ?? this.camera, p);
     return true;
   }
@@ -850,6 +965,7 @@ export class Defis {
       }
       menu.root.hidden = !shown;
       this.place(menu.root, p);
+      for (const b of menu.root.querySelectorAll('[data-touche]')) write(b, this.keyName?.(p, b.dataset.touche) ?? b.dataset.touche.toUpperCase());
     }
     for (const [p, run] of this.runs) {
       if (!run.host.valid()) {
@@ -861,7 +977,8 @@ export class Defis {
       this.place(run.root, p);
       // Le nom des touches suit ce que le joueur tient : manette ou clavier.
       for (const b of run.root.querySelectorAll('.touches button')) write(b.firstChild, this.keyName?.(p, b.dataset.key) ?? b.dataset.key.toUpperCase());
-      run.time += dt;
+      for (const b of run.root.querySelectorAll('.fin [data-touche]')) write(b, this.keyName?.(p, b.dataset.touche) ?? b.dataset.touche.toUpperCase());
+      run.time += run.over ? dt : dt * (run.tempo ?? 1);
       if (run.over) {
         run.over.since ??= run.time;
         // Le spectateur suit les chiffres de celui qui joue encore.
@@ -879,7 +996,7 @@ export class Defis {
       }
       const cam = p.camera ?? camera;
       cam.updateMatrixWorld();
-      run.kind.update(run, dt, cam);
+      run.kind.update(run, dt * (run.tempo ?? 1), cam);
       if (run.match && !run.def.team) this.layer(run);
     }
   }

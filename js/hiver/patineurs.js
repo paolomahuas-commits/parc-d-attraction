@@ -132,12 +132,12 @@ export class Patineurs {
       g.add(pal);
     }
     applyStyle(g);
-    const lanes = { artiste: 0.3 + Math.random() * 0.25, debutant: 0.93, petit: 0.86, rapide: 0.74, chenille: 0.62, couple: 0.55, arriere: 0.48 }, speeds = { artiste: 3.4, debutant: 0.9, petit: 1, rapide: 5, chenille: 1.9, couple: 2.1, arriere: 2.6 };
+    const speeds = { artiste: 3.4, debutant: 1, petit: 1.1, rapide: 5, chenille: 1.9, couple: 2.3, arriere: 2.6 }, at = lead ?? this.point(0.85);
+    g.rotation.order = 'YXZ';
     const k = {
-      g, rider, kind, lead, lag, side, a: lead ? lead.a : (n * 2.39996) % TAU, lane: lanes[kind] ?? 0.5 + Math.random() * 0.35, speed: (speeds[kind] ?? 2.6) * (0.9 + Math.random() * 0.2),
-      r: 0.6, next: 3 + Math.random() * 9, fig: null, fall: 0, wobble: 0, hush: 0, slow: 1, spin: 0, head: { at: new THREE.Vector3(), h: child ? 0.9 : 1.15 }, x: 0, z: 0, ry: 0, seed: Math.random() * 20,
+      g, rider, kind, lead, lag, side, speed: (speeds[kind] ?? 2.7) * (0.85 + Math.random() * 0.3), v: 0, om: 0, tilt: 0, rev: 0, back: 0, trail: [], plan: null,
+      next: 3 + Math.random() * 9, fig: null, fall: 0, wobble: 0, hush: 0, spin: 0, head: { at: new THREE.Vector3(), h: child ? 0.9 : 1.15 }, x: at.x, z: at.z, ry: lead?.ry ?? Math.random() * TAU, seed: Math.random() * 20,
     };
-    k.r = k.lane;
     this.all.push(k);
     return k;
   }
@@ -153,7 +153,10 @@ export class Patineurs {
   }
 
   say(k, list, time = 1.5) {
-    if (k.hush > 0) return;
+    // Jamais un nuage de bulles : les politesses attendent leur tour.
+    const small = list === TALK.salut || list === TALK.bravo;
+    if (k.hush > 0 || (small && this.voice > 0)) return;
+    if (small) this.voice = 1.6;
     k.hush = 2.6;
     this.ctx.park.crowd.shout(k.head, pick(list), time);
   }
@@ -203,8 +206,7 @@ export class Patineurs {
     k.held = null;
     k.hush = 0;
     this.say(k, TALK.fini);
-    k.a = Math.atan2((k.z - this.R.z) / this.R.rz, (k.x - this.R.x) / this.R.rx);
-    k.r = clamp(Math.hypot((k.x - this.R.x) / this.R.rx, (k.z - this.R.z) / this.R.rz), 0.2, 0.95);
+    k.plan = null;
     return k;
   }
 
@@ -222,15 +224,17 @@ export class Patineurs {
       const x = walk.pos.x - O.x, z = walk.pos.z - O.z;
       if (!walkers.includes(walk) || walk.away || ((x - R.x) / R.rx) ** 2 + ((z - R.z) / R.rz) ** 2 > 1.02) this.free(walk);
     }
+    this.voice = (this.voice ?? 0) - dt;
     const aside = busy && !crowded;
-    for (const [i, k] of all.entries()) {
+    for (const k of all) {
       k.hush -= dt;
       k.wobble = Math.max(0, k.wobble - dt);
       k.cheer = Math.max(0, (k.cheer ?? 0) - dt);
       if (k.worry > 0 && (k.worry -= dt) <= 0) this.say(k, TALK.aide);
       if (k.fall > 0) k.fall = Math.max(0, k.fall - dt);
       if (k.held) this.follow(k, dt);
-      else this.glide(k, i, dt, time, walkers, aside);
+      else if (k.lead) this.trailing(k, dt);
+      else this.roam(k, dt, walkers, aside);
       this.meet(k, dt, walkers, busy);
       this.pose(k, dt, time, aside);
     }
@@ -245,41 +249,145 @@ export class Patineurs {
     k.ry += Math.atan2(Math.sin(w.facing - k.ry), Math.cos(w.facing - k.ry)) * Math.min(1, 8 * dt);
   }
 
-  glide(k, i, dt, time, walkers, aside) {
-    const { R } = this, lead = k.lead;
-    let speed = k.speed * (aside ? 0.45 : 1) * (k.fall > 0 || lead?.fall > 0 ? 0 : 1);
-    if (!lead) {
-      let want = aside ? 0.95 : k.lane + Math.sin(time * 0.35 + k.seed) * 0.06;
-      // On contourne qui patine devant soi, et l'on ralentit plutôt que de le toucher.
-      const ahead = (o, wide = 0.9) => { const dx = o[0] - k.x, dz = o[1] - k.z, s = Math.sin(k.ry), c = Math.cos(k.ry), f = dx * s + dz * c; return f > -0.3 && f < 2.6 && Math.abs(dx * c - dz * s) < wide; };
-      const other = walkers.map((w) => [w.pos.x - O.x, w.pos.z - O.z]).find((o) => ahead(o, 1.3)) ?? this.all.filter((o) => o !== k && o.lead !== k && !o.held && (o.fall > 0 || o.now < k.speed)).map((o) => [o.x, o.z]).find((o) => ahead(o));
-      if (other) {
-        // On double du côté libre, sans jamais former de bouchon.
-        const at = Math.hypot((other[0] - R.x) / R.rx, (other[1] - R.z) / R.rz);
-        want = (at > 0.85 || (at > k.r && k.r > 0.3)) ? at - 0.16 : at + 0.16;
-      }
-      k.slow += clamp((other ? 0.82 : 1) - k.slow, -2 * dt, dt);
-      speed *= k.slow;
-      k.r = clamp(k.r + clamp(want - k.r, -0.34 * dt, 0.34 * dt) * (other ? 2 : 1), 0.14, 0.97);
-      k.a += (speed * dt) / Math.max(2.5, Math.hypot(Math.sin(k.a) * R.rx, Math.cos(k.a) * R.rz) * k.r);
-      // Chacun sa vie : l'artiste enchaîne les figures, le débutant finit par terre.
-      k.next -= dt;
-      if (k.next <= 0 && !aside) {
-        k.next = k.kind === 'artiste' ? 3.5 + Math.random() * 4 : 9 + Math.random() * 14;
-        if (k.kind === 'debutant') Math.random() < 0.6 ? this.tumble(k) : (k.wobble = 1.6);
-        else if (k.kind === 'artiste') k.fig = { id: pick(Object.keys(FIGURES)), t: 0 };
-        else if (k.kind === 'aise' || k.kind === 'rapide') k.fig = { id: pick(['pirouette', 'saut', 'aigle', 'fusee']), t: 0 };
-        else if (k.kind === 'couple') k.spin = 1;
-        if (k.fig && k.kind === 'artiste' && Math.random() < 0.35) this.applaud(k.x, k.z, 4);
-      }
+  // Un point au hasard sur la glace, jamais plus loin du centre que « most » (1 : la balustrade).
+  point(most = 0.85, least = 0) {
+    const a = Math.random() * TAU, q = Math.sqrt(least * least + Math.random() * (most * most - least * least));
+    return { x: this.R.x + Math.cos(a) * this.R.rx * q, z: this.R.z + Math.sin(a) * this.R.rz * q };
+  }
+
+  // Ce que l'on a envie de faire maintenant : aller quelque part, s'arrêter souffler, ou bavarder avec un voisin.
+  decide(k, aside) {
+    const { R } = this, calm = { rapide: 0.05, chenille: 0.06, artiste: 0.14, petit: 0.3, debutant: 0.34 }[k.kind] ?? 0.2;
+    k.back = !aside && (k.kind === 'arriere' ? Math.random() < 0.65 : ['aise', 'artiste', 'rapide'].includes(k.kind) && Math.random() < 0.16) ? 1 : 0;
+    k.geste = null;
+    if (aside) {
+      const a = Math.atan2((k.z - R.z) / R.rz, (k.x - R.x) / R.rx) + Math.random() * 0.5;
+      return { x: R.x + Math.cos(a) * R.rx * 0.93, z: R.z + Math.sin(a) * R.rz * 0.93, t: 6, pace: 0.5, aside: true };
     }
-    k.now = speed;
-    const radius = Math.max(2.5, Math.hypot(Math.sin((lead ?? k).a) * R.rx, Math.cos((lead ?? k).a) * R.rz) * (lead ?? k).r), a = lead ? lead.a - k.lag / radius : k.a, r = lead ? lead.r + k.side / R.rx : k.r;
-    k.a = a;
-    k.x = R.x + Math.cos(a) * R.rx * r;
-    k.z = R.z + Math.sin(a) * R.rz * r;
-    const ry = Math.atan2(-Math.sin(a) * R.rx, Math.cos(a) * R.rz);
-    k.ry = ry;
+    if (Math.random() < calm) {
+      const long = 2.5 + Math.random() * 3.5;
+      k.back = 0;
+      k.geste = { id: pick(k.kind === 'chenille' || k.kind === 'petit' ? ['salue'] : ['salue', 'souffle', 'photo', 'etire', 'dos']), t: 0 };
+      const mate = this.all.find((o) => o !== k && !o.lead && !o.held && !o.fall && !o.fig && o.kind !== 'chenille' && o.kind !== 'couple' && Math.hypot(o.x - k.x, o.z - k.z) < 4.5 && !o.plan?.stop);
+      if (mate && k.kind !== 'chenille') {
+        // Deux patineurs se croisent, s'arrêtent face à face et se parlent.
+        for (const [one, other] of [[k, mate], [mate, k]]) Object.assign(one, { plan: { stop: true, t: long, face: other }, geste: { id: 'parle', t: Math.random() * 2 }, back: 0 });
+        this.say(k, TALK.salut, 1.8);
+        return k.plan;
+      }
+      return { stop: true, t: long };
+    }
+    // Une fois sur deux, on longe la balustrade un moment ; sinon, on traverse la glace.
+    if (Math.random() < (k.kind === 'rapide' ? 0.75 : k.kind === 'artiste' ? 0.2 : 0.5)) {
+      const ex = (k.x - R.x) / R.rx, ez = (k.z - R.z) / R.rz, a = Math.atan2(ez, ex), way = ex * Math.cos(k.ry) - ez * Math.sin(k.ry) > 0 ? 1 : -1;
+      const b = a + way * (0.5 + Math.random() * 0.45), q = 0.8 + Math.random() * 0.13;
+      return { x: R.x + Math.cos(b) * R.rx * q, z: R.z + Math.sin(b) * R.rz * q, t: 9, pace: 0.85 + Math.random() * 0.3, push: Math.random() < 0.7 };
+    }
+    // Le rapide prend de grandes courbes, l'artiste aime le milieu, les autres vont partout.
+    let to = null;
+    for (let n = 0; n < 8; n++) {
+      const p = k.kind === 'rapide' ? this.point(0.9, 0.55) : k.kind === 'artiste' ? this.point(0.72) : this.point(k.kind === 'couple' ? 0.8 : 0.93, 0.25), d = Math.hypot(p.x - k.x, p.z - k.z), dx = (p.x - k.x) / d, dz = (p.z - k.z) / d;
+      const score = Math.min(d, 13) + (dx * Math.sin(k.ry) + dz * Math.cos(k.ry)) * 5;
+      if (!to || score > to.score) to = { ...p, score };
+    }
+    return { x: to.x, z: to.z, t: 12, pace: 0.8 + Math.random() * 0.35, push: Math.random() < 0.7 };
+  }
+
+  // Patiner librement : on vise un point, on s'incline dans le virage, on évite les autres et la balustrade.
+  roam(k, dt, walkers, aside) {
+    const { R } = this, down = k.fall > 0;
+    if (!k.plan || (k.plan.t -= dt) <= 0 || Boolean(k.plan.aside) !== Boolean(aside)) k.plan = this.decide(k, aside);
+    const plan = k.plan, s = Math.sin(k.ry), c = Math.cos(k.ry);
+    let wx = 0, wz = 0, want = 0;
+    if (plan.stop) {
+      if (plan.face) ((wx = plan.face.x - k.x), (wz = plan.face.z - k.z));
+      else ((wx = s), (wz = c));
+    } else {
+      const d = Math.hypot(plan.x - k.x, plan.z - k.z) || 1;
+      if (d < 1.5 + k.v * 0.2) plan.t = Math.min(plan.t, plan.aside ? 3 : 0);
+      (wx = (plan.x - k.x) / d), (wz = (plan.z - k.z) / d);
+      want = k.speed * plan.pace * (plan.aside && d < 1.5 ? 0 : 1);
+    }
+    // Ceux que l'on va croiser : un écart du côté libre, et un coup de frein si c'est vraiment trop près.
+    let brake = 1;
+    const dodge = (ox, oz, wide, strong) => {
+      const dx = ox - k.x, dz = oz - k.z, f = dx * s + dz * c, side = dx * c - dz * s, reach = 1.6 + k.v * 0.75;
+      if (f < -0.2 || f > reach || Math.abs(side) > wide) return;
+      const near = 1 - f / reach, way = side > 0 ? -1 : 1;
+      (wx += c * way * near * strong), (wz -= s * way * near * strong);
+      if (f < 1.5) brake = Math.min(brake, 0.6);
+    };
+    if (!plan.stop) {
+      for (const o of this.all) if (o !== k && o.lead !== k) dodge(o.x, o.z, 0.95, 1.7);
+      for (const w of walkers) if (!w.away) dodge(w.pos.x - O.x, w.pos.z - O.z, 1.2, 2.4);
+      const ex = (k.x - R.x) / R.rx, ez = (k.z - R.z) / R.rz, q = Math.hypot(ex, ez), edge = Math.max(0, q - (aside ? 0.93 : 0.88)) * 11;
+      (wx -= (ex / (q || 1)) * edge), (wz -= (ez / (q || 1)) * edge);
+    }
+    const gap = Math.atan2(wx * c - wz * s, wx * s + wz * c), spry = plan.stop ? 2 : clamp(4.4 / Math.max(1, k.v), 0.75, 2);
+    const turning = down || k.fig ? 0 : clamp(gap * 1.9, -spry, spry);
+    k.om += (turning - k.om) * Math.min(1, dt * 4.5);
+    k.ry += k.om * dt;
+    want *= brake * (1 - 0.5 * Math.min(1, Math.abs(gap) / 1.7)) * (down ? 0 : 1) * (k.fig ? (FIGURES[k.fig.id].turn > 1 && !FIGURES[k.fig.id].lift ? 0.1 : 1) : 1);
+    k.v += clamp(want - k.v, (down ? -7 : -3.4) * dt, 1.9 * dt);
+    k.x += Math.sin(k.ry) * k.v * dt;
+    k.z += Math.cos(k.ry) * k.v * dt;
+    for (const o of this.all) {
+      if (o === k || o.lead === k) continue;
+      const dx = k.x - o.x, dz = k.z - o.z, d = Math.hypot(dx, dz);
+      if (d < 0.72 && d > 0.01) ((k.x += (dx / d) * (0.72 - d) * 0.5), (k.z += (dz / d) * (0.72 - d) * 0.5));
+    }
+    const ex = (k.x - R.x) / R.rx, ez = (k.z - R.z) / R.rz, q = Math.hypot(ex, ez);
+    if (q > 0.955) ((k.x = R.x + (ex / q) * R.rx * 0.955), (k.z = R.z + (ez / q) * R.rz * 0.955), (k.v *= 1 - Math.min(1, 2 * dt)));
+    k.now = k.v;
+    k.effort = plan.stop || plan.push === false || want < k.v - 0.2 ? 0.12 : 1;
+    // La chenille garde la trace du chemin, pour que chacun passe exactement où le premier est passé.
+    const last = k.trail[0];
+    if (k.kind === 'chenille' && (!last || Math.hypot(last.x - k.x, last.z - k.z) > 0.1)) (k.trail.unshift({ x: k.x, z: k.z, ry: k.ry }), (k.trail.length = Math.min(k.trail.length, 48)));
+    // Chacun sa vie : l'artiste enchaîne les figures, le débutant finit par terre.
+    k.next -= dt;
+    if (k.next > 0 || aside || down || k.held) return;
+    k.next = k.kind === 'artiste' ? 3.5 + Math.random() * 4 : 8 + Math.random() * 13;
+    if (plan.stop) return;
+    if (k.kind === 'debutant') Math.random() < 0.6 ? this.tumble(k) : (k.wobble = 1.6);
+    else if (k.kind === 'artiste') (k.fig = { id: pick(Object.keys(FIGURES)), t: 0 }), (k.back = 0);
+    else if ((k.kind === 'aise' || k.kind === 'rapide' || k.kind === 'arriere') && Math.random() < 0.6) (k.fig = { id: pick(['pirouette', 'saut', 'aigle', 'fusee', 'arabesque']), t: 0 }), (k.back = 0);
+    else if (k.kind === 'couple') k.spin = 1;
+    else if (k.kind !== 'chenille' && k.kind !== 'petit') k.geste = { id: pick(['dos', 'salue', 'dos']), t: 0 };
+    if (k.fig && k.kind === 'artiste' && Math.random() < 0.35) this.applaud(k.x, k.z, 4);
+  }
+
+  // Le reste de la chenille, et celui ou celle qui tient la main.
+  trailing(k, dt) {
+    const o = k.lead, bx = k.x, bz = k.z;
+    let x, z, ry = o.ry;
+    if (k.kind === 'chenille') {
+      const at = o.trail[Math.min(o.trail.length - 1, Math.round(k.lag / 0.1))];
+      if (at) ({ x, z, ry } = at);
+      else ((x = o.x - Math.sin(ry) * k.lag), (z = o.z - Math.cos(ry) * k.lag));
+    } else ((x = o.x + Math.cos(ry) * k.side), (z = o.z - Math.sin(ry) * k.side));
+    const pull = 1 - Math.exp(-10 * dt), { R } = this;
+    k.x += (x - k.x) * pull;
+    k.z += (z - k.z) * pull;
+    const ex = (k.x - R.x) / R.rx, ez = (k.z - R.z) / R.rz, q = Math.hypot(ex, ez);
+    if (q > 0.965) ((k.x = R.x + (ex / q) * R.rx * 0.965), (k.z = R.z + (ez / q) * R.rz * 0.965));
+    k.ry += Math.atan2(Math.sin(ry - k.ry), Math.cos(ry - k.ry)) * pull;
+    k.now = Math.min(8, Math.hypot(k.x - bx, k.z - bz) / Math.max(dt, 0.001));
+    (k.om = o.om), (k.v = k.now), (k.effort = o.effort);
+  }
+
+  // Les gestes de tous les jours, en glissant ou à l'arrêt.
+  gesture(k, h, t, dt) {
+    const g = k.geste;
+    if (!g) return;
+    g.t += dt;
+    const e = clamp(g.t / 0.4, 0, 1), to = (i, x, y, z) => h.hand(i, x * e + (i ? 0.3 : -0.3) * (1 - e), y * e + 0.88 * (1 - e), z * e + 0.08 * (1 - e));
+    if (g.id === 'dos') both((i, s) => to(i, s * 0.07, 0.93, -0.2));
+    else if (g.id === 'salue') to(1, 0.42 + Math.sin(t * 9) * 0.1, 1.72, 0.12);
+    else if (g.id === 'souffle') both((i, s) => to(i, s * 0.05, 1.38 + Math.sin(t * 7) * 0.015, 0.24));
+    else if (g.id === 'photo') both((i, s) => to(i, s * 0.1, 1.48, 0.36));
+    else if (g.id === 'etire') both((i, s) => to(i, s * (0.14 + 0.06 * Math.sin(t * 1.6)), 1.86, 0.02));
+    else if (g.id === 'parle') { const m = Math.sin(t * 2.3 + k.seed) > 0; both((i, s) => to(i, s * (0.26 + 0.08 * Math.sin(t * 5 + i * 2)), 1.02 + (m === Boolean(i) ? 0.18 + 0.08 * Math.sin(t * 6) : 0), 0.26)); h.neck.rotation.x += Math.sin(t * 3.1) * 0.06; }
+    if (g.t > (k.plan?.stop ? 6 : 3.2)) k.geste = null;
   }
 
   // Ce qui se passe quand un joueur s'approche : un mot, un écart, ou une bonne glissade.
@@ -307,6 +415,7 @@ export class Patineurs {
     let turn = 0, lift = 0;
     rider.speed = k.now ?? 0;
     rider.pose = (k.now ?? 0) < 0.25 && !k.held ? 'idle' : 'patin';
+    rider.effort = k.held ? 1 : k.effort;
     rider.upright(t);
     if (k.fall > 0) {
       // Assis sur la glace, puis on se relève.
@@ -326,7 +435,8 @@ export class Patineurs {
       both((i, s) => h.hand(i, s * 0.66, 1.15 + Math.sin(t * 9 + i * 2.2) * 0.28 * w, Math.cos(t * 8 + i) * 0.2 * w));
     } else if (k.kind === 'petit') both((i, s) => h.hold(i, s * 0.13, 0.72, 0.4));
     else if (k.kind === 'chenille' && k.lead) both((i, s) => h.hold(i, s * 0.16, 1.02, 0.5));
-    else if (k.cheer > 0) both((i, s) => h.hand(i, s * (0.1 + Math.abs(Math.sin(t * 11)) * 0.12), 1.32, 0.3));
+    else if (k.cheer > 0) (rider.body.express?.('joie', 0.5), both((i, s) => h.hand(i, s * (0.1 + Math.abs(Math.sin(t * 11)) * 0.12), 1.32, 0.3)));
+    else if (!k.held) this.gesture(k, h, t, dt);
     if (k.held) h.hand(0, -0.42, 0.92, 0.04);
     // Un couple se tient la main ; de temps en temps, l'un fait tourner l'autre.
     if (k.kind === 'couple' && !k.fall && !k.fig) {
@@ -336,9 +446,12 @@ export class Patineurs {
       if (k.lead) turn = (1 - (mate.spin || 1)) * TAU;
       h.hand(own, (own ? 1 : -1) * (0.43 - up * 0.1), 0.92 + up * 0.9, 0.04);
     }
-    const back = k.kind === 'arriere' && !k.held && !k.fall ? Math.PI : 0;
+    // À reculons, on regarde par-dessus son épaule ; dans un virage, tout le corps penche.
+    k.rev += ((k.back && !k.held && !k.fall && !k.fig && (k.now ?? 0) > 0.6 ? 1 : 0) - k.rev) * Math.min(1, dt * 3.2);
+    if (k.rev > 0.3 && !k.fig) h.neck.rotation.y += 0.75 * k.rev;
+    k.tilt += ((k.fall || k.held ? 0 : clamp((k.om ?? 0) * (k.v ?? 0) * 0.085, -0.32, 0.32)) - k.tilt) * Math.min(1, dt * 5);
     g.position.set(O.x + k.x, 0.04 + lift, O.z + k.z);
-    g.rotation.y = k.ry + turn + back;
+    g.rotation.set(0, k.ry + turn + k.rev * Math.PI, -k.tilt * Math.cos(k.rev * Math.PI));
     k.head.at.set(O.x + k.x, lift - (k.fall > 0 ? 0.5 : 0), O.z + k.z);
   }
 }

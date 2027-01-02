@@ -3,6 +3,7 @@
 // ou si la caméra perd le nord.
 //   cd tests && npm install && npm test            tous les essais
 //   npm test -- manèges stands                     seulement les familles demandées
+//   NOM='défilés|transats' npm test -- parc        seulement les essais dont le nom correspond
 const { open } = require('./banc.js');
 const hunt = require('./chasse.js');
 
@@ -30,6 +31,7 @@ const results = [];
   });
   async function test(family, name, body) {
     if (only.length && !only.includes(family)) return;
+    if (process.env.NOM && !new RegExp(process.env.NOM).test(name)) return;
     const before = errors.length;
     let failure = null;
     try {
@@ -58,7 +60,7 @@ const results = [];
   });
 
   // Les défilés de chars : trois trajets dégagés, des piétons à l'abri, et toujours un défilé après l'autre.
-  await test('parc', 'défilés : trajets libres, piétons à l’abri, un autre ensuite', async () => {
+  await test('parc', 'défilés : trajets libres, passants qui s’écartent, un autre ensuite', async () => {
     await walkMode();
     return run(() => {
       const p = window.__parc, d = p.fete.vie.defiles, w = p.walk, names = [];
@@ -71,17 +73,50 @@ const results = [];
       w.pos.set(14, 0, 38);
       for (let i = 0; i < 9000; i++) {
         d.update(0.05, i / 20);
-        for (const c of d.crossings) for (const q of c.people) for (const f of d.floats) {
+        if (i % 3) continue;
+        for (const f of d.floats) {
           const g = f.body?.g;
-          if (!g?.visible || !q.v.group.visible) continue;
-          const dx = q.v.group.position.x - g.position.x, dz = q.v.group.position.z - g.position.z, sin = Math.sin(g.rotation.y), cos = Math.cos(g.rotation.y);
-          if (Math.abs(dx * sin + dz * cos) < 3.7 && Math.abs(dx * cos - dz * sin) < 1.35) return 'un piéton est sous un char';
+          if (!g?.visible || g.scale.x < 0.99) continue;
+          for (const v of window.__parc.everyone) {
+            const q = v.group, at = q.parent?.matrixWorld.elements;
+            if (!(at?.[5] > 0.999) || !q.visible || d.pool.includes(v) || q.position.y > 0.6) continue;
+            const dx = at[0] * q.position.x + at[8] * q.position.z + at[12] - g.position.x, dz = at[2] * q.position.x + at[10] * q.position.z + at[14] - g.position.z, sin = Math.sin(g.rotation.y), cos = Math.cos(g.rotation.y);
+            if (Math.abs(dx * sin + dz * cos) < 3.7 && Math.abs(dx * cos - dz * sin) < 1.5) return `un passant est dans un char (${q.position.x.toFixed(1)}, ${q.position.z.toFixed(1)}), parent ${[at[0], at[8], at[12], at[14]].map((n) => n.toFixed(2))}, écart ${JSON.stringify(d.shifted.get(v) ?? null)}, tour ${i}, char ${[g.position.x, g.position.z, g.rotation.y].map((n) => n.toFixed(2))}`;
+          }
         }
       }
       d.onStart = started;
       if (names.length < 2) return 'aucun défilé ne suit le premier';
       if (names.some(([, n]) => n < 2 || n > 10)) return `nombre de chars : ${names.map((e) => e[1])}`;
       return true;
+    });
+  });
+
+  await test('parc', 'transats : s’allonger, changer de position, bronzer et se relever', async () => {
+    await walkMode();
+    return run(() => {
+      const P = window.__parc, p = P.players[0], w = P.walk, c = P.park.croix, step = (s) => P.advance(s, 0.05);
+      p.guest.leave?.();
+      const seat = P.park.spots.find((s) => /transat/.test(s.label ?? ''));
+      w.pos.set(seat.x + 1, 0, seat.z);
+      step(0.3);
+      seat.use(p.guest);
+      step(1.2);
+      if (w.stance?.kind !== 'transat') return `posture : ${w.stance?.kind}`;
+      const here = c.here(p);
+      if (!here?.gestes?.up || !here.gestes.down) return 'pas de geste allongé';
+      for (const s of here.settings) for (let i = 0; i < s.names.length; i++) (s.set(i, p), step(0.2));
+      if (here.defis.length < 3) return 'défis manquants';
+      for (const d of here.defis) {
+        c.defis.play(p, c.placeHost(p, c.here(p)), d);
+        step(3);
+        if (!c.defis.runs.get(p)) return `${d.id} ne démarre pas`;
+        c.defis.close(p);
+        step(0.3);
+      }
+      w.stance.out = true;
+      step(1.2);
+      return !w.stance || 'on reste allongé';
     });
   });
 
@@ -530,6 +565,45 @@ const results = [];
       const p = window.__parc;
       for (const s of ['aucune', ...p.ensemble.saisons.calendar().map((s) => s.id), 'auto']) { p.ensemble.saisons.set(s); p.advance(0.2); }
       for (const q of ['legere', 'moyenne', 'haute', 'auto']) { p.confort.set('quality', q); p.advance(0.2); }
+    });
+  });
+  await test('menus', 'défis : le panneau, la difficulté, puis la fin en deux temps', async () => {
+    await walkMode();
+    return run(() => {
+      const P = window.__parc, p = P.players[0], c = P.park.croix, d = c.defis, open = () => d.open(p, c.placeHost(p, c.here(p)));
+      if (P.walk.course) P.ensemble.passToPark();
+      p.guest.leave?.();
+      P.ensemble.close();
+      P.fete.cine?.stop?.();
+      P.walk.pos.set(119.5, 0, 146);
+      P.advance(0.5, 0.05);
+      open();
+      const first = d.menus.get(p), names = first.root.querySelectorAll('.carte strong');
+      if ([...names].some((n) => !n.textContent)) return 'un défi sans nom';
+      d.press(p, 'down');
+      if (first.at !== 1) return 'la liste ne descend pas';
+      for (let i = 0; i < 6; i++) d.press(p, 'right');
+      if (first.root.querySelector('.niveau strong').textContent !== 'Champion') return 'la difficulté ne monte pas';
+      d.confirm(p);
+      const game = d.runs.get(p);
+      if (!(game?.tempo > 1.3)) return `allure : ${game?.tempo}`;
+      P.advance(0.5, 0.05);
+      game.score = 3;
+      d.end(p, true, 'Gagné !');
+      P.advance(0.3, 0.05);
+      d.confirm(p);
+      if (game.choices) return 'un appui en trop saute le résultat';
+      if (!/Vous avez gagné/.test(game.root.querySelector('.fin h3').textContent)) return 'la victoire ne se dit pas';
+      P.advance(1, 0.05);
+      d.confirm(p);
+      if (game.choices?.length < 3) return 'les choix ne viennent pas ensuite';
+      P.advance(0.6, 0.05);
+      if (!d.button(p, 'y') || !d.menus.has(p)) return `Y ne rouvre pas le panneau : ${[d.state(p), c.here(p)?.id, P.walk.pos.toArray().map((n) => n.toFixed(1)), game.time.toFixed(2), game.over.since?.toFixed(2)]}`;
+      d.press(p, 'down');
+      for (let i = 0; i < 6; i++) d.press(p, 'left');
+      for (let i = 0; i < 2; i++) d.press(p, 'right');
+      d.back(p);
+      return d.state(p) === null || 'le panneau reste ouvert';
     });
   });
   await test('son', 'toutes les musiques', async () => {

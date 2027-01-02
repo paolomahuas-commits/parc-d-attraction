@@ -21,16 +21,52 @@ function gable(half, rise, depth) {
   s.closePath();
   return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
 }
-const slate = (lines, color) => canvasTexture(256, 300, (g, w, h) => {
-  g.fillStyle = '#2b3530';
+// La grande carte peinte : un titre, puis une ligne par douceur, avec son dessin. Lisible de loin, de jour comme de nuit.
+const DRAW = {
+  crepe(g, tint) {
+    g.fillStyle = '#e8b45a';
+    g.beginPath(); g.moveTo(-46, -30); g.quadraticCurveTo(0, -50, 46, -30); g.lineTo(4, 44); g.quadraticCurveTo(0, 48, -4, 44); g.closePath(); g.fill();
+    g.strokeStyle = '#b97a2a'; g.lineWidth = 4; g.stroke();
+    g.strokeStyle = tint; g.lineWidth = 9; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-30, -22); g.lineTo(28, -14); g.lineTo(-16, 2); g.lineTo(14, 10); g.lineTo(-2, 24); g.stroke();
+  },
+  tasse(g, tint) {
+    g.strokeStyle = '#fff7ef'; g.lineWidth = 11;
+    g.beginPath(); g.arc(34, 6, 17, -1.3, 1.5); g.stroke();
+    g.fillStyle = '#fff7ef';
+    g.beginPath(); g.moveTo(-38, -22); g.lineTo(34, -22); g.lineTo(26, 36); g.quadraticCurveTo(-2, 46, -30, 36); g.closePath(); g.fill();
+    g.fillStyle = tint;
+    g.beginPath(); g.ellipse(-2, -22, 36, 11, 0, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 5; g.lineCap = 'round';
+    for (const x of [-16, 8]) { g.beginPath(); g.moveTo(x, -38); g.quadraticCurveTo(x + 9, -46, x, -54); g.stroke(); }
+  },
+};
+const carte = (title, icon, lines, color) => canvasTexture(768, 860, (g, w, h) => {
+  const wash = g.createLinearGradient(0, 0, 0, h);
+  wash.addColorStop(0, '#22343a');
+  wash.addColorStop(1, '#16252c');
+  g.fillStyle = wash;
   g.fillRect(0, 0, w, h);
-  g.textAlign = 'center';
   g.fillStyle = color;
-  g.font = '700 38px "Baloo 2", sans-serif';
-  g.fillText(lines[0], w / 2, 54);
-  g.fillStyle = '#fff6e4';
-  g.font = '600 27px "Baloo 2", sans-serif';
-  lines.slice(1).forEach((t, i) => g.fillText(t, w / 2, 108 + i * 40));
+  g.fillRect(0, 0, w, 168);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#ffffff';
+  g.font = '800 104px "Baloo 2", sans-serif';
+  g.fillText(title, w / 2, 92, w - 60);
+  lines.forEach(([text, tint], i) => {
+    const y = 262 + i * 158;
+    if (i) { g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(50, y - 80, w - 100, 4); }
+    g.save();
+    g.translate(112, y);
+    g.scale(1.25, 1.25);
+    DRAW[icon](g, tint);
+    g.restore();
+    g.textAlign = 'left';
+    g.fillStyle = '#fff6e0';
+    g.font = '700 82px "Baloo 2", sans-serif';
+    g.fillText(text, 208, y + 6, w - 240);
+  });
 });
 
 export function village({ park, root, still, moving, solids, spot, smokes, floor }) {
@@ -60,7 +96,7 @@ export function village({ park, root, still, moving, solids, spot, smokes, floor
   };
 
   // ---------- Les chalets ----------
-  const chalet = (x, z, ry, { name, color, hat, menu, emblem, shelf }) => {
+  const chalet = (x, z, ry, { name, color, hat, menu, icon, emblem, shelf, counter, side = 1 }) => {
     const g = group(still, O.x + x, 0, O.z + z, ry), W = 2.75, D = 2.1, H = 2.75, RISE = 1.75;
     const log = (w, geo, at, rot) => put(g, geo, paint(LOGS[w % 3], { rough: 0.9 }), at, rot);
     const dark = paint('#5a3a26', { rough: 0.9 }), stone = paint('#9aa0ac', { rough: 1 }), trim = paint(color, { rough: 0.6 }), cream = paint('#fff3df', { rough: 0.8 });
@@ -97,11 +133,25 @@ export function village({ park, root, still, moving, solids, spot, smokes, floor
     put(g, ball(0.2, 14, 10), snow(), [0, H + RISE + 0.35, D + 0.55], null, [1.5, 1, 1.2]);
     // Le comptoir et l'intérieur, chaud et garni.
     put(g, box(W * 2 - 0.3, 0.1, D * 2 - 0.3, 0.02), paint('#8a5a3b'), [0, 0.45, 0]);
-    put(g, box(W * 2 - 0.5, 2, 0.06, 0.01), glow('#ffcf8a', 0.28, 1.1), [0, 1.65, -D + 0.25]);
+    put(g, box(W * 2 - 0.5, 2, 0.06, 0.01), glow('#ffcf8a', 0.75, 1.5), [0, 1.65, -D + 0.25]);
+    for (const sx of [-1, 1]) put(g, box(0.06, 2, D * 2 - 0.9, 0.01), glow('#ffc078', 0.5, 1.2), [sx * (W - 0.3), 1.65, -0.1]);
     for (const y of [1.5, 2.05]) put(g, box(W * 2 - 0.9, 0.06, 0.34, 0.01), dark, [0, y, -D + 0.45]);
     shelf(g, [-1.9, -1.3, -0.7, 0.7, 1.3, 1.9], [1.53, 2.08], -D + 0.45);
     put(g, box(3.9, 0.12, 0.75, 0.03), paint('#e0b27a', { rough: 0.5 }), [0, 1.13, D + 0.12]);
     for (let i = 0; i < 7; i++) put(g, box(0.48, 0.34, 0.05, 0.02), i % 2 ? cream : trim, [-1.5 + i * 0.5, 0.86, D + 0.22]);
+    counter(g, 1.19, D + 0.14);
+    // Des lanternes au plafond, des casseroles de cuivre, et une guirlande de sapin piquée de houx.
+    for (const lx of [-1.25, 0, 1.25]) {
+      put(g, cyl(0.012, 0.012, 0.3, 5), dark, [lx, 2.56, 0.9]);
+      put(g, ball(0.13, 14, 10), glow('#ffe2a0', 1.1, 2.8), [lx, 2.34, 0.9]);
+      put(g, cone(0.17, 0.12, 14), paint('#b87333', { metal: 0.7, rough: 0.35 }), [lx, 2.46, 0.9]);
+    }
+    const fir = paint('#2c6b45', { rough: 1 }), berry = paint('#e2263f', { rough: 0.35 });
+    for (let i = 0; i < 27; i++) {
+      const u = i / 26, x = -1.95 + u * 3.9, y = 2.52 - Math.sin(Math.PI * ((u * 3) % 1)) * 0.17;
+      put(g, cone(0.11, 0.24, 7), fir, [x, y, D + 0.22], [0.5 + (i % 3) * 0.7, 0, (i % 2 ? 1 : -1) * 1.2]);
+      if (i % 3 === 1) for (const e of [-1, 1]) put(g, ball(0.045, 8, 6), berry, [x + e * 0.045, y - 0.02, D + 0.33]);
+    }
     for (const s of [-1, 1]) {
       // Les volets ouverts, percés d'un cœur, et leurs jardinières.
       const fold = group(g, s * 2.06, 1.85, D + 0.2, -s * 0.35);
@@ -114,12 +164,24 @@ export function village({ park, root, still, moving, solids, spot, smokes, floor
       put(g, cone(0.19, 0.14, 4).rotateY(Math.PI / 4), dark, [lamp[0], lamp[1] + 0.21, lamp[2]]);
     }
     lamps(g, swag([-W - 0.1, H + 0.1, D + 0.84], [W + 0.1, H + 0.1, D + 0.84], 17, 0.3));
-    // L'enseigne de bois pendue sous le pignon, et l'emblème au-dessus.
-    const sign = board(name, color, 3.1, 0.62);
-    sign.position.set(0, H + 0.14, D + 0.95);
+    // L'enseigne couronne le faîte, au-dessus du comptoir qu'elle ne cache plus ; l'emblème trône plus haut encore.
+    for (const sx of [-1.35, 1.35]) put(g, cyl(0.06, 0.07, 1.5, 8), dark, [sx, H + 1.35, D + 0.84]);
+    put(g, box(4.3, 1.06, 0.1, 0.05), dark, [0, H + 1.5, D + 0.9]);
+    put(g, box(4.4, 0.16, 0.26, 0.08), snow(), [0, H + 2.08, D + 0.9]);
+    const sign = board(name, color, 4.1, 0.88);
+    sign.position.set(0, H + 1.5, D + 0.97);
     g.add(sign);
-    put(g, box(3.3, 0.76, 0.06, 0.02), dark, [0, H + 0.14, D + 0.9]);
-    emblem(group(g, 0, H + 0.62, D + 0.55));
+    emblem(group(g, 0, H + 2.12, D + 0.85));
+    // Une petite lucarne en cœur sous l'enseigne, et la réserve de bûches sous la neige.
+    put(g, cyl(0.42, 0.42, 0.06, 24).rotateX(Math.PI / 2), trim, [0, H + 0.45, D + 0.13]);
+    put(g, cyl(0.33, 0.33, 0.07, 24).rotateX(Math.PI / 2), glow('#ffdf9a', 0.8, 2.2), [0, H + 0.45, D + 0.15]);
+    for (const [w, d] of [[0.66, 0.05], [0.05, 0.66]]) put(g, box(w, d, 0.05, 0.01), dark, [0, H + 0.45, D + 0.2]);
+    for (let row = 0; row < 4; row++) for (let k = 0; k < 7 - (row % 2); k++) {
+      const z = -1.35 + k * 0.3 + (row % 2) * 0.15;
+      put(g, cyl(0.14, 0.14, 0.62, 9).rotateZ(Math.PI / 2), paint(LOGS[(k + row) % 3], { rough: 1 }), [-W - 0.62, 0.16 + row * 0.25, z]);
+      put(g, cyl(0.1, 0.1, 0.63, 9).rotateZ(Math.PI / 2), paint('#e4bd88', { rough: 1 }), [-W - 0.63, 0.16 + row * 0.25, z]);
+    }
+    put(g, box(0.8, 0.2, 2.25, 0.1), snow(), [-W - 0.62, 1.12, -0.45]);
     // La cheminée de pierre.
     for (let k = 0; k < 6; k++) put(g, box(0.66 - (k % 2) * 0.05, 0.36, 0.66 - (k % 2) * 0.05, 0.05), k % 2 ? stone : paint('#868c99', { rough: 1 }), [-1.55, H + 0.45 + k * 0.34, -0.9]);
     put(g, box(0.86, 0.2, 0.86, 0.07), snow(), [-1.55, H + 2.48, -0.9]);
@@ -127,15 +189,23 @@ export function village({ park, root, still, moving, solids, spot, smokes, floor
     smoke(world(-1.55, -0.9)[0], H + 2.6, world(-1.55, -0.9)[1]);
     for (const lx of [-1.9, 0, 1.9]) for (const lz of [-1.1, 0.75]) { const [px, pz] = world(lx, lz); solids.push({ x: px, z: pz, r: 1.5, tall: 4.4 }); }
     for (const lx of [-2.6, 2.6]) { const [px, pz] = world(lx, 1.9); solids.push({ x: px, z: pz, r: 0.5, tall: 3 }); }
-    // L'ardoise du jour et deux tonneaux pour s'accouder.
-    const easel = group(g, 2.75, 0, D + 1.5, -0.35);
-    put(easel, box(0.95, 1.3, 0.07, 0.02), dark, [0, 0.8, 0], [-0.16, 0, 0]);
+    // La grande carte éclairée, à hauteur d'yeux, et deux tonneaux pour s'accouder.
+    const MX = side * 4.5, MZ = D + 1.5, MT = -side * 0.3, easel = group(g, MX, 0, MZ, MT);
+    for (const sx of [-1.32, 1.32]) put(easel, cyl(0.1, 0.11, 3.5, 10), dark, [sx, 1.75, -0.06]);
+    put(easel, box(2.72, 3, 0.12, 0.06), trim, [0, 1.95, -0.05]);
+    for (const sx of [-1, 1]) {
+      put(easel, box(1.75, 0.12, 0.62, 0.03), dark, [sx * 0.76, 3.72, 0], [0, 0, -sx * 0.34]);
+      put(easel, box(1.72, 0.2, 0.58, 0.09), snow(), [sx * 0.76, 3.85, 0], [0, 0, -sx * 0.34]);
+      put(easel, ball(0.3, 12, 8), snow(), [sx * 1.32, 0.05, 0], null, [1.4, 0.7, 1.2]);
+    }
+    lamps(easel, swag([-1.3, 3.5, 0.16], [1.3, 3.5, 0.16], 9, 0.06), ['#fff1a8'], 0.075);
     // Le dessin reste à part : le décor soudé perdrait son image.
-    const leg = group(group(root, O.x + x, 0, O.z + z, ry), 2.75, 0, D + 1.5, -0.35);
-    put(leg, new THREE.PlaneGeometry(0.82, 1.05), mat('#ffffff', { map: slate(menu, '#ffd86a') }), [0, 0.83, 0.055], [-0.16, 0, 0]);
-    put(easel, box(0.08, 1.2, 0.06, 0.02), dark, [0, 0.55, -0.32], [0.3, 0, 0]);
-    solids.push({ x: world(2.75, D + 1.4)[0], z: world(2.75, D + 1.4)[1], r: 0.5, h: 1.3 });
-    for (const [lx, lz] of [[-3.3, D + 1.6], [-4.4, D + 0.4]]) {
+    const sheet = group(group(root, O.x + x, 0, O.z + z, ry), MX, 0, MZ, MT);
+    const page = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.8), new THREE.MeshBasicMaterial({ map: carte('À la carte', icon, menu, color), toneMapped: false }));
+    page.position.set(0, 1.95, 0.03);
+    sheet.add(page);
+    for (const lx of [MX - 0.95, MX, MX + 0.95]) { const [px, pz] = world(lx, MZ - (lx - MX) * Math.tan(MT) * 1); solids.push({ x: px, z: pz, r: 0.5, tall: 3.6 }); }
+    for (const [lx, lz] of side > 0 ? [[-3.3, D + 1.6], [-4.4, D + 0.4]] : [[3.3, D + 1.5], [3.9, D + 0.4]]) {
       put(g, cyl(0.36, 0.33, 0.95, 16), paint('#9a6a40', { rough: 0.9 }), [lx, 0.48, lz]);
       for (const y of [0.2, 0.76]) put(g, ring(0.365, 0.022, 24), paint('#5b616e', { metal: 0.7, rough: 0.4 }), [lx, y, lz]);
       put(g, cyl(0.47, 0.47, 0.06, 20), paint('#e0b27a', { rough: 0.6 }), [lx, 0.98, lz]);
@@ -151,8 +221,20 @@ export function village({ park, root, still, moving, solids, spot, smokes, floor
     put(g, cyl(0.088 * k, 0.088 * k, 0.02 * k, 14), paint('#6a3a1c', { rough: 0.3 }), [x, y + 0.2 * k, z]);
   };
   const cocoa = chalet(-8, -28, 0.15, {
-    name: 'Chocolat chaud', color: '#b5384f', hat: 'pompon', menu: ['Ce matin', 'Au lait', 'Noir intense', 'Blanc', 'À la noisette', 'À la fraise'],
+    name: 'Chocolat chaud', color: '#b5384f', hat: 'pompon', icon: 'tasse', menu: [['Au lait', '#a0623a'], ['Noir intense', '#3a1d10'], ['Blanc vanille', '#f4e2b8'], ['Noisette', '#b9773f']],
     shelf: (g, xs, ys, z) => ys.forEach((y, j) => xs.forEach((x, i) => mug(g, x, y, z, ['#e2475f', '#fff7ef', '#2f6fb8', '#ffc531'][(i + j) % 4]))),
+    counter(g, y, z) {
+      // La fontaine de chocolat, une rangée de tasses fumantes et les bocaux de guimauves.
+      const choc = paint('#5a2c16', { rough: 0.15 }), steel = paint('#d8dde6', { metal: 0.85, rough: 0.2 });
+      put(g, cyl(0.3, 0.34, 0.1, 24), steel, [0, y + 0.05, z]);
+      for (const [k, rad] of [[0, 0.27], [1, 0.19], [2, 0.11]]) (put(g, cyl(rad * 0.35, rad, 0.17, 20), choc, [0, y + 0.17 + k * 0.17, z]), put(g, cyl(rad + 0.02, rad * 0.8, 0.035, 20), steel, [0, y + 0.09 + k * 0.17, z]));
+      put(g, ball(0.06, 10, 8), choc, [0, y + 0.6, z]);
+      for (const [i, x] of [-1.7, -1.38, -1.06].entries()) (mug(g, x, y, z + 0.1, ['#e2475f', '#fff7ef', '#2f6fb8'][i], 1.15), put(g, ball(0.085, 10, 8), paint('#fffaf0', { rough: 0.9 }), [x, y + 0.25, z + 0.1], null, [1, 0.7, 1]));
+      for (const x of [0.95, 1.35, 1.72]) {
+        put(g, cyl(0.13, 0.13, 0.3, 16), paint('#dff3fb', { rough: 0.05 }), [x, y + 0.15, z]);
+        for (let k = 0; k < 7; k++) put(g, box(0.07, 0.06, 0.07, 0.02), paint(k % 2 ? '#ffc9dc' : '#fffdf8'), [x + Math.sin(k * 2.4) * 0.1, y + 0.33 + (k % 3) * 0.045, z + Math.cos(k * 2.4) * 0.08], [k, k, 0]);
+      }
+    },
     emblem(g) {
       // Une grande tasse, sa crème et ses guimauves.
       mug(g, 0, 0, 0, '#e2475f', 4.2);
@@ -162,13 +244,31 @@ export function village({ park, root, still, moving, solids, spot, smokes, floor
     },
   });
   const crepe = chalet(8, -29, -0.15, {
-    name: 'Crêpes des neiges', color: '#2a62a8', hat: 'perou', menu: ['À la carte', 'Sucre et citron', 'Chocolat', 'Caramel', 'Fromage', 'Du chef'],
+    name: 'Crêpes des neiges', color: '#2a62a8', side: -1, hat: 'perou', icon: 'crepe', menu: [['Sucre et citron', '#ffe95a'], ['Chocolat', '#4a2412'], ['Caramel', '#c8660f'], ['Fromage', '#fff1b8']],
     shelf: (g, xs, ys, z) => ys.forEach((y, j) => xs.forEach((x, i) => {
       if ((i + j) % 2) {
         put(g, cyl(0.1, 0.1, 0.2, 14), paint(['#d8891c', '#c22e4a', '#6a3a1c'][i % 3], { rough: 0.2 }), [x, y + 0.1, z]);
         put(g, cyl(0.105, 0.105, 0.05, 14), paint('#fff7ef'), [x, y + 0.22, z]);
       } else for (let k = 0; k < 4; k++) put(g, cyl(0.15, 0.15, 0.022, 18), paint(k % 2 ? '#e8b45a' : '#d79a42'), [x, y + 0.02 + k * 0.026, z]);
     })),
+    counter(g, y, z) {
+      // Deux plaques où dorent les crêpes, leur râteau, une pile prête et des cornets garnis.
+      const iron = paint('#26262e', { metal: 0.5, rough: 0.4 }), gold = paint('#e8b45a', { rough: 0.8 }), brown = paint('#d0913c', { rough: 0.8 });
+      for (const x of [-1.35, -0.5]) {
+        put(g, cyl(0.36, 0.38, 0.13, 28), iron, [x, y + 0.065, z]);
+        put(g, cyl(0.31, 0.31, 0.022, 28), x < -1 ? gold : paint('#f3d28c', { rough: 0.6 }), [x, y + 0.142, z]);
+      }
+      for (const [dx, dz, k] of [[-0.1, 0.05, 0.07], [0.12, -0.08, 0.05], [0.04, 0.14, 0.045]]) put(g, cyl(k, k, 0.005, 10), brown, [-1.35 + dx, y + 0.156, z + dz]);
+      put(g, cyl(0.014, 0.014, 0.42, 6), paint('#a9764b'), [-0.42, y + 0.34, z + 0.04], [0.25, 0, -0.2]);
+      put(g, cyl(0.014, 0.014, 0.3, 6), paint('#a9764b'), [-0.46, y + 0.17, z], [0, 0, Math.PI / 2]);
+      for (let k = 0; k < 11; k++) put(g, cyl(0.24 - (k % 2) * 0.012, 0.24, 0.026, 22), k % 2 ? gold : brown, [0.35 + Math.sin(k * 5) * 0.01, y + 0.02 + k * 0.026, z]);
+      put(g, box(0.1, 0.045, 0.1, 0.02), paint('#ffe98a', { rough: 0.3 }), [0.35, y + 0.315, z], [0, 0.5, 0]);
+      for (const [i, x] of [0.95, 1.3, 1.65].entries()) {
+        put(g, cone(0.13, 0.36, 14), paint(['#e2475f', '#2a62a8', '#ffc531'][i], { rough: 0.7 }), [x, y + 0.18, z], [Math.PI, 0, 0]);
+        put(g, cone(0.15, 0.2, 14), gold, [x, y + 0.4, z], [0.25, 0, 0.2]);
+        put(g, ball(0.055, 10, 8), paint(['#4a2412', '#fff7ef', '#c22e4a'][i], { rough: 0.3 }), [x, y + 0.46, z + 0.05]);
+      }
+    },
     emblem(g) {
       // Une poêle où saute une crêpe.
       put(g, cyl(0.52, 0.44, 0.13, 26), paint('#2b2b33', { metal: 0.5, rough: 0.4 }), [0, 0.12, 0], [0.5, 0, 0]);

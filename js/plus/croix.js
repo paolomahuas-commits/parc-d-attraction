@@ -150,7 +150,7 @@ export class Croix {
   here(p) { return p.guest.riding ? null : this.zone(p)?.place ?? null; }
   placeHost(p, place) {
     return {
-      id: place.id, name: place.name, list: place.defis,
+      id: place.id, name: place.name, list: place.defis, settings: place.settings,
       extras: [{ label: 'Photo souvenir', run: () => (place.photo ? place.photo() : p.guest.photo()) }, ...(place.extras ?? [])],
       // La neige, le volley et les concours se préparent avant de commencer, d'où qu'on les lance.
       // Un défi peut aussi apporter ses propres réglages.

@@ -4,6 +4,7 @@ import { THREE, applyStyle, mat } from '../core.js';
 import { MER } from '../layout.js';
 import { everyone } from '../park/crowd.js';
 import { actor, poses, spot, paint, box, cyl, ball, cone, ring, put, group, white, wood, dark, COLORS } from './outils.js';
+import { lie } from './bronzette.js';
 import { sound } from '../audio.js';
 
 // ---------- Les objets de plage ----------
@@ -115,31 +116,14 @@ const GEAR = [
 ];
 
 // ---------- S'allonger ----------
-function lie(walk, seat) {
-  walk.wear?.('walk');
-  walk.stance = {
-    kind: 'transat', flat: seat.flat, seat: seat.flat ? 0.05 : 0.42,
-    drive(dt, input, w) {
-      this.t = (this.t ?? 0) + dt;
-      // Allongé à plat, le corps part des pieds : on les pose vers le bas de la serviette.
-      const down = seat.flat ? 0.85 : 0;
-      w.pos.set(seat.x + Math.sin(seat.ry) * down, 0, seat.z + Math.cos(seat.ry) * down);
-      w.facing = seat.ry;
-      if (this.t > 0.5 && (input.jump || this.out || Math.hypot(input.mx, input.my) > 0.6)) {
-        w.stance = null;
-        w.pos.set(seat.x + Math.cos(seat.ry) * 1.05, 0, seat.z - Math.sin(seat.ry) * 1.05);
-      }
-    },
-  };
-}
-function seatSpot(seat) {
+function seatSpot(ctx, seat) {
   return {
     kind: 'use', x: seat.x, z: seat.z, r: 1.5, fete: true,
     label: seat.flat ? 'S’allonger sur la serviette' : 'S’allonger sur le transat', verb: 'S’allonger',
     use: (guest) => {
       const walk = guest.walk;
       if (walk.stance?.kind === 'transat') return void (walk.stance.out = true);
-      lie(walk, seat);
+      lie(ctx, guest, seat);
       sound.click(1);
     },
   };
@@ -163,7 +147,7 @@ export function gear(ctx, root, what, x, z, ry, teinte, motif, { live = false } 
   let s = null;
   if (def.lie) {
     const seat = { x, z, ry, flat: def.lie === 'serviette' };
-    s = seatSpot(seat);
+    s = seatSpot(ctx, seat);
     if (live) {
       // Le parc est déjà bâti : on ajoute nous-mêmes le cercle doré au sol.
       ctx.park.spots.push(s);

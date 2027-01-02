@@ -116,20 +116,36 @@ export class Passenger {
 
   // Debout sur ses pieds : au repos, ou en patinant une jambe après l'autre.
   upright(time) {
-    const h = this.body, skate = this.pose === 'patin';
-    this.gait = (this.gait ?? 0) + (skate ? (this.speed ?? 0) * 0.02 : 0);
-    const w = skate ? Math.sin(this.gait * 2.4) : 0;
-    h.posture(0.9 - (skate ? 0.08 : 0), 0, skate ? 0.18 : 0, 0, w * 0.1);
-    for (let i = 0; i < 2; i++) {
-      const s = i ? 1 : -1, out = Math.max(0, w * s);
-      h.foot(i, s * (0.13 + out * 0.3), 0.04 + out * 0.08, -out * 0.3, 0.1 + out * 0.5);
-      if (skate) h.hand(i, s * (0.55 + out * 0.15), 1.05, 0.1 - w * s * 0.2);
-      else h.hand(i, s * 0.28, 0.78, 0.04);
+    const h = this.body, skate = this.pose === 'patin', dt = Math.min(0.05, Math.max(0, time - (this.last ?? time)));
+    this.last = time;
+    if (skate) this.skating(h, dt);
+    else {
+      const sway = Math.sin(time * 1.3) * 0.02;
+      h.posture(0.9, 0, 0, sway, sway);
+      for (let i = 0; i < 2; i++) {
+        const s = i ? 1 : -1;
+        h.foot(i, s * 0.13, 0.04, i ? 0.05 : -0.02, 0.1);
+        h.hand(i, s * 0.28, 0.78, 0.04);
+      }
     }
     if (time < (this.armsUp ?? 0)) for (let i = 0; i < 2; i++) h.hand(i, (i ? 1 : -1) * 0.4, 1.75, 0.05);
     h.neck.rotation.set(0, 0, 0);
     h.blink(time, 0);
     this.gesture(time);
+  }
+
+  // La foulée du patineur : une jambe pousse en arrière et vers l'extérieur, revient au-dessus de la glace,
+  // pendant que l'autre glisse, fléchie ; les bras balancent à l'opposé. « effort » : de 0 (on se laisse glisser) à 1.
+  skating(h, dt) {
+    const v = this.speed ?? 0, want = this.effort ?? 1, e = (this.push = (this.push ?? 1) + (want - (this.push ?? 1)) * Math.min(1, dt * 3)) * Math.min(1, v / 1.6);
+    this.gait = (this.gait ?? 0) + dt * (3.1 + Math.min(8, v) * 0.5);
+    const beat = Math.sin(this.gait), sway = beat * e;
+    h.posture(0.87 - 0.05 * e, 0, 0.1 + 0.2 * e, -sway * 0.13, sway * 0.11);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1, u = beat * s, out = Math.max(0, u) * e, back = Math.cos(this.gait) * s < 0 ? 1 : 0;
+      h.foot(i, s * (0.1 + out * 0.3), 0.04 + out * 0.15 * back * Math.abs(Math.cos(this.gait)), (i ? 0.1 : -0.06) * (1 - e) + 0.05 * e - out * 0.4, 0.1 + out * 0.5);
+      h.hand(i, s * (0.3 + 0.1 * e), 0.9 + 0.1 * e + Math.abs(u) * 0.08 * e, 0.1 + u * 0.34 * e);
+    }
   }
 
   // À pied : la foulée suit « speed » ; « raquettes » lève haut les genoux, sans courir.

@@ -584,6 +584,10 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 /* La consigne : une petite ligne discrète sous le titre, pour laisser voir le jeu. */
 .defi p.consigne { top: 146px; width: max-content; max-width: min(620px, 80%); white-space: normal; text-align: center; font-size: 0.9rem; padding: 4px 14px; border-radius: 14px; background: #1d2150d9; box-shadow: none; animation: defi-pop 0.3s ease-out; }
 .defi p.consigne:empty { display: none; }
+/* La jauge du bronzage : une bande dorée à ne pas manquer. */
+.defi .cuisson { position: absolute; top: 150px; left: 50%; width: min(440px, 78%); height: 30px; transform: translateX(-50%); border-radius: 15px; background: linear-gradient(90deg, #fff3dc, #ffd9a0 45%, #d98a4a 78%, #a33a24); border: 3px solid #fff8ef; box-shadow: 0 4px 14px #1d215055; overflow: hidden; }
+.defi .cuisson i { position: absolute; top: 0; bottom: 0; left: var(--a, 60%); width: 17%; background: #ffcf2ecc; border: solid #1d2150; border-width: 0 3px; }
+.defi .cuisson b { position: absolute; top: -3px; bottom: -3px; left: var(--k, 0%); width: 6px; margin-left: -3px; border-radius: 3px; background: #1d2150; box-shadow: 0 0 0 2px #fff; }
 .defi button { pointer-events: auto; font: inherit; font-weight: 800; cursor: pointer; color: var(--ink); background: var(--sugar); border: 3px solid var(--ink); border-radius: 999px; }
 .defi .quitter { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); padding: 2px 14px; font-size: 0.78rem; }
 .defi p.consigne.fort { top: 28%; padding: 8px 20px; border-radius: 22px; background: var(--candy); color: #fff; font-family: var(--display); font-size: 1.6rem; animation: tremble 0.25s linear infinite alternate; }
@@ -631,24 +635,99 @@ body.duo .defi .sondeur { height: min(36vh, 300px); }
 .defi .suite button.allume { background: var(--sun); opacity: 1; transform: scale(1.14); }
 .defi .suite button.faux { background: #ff4f6a; opacity: 1; }
 .defi .fin, .defi-menu .feuille, .perso .feuille, .prep .feuille { pointer-events: auto; background: var(--sugar); color: var(--ink); border: 4px solid var(--ink); border-radius: 26px; box-shadow: 0 8px 0 var(--candy); }
-.defi .fin { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(420px, 90%); padding: 16px 20px 20px; text-align: center; animation: defi-carte 0.25s ease-out; }
-.fin h3 { margin: 0 0 6px; font-size: 1.25rem; }
-.fin p { position: static !important; transform: none !important; background: none !important; color: var(--ink) !important; box-shadow: none !important; margin: 2px 0; padding: 0 !important; white-space: normal !important; }
-.fin .record { color: var(--candy) !important; }
-.fin div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.defi .fin { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); width: min(520px, 92%); box-sizing: border-box; padding: 74px 26px 24px; text-align: center; animation: defi-carte 0.3s cubic-bezier(0.2, 1.5, 0.5, 1); }
+.defi .fin.gagne { border-color: var(--ink); background: radial-gradient(circle at 50% 0, #fff1bf, var(--sugar) 62%); }
+.defi .fin.perdu { box-shadow: 0 8px 0 #2f6fd6; }
+.defi:has(.fin) > .bandeau, .defi:has(.fin) > .consigne, body:has(.defi .fin) #toast { visibility: hidden; }
+.fin .rayons { position: absolute; z-index: -1; left: 50%; top: 0; width: 620px; height: 620px; margin: -310px 0 0 -310px; border-radius: 50%; background: repeating-conic-gradient(#ffc53199 0 10deg, transparent 10deg 24deg); -webkit-mask: radial-gradient(circle, #000 25%, transparent 68%); mask: radial-gradient(circle, #000 25%, transparent 68%); animation: fin-tourne 22s linear infinite; }
+.fin.perdu .rayons { display: none; }
+@keyframes fin-tourne { to { transform: rotate(360deg); } }
+.fin .coupe { position: absolute; left: 50%; top: -62px; width: 124px; height: 124px; margin-left: -62px; filter: drop-shadow(0 6px 0 #1d215055); animation: fin-saute 0.7s 0.1s cubic-bezier(0.2, 1.8, 0.4, 1) backwards; }
+@keyframes fin-saute { from { transform: translateY(-60px) scale(0.3) rotate(-20deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fin .rayons, .fin .coupe { animation: none; } }
+.fin h3 { margin: 0 0 4px; font-family: var(--display); font-weight: 400; font-size: clamp(1.7rem, 5.2vw, 2.5rem); line-height: 1.05; color: var(--ink); }
+.fin p { position: static !important; transform: none !important; background: none !important; color: var(--ink) !important; box-shadow: none !important; margin: 4px 0; padding: 0 !important; white-space: normal !important; }
+.fin p:empty { display: none; }
+.fin .mot { font-size: 1.05rem !important; font-weight: 700 !important; opacity: 0.85; }
+.fin .detail { font-size: 1.35rem !important; font-weight: 800 !important; }
+.fin .duo:empty { display: none; }
+.fin .duo { display: grid; gap: 8px; margin: 12px 0 4px; }
+.fin .duo span { display: flex; justify-content: space-between; gap: 12px; padding: 9px 16px; border-radius: 16px; background: #fff; border: 3px solid #1d215026; font-weight: 800; }
+.fin .duo span.premier { background: var(--sun); border-color: var(--ink); }
+.fin .duo em { font-style: normal; }
+.fin .gains { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px 0 18px; }
+.fin .gains span { padding: 6px 16px; border-radius: 99px; background: #1d215014; font-weight: 800; }
+.fin .gains span:empty { display: none; }
+.fin .gains .neuf { background: var(--candy); color: #fff; }
+.fin i[data-touche], .defi-menu i[data-touche] { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 7px; box-sizing: border-box; border-radius: 99px; font-style: normal; font-weight: 800; color: #fff; background: #2b8a3d; }
+.fin i[data-touche='x'] { background: #2f6fd6; }
+.fin i[data-touche='y'] { background: #b06f00; }
+.fin i[data-touche='b'] { background: #c9304a; }
+.defi .fin .suite-fin, .defi-menu .lancer { display: inline-flex; align-items: center; gap: 12px; padding: 11px 16px 11px 28px; font: inherit; font-size: 1.25rem; font-weight: 800; cursor: pointer; color: var(--ink); background: var(--sun); border: 4px solid var(--ink); border-radius: 99px; box-shadow: 0 6px 0 var(--ink); }
+.defi .fin .suite-fin:active, .defi-menu .lancer:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+.defi .fin.choix { padding-top: 22px; }
+.fin.choix h3 { font-size: 1.7rem; margin-bottom: 14px; }
+.fin .suites { display: grid; gap: 9px; }
+.defi .fin .suites button { display: grid; grid-template: auto auto / 76px 1fr; align-items: center; column-gap: 10px; padding: 9px 16px 9px 10px; text-align: left; border-radius: 18px; background: #fff; border: 3px solid #1d215033; }
+.fin .suites i { grid-row: 1 / 3; justify-self: center; }
+.fin .suites strong { font-size: 1.12rem; line-height: 1.15; }
+.fin .suites small { font-weight: 600; opacity: 0.75; }
+.defi .fin .suites button.choisi { background: var(--sun); border-color: var(--ink); box-shadow: 0 5px 0 var(--ink); transform: translateY(-2px); }
+.fin .suites .choisi small { opacity: 0.9; }
 .defi-menu, .perso { position: fixed; z-index: 6; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
 .defi-menu[hidden], .perso[hidden] { display: none; }
-.defi-menu .feuille { width: min(780px, calc(100% - 24px)); margin-bottom: max(120px, 17%); padding: 14px 16px 10px; text-align: center; animation: defi-carte 0.22s ease-out; }
-.defi-menu h3 { margin: 0 0 10px; font-size: 1.1rem; }
-.defi-menu .cartes { display: flex; gap: 10px; }
-.defi-menu .carte { flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 10px; font: inherit; color: var(--ink); cursor: pointer; background: #fff; border: 3px solid var(--ink); border-radius: 18px; transition: transform 0.12s; }
-.defi-menu .carte strong { font-size: 1rem; }
-.defi-menu .carte span { font-size: 0.8rem; line-height: 1.3; flex: 1; }
-.defi-menu .carte small { font-weight: 800; color: var(--candy); }
-.defi-menu .carte.choisi { background: var(--sun); transform: translateY(-7px) scale(1.03); box-shadow: 0 6px 0 var(--ink); }
+.defi-menu { justify-content: center; container-type: size; }
+.defi-menu .feuille { width: min(880px, calc(100% - 24px)); max-height: calc(100% - 24px); box-sizing: border-box; padding: 16px 18px 12px; display: flex; flex-direction: column; animation: defi-carte 0.22s ease-out; }
+.defi-menu h3 { margin: 0 0 12px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.defi-menu h3 b { font-family: var(--display); font-weight: 400; font-size: 1.9rem; line-height: 1; }
+.defi-menu h3 span { font-size: 1.05rem; font-weight: 800; color: var(--lagoon); }
+.defi-menu .corps { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; min-height: 0; flex: 1 1 auto; }
+.defi-menu .cartes { display: flex; flex-direction: column; gap: 7px; overflow: auto; padding: 3px 8px 6px 3px; min-height: 0; }
+.defi-menu .carte { flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 14px 7px 8px; font: inherit; text-align: left; color: var(--ink); cursor: pointer; background: #fff; border: 3px solid #1d215026; border-radius: 16px; }
+.defi-menu .carte i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; font-style: normal; font-weight: 800; font-size: 1.1rem; color: #fff; background: var(--teinte, #5b6080); }
+.defi-menu .carte strong { font-size: 1.05rem; line-height: 1.15; }
+.defi-menu .carte small { font-weight: 800; font-size: 0.85rem; color: #b3285c; }
+.defi-menu .carte.autre { background: #1d21500d; }
+.defi-menu .carte.autre i::before { content: '+'; }
+.defi-menu .carte.choisi { background: var(--sun); border-color: var(--ink); box-shadow: 0 4px 0 var(--ink); }
 .defi-menu .carte.choisi small { color: var(--ink); }
-.defi-menu .extras { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
-.defi-menu .extras .choisi { background: var(--sun); box-shadow: 0 4px 0 var(--ink); }
+.defi-menu .fiche { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 20px; border-radius: 20px; background: #fff; border: 3px solid var(--ink); border-top: 12px solid var(--teinte); overflow: auto; min-height: 290px; box-sizing: border-box; }
+.defi-menu .fiche em { font-style: normal; font-weight: 800; font-size: 0.85rem; color: var(--teinte); }
+.defi-menu .fiche h4 { margin: -4px 0 0; font-family: var(--display); font-weight: 400; font-size: 1.75rem; line-height: 1.1; }
+.defi-menu .fiche p { margin: 0; }
+.defi-menu .fiche .regle { font-size: 1.08rem; line-height: 1.42; flex: 1 0 auto; }
+.defi-menu .fiche .record { font-weight: 800; }
+.defi-menu .niveau { width: 100%; box-sizing: border-box; display: grid; grid-template-columns: auto 34px minmax(96px, auto) 34px 1fr; align-items: center; gap: 6px 10px; padding: 10px 14px; border-radius: 16px; background: #1d21500d; }
+.defi-menu .niveau[hidden] { display: none; }
+.defi-menu .niveau span { font-weight: 700; }
+.defi-menu .niveau strong { text-align: center; font-size: 1.1rem; }
+.defi-menu .niveau button { width: 34px; height: 34px; font: inherit; font-size: 1.2rem; font-weight: 800; line-height: 1; cursor: pointer; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 50%; }
+.defi-menu .niveau u { display: flex; gap: 4px; align-items: end; justify-content: flex-end; text-decoration: none; }
+.defi-menu .niveau u i { width: 9px; border-radius: 3px; background: #1d215026; }
+.defi-menu .niveau u i:nth-child(1) { height: 9px; } .defi-menu .niveau u i:nth-child(2) { height: 14px; } .defi-menu .niveau u i:nth-child(3) { height: 19px; } .defi-menu .niveau u i:nth-child(4) { height: 24px; } .defi-menu .niveau u i:nth-child(5) { height: 29px; }
+.defi-menu .niveau u i.plein { background: var(--teinte); }
+.defi-menu .niveau small { grid-column: 1 / -1; opacity: 0.8; }
+.defi-menu .lancer { align-self: center; flex: none; }
+.defi-menu .paliers { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.defi-menu .paliers[hidden] { display: none; }
+.defi-menu .paliers span { display: grid; gap: 1px; justify-items: center; padding: 6px 2px; border-radius: 11px; border: 2px solid #1d215022; font-size: 0.74rem; font-weight: 600; }
+.defi-menu .paliers b { font-size: 1rem; }
+.defi-menu .paliers .ici { border-color: var(--teinte); background: #1d21500d; }
+.defi-menu .aide i[data-touche] { min-width: 20px; height: 20px; padding: 0 5px; font-size: 0.74rem; }
+@container (max-width: 640px) {
+  .defi-menu .corps { grid-template-columns: 1fr; overflow: auto; }
+  .defi-menu .cartes { max-height: 30cqh; }
+  .defi-menu .fiche { min-height: 0; padding: 12px 14px; }
+  .defi-menu .fiche h4 { font-size: 1.35rem; }
+}
+@container (max-height: 460px) {
+  .defi-menu .paliers { display: none; }
+  .defi-menu .feuille { padding: 10px 14px 6px; }
+  .defi-menu .fiche { min-height: 0; padding: 10px 14px; gap: 6px; }
+  .defi-menu .fiche h4 { font-size: 1.3rem; } .defi-menu .fiche .regle { font-size: 0.95rem; }
+  .defi-menu h3 { margin-bottom: 6px; } .defi-menu h3 b { font-size: 1.4rem; }
+  .defi-menu .lancer { font-size: 1rem; padding: 6px 12px 6px 20px; }
+}
 .defi-menu .aide, .perso .aide { margin: 8px 0 0; font-size: 0.74rem; opacity: 0.75; }
 .perso .feuille { width: min(360px, calc(100% - 24px)); margin: 0 0 max(120px, 12%) 16px; padding: 10px 14px; text-align: center; animation: defi-carte 0.2s ease-out; }
 /* À gauche, pour voir ce que l'on change. */
@@ -677,7 +756,6 @@ body.duo .defi .sondeur { height: min(36vh, 300px); }
 /* Toute valeur d'un réglage commence par une majuscule. */
 .perso li strong::first-letter, .prep li strong::first-letter { text-transform: uppercase; }
 .perso button, .prep li button { font: inherit; font-weight: 800; cursor: pointer; border: 2px solid var(--ink); border-radius: 50%; width: 28px; height: 28px; background: #fff; color: var(--ink); }
-@media (max-width: 640px) { .defi-menu .cartes { flex-direction: column; } .defi-menu .carte span { display: none; } }
 @keyframes defi-pop { from { scale: 0.6; opacity: 0; } to { scale: 1; opacity: 1; } }
 @keyframes defi-flash { from { opacity: 1; } to { opacity: 0; } }
 @keyframes defi-carte { from { opacity: 0; translate: 0 18px; } to { opacity: 1; } }

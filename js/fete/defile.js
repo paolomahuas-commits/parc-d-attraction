@@ -1,10 +1,11 @@
 // Les défilés de chars : il y en a toujours un dans le parc. Chacun a son nom, de deux à dix chars,
 // des conducteurs, des danseurs ; il suit la saison et la météo, puis un autre le remplace. Le long du
-// parcours : des passages piétons où l'on attend son tour, et un public qui salue.
+// parcours, un public salue ; quiconque se trouve sur le passage s'écarte, puis reprend sa place.
 import { THREE, applyStyle } from '../core.js';
-import { TRAJETS, ACTIVITIES as A } from '../layout.js';
+import { TRAJETS, surTrajet, ACTIVITIES as A } from '../layout.js';
 import { paint, box, cyl, ball, cone, ring, put, group, beam, glow, gold, white, dark, COLORS, actor, poses, near, pick, board, wood, leaf } from './outils.js';
 import { bake, lamps, swag } from '../park/kit.js';
+import { everyone } from '../park/crowd.js';
 
 const TAU = Math.PI * 2, GAP = 10.4, SPEED = 1.9;
 const shiny = (c) => paint(c, { rough: 0.25 }), snow = () => paint('#ffffff', { rough: 0.95 });
@@ -332,6 +333,7 @@ const LEADS = {
   libre: [['Le défilé des géants', 'elephant baleine robot dragon'], ['Le défilé des rêves', 'licorne chateau lune gateau'], ['Le défilé de la musique', 'musique manege cirque'], ['Le défilé des voyageurs', 'fusee pirate baleine'], ['Le grand cirque', 'cirque elephant manege'], ['Le défilé gourmand', 'gateau glace']],
 };
 // Un trajet en points rapprochés, poussé à l'écart des obstacles puis lissé : rien ne dépasse dans le char.
+const DOMINOS = { x: 15.8, z: 14.2, hw: 9, hd: 11.6 }; // les quatre suites de la place : aucun char ne roule dessus
 function trace(points, solids) {
   const p = [];
   for (let i = 1; i < points.length; i++) {
@@ -362,44 +364,81 @@ function trace(points, solids) {
 }
 const shuffle = (list) => list.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
 
-// Un char : une voiture décapotable devant, avec son conducteur, et un plateau décoré derrière.
+// Un char : une petite voiture d'apparat devant, avec son conducteur, et un plateau de fête derrière,
+// drapé jusqu'au sol, encadré de colonnes torsadées et d'un grand éventail.
+const yellow = () => paint('#ffcb45', { rough: 0.3 }), silver = () => paint('#e6ebf3', { metal: 0.7, rough: 0.2 });
 function buildFloat(parent, kind, color, second) {
-  const g = group(parent), still = group(g), [motion, decor] = DECORS[kind], body = shiny(color), trim = shiny(second);
-  put(still, box(2.7, 0.62, 5, 0.2), body, [0, 0.72, -1.2]);
-  put(still, box(2.86, 0.16, 5.16, 0.07), gold(), [0, 1.04, -1.2]);
-  // La jupe du char : des festons, et des ampoules entre eux.
-  const bulbs = [];
-  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
-    put(still, cyl(0.29, 0.29, 0.07, 16, 1).rotateZ(Math.PI / 2), i % 2 ? trim : white(), [s * 1.37, 0.66, -3.45 + i * 0.56]);
-    bulbs.push([s * 1.45, 1.04, -3.5 + i * 0.57]);
+  const g = group(parent), still = group(g), [motion, decor] = DECORS[kind], body = shiny(color), trim = shiny(second), pale = white(), bulbs = [];
+  // Le plateau : un tapis de couleur à losanges, un rebord blanc et son jonc doré.
+  put(still, box(2.6, 0.5, 4.9, 0.12), trim, [0, 0.78, -1.2]);
+  put(still, box(2.94, 0.15, 5.24, 0.07), pale, [0, 1.02, -1.2]);
+  put(still, box(3.02, 0.07, 5.32, 0.03), yellow(), [0, 0.94, -1.2]);
+  put(still, box(2.6, 0.04, 4.9, 0.02), body, [0, 1.1, -1.2]);
+  for (let i = 0; i < 5; i++) for (const q of [-1, 0, 1]) put(still, box(0.44, 0.02, 0.44, 0.005), i % 2 ? trim : pale, [q * 0.86, 1.125, -3.1 + i * 0.95], [0, Math.PI / 4, 0]);
+  // La draperie : des plis serrés, deux couleurs, et des guirlandes qui la relèvent.
+  const fold = cyl(0.1, 0.155, 0.74, 9);
+  const drape = (x, z, i) => put(still, fold, [body, pale, body, trim][i % 4], [x, 0.55, z]);
+  for (const q of [-1, 1]) for (let i = 0; i < 24; i++) drape(q * 1.33, -3.68 + i * 0.215, i);
+  for (let i = 0; i < 12; i++) drape(-1.2 + i * 0.218, -3.72, i);
+  const swagged = new THREE.TorusGeometry(0.4, 0.045, 7, 14, Math.PI).rotateZ(Math.PI), rose = ball(0.1, 10, 8);
+  for (const q of [-1, 1]) for (let i = 0; i < 6; i++) {
+    put(still, swagged, yellow(), [q * 1.49, 0.93, -3.25 + i * 0.82], [0, Math.PI / 2, 0]);
+    put(still, rose, i % 2 ? trim : pale, [q * 1.52, 0.9, -3.66 + i * 0.82]);
   }
-  for (let i = 0; i < 5; i++) put(still, cyl(0.29, 0.29, 0.07, 16).rotateX(Math.PI / 2), i % 2 ? trim : white(), [-1.1 + i * 0.55, 0.66, -3.72]);
-  // La voiture.
-  put(still, box(2.1, 0.55, 2.5, 0.2), body, [0, 0.72, 2.35]);
-  put(still, box(1.9, 0.34, 1.1, 0.16), body, [0, 1.08, 3]);
-  put(still, box(1.95, 0.2, 0.2, 0.08), paint('#d5dae4', { metal: 0.85, rough: 0.2 }), [0, 0.55, 3.66]);
-  put(still, box(1.1, 0.28, 0.1, 0.04), paint('#d5dae4', { metal: 0.85, rough: 0.2 }), [0, 0.86, 3.6]);
-  for (const s of [-1, 1]) {
-    put(still, ball(0.2, 14, 10), gold(), [s * 0.78, 1, 3.5]);
-    put(still, ball(0.16, 12, 9), glow('#fff4cf', 1.2, 3), [s * 0.78, 1, 3.6]);
-    put(still, cyl(0.03, 0.03, 0.72, 6), gold(), [s * 0.85, 1.55, 2.5], [-0.3, 0, 0]);
+  for (const q of [-1, 1]) for (let i = 0; i < 17; i++) bulbs.push([q * 1.5, 1.04, -3.7 + i * 0.31]);
+  // Une ligne de lumière court au ras du sol.
+  for (const q of [-1, 1]) put(still, box(0.05, 0.05, 5), glow(second, 0.5, 2.6), [q * 1.47, 0.17, -1.2]);
+  // Quatre colonnes torsadées, coiffées d'une boule ou d'une étoile.
+  for (const q of [-1, 1]) for (const z of [1.15, -3.5]) {
+    const tall = z > 0 ? 1.7 : 2.5;
+    put(still, cyl(0.2, 0.24, 0.2, 14), yellow(), [q * 1.22, 1.22, z]);
+    for (let i = 0; i < tall / 0.17; i++) put(still, cyl(0.105, 0.105, 0.18, 10), i % 2 ? pale : body, [q * 1.22 + Math.cos(i * 0.9) * 0.018, 1.38 + i * 0.17, z + Math.sin(i * 0.9) * 0.018], [0.14, i * 0.9, 0.1]);
+    put(still, ball(0.19, 14, 10), yellow(), [q * 1.22, 1.45 + tall, z]);
+    if (z > 0) bulbs.push(...swag([q * 1.22, 1.4 + tall, 1.15], [q * 1.22, 3.85, -3.4], 15, 0.55));
+    for (let i = 0; i < 5; i++) put(still, ball(0.2 + (i % 3) * 0.05, 12, 9), [body, trim, pale][i % 3], [q * (1.2 + Math.cos(i * 2.2) * 0.17), 1.28 + (i % 2) * 0.16, z + Math.sin(i * 2.2) * 0.2]);
   }
-  put(still, box(1.7, 0.05, 0.05), gold(), [0, 1.9, 2.4]);
-  put(still, box(1.6, 0.7, 0.26, 0.1), paint('#7a3b2a'), [0, 1.3, 1.45]);
-  put(still, box(1.6, 0.16, 0.7, 0.08), paint('#7a3b2a'), [0, 1.02, 1.78]);
-  put(still, new THREE.TorusGeometry(0.22, 0.035, 8, 20), dark(), [-0.35, 1.48, 2.3], [-0.5, 0, 0]);
-  // Une arche de ballons derrière le décor.
-  for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI; put(still, ball(0.33, 12, 10), shiny([color, second, '#fff7ef'][i % 3]), [Math.cos(a) * 1.4, 1.2 + Math.sin(a) * 3.5, -3.45]); }
-  put(still, new THREE.OctahedronGeometry(0.4), glow('#ffd23f', 1.2, 2.8), [0, 5.15, -3.45]);
-  for (const s of [-1, 1]) { beam(still, [s * 1.25, 1, 1.1], [s * 1.25, 3.3, 1.1], 0.05, gold(), 7); put(still, box(0.05, 0.3, 0.46), s > 0 ? trim : body, [s * 1.25, 3.12, 0.85]); bulbs.push(...swag([s * 1.25, 3.2, 1.1], [s * 1.4, 2, -3.4], 12, 0.5)); }
-  const fixed = group(still, 0, 1.12, -1.1), moving = group(g, 0, 1.12, -1.1);
+  // Le grand éventail du fond : des pétales bordés d'or et un soleil au centre.
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 10) * Math.PI, c = Math.cos(a), h = Math.sin(a);
+    put(still, ball(1, 16, 10).scale(0.34, 1.15, 0.07), i % 2 ? pale : i % 4 ? trim : body, [c * 1.05, 2.05 + h * 1.5, -3.55], [0, 0, a - Math.PI / 2]);
+    put(still, ball(1, 16, 10).scale(0.39, 1.21, 0.04), yellow(), [c * 1.05, 2.05 + h * 1.5, -3.6], [0, 0, a - Math.PI / 2]);
+    put(still, ball(1, 16, 10).scale(0.3, 1.08, 0.06), i % 2 ? pale : i % 4 ? body : trim, [c * 1.05, 2.05 + h * 1.5, -3.66], [0, 0, a - Math.PI / 2]);
+    bulbs.push([c * 2.05 * 0.78, 2.05 + h * 2.62, -3.48]);
+  }
+  put(still, cyl(0.62, 0.62, 0.14, 26).rotateX(Math.PI / 2), yellow(), [0, 2.05, -3.5]);
+  put(still, new THREE.OctahedronGeometry(0.42).scale(1, 1, 0.5), glow('#ffe27a', 1, 2.8), [0, 2.05, -3.38]);
+  put(still, cyl(0.6, 0.6, 0.12, 26).rotateX(Math.PI / 2), trim, [0, 2.05, -3.7]);
+  put(still, new THREE.OctahedronGeometry(0.4).scale(1, 1, 0.4), yellow(), [0, 2.05, -3.76]);
+  // La voiture : des ailes rondes, une calandre chromée, des phares tournés vers la route.
+  put(still, box(1.7, 0.5, 2.5, 0.2), body, [0, 0.7, 2.35]);
+  put(still, ball(1, 24, 14).scale(0.72, 0.42, 0.98), body, [0, 0.92, 2.95]);
+  put(still, box(0.16, 0.05, 1.3, 0.02), pale, [0, 1.33, 2.85]);
+  for (const q of [-1, 1]) {
+    for (const z of [3.05, 1.55]) put(still, new THREE.SphereGeometry(0.56, 20, 10, 0, TAU, 0, Math.PI / 2).scale(0.5, 1, 1.12), trim, [q * 0.92, 0.5, z]);
+    put(still, box(0.34, 0.07, 1.05, 0.03), yellow(), [q * 1, 0.5, 2.3]);
+    put(still, cyl(0.17, 0.12, 0.26, 16).rotateX(Math.PI / 2), silver(), [q * 0.55, 1.02, 3.72]);
+    put(still, ball(0.15, 14, 10).scale(1, 1, 0.45), glow('#fff4cf', 1.2, 3), [q * 0.55, 1.02, 3.85]);
+    put(still, cyl(0.03, 0.03, 0.66, 7), silver(), [q * 0.76, 1.5, 2.42], [-0.3, 0, 0]);
+    put(still, cyl(0.02, 0.02, 0.8, 6), silver(), [q * 0.9, 1.35, 3.5]);
+    put(still, box(0.03, 0.24, 0.36, 0.01), q > 0 ? trim : pale, [q * 0.9, 1.62, 3.32]);
+  }
+  put(still, cyl(0.3, 0.34, 0.5, 20, 1).scale(1, 1, 0.5), silver(), [0, 0.84, 3.76]);
+  for (let i = -2; i <= 2; i++) put(still, box(0.03, 0.42, 0.05, 0.01), dark(), [i * 0.1, 0.84, 3.92]);
+  put(still, box(1.75, 0.13, 0.16, 0.06), silver(), [0, 0.42, 3.84]);
+  put(still, box(1.56, 0.05, 0.05, 0.02), silver(), [0, 1.82, 2.33]);
+  put(still, box(1.4, 0.72, 0.28, 0.13), paint('#fff1dc', { rough: 0.5 }), [0, 1.3, 1.42]);
+  put(still, box(1.4, 0.16, 0.66, 0.08), paint('#fff1dc', { rough: 0.5 }), [0, 1.02, 1.78]);
+  put(still, new THREE.TorusGeometry(0.22, 0.035, 8, 20), dark(), [-0.35, 1.44, 2.26], [-0.5, 0, 0]);
+  const fixed = group(still, 0, 1.13, -1.1), moving = group(g, 0, 1.13, -1.1);
   decor(fixed, moving);
-  lamps(g, bulbs, ['#fff1a8', '#ff8ab8', '#8fe0ff'], 0.085);
-  const wheels = [[-1.1, 3], [1.1, 3], [-1.3, -0.1], [1.3, -0.1], [-1.3, -2.6], [1.3, -2.6]].map(([x, z]) => {
-    const w = group(g, x, 0.42, z);
-    put(w, cyl(0.42, 0.42, 0.26, 20).rotateZ(Math.PI / 2), dark());
-    put(w, cyl(0.22, 0.22, 0.3, 14).rotateZ(Math.PI / 2), gold());
-    for (let i = 0; i < 3; i++) put(w, box(0.31, 0.05, 0.4), white(), [0, 0, 0], [(i * Math.PI) / 3, 0, 0]);
+  lamps(g, bulbs, ['#fff1a8', '#ffd0e4', '#c4efff'], 0.05);
+  const wheels = [[-0.98, 3.05], [0.98, 3.05], [-0.98, 1.55], [0.98, 1.55]].map(([x, z]) => {
+    const w = group(g, x, 0.4, z);
+    put(w, cyl(0.4, 0.4, 0.2, 24).rotateZ(Math.PI / 2), dark());
+    put(w, cyl(0.31, 0.31, 0.215, 24).rotateZ(Math.PI / 2), pale);
+    put(w, cyl(0.24, 0.24, 0.225, 20).rotateZ(Math.PI / 2), dark());
+    put(w, cyl(0.1, 0.1, 0.27, 12).rotateZ(Math.PI / 2), yellow());
+    for (let i = 0; i < 3; i++) put(w, box(0.24, 0.05, 0.44, 0.01), silver(), [0, 0, 0], [(i * Math.PI) / 3, 0, 0]);
     return bake(w);
   });
   bake(still);
@@ -413,7 +452,7 @@ export class Defiles {
   constructor({ root, game, walkers, free, choice, season }) {
     Object.assign(this, { game, walkers, choice, season });
     this.g = group(root);
-    this.paths = TRAJETS.map((points) => trace(points, [...game.walk.solids, { ...A.button, r: 2.5 }, { ...A.trampoline, r: 3.2 }, { ...A.tiles, hw: 4.8, hd: 4.8 }]));
+    this.paths = TRAJETS.map((points) => trace(points, [...game.walk.solids, { ...A.button, r: 2.5 }, { ...A.trampoline, r: 3.2 }, { ...A.tiles, hw: 4.8, hd: 4.8 }, DOMINOS]));
     this.path = this.paths[0];
     this.pool = [];
     this.floats = [];
@@ -423,7 +462,7 @@ export class Defiles {
     this.last = '';
     this.name = null;
     this.buildEnds();
-    this.buildCrossings(free);
+    this.shifted = new Map(); // ceux qui se sont écartés, et de combien
     this.buildCrowd(free);
   }
 
@@ -454,7 +493,7 @@ export class Defiles {
     const n = plan.kinds.length, tints = shuffle(COLORS);
     let who = 0, offset = 0;
     this.others = [];
-    for (let i = 0; i < 4; i++) this.others.push({ v: this.cast(who++), gap: (i >> 1) * 1.7, side: (i % 2 ? 1 : -1) * 0.85, kind: 'tete' });
+    for (let i = 0; i < 4; i++) this.others.push({ v: this.cast(who++), gap: (i >> 1) * 1.7, side: (i % 2 ? 1 : -1) * (i < 2 ? 1.56 : 0.85), kind: i < 2 ? 'porte' : 'tete' });
     offset += 7;
     plan.kinds.forEach((kind, i) => {
       this.floats.push({ kind, gap: offset, color: tints[i % 6], second: tints[(i + 3) % 6], driver: this.cast(who++), rider: this.cast(who++) });
@@ -462,6 +501,15 @@ export class Defiles {
       offset += GAP;
     });
     this.long = offset;
+    // Les deux premiers portent le nom du défilé sur une grande bannière.
+    this.flag?.traverse((o) => { o.geometry?.dispose(); });
+    this.flag?.removeFromParent();
+    this.flag = group(this.g);
+    const sign = board(plan.name, tints[0], 3, 0.62);
+    sign.position.set(0, 1.62, 0);
+    this.flag.add(sign);
+    for (const q of [-1, 1]) (put(this.flag, cyl(0.035, 0.035, 1.3, 8), yellow(), [q * 1.56, 1.35, 0]), put(this.flag, ball(0.09, 10, 8), yellow(), [q * 1.56, 2.03, 0]));
+    applyStyle(this.flag);
     this.count = n;
     for (const v of this.pool) v.group.visible = false;
   }
@@ -473,6 +521,8 @@ export class Defiles {
       f.body?.g.removeFromParent();
     }
     this.floats = [];
+    this.others = [];
+    if (this.flag) this.flag.visible = false;
     for (const v of this.pool) v.group.visible = false;
   }
 
@@ -520,38 +570,11 @@ export class Defiles {
     applyStyle(this.g);
   }
 
-  // Les passages piétons : des bandes blanches, des feux ronds, et des gens qui traversent.
-  buildCrossings(free) {
-    const marks = group(this.g);
-    this.crossings = [];
-    for (const path of this.paths) for (const k of [0.07, 0.55, 0.72, 0.88]) {
-      // On cherche, autour de l'endroit voulu, un bord libre des deux côtés.
-      let s = null;
-      for (let d = 0; d < 9 && s === null; d += 0.5) for (const q of [d, -d]) {
-        const at = path.at(k * path.total + q), ok = [-1, 1].every((w) => free(at.x + Math.cos(at.ry) * w * 4, at.z - Math.sin(at.ry) * w * 4, 0.7));
-        if (ok && s === null) s = k * path.total + q;
-      }
-      if (s === null || this.crossings.some((c) => near(c, path.at(s), 9))) continue;
-      const at = path.at(s), g = group(marks, at.x, 0, at.z, at.ry);
-      for (let i = 0; i < 8; i++) put(g, box(0.42, 0.02, 2.6, 0.008), paint('#fffdf6', { rough: 0.8 }), [-2.45 + i * 0.7, 0.055, 0]);
-      for (const w of [-1, 1]) {
-        put(g, cyl(0.07, 0.09, 2.5, 9), paint('#33294a'), [w * 3.1, 1.25, 1.7]);
-        for (let i = 0; i < 4; i++) put(g, cyl(0.1, 0.1, 0.26, 9), white(), [w * 3.1, 0.4 + i * 0.52, 1.7]);
-        put(g, ball(0.25, 16, 12), glow('#ffb52e', 0.9, 2.6), [w * 3.1, 2.65, 1.7]);
-        this.game.addSolid({ x: at.x + Math.cos(at.ry) * w * 3.1 + Math.sin(at.ry) * 1.7, z: at.z - Math.sin(at.ry) * w * 3.1 + Math.cos(at.ry) * 1.7, r: 0.12 });
-      }
-      const people = Array.from({ length: 3 }, (_, i) => ({ v: actor(this.g, at.x, at.z), at: i % 2 ? 3.9 : -3.9, way: i % 2 ? -1 : 1, lane: (i - 1) * 0.75, wait: 1 + i * 2.3 + Math.random() * 3, pace: 1 + Math.random() * 0.5 }));
-      this.crossings.push({ x: at.x, z: at.z, ry: at.ry, people });
-    }
-    bake(marks, { cast: false });
-    applyStyle(marks);
-  }
-
   buildCrowd(free) {
     this.crowd = [];
     for (const path of this.paths) for (let s = 6; s < path.total - 6; s += 7) for (const w of [-1, 1]) {
       const q = s + (w > 0 ? 2 : 0) + Math.random() * 1.5, at = path.at(q), far = 3.9 + Math.random() * 0.9, x = at.x + Math.cos(at.ry) * w * far, z = at.z - Math.sin(at.ry) * w * far;
-      if (!free(x, z, 0.55) || this.crossings.some((c) => near(c, { x, z }, 3.5)) || this.crowd.some((o) => near(o, { x, z }, 4))) continue;
+      if (!free(x, z, 0.55) || surTrajet(x, z, 3.2) || this.crowd.some((o) => near(o, { x, z }, 4))) continue;
       this.crowd.push({ v: actor(this.g, x, z, at.ry - w * Math.PI / 2, Math.random() < 0.3 ? 0.78 : 1.02), x, z, ry: at.ry - (w * Math.PI) / 2, pose: pick(['wave', 'cheer', 'clap', 'dance']) });
     }
   }
@@ -570,6 +593,9 @@ export class Defiles {
       this.t += dt;
       const head = this.t * SPEED;
       for (const f of floats) this.stepFloat(f, head - f.gap, dt, time, seen, people);
+      const lead = head >= 0 && head <= this.path.total ? this.spot(head) : null;
+      this.flag.visible = Boolean(lead) && seen(lead.x, lead.z, 85);
+      if (lead) (this.flag.position.set(lead.x + Math.sin(lead.ry) * 0.12, Math.abs(Math.sin(time * 6)) * 0.03, lead.z + Math.cos(lead.ry) * 0.12), (this.flag.rotation.y = lead.ry));
       for (const o of this.others) {
         const s = head - o.gap, on = s >= 0 && s <= this.path.total;
         const at = on && this.spot(s), x = at && at.x + Math.cos(at.ry) * o.side, z = at && at.z - Math.sin(at.ry) * o.side;
@@ -578,7 +604,8 @@ export class Defiles {
         o.v.detail(!seen(x, z, 26));
         o.v.group.position.set(x, 0, z);
         o.v.group.rotation.y = at.ry;
-        if (o.kind === 'tete') (poses.march(o.v, time), o.side > 0 && o.v.arms[1].rotation.set(-0.2, 0, 2.5 + Math.sin(time * 7) * 0.3));
+        if (o.kind === 'porte') (poses.march(o.v, time), o.v.arms[o.side > 0 ? 1 : 0].rotation.set(-0.9, 0, o.side > 0 ? 0.15 : -0.15));
+        else if (o.kind === 'tete') (poses.march(o.v, time), o.side > 0 && o.v.arms[1].rotation.set(-0.2, 0, 2.5 + Math.sin(time * 7) * 0.3));
         else (poses.dance(o.v, time), (o.v.group.rotation.y = at.ry + Math.sin(time * 2 + o.gap) * 0.7));
         this.push(people, x, z, 0.65);
       }
@@ -593,8 +620,8 @@ export class Defiles {
         this.onEnd?.();
       }
     }
-    this.stepCrossings(dt, time, seen, people);
     this.stepCrowd(time, seen, people);
+    this.clearWay(dt);
   }
 
   stepFloat(f, s, dt, time, seen, people) {
@@ -671,29 +698,62 @@ export class Defiles {
     }
     return false;
   }
-  stepCrossings(dt, time, seen, people) {
-    for (const c of this.crossings) {
-      const show = seen(c.x, c.z, 70), busy = show && this.coming(c.x, c.z);
-      for (const p of c.people) {
-        p.v.group.visible = show;
-        if (!show) continue;
-        const edge = Math.abs(p.at) >= 3.85, inside = Math.abs(p.at) < 2.9;
-        let pose = 'stand';
-        p.wait -= dt;
-        if (edge && (p.wait > 0 || busy)) pose = busy ? 'wave' : 'stand';
-        else {
-          // Surpris au milieu, on presse le pas.
-          p.at += p.way * p.pace * (busy && inside ? 2.2 : 1.25) * dt;
-          pose = 'march';
-          if (Math.abs(p.at) >= 3.9) { p.at = Math.sign(p.at) * 3.9; p.way = -Math.sign(p.at); p.wait = 1.5 + Math.random() * 6; }
+  // Nul ne se laisse traverser : qui est sur le passage d'un char ou de ses danseurs glisse de côté, et
+  // reprend sa place ensuite. Chacun garde son animation ; seul son écart est ajouté.
+  // Le point du trajet le plus proche, la direction du bord et la distance qui nous en sépare.
+  edge(x, z) {
+    let best = null, far = Infinity;
+    for (let k = 0; k <= this.path.total; k += 0.75) {
+      const a = this.path.at(k), d = Math.hypot(x - a.x, z - a.z);
+      if (d < far) (far = d), (best = a);
+    }
+    // Près de l'axe, la perpendiculaire au trajet ; plus loin, le chemin le plus court pour s'en éloigner.
+    const cos = Math.cos(best.ry), sin = Math.sin(best.ry), side = (x - best.x) * cos - (z - best.z) * sin, way = side < 0 ? -1 : 1, sure = far > 1.5;
+    return { x: best.x, z: best.z, nx: sure ? (x - best.x) / far : cos * way, nz: sure ? (z - best.z) / far : -sin * way, d: sure ? far : Math.abs(side) };
+  }
+  clearWay(dt) {
+    const boxes = [];
+    // Les danseurs d'abord, les chars ensuite : ce sont eux qui ont le dernier mot.
+    for (const o of this.others) if (o.v.group.visible) boxes.push([o.v.group, -0.9, 1.8, 0.85]);
+    for (const { body } of this.floats) if (body?.g.visible && body.g.scale.x > 0.5) boxes.push([body.g, -4.1, 7.5, 2.15]);
+    const mine = new Set(this.pool);
+    for (const v of everyone) {
+      const q = v.group, e = this.shifted.get(v);
+      if (mine.has(v) || !q.parent || (!e && !boxes.length)) continue;
+      const { 0: pc, 4: tx, 6: tz, 8: ps, 12: ox, 14: oz } = q.parent.matrixWorld.elements, size = pc * pc + ps * ps, flat = size > 0.05 && Math.abs(tx) + Math.abs(tz) < 0.02; // le décor qui le porte peut être ailleurs, et tourné
+      // La vraie place : celle que son propre programme lui donne, sans notre écart.
+      const moved = !e || q.position.x !== e.px || q.position.z !== e.pz, hx = moved ? q.position.x : e.hx, hz = moved ? q.position.z : e.hz, X = pc * hx + ps * hz + ox, Z = pc * hz - ps * hx + oz;
+      if (!e && (!q.visible || q.position.y > 0.6 || boxes.every(([g]) => Math.abs(g.position.x - X) > 12 || Math.abs(g.position.z - Z) > 12))) continue;
+      // On s'écarte droit vers le bord de l'allée, du côté où l'on se tient déjà : personne ne traverse devant un char.
+      let wx = 0, wz = 0;
+      if (flat) {
+        let want = 0, edge = null;
+        for (const [g, back, front, wide] of boxes) {
+          const sin = Math.sin(g.rotation.y), cos = Math.cos(g.rotation.y), dx = X - g.position.x, dz = Z - g.position.z, along = dx * sin + dz * cos;
+          if (along < back || along > front || Math.abs(dx * cos - dz * sin) > wide + 0.5) continue;
+          edge ??= this.edge(X, Z);
+          const lane = (g.position.x - edge.x) * edge.nx + (g.position.z - edge.z) * edge.nz; // où passe celui-ci, de notre côté
+          want = Math.max(want, Math.min(3.4, Math.max(0, lane) + wide + 0.25));
         }
-        const cos = Math.cos(c.ry), sin = Math.sin(c.ry), g = p.v.group;
-        g.position.set(c.x + cos * p.at + sin * p.lane, 0, c.z - sin * p.at + cos * p.lane);
-        g.rotation.y = c.ry + (p.way * Math.PI) / 2;
-        p.v.detail(!seen(g.position.x, g.position.z, 26));
-        poses[pose](p.v, time * (pose === 'march' ? p.pace * 1.15 : 1));
-        this.push(people, g.position.x, g.position.z, 0.5);
+        if (edge && want > edge.d) (wx = edge.nx * (want - edge.d)), (wz = edge.nz * (want - edge.d));
       }
+      const o = e ?? { x: 0, z: 0 }, left = Math.hypot(wx - o.x, wz - o.z), step = Math.min(1, ((wx || wz ? 4.6 : 1.1) * dt) / Math.max(left, 0.001));
+      o.x += (wx - o.x) * step;
+      o.z += (wz - o.z) * step;
+      // Dans un virage serré, le flanc du char balaie plus large que son trajet : il repousse qui le touche.
+      if (flat) for (const [g, back, , wide] of boxes) {
+        if (back > -2) continue;
+        const sin = Math.sin(g.rotation.y), cos = Math.cos(g.rotation.y), dx = X + o.x - g.position.x, dz = Z + o.z - g.position.z, side = dx * cos - dz * sin, lack = wide - 0.4 - Math.abs(side);
+        if (lack <= 0 || Math.abs(dx * sin + dz * cos) > 4.7) continue;
+        const by = Math.min(lack, 0.4) * (side < 0 ? -1 : 1);
+        o.x += cos * by;
+        o.z -= sin * by;
+      }
+      q.position.x = hx + (pc * o.x - ps * o.z) / (size || 1);
+      q.position.z = hz + (ps * o.x + pc * o.z) / (size || 1);
+      if (Math.hypot(o.x, o.z) < 0.01 && !wx && !wz) { this.shifted.delete(v); continue; }
+      Object.assign(o, { hx, hz, px: q.position.x, pz: q.position.z });
+      this.shifted.set(v, o);
     }
   }
   stepCrowd(time, seen, people) {

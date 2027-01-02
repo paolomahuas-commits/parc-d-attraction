@@ -123,8 +123,9 @@ export function course({ shape = 0, size = 0, floors = 0, at = { x: 0, z: 0 } } 
     line.step = total / N;
   };
   lay();
-  // Un tracé tiré au sort qui se touche est remplacé par un autre.
-  for (let tries = 0; tries < 12 && !kind.cross && clash(line, width) ; tries++) {
+  // Un tracé tiré au sort qui se touche, ou qui tourne trop sec, est remplacé par un autre.
+  const sharp = () => bendsOf(line.map((q) => [q.p.x, q.p.z]), Math.max(2, Math.round(2.4 / line.step))).some((r) => Math.abs(r) < 3.7);
+  for (let tries = 0; tries < 12 && !kind.cross && (clash(line, width) || (shape === SHAPES.length - 1 && sharp())); tries++) {
     pts = plot(tries < 11 && shape === SHAPES.length - 1 ? kind : SAFE);
     lay();
   }

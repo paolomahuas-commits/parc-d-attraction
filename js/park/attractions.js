@@ -1132,7 +1132,7 @@ export function buildAttractions(parent, world, effects) {
           if (c.idle > 0.9) (c.idle = 0), (c.back = 0.8), c.goal.set(rand(-HW, HW), rand(-HD, HD)), (c.wait = 2);
           c.back = Math.max(0, (c.back ?? 0) - dt);
           gas = c.back > 0 ? -0.9 : 1;
-          top = (mine ? 4.2 : 2.6) / wide;
+          top = ((mine ? 4.2 : 2.6) * (ride.fervour ?? 1)) / wide;
         }
         c.drive = Math.hypot(c.v.x, c.v.y);
         c.yaw += (steer * 2.7 + (c.spin > 0 ? 9 : 0)) * dt;

@@ -1521,10 +1521,12 @@ export class Walk {
     const near = this.hero.id === 'walk' ? 3.4 : 4.8;
     // Dans un jeu de neige, la distance choisie élargit ou resserre le cadrage prévu.
     const inside = indoor && (indoor.by === 'hiver' ? indoor.dist * (this.camDist / (this.hero.id === 'walk' ? 9.5 : 11)) : Math.min(this.camDist * this.zoomPref, indoor.dist));
-    const dist = THREE.MathUtils.lerp(indoor ? inside : this.camDist * this.zoomPref, near, low);
+    // Allongé, on se voit de tout près, à hauteur de transat.
+    const lens = this.stance?.lens;
+    const dist = THREE.MathUtils.lerp(lens ? lens.dist * (this.camDist / 9.5) : indoor ? inside : this.camDist * this.zoomPref, near, low);
     this.hero.rider.neck.getWorldPosition(eye);
     const under = Math.max(0.42, eye.y - this.pos.y + 0.25 - 1.7);
-    const height = y * (whole ? 1 : 0.6) + THREE.MathUtils.lerp(1.7, under, low);
+    const height = lens ? lens.high : y * (whole ? 1 : 0.6) + THREE.MathUtils.lerp(1.7, under, low);
     const sin = Math.sin(this.camYaw), cos = Math.cos(this.camYaw);
     const side = 0.55 * low; // un peu de côté, pour que la tête ne masque pas le ciel
     // La caméra s'avance devant les échoppes au lieu de les traverser, et prend un peu de hauteur.
@@ -1547,7 +1549,7 @@ export class Walk {
     if (sky > 0) {
       const tilt = sky + Math.atan2(y * 0.15, dist) * (1 - low);
       out.target.set(out.pos.x - sin * Math.cos(tilt) * 10, out.pos.y + Math.sin(tilt) * 10, out.pos.z - cos * Math.cos(tilt) * 10);
-    } else out.target.set(this.pos.x, y * (whole ? 1 : 0.75) + 1.7, this.pos.z);
+    } else out.target.set(this.pos.x, lens ? lens.high : y * (whole ? 1 : 0.75) + 1.7, this.pos.z);
     out.up.copy(UP);
     out.fov = 58 + this.boost * 9;
     out.stiff = 9;

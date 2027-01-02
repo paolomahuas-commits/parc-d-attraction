@@ -258,6 +258,7 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
       return duel;
     }
     restart();
+    ride.fervour = run.tempo ?? 1; // la difficulté du défi : l'allure des adversaires
     const me = mineOf(run);
     const list = [me, ...[ride.mine, ride.theirs].filter((c) => c && c !== me), ...cars.slice(0, ride.count).filter((c) => c !== ride.mine && c !== ride.theirs)].slice(0, many);
     cars.slice(0, ride.count).forEach((c) => {
@@ -300,6 +301,7 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
     duel.bomb?.removeFromParent();
     duel.close?.();
     duel = null;
+    ride.fervour = 1;
     restart();
   };
   const result = (run) => `Autos éliminées : ${run.score}`;
@@ -309,7 +311,7 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
   ride.defis = [
     {
       id: 'vies', name: 'Trois vies', kind: 'monde', verb: 'Klaxonner', result,
-      rule: 'Chaque choc coûte une vie à l’auto tamponnée. Restez le dernier en piste.',
+      rule: 'Chaque choc coûte une vie à l’auto tamponnée. Après 90 secondes, un seul choc suffit. Restez le dernier en piste.',
       start(run) {
         const state = gather(run, 6);
         run.lives = 3;
@@ -318,7 +320,7 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
         state.hit = (a, b, force) => {
           if (force < 1.4 || b.safe > 0 || !lives.has(b) || !state.list.includes(a)) return;
           b.safe = 1.5;
-          const left = lives.get(b) - 1;
+          const left = state.sudden ? 0 : lives.get(b) - 1;
           lives.set(b, left);
           showHearts(b, left);
           const mine = state.players.get(b);
@@ -327,9 +329,12 @@ export function bumperPlus(ctx, ride, { x, z, restart, showHearts }) {
           lives.delete(b);
           drop(state, b, 'Éliminé : touché trois fois');
         };
-        state.tick = () => {
+        state.tick = (dt) => {
+          for (const c of state.list) c.safe = Math.max(0, (c.safe ?? 0) - dt);
           for (const c of state.list) showHearts(c, lives.get(c) ?? 0);
-          for (const r of state.players.values()) r.status(`Autos en lice : ${state.list.length}`);
+          // Au bout d'une minute et demie, la mort subite : un seul choc suffit.
+          state.sudden ||= [...state.players.values()].some((r) => r.time > 90);
+          for (const r of state.players.values()) r.status(`${state.sudden ? 'Mort subite ! ' : ''}Autos en lice : ${state.list.length}`);
         };
         duel = state;
       },

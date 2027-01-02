@@ -403,28 +403,7 @@ export function stance(h, s) {
       s.move.dy = -0.95;
     }
   } else if (p.kind === 'transat') {
-    if (p.flat) {
-      // Sur la serviette : tout du long sur le dos, les bras le long du corps.
-      h.posture(HIP, 0, 0);
-      for (let i = 0; i < 2; i++) {
-        const side = i ? 1 : -1;
-        h.foot(i, side * 0.13, 0.02, 0.04);
-        h.hand(i, side * 0.34, 0.86, 0.02);
-      }
-      h.neck.rotation.x += 0.3;
-      s.move.rx = -1.52;
-      s.move.py = 0;
-      s.move.dy = 0.16;
-    } else {
-      // Sur le transat : le dos contre le dossier, les jambes allongées.
-      h.posture(p.seat + 0.14, -0.12, -0.72);
-      for (let i = 0; i < 2; i++) {
-        const side = i ? 1 : -1;
-        h.foot(i, side * 0.15, p.seat + 0.02, 0.7, 0.1);
-        h.hand(i, side * 0.31, p.seat + 0.2, 0.08);
-      }
-    }
-    h.neck.rotation.y += Math.sin(t * 0.4) * 0.3;
+    p.pose(h, s, t); // les positions sont décrites dans fete/bronzette.js
   } else if (p.kind === 'golf') {
     // Au mini-golf : penché sur la balle, le club tenu à deux mains.
     const sw = p.swing;

@@ -32,6 +32,8 @@ const FACES = {
   surprise: { my: 2.7, mx: 0.6, brow: 0.021, eyes: 1.35 },
   joie: { my: 1.7, mx: 1.48, brow: 0.012, eyes: 0.68 },
   peur: { my: 2.3, mx: 0.78, brow: 0.024, eyes: 1.45, shake: 0.2 },
+  dodo: { my: 0.8, mx: 0.8, brow: -0.004, eyes: 0.07 },
+  plaisir: { my: 1.25, mx: 1.4, brow: 0.006, eyes: 0.1 },
 };
 
 const DOWN = new THREE.Vector3(0, -1, 0);

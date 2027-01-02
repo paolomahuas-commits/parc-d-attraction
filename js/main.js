@@ -1,4 +1,5 @@
 // Parc Tourbillon : assemblage, boucle d'animation, commandes et interface.
+import { everyone } from './park/crowd.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -3412,7 +3413,7 @@ window.claude?.hot?.snapshot?.(() => ({ mode: app.mode, style: app.paint ? 'pain
 
 // Accès pour les essais automatiques et les captures.
 window.__parc = {
-  show, setModel, world, app, walk, park, useSpot, players, joinSecond, leaveSecond, screen2, gamepad2, camera2,
+  show, setModel, world, app, walk, park, everyone, useSpot, players, joinSecond, leaveSecond, screen2, gamepad2, camera2,
   get envie() { return envie; },
   get plus() { return plus; },
   get ensemble() { return ensemble; },

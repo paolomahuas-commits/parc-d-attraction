@@ -248,6 +248,8 @@ export function buildDecor(parent, world, free, solids) {
       const side = (i + n) % 2 ? 1 : -1, x = p.x - t.z * side * 3.1, z = p.z + t.x * side * 3.1;
       if (!free(x, z, 0.9) || Math.hypot(x, z) < PLAZA_RADIUS + 1) continue;
       const what = (i + n * 2) % 4;
+      // Jamais un réverbère au milieu d'une autre allée, là où deux chemins se rejoignent.
+      if ((what === 0 || what === 2) && world.pathSamples.some((q) => Math.hypot(x - q.x, z - q.z) < 2.75)) continue;
       if (what === 0 || what === 2) lamp(x, z);
       else if (what === 1) bench(x, z, Math.atan2(t.z * side, -t.x * side));
       else planter(x, z);

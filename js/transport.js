@@ -291,7 +291,7 @@ function buildCable(park, walk, events) {
   }
   // Les deux gares : un toit sur quatre poteaux.
   const facing = Math.atan2(dir.x, dir.y);
-  [[a, 'Téléphérique', 0], [b, 'Gare des neiges', 1]].forEach(([at, name, end]) => {
+  [[a, 'Téléphérique', 0], [b, 'Terminus : les neiges', 1]].forEach(([at, name, end]) => {
     const g = group(park.group, at.x, 0, at.z, facing);
     for (const x of [-2.9, 2.9]) for (const z of [-2.4, 2.4]) {
       put(g, cyl(0.14, 0.16, 5.5, 10), paint('#fff3df'), [x, 2.75, z]);
@@ -363,6 +363,14 @@ function buildCable(park, walk, events) {
     hang(own, back ? 1 : 0, 1.7 * (back ? -1 : 1));
   };
   addRide(park, ride, a, 'Monter : Le téléphérique vers les neiges');
+  // À l'arrivée, la même cabine ramène au parc.
+  const down = { kind: 'use', x: b.x, z: b.z, r: 1.7, label: 'Redescendre en téléphérique', verb: 'Monter', use: (guest) => {
+    if (park.guests.some((g) => g.riding && g.base === ride)) return events.say('La cabine est en route : un instant.');
+    ride.returning = true;
+    guest.board(ride, events.time());
+  } };
+  down.mark = put(park.group, new THREE.TorusGeometry(1.33, 0.07, 6, 40).rotateX(Math.PI / 2), mat('#ffc531', { glow: [0.9, 2] }), [b.x, 0.1, b.z]);
+  park.spots.push(down);
   hang(own, 0, 1.7);
 
   return {

@@ -151,8 +151,8 @@ export const COURSES = { x: 0, z: 2000 };
 export const PLAINE = { x: -2400, z: 0, r: 440 };
 export const COURSES_GATE = { x: 8, z: -13.5 };
 
-// Le portail du Parc des neiges, près de l'entrée, au bout de sa petite allée.
-export const PORTAIL = { x: -35, z: 60.5, allee: [[-7.5, 65.2], [-12, 64.6], [-16, 63.7], [-20, 62.9], [-24, 62], [-28, 61.2], [-33.5, 60.6]] };
+// Le portail du Parc des neiges, au bout du téléphérique : on descend de la cabine, et l'arche est en face.
+export const PORTAIL = { x: 36.5, z: -92.5, ry: -Math.PI / 2, allee: [[3, -98.2], [8, -97.8], [13, -96.8], [18, -95.6], [23, -94.5], [29, -93.3], [35.2, -92.6]] };
 
 export const CYCLE_HALF = 2;
 export const cycleCurve = () => new THREE.CatmullRomCurve3(CYCLEWAY.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
@@ -210,9 +210,9 @@ export function waterAt(x, z, slack = 0) {
 
 // Les défilés : leurs trajets suivent les allées pavées : vers le sud, l'ouest ou l'est, depuis la fontaine de la fête.
 export const TRAJETS = [
-  [[0, -44], [0, -33], [-5.9, -24.5], [-5, -18], [0, -7], [14, 27], [18, 40], [13, 45.5], [4, 50.5], [-4, 60], [-12, 78], [-14, 92]],
-  [[0, -44], [0, -33], [-5.9, -24.5], [-4.6, -18], [-6, -9], [-15, -1], [-28, 6.5], [-44, 6.5], [-57, 6], [-64, 1], [-66, -10], [-69, -18]],
-  [[0, -44], [0, -33], [-5.9, -24.5], [-5, -18], [3, -6], [27, 13], [41, 26], [52, 42], [62, 55], [82, 52], [96, 50.4]],
+  [[0, -44], [0, -33], [-5.9, -24.5], [-5, -18], [-1.5, -8], [-0.5, 6], [-0.5, 18], [-1.2, 26], [-0.5, 30], [3, 31.5], [9.5, 31], [14, 34], [15, 38], [11, 40.5], [7, 44], [4, 50.5], [-4, 60], [-12, 78], [-14, 92]],
+  [[0, -44], [0, -33], [-5.9, -24.5], [-4, -19.5], [-3, -13], [-6, -6], [-15, -1], [-28, 6.5], [-44, 6.5], [-57, 6], [-64, 1], [-66, -10], [-69, -18]],
+  [[0, -44], [0, -33], [-5.9, -24.5], [-5, -18], [-1.5, -8], [-0.5, 6], [-0.5, 18], [-1.2, 26], [-0.5, 30], [3, 31.5], [10, 30.5], [17, 28.5], [22, 31], [26, 30], [31, 25], [35, 23], [41, 26.5], [46, 34], [52, 42], [62, 55], [82, 52], [96, 50.4]],
 ];
 // Le passage des chars reste dégagé : ce point en est-il à moins de « d » mètres ?
 export const surTrajet = (x, z, d) => TRAJETS.some((t) => t.slice(1).some(([bx, bz], i) => {

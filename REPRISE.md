@@ -30,18 +30,12 @@ K. Château (excursion) : accès plus clair et plus simple, visuels bien meilleu
 ## Demandes du 2/01 (images à l'appui), à faire avant les points 16 à 21
 
 N1. Acrobranche : voir devant soi le parcours changer pendant qu'on choisit ; 5 à 10 parcours vraiment différents, certains longs (5 à 10 min) et difficiles ; personnalisation plus poussée.
-N2. Chars de la parade : visuels à améliorer ; ils ne doivent jamais traverser les passants.
-N3. Retirer les passages piétons et la ligne blanche du défilé au sol (aucune route) ; déplacer les lampadaires plantés au milieu du passage.
-N4. Transat et serviette : gestes propres à la position allongée (changer de position, bronzer, lunettes de soleil) au lieu de saluer, danser, salto.
-N5. Portail des neiges : à placer au bout du téléphérique, là où il nous emmène à la neige.
-N6. Patinoire : les patineurs glissent de côté et restent au bord ; qu'ils patinent partout, avec des figures, comme des humains.
-N7. Chalets des neiges (crêpes) : visuel amélioré, carte du menu beaucoup plus grande et lisible.
-N8. Écran de fin de partie et de défi : à refaire ; d'abord « Vous avez gagné », puis A (Suite) et seulement ensuite les choix.
 N9. Parc des neiges : beaucoup plus de petites décorations (bonshommes de neige, sculptures de glace).
 N10. Traîneau à chiens : on ne comprend pas comment se déplacer ; montrer l'attelage et la race pendant le choix ; longueur de la course réglable.
 N11. Montagne : une troisième épreuve (l'auteur attend des propositions).
 N12. Mer de balles : on traverse les toboggans et les escaliers ; on doit monter dessus en marchant et être arrêté par le côté ou le dessous.
-N13. Panneau des défis à refaire ; difficulté (niveau et vitesse des adversaires) ; taille des équipements réglable séparément (jusqu'à 3 ou 4 fois), plus de 200 combinaisons.
+N13. Mer de balles : taille des équipements réglable séparément (jusqu'à trois ou quatre fois), plus d'équipements et de combinaisons (le panneau des défis
+et la difficulté sont faits : `js/plus/defis.js`).
 N14. Stands de nourriture et de cosmétiques : 3 ou 4 choix au plus, sans « pour combien de personnes » ni supplément en cinquième ou sixième choix.
 
 ## À faire, dans l'ordre
