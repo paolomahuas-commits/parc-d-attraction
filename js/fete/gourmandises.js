@@ -1,5 +1,5 @@
 // Les spécialités du marché gourmand (134) : ce que le promeneur tient en main avant de le déguster.
-import { THREE } from '../core.js';
+import { THREE, mat } from '../core.js';
 import { paint, box, cyl, ball, cone, ring, beam, put } from '../park/kit.js';
 
 export const FOODS = { gaufre: '#d8933a', churros: '#c9772e', glace: '#ff7ab8', popcorn: '#fff2c0', fraises: '#7a3f2a', bretzel: '#8a5a2a', limonade: '#ffe14d', chocolat: '#7a4a2a' };
@@ -41,14 +41,70 @@ export function makeFood(kind, up, food) {
   }
 }
 
+// ---------- Les belles matières ----------
+// Le verre : on voit au travers, même soudé au décor.
+let pane = null;
+export const clear = () => {
+  if (!pane) { pane = mat('#dff4ff', { realColor: '#eafaff', rough: 0.05, metal: 0.1 }); for (const m of [pane.toon, pane.real]) Object.assign(m, { transparent: true, opacity: 0.3, depthWrite: false }); }
+  return pane;
+};
+// Un tout petit grain, sans arête arrondie : il y en a des centaines.
+const grain = (a, b = a, c = a) => new THREE.BoxGeometry(a, b, c);
+// Un cordon de pâte lisse, plus ou moins épais selon l'endroit : « thick(k) » multiplie le rayon.
+export function dough(points, r, thick = () => 1, { closed = false, n = 44, sides = 8 } = {}) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(p[0], p[1], p[2] ?? 0)), closed), geo = new THREE.TubeGeometry(curve, n, r, sides, closed), at = geo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i <= n; i++) {
+    const c = curve.getPointAt(closed ? (i / n) % 1 : i / n), k = thick(i / n);
+    for (let j = 0; j <= sides; j++) { const q = i * (sides + 1) + j; v.fromBufferAttribute(at, q).sub(c).multiplyScalar(k).add(c); at.setXYZ(q, v.x, v.y, v.z); }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+// Une tranche d'agrume : l'écorce, la peau blanche et ses quartiers. Elle fait face à z.
+export function slice(g, [x, y, z], r, rind = '#ffc61a', flesh = '#ffe14d', rot = [0, 0, 0]) {
+  const s = new THREE.Group();
+  s.position.set(x, y, z);
+  s.rotation.set(...rot);
+  g.add(s);
+  put(s, cyl(r, r, r * 0.22, 20).rotateX(Math.PI / 2), paint(rind, { rough: 0.5 }), [0, 0, 0]);
+  put(s, cyl(r * 0.88, r * 0.88, r * 0.26, 20).rotateX(Math.PI / 2), paint('#fffbe6', { rough: 0.7 }), [0, 0, 0]);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    put(s, new THREE.CylinderGeometry(r * 0.72, r * 0.72, r * 0.3, 3, 1, false, -0.3, 0.6).rotateX(Math.PI / 2), paint(flesh, { rough: 0.25 }), [Math.cos(a) * r * 0.07, Math.sin(a) * r * 0.07, 0], [0, 0, a]);
+  }
+  return s;
+}
+// Une paille rayée, un peu penchée.
+function strawOf(g, x, y, z, long, color, lean = -0.2) {
+  const s = new THREE.Group();
+  s.position.set(x, y, z);
+  s.rotation.z = lean;
+  g.add(s);
+  for (let i = 0; i < 8; i++) put(s, cyl(0.0085, 0.0085, long / 8, 8), paint(i % 2 ? '#ffffff' : color, { rough: 0.4 }), [0, (i + 0.5) * (long / 8), 0]);
+}
+// Une vraie fraise, la pointe en bas : sa chair, ses graines et sa collerette ; « dip » la trempe.
+const berryShape = (k = 1, from = 0, to = 1) => new THREE.LatheGeometry(Array.from({ length: 10 }, (_, i) => { const u = from + ((to - from) * i) / 9; return new THREE.Vector2(Math.max(0.0005, 0.036 * Math.sin(Math.PI * Math.min(1, u * 0.62 + 0.02)) ** 0.85 * (u > 0.86 ? 1 - ((u - 0.86) / 0.14) ** 2 * 0.55 : 1) * k), -0.048 + u * 0.09); }), 14);
+export function strawberry(g, dip = null, lines = null) {
+  put(g, berryShape(), paint('#dc1f38', { rough: 0.25 }), [0, 0, 0]);
+  for (let i = 0; i < 16; i++) { const a = i * 2.4, u = 0.5 + (i % 5) * 0.09, r = 0.0355 * Math.sin(Math.PI * (u * 0.62 + 0.02)) ** 0.85; put(g, ball(0.0026, 4, 2), paint('#ffe08a', { rough: 0.5 }), [Math.cos(a) * r, -0.048 + u * 0.09, Math.sin(a) * r], null, [1, 1.7, 1]); }
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; put(g, cone(0.008, 0.034, 5), paint('#3f9a3a', { rough: 0.8 }), [Math.cos(a) * 0.017, 0.043, Math.sin(a) * 0.017], [Math.sin(a) * 1.25, 0, -Math.cos(a) * 1.25], [1, 1, 0.5]); }
+  put(g, cyl(0.0025, 0.003, 0.02, 5), paint('#5cae4a'), [0, 0.053, 0]);
+  if (!dip) return;
+  // Le chocolat nappe les deux tiers, avec ses coulures.
+  const coat = paint(dip, { rough: 0.15 });
+  put(g, berryShape(1.07, 0, 0.62), coat, [0, -0.002, 0]);
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; put(g, ball(0.0125, 6, 4), coat, [Math.cos(a) * 0.0275, 0.006 + (i % 3) * 0.006, Math.sin(a) * 0.0275], null, [1, 1 + (i % 2) * 0.6, 0.8]); }
+  if (lines) for (let i = 0; i < 4; i++) put(g, new THREE.TorusGeometry(0.019 + i * 0.0045, 0.0018, 5, 16), paint(lines, { rough: 0.2 }), [0, -0.034 + i * 0.011, 0], [Math.PI / 2 + 0.28, 0, 0]);
+}
+
 // ---------- Gaufres et bretzels composés ----------
 // Chaque forme dessine la pâte et renvoie les endroits, sur la face, où poser les garnitures.
 function waffle(g, form) {
   const dough = paint('#d8933a', { rough: 0.8 }), line = paint('#b9722a');
   const grid = (w, h) => {
     for (let i = -1; i <= 1; i++) {
-      put(g, box(w, 0.012, 0.058), line, [0, (i * h) / 3.4, 0]);
-      put(g, box(0.012, h, 0.058), line, [(i * w) / 3.4, 0, 0]);
+      put(g, grain(w, 0.012, 0.058), line, [0, (i * h) / 3.4, 0]);
+      put(g, grain(0.012, h, 0.058), line, [(i * w) / 3.4, 0, 0]);
     }
   };
   const spots = (w, h) => {
@@ -82,34 +138,38 @@ function waffle(g, form) {
   return spots(w, h);
 }
 
+// Le nœud du bretzel : deux oreilles, un ventre épais, les bouts croisés qui retombent dessus.
+const KNOT = [[0.5, -0.6, 0.16], [0.3, -0.22, 0.13], [0, 0.1, 0.1], [-0.34, 0.5, 0.02], [-0.72, 0.64, 0], [-1, 0.24, 0], [-0.86, -0.36, 0], [-0.44, -0.76, 0], [0, -0.86, 0], [0.44, -0.76, 0], [0.86, -0.36, 0], [1, 0.24, 0], [0.72, 0.64, 0], [0.34, 0.5, -0.02], [0, 0.1, -0.1], [-0.3, -0.22, 0.06], [-0.5, -0.6, 0.16]];
 function pretzel(g, form) {
-  const dough = paint('#8a5a2a', { rough: 0.45 });
-  // Un cordon de pâte : des boules serrées le long d'un tracé.
-  const cord = (points, r) => points.map(([x, y, z = 0]) => (put(g, ball(r, 8, 6), dough, [x, y, z]), [x, y]));
+  const crust = paint('#9a5a22', { rough: 0.25 }), crumb = paint('#f0cf96', { rough: 0.9 });
   const steps = (n, at) => Array.from({ length: n }, (_, i) => at(i / (n - 1), i));
+  // L'entaille claire, là où la pâte s'est ouverte en cuisant.
+  const split = (x, y, z, w, turn = 0) => put(g, ball(0.01, 10, 6), crumb, [x, y, z], [0, 0, turn], [w / 0.01, 0.75, 0.4]);
   if (form === 'baton') {
-    put(g, cyl(0.035, 0.035, 0.32, 10), dough, [0, 0, 0]);
-    for (const y of [-0.16, 0.16]) put(g, ball(0.035, 10, 8), dough, [0, y, 0]);
-    return steps(12, (k, i) => [(i % 2 ? 0.014 : -0.014), -0.14 + 0.28 * k]);
+    put(g, dough([[0, -0.17], [0.004, -0.06], [-0.004, 0.06], [0, 0.17]], 0.036, (k) => 0.55 + Math.sin(Math.PI * k) ** 0.4 * 0.5), crust, [0, 0, 0]);
+    for (let i = 0; i < 4; i++) split(0, -0.1 + i * 0.066, 0.033, 0.026, 0.6);
+    return steps(12, (k, i) => [(i % 2 ? 0.016 : -0.016), -0.14 + 0.28 * k]);
   }
   if (form === 'torsade') {
-    cord(steps(26, (k, i) => [Math.sin(i * 0.8) * 0.032, -0.16 + 0.32 * k, Math.cos(i * 0.8) * 0.02]), 0.032);
-    cord(steps(26, (k, i) => [-Math.sin(i * 0.8) * 0.032, -0.16 + 0.32 * k, -Math.cos(i * 0.8) * 0.02]), 0.032);
-    return steps(12, (k, i) => [(i % 2 ? 0.035 : -0.035), -0.14 + 0.28 * k]);
+    for (const s of [0, Math.PI]) put(g, dough(steps(18, (k) => [Math.sin(k * 11 + s) * 0.03, -0.17 + 0.34 * k, Math.cos(k * 11 + s) * 0.02]), 0.03, (k) => 0.5 + Math.sin(Math.PI * k) ** 0.4 * 0.55), crust, [0, 0, 0]);
+    return steps(12, (k, i) => [(i % 2 ? 0.03 : -0.03), -0.14 + 0.28 * k]);
   }
   if (form === 'coeur') {
-    return cord(steps(44, (k) => {
+    const heart = steps(33, (k) => {
       const t = k * Math.PI * 2;
       return [0.0085 * 16 * Math.sin(t) ** 3, 0.0085 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) + 0.02];
-    }), 0.027);
+    });
+    put(g, dough(heart.slice(0, -1), 0.029, () => 1, { closed: true }), crust, [0, 0, 0]);
+    return heart.filter((_, i) => i % 2);
   }
   if (form === 'anneau') {
-    put(g, ring(0.105, 0.036, 28), dough, [0, 0, 0], [Math.PI / 2, 0, 0]);
+    put(g, ring(0.105, 0.036, 28), crust, [0, 0, 0], [Math.PI / 2, 0, 0]);
     return steps(14, (k, i) => [Math.cos((i / 14) * Math.PI * 2) * 0.105, Math.sin((i / 14) * Math.PI * 2) * 0.105]);
   }
-  put(g, ring(0.11, 0.032, 26), dough, [0, 0.02, 0], [Math.PI / 2, 0, 0]);
-  for (const side of [-1, 1]) put(g, ring(0.052, 0.025, 18), dough, [side * 0.048, -0.01, 0.012], [Math.PI / 2, 0, 0]);
-  return [...steps(10, (k, i) => [Math.cos((i / 10) * Math.PI * 2) * 0.11, 0.02 + Math.sin((i / 10) * Math.PI * 2) * 0.11]), [-0.048, 0.04], [0.048, 0.04], [-0.048, -0.06], [0.048, -0.06]];
+  const at = (p) => [p[0] * 0.135, p[1] * 0.135 + 0.01, p[2] * 0.2];
+  put(g, dough(KNOT.map(at), 0.027, (k) => 0.55 + 0.75 * Math.sin(Math.PI * k) ** 1.3, { n: 64 }), crust, [0, 0, 0]);
+  split(0, -0.11, 0.03, 0.042);
+  return [3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 1, 15].map((n) => at(KNOT[n])).map(([x, y]) => [x, y]);
 }
 
 // Les garnitures se partagent les endroits libres : poudre, filet, morceaux ou nuage de crème.
@@ -120,12 +180,12 @@ function garnish(g, spots, toppings, depth) {
     spots.forEach(([x, y], i) => {
       if (i % n !== t) return;
       const z = depth + t * 0.004, turn = (i * 2.4) % Math.PI;
-      if (style === 'filet') put(g, box(0.062, 0.016, 0.014, 0.006), pair, [x, y, z], [0, 0, turn * 0.5 - 0.7]);
+      if (style === 'filet') put(g, grain(0.052, 0.012, 0.014), pair, [x, y, z - 0.004], [0, 0, -0.6 + Math.sin(i * 2.4) * 0.15]);
       else if (style === 'morceaux') put(g, ball(0.022, 9, 7), pair, [x, y, z + 0.006], null, [1, 1, 0.7]);
       else if (style === 'nuage') {
         put(g, ball(0.03, 9, 7), pair, [x, y, z + 0.008]);
         put(g, ball(0.018, 8, 6), pair, [x, y + 0.012, z + 0.028]);
-      } else for (let k = 0; k < 3; k++) put(g, ball(0.008, 5, 4), pair, [x + Math.cos(turn + k * 2.1) * 0.018, y + Math.sin(turn + k * 2.1) * 0.018, z + 0.002]);
+      } else for (let k = 0; k < 3; k++) put(g, grain(0.0125), pair, [x + Math.cos(turn + k * 2.1) * 0.018, y + Math.sin(turn + k * 2.1) * 0.018, z + 0.002]);
     });
   });
 }
@@ -150,7 +210,7 @@ export function makePastry(kind, o, food) {
   food.position.y = 0.09 + 0.05 * k;
   fan(food, o.number ?? 1, k, (g) => {
     const spots = (kind === 'gaufre' ? waffle : pretzel)(g, o.form);
-    garnish(g, spots, o.toppings ?? [], kind === 'gaufre' ? 0.032 : 0.036);
+    garnish(g, spots, o.toppings ?? [], kind === 'gaufre' ? 0.032 : 0.03);
   });
   return kind === 'gaufre' ? '#d8933a' : '#8a5a2a';
 }
@@ -166,7 +226,7 @@ function sprinkle(g, toppings, r, y, x = 0, z = 0) {
     for (let i = t; i < 18; i += toppings.length) {
       const a = i * 2.4, h = 0.3 + (i % 6) * 0.13, s = Math.sqrt(1 - h * h), pair = paint(hue(color, i), { rough: 0.5 });
       const at = [x + Math.cos(a) * s * r, y + h * r, z + Math.sin(a) * s * r];
-      if (style === 'filet') put(g, box(r * 0.55, r * 0.12, r * 0.12, r * 0.04), pair, at, [0, -a, Math.cos(a) * 0.6]);
+      if (style === 'filet') put(g, grain(r * 0.55, r * 0.12, r * 0.12), pair, at, [0, -a, Math.cos(a) * 0.6]);
       else if (style === 'cube') put(g, box(r * 0.26, r * 0.22, r * 0.26, r * 0.07), pair, at, [a, a, 0]);
       else put(g, ball(r * (style === 'morceaux' ? 0.17 : style === 'nuage' ? 0.3 : 0.085), 6, 5), pair, at);
     }
@@ -218,7 +278,6 @@ function popcorn(o, up, food) {
 // Les fraises trempées, présentées de cinq façons ; une bouchée par fraise.
 function strawberries(o, up, food) {
   const n = o.size ?? 5, form = o.forme;
-  const red = paint('#d81f3c', { rough: 0.35 }), choc = paint(o.chocolat, { rough: 0.25 }), leaf = paint('#3f8f3a', { rough: 0.8 });
   const at = [];
   if (form === 'barquette') {
     const cols = Math.ceil(Math.sqrt(n * 1.6)), rows = Math.ceil(n / cols);
@@ -254,10 +313,11 @@ function strawberries(o, up, food) {
     g.position.set(...p);
     g.userData.k = 1;
     food.add(g);
-    put(g, ball(0.035, 10, 8), red, [0, 0.01, 0], null, [1, 1.15, 1]);
-    put(g, ball(0.037, 10, 8), choc, [0, -0.012, 0], null, [1.02, 0.85, 1.02]);
-    put(g, cone(0.022, 0.014, 6), leaf, [0, 0.052, 0], [Math.PI, i, 0]);
-    sprinkle(g, o.toppings ?? [], 0.038, -0.012);
+    strawberry(g, o.chocolat, o.toppings?.length ? null : o.chocolat === '#fff0d8' ? '#5a2c16' : '#fff0d8');
+    g.rotation.y = i * 1.3;
+    (o.toppings ?? []).forEach(({ color }) => {
+      for (let q = 0; q < 22; q++) { const a = q * 2.4, u = 0.1 + (q % 7) * 0.075, r = 0.0385 * Math.sin(Math.PI * (u * 0.62 + 0.02)) ** 0.85; put(g, grain(0.0055, 0.0055, 0.011), paint(hue(color, q), { rough: 0.5 }), [Math.cos(a) * r, -0.05 + u * 0.09, Math.sin(a) * r], [q, a, 0]); }
+    });
     return g;
   });
   food.userData.per = 1;
@@ -346,35 +406,59 @@ function churros(o, up, food) {
   return '#c9772e';
 }
 
+// La limonade : un vrai verre transparent, ses glaçons, sa tranche de fruit, sa menthe et sa paille rayée.
+const FRUIT = { '#ffe14d': ['#ffc61a', '#ffe14d'], '#ff6a8a': null, '#5fd8a8': ['#5aa82a', '#c8ea6a'], '#ffb46a': ['#ff8a3a', '#ffb46a'] };
 function lemonade(o, up, food) {
-  const k = o.size ?? 1, form = o.forme;
-  const juice = paint(o.color, { rough: 0.1, metal: 0.15 });
+  const k = o.size ?? 1, form = o.forme ?? 'verre', color = o.color ?? '#ffe14d';
+  const juice = paint(color, { rough: 0.1 }), deep = paint(`#${new THREE.Color(color).multiplyScalar(0.82).getHexString()}`, { rough: 0.1 }), froth = paint('#fffdf0', { rough: 0.8 });
   food.position.y = 0.06 + 0.08 * k;
   fan(food, 1, k, (g) => {
-    let top = 0.1;
+    let top = 0.085, wide = 0.055;
     if (form === 'bouteille') {
-      put(g, cyl(0.055, 0.055, 0.17, 16), juice, [0, 0, 0]);
-      put(g, cyl(0.022, 0.05, 0.06, 12), juice, [0, 0.11, 0]);
-      put(g, cyl(0.022, 0.022, 0.025, 10), paint('#e2475f'), [0, 0.15, 0]);
-      top = 0.16;
+      const shape = [[0.001, -0.1], [0.055, -0.1], [0.058, -0.08], [0.058, 0.04], [0.045, 0.085], [0.024, 0.115], [0.022, 0.165], [0.026, 0.168]].map((p) => new THREE.Vector2(...p));
+      put(g, new THREE.LatheGeometry(shape.map((p) => new THREE.Vector2(p.x * 0.9, Math.min(0.1, p.y * 0.98))), 18), juice, [0, 0, 0]);
+      put(g, new THREE.LatheGeometry(shape, 20), clear(), [0, 0, 0]);
+      put(g, cyl(0.0595, 0.0595, 0.07, 20), paint('#fffaf0', { rough: 0.7 }), [0, -0.025, 0]);
+      for (const y of [0.012, -0.062]) put(g, cyl(0.0602, 0.0602, 0.008, 20), deep, [0, y, 0]);
+      if (FRUIT[color] !== null) slice(g, [0, -0.025, 0.059], 0.026, ...(FRUIT[color] ?? []));
+      else { const b = new THREE.Group(); b.position.set(0, -0.025, 0.058); b.scale.setScalar(0.7); g.add(b); strawberry(b); }
+      top = 0.15;
+      wide = 0.016;
     } else if (form === 'coco') {
-      put(g, ball(0.09, 14, 10), paint('#7a4a2a', { rough: 0.95 }), [0, 0, 0]);
-      put(g, cyl(0.062, 0.062, 0.02, 14), paint('#fffaf0'), [0, 0.072, 0]);
-      put(g, cyl(0.048, 0.048, 0.022, 14), juice, [0, 0.076, 0]);
+      put(g, ball(0.09, 18, 12), paint('#7a4a2a', { rough: 0.95 }), [0, 0, 0]);
+      for (let i = 0; i < 26; i++) { const a = i * 2.4, h = -0.8 + (i / 26) * 1.5, r = Math.sqrt(1 - h * h) * 0.091; put(g, grain(0.004, 0.03, 0.004), paint('#a87a4a', { rough: 1 }), [Math.cos(a) * r, h * 0.091, Math.sin(a) * r], [0, a, h]); }
+      put(g, cyl(0.066, 0.06, 0.02, 20), paint('#fffaf0'), [0, 0.072, 0]);
+      put(g, cyl(0.052, 0.052, 0.022, 20), juice, [0, 0.076, 0]);
+      // La petite ombrelle.
+      put(g, cyl(0.002, 0.002, 0.12, 5), paint('#e8d0a0'), [-0.045, 0.13, 0.01], [0, 0, 0.35]);
+      for (let i = 0; i < 8; i++) put(g, new THREE.ConeGeometry(0.052, 0.026, 3, 1, true, (i / 8) * Math.PI * 2, Math.PI / 4), paint(i % 2 ? '#fff7ef' : '#ff5f8f', { side: THREE.DoubleSide }), [-0.066, 0.187, 0.01], [0, 0, 0.35]);
       top = 0.085;
+      wide = 0.045;
     } else {
-      const wide = form === 'bocal' ? 0.075 : 0.062;
-      put(g, cyl(wide, wide * (form === 'bocal' ? 1 : 0.82), 0.19, 14), juice, [0, 0.01, 0]);
-      if (form === 'bocal') put(g, new THREE.TorusGeometry(0.045, 0.01, 6, 14), paint('#bfe8ff', { rough: 0.1 }), [0.1, 0.01, 0]);
-      if (form === 'gobelet') put(g, cyl(0.066, 0.066, 0.022, 16), paint('#fff7ef'), [0, 0.115, 0]);
-      put(g, ball(0.034, 8, 6), paint('#ffd23a'), [-wide, 0.11, 0], null, [1, 1, 0.3]);
-      top = 0.11;
+      const jar = form === 'bocal', low = jar ? 0.066 : 0.046, high = jar ? 0.068 : 0.064;
+      put(g, cyl(high - 0.006 - (jar ? 0 : 0.003), low - 0.004, 0.165, 20), juice, [0, 0, 0]);
+      put(g, cyl(low - 0.002, low - 0.005, 0.045, 20), deep, [0, -0.0605, 0]);
+      put(g, new THREE.CylinderGeometry(high, low, 0.2, 22, 1, true), clear(), [0, 0.01, 0]);
+      put(g, cyl(low, low * 0.96, 0.012, 22), clear(), [0, -0.092, 0]);
+      put(g, ring(high, 0.0035, 26), clear(), [0, 0.11, 0]);
+      if (jar) {
+        for (const y of [0.088, 0.1]) put(g, ring(high + 0.001, 0.004, 26), paint('#d8dde6', { metal: 0.85, rough: 0.2 }), [0, y, 0]);
+        put(g, new THREE.TorusGeometry(0.042, 0.0085, 8, 18, Math.PI), clear(), [high - 0.002, 0.005, 0], [0, 0, -Math.PI / 2]);
+      }
+      // L'écume et les bulles qui montent le long du verre.
+      put(g, cyl(high - 0.0095, high - 0.0095, 0.006, 20), froth, [0, 0.083, 0]);
+      put(g, cyl(high - 0.018, high - 0.018, 0.008, 18), juice, [0, 0.0835, 0]);
+      for (let i = 0; i < 14; i++) { const a = i * 2.4, y = -0.06 + ((i * 0.37) % 1) * 0.13, r = low + (high - low) * ((y + 0.09) / 0.2) - 0.006; put(g, ball(0.0032 + (i % 3) * 0.001, 6, 5), froth, [Math.cos(a) * r, y, Math.sin(a) * r]); }
+      // La tranche à cheval sur le bord.
+      if (FRUIT[color] !== null) slice(g, [-high + 0.004, 0.118, 0.012], 0.036, ...(FRUIT[color] ?? []), [0, 0.5, 0.2]);
+      else { const b = new THREE.Group(); b.position.set(-high + 0.002, 0.118, 0.012); b.rotation.z = 0.5; g.add(b); strawberry(b); }
+      wide = high - 0.022;
     }
-    for (let i = 0; i < (o.ice ?? 0); i++) put(g, box(0.024, 0.024, 0.024, 0.006), paint('#eafcff', { rough: 0.05 }), [Math.cos(i * 2.4) * 0.033, top + 0.004 + (i % 2) * 0.008, Math.sin(i * 2.4) * 0.033], [i, i, 0]);
-    put(g, cyl(0.008, 0.008, 0.16, 6), paint(o.sucre === 0 ? '#3fbf6a' : '#e2475f'), [0.022, top + 0.045, 0], [0, 0, -0.25]);
-    if (o.sucre === 2) put(g, ball(0.012, 6, 5), paint('#ffffff'), [0.044, top + 0.125, 0]);
+    for (let i = 0; i < (o.ice ?? 0); i++) { const q = Math.sqrt((i + 0.5) / Math.max(3, o.ice)) * wide; put(g, box(0.027, 0.027, 0.027, 0.005), paint('#e9fbff', { rough: 0.05 }), [Math.cos(i * 2.4) * q, top + 0.006 + (i % 2) * 0.01 + (i > 4 ? 0.016 : 0), Math.sin(i * 2.4) * q], [i, i * 0.7, 0.3]); }
+    if (color === '#5fd8a8' || color === '#ffe14d') for (let i = 0; i < 4; i++) put(g, ball(0.016, 8, 6), paint('#3fa84a', { rough: 0.7 }), [0.018 + Math.cos(i * 1.6) * 0.014, top + 0.028 + (i % 2) * 0.008, 0.026 + Math.sin(i * 1.6) * 0.012], [0.4, i * 1.6, 0.5], [1, 0.25, 0.6]);
+    strawOf(g, 0.012, top - 0.02, 0, 0.16, color === '#ff6a8a' ? '#3f7fd8' : '#e2475f');
   });
-  return o.color;
+  return color;
 }
 
 function iceCream(o, up, food) {
@@ -401,13 +485,20 @@ function iceCream(o, up, food) {
   return scoops[0];
 }
 
+// Le chocolat chaud : une tasse ronde et sa soucoupe, un filet de mousse et la vapeur qui s'en échappe.
 function cocoa(o, up, food) {
-  const k = o.size ?? 1, red = paint('#e2475f', { rough: 0.3 });
+  const k = o.size ?? 1, glaze = paint('#e2475f', { rough: 0.15 }), white = paint('#fff7ef', { rough: 0.2 }), drink = paint(o.color, { rough: 0.12 });
   food.position.y = 0.07 + 0.06 * k;
   fan(food, 1, k, (g) => {
-    put(g, cyl(0.085, 0.07, 0.16, 14), red, [0, 0, 0]);
-    put(g, cyl(0.072, 0.072, 0.02, 14), paint(o.color, { rough: 0.3 }), [0, 0.078, 0]);
-    put(g, ring(0.045, 0.012, 14).rotateX(Math.PI / 2), red, [0.1, 0, 0]);
+    const bowl = [[0.001, -0.08], [0.045, -0.08], [0.05, -0.072], [0.072, -0.045], [0.084, 0], [0.087, 0.05], [0.089, 0.082], [0.085, 0.086], [0.08, 0.082], [0.077, 0.05]].map((p) => new THREE.Vector2(...p));
+    put(g, new THREE.LatheGeometry(bowl, 26), glaze, [0, 0, 0]);
+    put(g, cyl(0.0875, 0.0862, 0.022, 26), white, [0, 0.03, 0]);
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; put(g, ball(0.0085, 8, 6), paint('#ffc531', { rough: 0.3 }), [Math.cos(a) * 0.087, 0.03, Math.sin(a) * 0.087]); }
+    put(g, new THREE.TorusGeometry(0.036, 0.0095, 8, 18, Math.PI * 1.15), glaze, [0.085, 0.008, 0], [0, 0, -Math.PI * 0.575]);
+    put(g, cyl(0.1, 0.05, 0.012, 26), white, [0, -0.084, 0]);
+    put(g, ring(0.1, 0.004, 28), glaze, [0, -0.078, 0]);
+    put(g, cyl(0.08, 0.08, 0.006, 24), drink, [0, 0.072, 0]);
+    put(g, new THREE.TorusGeometry(0.073, 0.006, 6, 26).rotateX(Math.PI / 2), paint(`#${new THREE.Color(o.color).lerp(new THREE.Color('#fff2dc'), 0.45).getHexString()}`, { rough: 0.7 }), [0, 0.075, 0]);
     sprinkle(g, o.toppings ?? [], 0.07, 0.07);
   });
   return o.color;

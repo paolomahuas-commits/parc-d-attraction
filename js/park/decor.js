@@ -1,5 +1,6 @@
 // Le décor au sol : mosaïques, parterres, bancs et réverbères, et les trois places des grandes roues
 // (un village gourmand, un jardin fleuri et une aire de jeux).
+import { dressCounter } from '../fete/vitrines.js';
 import { THREE, mat, mesh, instanced, setInstance, rng, canvasTexture } from '../core.js';
 import { WHEELS, PLAZA_RADIUS, LAGOON, WORLD_RADIUS, CYCLEWAY, inBeach } from '../layout.js';
 import { paint, glow, cloth, box, cyl, ball, cone, ring, put, group, beam, bake, board, lamps, swag, bakeByArea } from './kit.js';
@@ -129,7 +130,7 @@ export function buildDecor(parent, world, free, solids) {
     if (sells[name]) snacks.push({ kind: 'snack', snack: sells[name][0], label: sells[name][1], x: x + Math.sin(ry) * 2.5, z: z + Math.cos(ry) * 2.5, r: 1.2 });
     if (name === 'Gaufres') waffleHouse(g);
     else if (name === 'Glaces') parlour(g);
-    else booth(g, color, goods);
+    else booth(g, color, goods, sells[name]?.[0]);
     const sign = board(name, color, 2.9, 0.7);
     const high = name === 'Gaufres' || name === 'Glaces' ? 3.55 : 3.95;
     sign.position.set(x + Math.sin(ry) * (high < 3.9 ? 1.72 : 0), high, z + Math.cos(ry) * (high < 3.9 ? 1.72 : 0));
@@ -218,7 +219,7 @@ export function buildDecor(parent, world, free, solids) {
   };
 
   // Les autres chalets à comptoir, avec leur auvent rayé.
-  const booth = (g, color, goods) => {
+  const booth = (g, color, goods, kind) => {
     put(g, box(3.4, 0.16, 2.6), WOOD(), [0, 0.08, 0]);
     put(g, box(3.2, 2.7, 0.14), paint('#fbf1e2'), [0, 1.5, -1.15]);
     for (const s of [-1.55, 1.55]) {
@@ -229,7 +230,8 @@ export function buildDecor(parent, world, free, solids) {
     put(g, box(3.5, 0.09, 0.65), WOOD(), [0, 1.14, 1.1]);
     for (const s of [-1, 1]) put(g, box(3.8, 0.12, 1.75), paint(color), [0, 3.15, s * 0.72], [s * 0.45, 0, 0]);
     for (let i = 0; i < 8; i++) put(g, box(0.42, 0.06, 1.0), i % 2 ? WHITE() : paint(color), [-1.47 + i * 0.42, 2.62, 1.68], [0.4, 0, 0]);
-    for (let i = 0; i < 5; i++) goods(g, -1.1 + i * 0.55, i);
+    if (kind) dressCounter(g, kind, color, { w: 3.25, y: 1.185, z: 1.08, front: 1.275, wall: -1.07, crown: [0, 4.5, 0], side: 1, slateAt: 0.5 });
+    else for (let i = 0; i < 5; i++) goods(g, -1.1 + i * 0.55, i);
   };
 
   // ---------- La place centrale et les carrefours ----------

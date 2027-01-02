@@ -1,6 +1,7 @@
 // Les nouveaux lieux : entrée monumentale (104), île et grotte secrètes (131), ferme et plage (133),
 // marché gourmand (134), boutique (135), concert (136), accrobranche (137), labyrinthe (138),
 // piscine à balles (139), mur d'escalade (140, dans aventures.js), trampolines (141), arcade (142), chantier (148).
+import { dressCounter } from './vitrines.js';
 import { THREE, applyStyle, rng, canvasTexture, instanced, setInstance, mat, rocky } from '../core.js';
 import { FETE, ILE, PASSERELLE, MER, GREVE } from '../layout.js';
 import { water } from '../world.js';
@@ -481,8 +482,8 @@ function market(ctx) {
     const s = stall(ctx, x, z, row ? Math.PI : 0, { name, color, width: 3.8, keeper: i !== 3 });
     const taste = (guest) => ctx.open('taste', guest, kind);
     spot(ctx, s.x, s.z, `Goûter : ${name}`, 'Goûter', (guest) => (CARTES[kind] ? compose(ctx.park, guest, kind, () => taste(guest)) : (guest.take(kind), taste(guest))), 1.3);
-    const top = group(ctx.still, x, 1.24, z + (row ? -0.75 : 0.75));
-    for (let k = -1; k <= 1; k++) put(top, ball(0.17, 8, 6), paint(k ? color : '#fff0c0'), [k * 0.55, 0, 0]);
+    const turn = row ? -1 : 1, [ex, ez] = dressCounter(group(ctx.still, x, 0, z, row ? Math.PI : 0), kind, color, { w: 3.8, y: 1.15, z: 0.72, front: 1.2, wall: -0.9, crown: [0, 4.02, 1.05], side: i % 2 ? 1 : -1, slateAt: 0.18, closed: true });
+    ctx.solids.push({ x: x + ex * turn, z: z + ez * turn, r: 0.45, h: 1.4 });
   });
   for (let k = 0; k < 2; k++) {
     for (const p of swag([c.x - 13, 4.2, c.z - 4 + k * 8], [c.x + 13, 4.2, c.z - 4 + k * 8], 30, 0.8)) ctx.bulbs.push(p);
