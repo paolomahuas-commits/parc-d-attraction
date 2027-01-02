@@ -12,6 +12,7 @@ Jeu de parc d'attractions en 3D (Three.js 0.170, modules ES, sans étape de cons
 - À chaque demande, annoncer la durée estimée, prévenir à la moitié et aux trois quarts, puis à la fin.
 - Dès qu'un changement est vérifié, le mettre dans le jeu (commit, push, mise à jour de l'artefact), un par un, sans attendre la fin du lot.
 - Prévenir l'auteur chaque fois qu'un point de la liste est terminé.
+- Reporter chaque lot sur `main` dès que ses essais complets sont réussis, sans le redemander (accord de l'auteur du 2/01). Avance rapide seulement, jamais de réécriture ; le travail en cours reste sur la branche de travail.
 - En cas de doute, proposer ou demander plutôt qu'ajouter quelque chose d'incertain.
 - Flèche gauche : Personnaliser (LB et RB changent la valeur). Flèche droite : Défi. Haut et bas : deux gestes propres à chaque attraction ou lieu.
 - Chaque réglage d'une attraction ou d'un lieu offre au moins cinq choix.
@@ -38,7 +39,7 @@ Commande de l'auteur du 2/01 à 09 h 50 UTC (durée annoncée : 12 à 15 h), à 
 - Cris : ils doivent varier et rester réalistes. Le tirage au sort est fait (`JOIES` dans `js/audio.js`). Les voix restent calculées : déposer de vrais enregistrements libres de droits dans `sons/` et les nommer dans `ENREGISTRES`. Freesound interdit les programmes automatiques ; Wikimedia Commons est autorisé dans l'environnement mais limite les demandes.
 - Fait : palais des glaces déplacé aux Hauteurs (`PLUS.glaces`), luge.
 
-Essais complets sur la 5.5 : 146 sur 146. Lancer au plus deux navigateurs à la fois (environ 4 Go chacun), sinon « Target crashed ».
+Les 50 propositions numérotées sont livrées (version 5.6). Essais complets sur la 5.6 : 169 sur 169. Lancer au plus deux navigateurs à la fois (environ 4 Go chacun), sinon « Target crashed ».
 
 Jamais vérifié : vraies manettes, sons entendus, fluidité sur l'appareil de l'auteur, difficulté ressentie.
 
