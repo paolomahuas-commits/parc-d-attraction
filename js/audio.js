@@ -1,6 +1,10 @@
 // Tous les sons sont fabriqués par le navigateur : aucun fichier audio.
 import { voix, klaxon, sifflet, foule, cri } from './sons.js';
 
+// Les exclamations de joie, tirées au sort à chaque fois ; les enregistrements du dossier « sons »
+// (nom de fichier, et pour quoi) passent avant les voix calculées.
+const JOIES = ['youhou', 'wouhou', 'youpi', 'ouais', 'yaha', 'ouh', 'rire'];
+const ENREGISTRES = { joie: [], rire: [], peur: [] };
 const PENTA = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
 
 class Sound {
@@ -16,6 +20,8 @@ class Sound {
     this.onDuck = () => {};
     this.samples = new Map(); // les voix et les klaxons déjà calculés
     this.cries = 'joie';
+    this.heard = []; // les deux dernières exclamations
+    this.real = {}; // les voix enregistrées, une fois chargées
     this.throat = 1; // la hauteur de voix de la personne qui agit
   }
   // 263. L'oreille : où elle est, et de quel côté est la droite.
@@ -112,6 +118,7 @@ class Sound {
     src.connect(this.windFilter).connect(this.windGain).connect(this.fx);
     src.start();
     this.prepare();
+    this.record();
   }
   // Un son calculé une fois, puis gardé.
   sample(key, make) {
@@ -148,6 +155,15 @@ class Sound {
       if (todo.length) setTimeout(step, 350);
     };
     setTimeout(step, 1200);
+  }
+  // Les voix enregistrées arrivent quand elles peuvent : en attendant, les voix calculées suffisent.
+  async record() {
+    for (const [kind, files] of Object.entries(ENREGISTRES)) for (const file of files) {
+      try {
+        const buffer = await this.ctx.decodeAudioData(await (await fetch(`sons/${file}`)).arrayBuffer());
+        (this.real[kind] ??= []).push(buffer);
+      } catch { /* fichier absent : on garde la voix calculée */ }
+    }
   }
   setMuted(m) {
     this.muted = m;
@@ -202,13 +218,25 @@ class Sound {
   voice(kind, pitch = this.throat, delay = 0, gain = 1) {
     if (!this.ctx || this.muted) return;
     // Le réglage « Cris » : rien du tout, seulement les exclamations de joie, ou tout.
-    const scared = kind === 'cri' || kind === 'peur', joy = ['youhou', 'youpi', 'ouais', 'wouhou'].includes(kind);
+    const scared = kind === 'cri' || kind === 'peur', joy = kind !== 'rire' && JOIES.includes(kind);
     if (scared && this.cries !== 'tous') return void this.hiss(0.9, { freq: 400, q: 0.6, gain: 0.16, to: 1500 }); // un souffle de vent
     if (joy && this.cries === 'aucun') return;
-    if (joy) gain *= 0.7;
+    if (joy) {
+      gain *= 0.7;
+      // Jamais deux fois la même à la suite, ni la même que l'avant-dernière.
+      const left = JOIES.filter((k) => !this.heard.includes(k));
+      kind = left[Math.floor(Math.random() * left.length)];
+      this.heard = [kind, this.heard[0]];
+    }
+    const real = this.real[scared ? 'peur' : joy ? 'joie' : kind];
+    if (real?.length) {
+      const pick = Math.floor(Math.random() * (real.length > 1 ? real.length - 1 : 1));
+      real.push(...real.splice(pick, 1)); // la prise choisie passe en dernier : elle ne revient pas tout de suite
+      return void this.play(real[real.length - 1], { gain: 0.6 * gain, rate: this.vary(0.05), delay });
+    }
     // La hauteur est rangée par paliers ; le reste se règle à la lecture.
     const step = Math.round(Math.log2(pitch) * 4), base = 2 ** (step / 4);
-    const takes = kind === 'cri' || kind === 'peur' || kind === 'rire' ? 3 : kind === 'youhou' || kind === 'wouhou' ? 2 : 1;
+    const takes = kind === 'cri' || kind === 'peur' || kind === 'rire' ? 3 : joy ? 4 : 1;
     const take = 1 + Math.floor(Math.random() * takes);
     const buffer = this.sample(`voix:${kind}:${step}:${take}`, (sr) => voix(sr, kind, base, take));
     const level = { cri: 0.42, peur: 0.34, salut: 0.45, hop: 0.3, aie: 0.45, rire: 0.45 }[kind] ?? 0.42;

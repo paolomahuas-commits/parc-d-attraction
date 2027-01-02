@@ -151,6 +151,23 @@ const WORDS = {
     [0.27, f * 1.22, 0.55, 0, 'l', 0], [0.33, f * 1.3, 1, 0, 'y', 0], [0.47, f * 1.05, 0.8, 0, 'y', 0], [0.56, f, 0, 0.05, 'y', 0]],
 };
 
+// Deux exclamations de plus : un « yaha ! » qui bondit, et un long « ouuuh » qui monte et redescend.
+WORDS.yaha = (f) => [[0, f * 1.2, 0, 0, 'i'], [0.03, f * 1.35, 0.8, 0, 'i'], [0.1, f * 1.7, 1, 0, 'a'], [0.24, f * 1.8, 0.9, 0.05, 'a'], [0.28, f * 1.8, 0, 0.7, 'a'],
+  [0.35, f * 2.1, 0.95, 0.2, 'a'], [0.55, f * 2.5, 1, 0.05, 'a'], [0.8, f * 2.3, 0.8, 0.05, 'a'], [1.02, f * 1.6, 0, 0.1, 'a']];
+WORDS.ouh = (f) => [[0, f * 1.3, 0, 0.1, 'u'], [0.06, f * 1.45, 0.85, 0.05, 'u'], [0.4, f * 2.3, 1, 0, 'oo'], [0.75, f * 2.6, 1, 0, 'oo'], [1.05, f * 2.1, 0.8, 0.05, 'u'], [1.3, f * 1.5, 0, 0.1, 'u']];
+
+// Personne ne crie deux fois pareil : d'une prise à l'autre, le rythme, la hauteur et l'élan changent.
+function humain(keys, seed) {
+  if (seed <= 1) return keys;
+  const r = hazard(seed * 31 + 11), pace = 0.86 + r() * 0.34, lift = 0.94 + r() * 0.14;
+  let t = 0, before = 0;
+  return keys.map(([at, pitch, ...rest]) => {
+    t += (at - before) * pace * (0.9 + r() * 0.22);
+    before = at;
+    return [t, pitch * lift * (0.97 + r() * 0.06), ...rest];
+  });
+}
+
 // Un rire : des « ha » qui descendent, chacun précédé de son souffle.
 function laugh(f, seed) {
   const r = hazard(seed * 7 + 3), keys = [[0, f * 1.6, 0, 0, 'a']];
@@ -179,8 +196,8 @@ export function voix(sr, kind, pitch = 1, seed = 1) {
   if (kind === 'peur' || kind === 'cri') return speak(sr, scream(f, seed), { ...o, rough: kind === 'cri' ? 0.5 : 0.3, breath: 0.22, jitter: 0.022, vibrato: 0.035, open: 0.42, effort: 0.9 });
   if (kind === 'rire') return speak(sr, laugh(f, seed), { ...o, breath: 0.12, vibrato: 0, level: 0.75 });
   const word = WORDS[kind] ?? WORDS.oh;
-  const shout = ['youhou', 'wouhou', 'ouais', 'youpi', 'aie'].includes(kind);
-  return speak(sr, word(f), { ...o, breath: 0.07, vibrato: kind === 'youhou' || kind === 'wouhou' ? 0.035 : 0.012, open: shout ? 0.42 : 0.56, effort: shout ? 1.1 : 0.35 });
+  const shout = ['youhou', 'wouhou', 'ouais', 'youpi', 'yaha', 'ouh', 'aie'].includes(kind);
+  return speak(sr, humain(word(f), seed), { ...o, breath: 0.07 + (seed % 3) * 0.03, vibrato: ['youhou', 'wouhou', 'ouh'].includes(kind) ? 0.035 : 0.012, open: shout ? 0.42 : 0.56, effort: shout ? 1.1 : 0.35 });
 }
 
 // ---------- Les animaux de la ferme ----------

@@ -1,4 +1,5 @@
 // Musique de fête foraine et ambiances, entièrement fabriquées par le navigateur. Airs originaux.
+import { sound } from './audio.js';
 
 const freq = (m) => 440 * 2 ** ((m - 69) / 12);
 const STEPS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -771,29 +772,8 @@ export class Music {
   scream(level = 1) {
     if (this.cries !== 'tous' || !this.ctx || this.ctx.state !== 'running' || this.timers.scream > 0) return;
     this.timers.scream = 3.5;
-    const ctx = this.ctx;
-    for (let k = 0; k < 4; k++) {
-      const t = ctx.currentTime + k * 0.09 + Math.random() * 0.12;
-      const base = 520 + Math.random() * 420, length = 0.8 + Math.random() * 0.7;
-      const osc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(base * 0.8, t);
-      osc.frequency.linearRampToValueAtTime(base * 1.35, t + length * 0.35);
-      osc.frequency.linearRampToValueAtTime(base * 0.95, t + length);
-      this.vibrato.connect(osc.detune);
-      osc.onended = () => { try { this.vibrato.disconnect(osc.detune); } catch { /* déjà détaché */ } };
-      const mouth = ctx.createBiquadFilter();
-      mouth.type = 'bandpass';
-      mouth.frequency.value = 1100 + Math.random() * 500;
-      mouth.Q.value = 3.5;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.05 * level, t + 0.15);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + length);
-      osc.connect(mouth).connect(g).connect(this.air);
-      osc.start(t);
-      osc.stop(t + length + 0.05);
-    }
+    // Trois passagers s'exclament, chacun de sa voix : les mêmes exclamations de joie que dans le reste du parc.
+    for (let k = 0; k < 3; k++) sound.voice('youhou', 0.8 + Math.random() * 0.75, k * 0.16 + Math.random() * 0.2, 0.55 * level);
   }
 
   bird(t) {

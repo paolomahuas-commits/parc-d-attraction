@@ -56,7 +56,7 @@ export const SKATE = { x: -14, z: 112, w: 52, d: 34 };
 export const PLUS = {
   train: { x: -48, z: -8, w: 22, d: 18 },
   manoir: { x: -81, z: 6, w: 16, d: 16 },
-  glaces: { x: -70, z: -31, w: 18, d: 16 },
+  glaces: { x: -24, z: 141, w: 20, d: 20 },
   grand: { x: -34, z: 70, w: 22, d: 9 },
   faucon: { x: -124, z: -121, w: 52, d: 42 },
   rafting: { x: 108, z: -124, w: 50, d: 34 },

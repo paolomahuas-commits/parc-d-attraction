@@ -56,7 +56,7 @@ export function createLiaison(game) {
     { id: 'merveilles', name: 'Les sept merveilles', x: gallery.x, z: gallery.z, icon: 'etoile', quartier: 'place' },
     { id: 'pistes', name: 'Le parc des pistes', x: gate.x, z: gate.z, icon: 'skate', quartier: 'place' },
     { id: 'manoir', name: 'La Maison Hantée', x: PLUS.manoir.x + PLUS.manoir.w / 2 + 3, z: PLUS.manoir.z, icon: 'maison', quartier: 'frissons' },
-    { id: 'glaces', name: 'Le Palais des Glaces', x: PLUS.glaces.x, z: PLUS.glaces.z + PLUS.glaces.d / 2 + 2.5, icon: 'miroir', quartier: 'frissons' },
+    { id: 'glaces', name: 'Le Palais des Glaces', x: PLUS.glaces.x, z: PLUS.glaces.z + PLUS.glaces.d / 2 + 2, icon: 'miroir', quartier: 'hauteurs' },
     { id: 'skate', name: 'Le skatepark', x: SKATE.x, z: SKATE.z, icon: 'skate', quartier: 'glisse' },
   ];
   // Les lieux des propositions 101 à 150. La grotte et l'île restent secrètes : elles n'y figurent pas.

@@ -25,13 +25,14 @@ Point 6 fait et mis dans le jeu : bataille de boules de neige (`js/hiver/bataill
 
 Château fait et mis dans le jeu (`js/chateau/`, centre (3200, 500) du parc, construit à la première visite) : portail à pied (`portail.js`, `CHATEAU` dans `js/layout.js`) ou petit train ; cour (`index.js`), évasion (`evasion.js`, dix énigmes dans `enigmes.js`, chacune avec `hint()` et `solve()`), train fantôme, toboggan, catapulte et dragon. Aides communes dans `lieu.js` (`attraction`, `survol`, `oeil`). Carte du château : `castleMap` dans `js/plus/carte.js`. Questions posées à l'auteur sans réponse : choix par défaut appliqués.
 
-## Demandes du 2/01 (images à l'appui), à faire avant les points 16 à 21
-
-N11. Montagne : une troisième épreuve : propositions M1 à M5 faites, choix de l'auteur attendu.
-
 ## À faire, dans l'ordre
 
-Plus aucun point en cours : l'auteur choisit la suite dans `PROPOSITIONS.md` (troisième épreuve de montagne, dix activités de neige, cinquante propositions). Ne rien réaliser sans son choix.
+Commande de l'auteur du 2/01 à 09 h 50 UTC (durée annoncée : 12 à 15 h), à livrer point par point :
+
+- M2, la fuite devant l'avalanche (`js/hiver/`), puis les propositions 1 à 50 de `PROPOSITIONS.md`, dans cet ordre : 11 à 20, 1 à 10, 21 à 28, 29 à 35, 36 à 50. Rayer chaque point livré (« FAIT »).
+- Non demandés : M1, M3 à M5, N1 à N10.
+- Cris : ils doivent varier et rester réalistes. Le tirage au sort est fait (`JOIES` dans `js/audio.js`). Les voix restent calculées : déposer de vrais enregistrements libres de droits dans `sons/` et les nommer dans `ENREGISTRES`. Freesound interdit les programmes automatiques ; Wikimedia Commons est autorisé dans l'environnement mais limite les demandes.
+- Fait : palais des glaces déplacé aux Hauteurs (`PLUS.glaces`), luge.
 
 Essais complets sur la 5.5 : 146 sur 146. Lancer au plus deux navigateurs à la fois (environ 4 Go chacun), sinon « Target crashed ».
 
