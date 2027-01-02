@@ -99,6 +99,8 @@ export class Autrement {
     const p = this.game.players[0], host = this.hote(p, a.lieu), D = this.croix.defis;
     this.attente = null; a.rouleaux?.remove();
     if (!host) return void this.rate(a);
+    // Au tournoi, on s'affronte : un lieu qui n'a que des épreuves en équipe laisse sa place.
+    if (a.duel && a.echec && a.def.team) return void this.rate(a);
     D.graine = a.graine; if (a.niveau !== undefined) D.niveau = a.niveau;
     D.play(p, host, a.def); D.graine = null;
     this.epreuve = { lieu: a.lieu, def: a.def, index: host.list.indexOf(a.def), runs: this.game.players.map((q) => D.runs.get(q)).filter(Boolean), finis: [] };
@@ -191,14 +193,16 @@ export class Autrement {
   coupe() {
     const T = this.partie, [a, b] = T.points, gagnant = a === b ? 0 : a > b ? 1 : 2, { game } = this, c = lire('parc.coupes', { 1: 0, 2: 0 });
     this.fermer(); this.partie = null; if (gagnant && !(gagnant === 2 && this.solo)) { c[gagnant] = (c[gagnant] ?? 0) + 1; ecrire('parc.coupes', c); game.envie?.()?.give(40); }
-    this.ensemble.goPlace(0, 26, 'La remise de la coupe');
+    this.ensemble.goPlace(0, 9, 'La remise de la coupe');
+    // Au centre de la Place, bien dégagée, les joueurs et la caméra tournés vers le podium.
+    game.players.forEach((p, i) => { p.walk.pos.set(i * 1.4 - (game.players.length - 1) * 0.7, 0, 9); p.walk.facing = Math.PI; p.walk.camYaw = 0; });
     const w = game.players[0].walk, g = group(game.scene, w.pos.x + Math.sin(w.facing) * 6, 0, w.pos.z + Math.cos(w.facing) * 6, w.facing + Math.PI), or = paint('#ffc531', { rough: 0.16, metal: 0.85 }), titre = gagnant ? (this.solo ? (gagnant === 1 ? 'Vous gagnez la coupe !' : 'Tourbi garde la coupe !') : `Joueur ${gagnant} gagne la coupe !`) : 'Égalité : la coupe se partage !';
     [[0, 1.1, '#e2475f', '1'], [-1.9, 0.75, '#3f7fd8', '2'], [1.9, 0.5, '#2fa85f', '3']].forEach(([x, h, k, n]) => { put(g, box(1.8, h, 1.6, 0.06), paint(k), [x, h / 2, 0]); const s = board(n, k, 0.8, 0.5); s.position.set(x, h * 0.55, 0.83); g.add(s); });
     const C = group(g, 0, 1.1, 0); put(C, box(0.9, 0.3, 0.9, 0.05), paint('#2b2440'), [0, 0.15, 0]); put(C, cyl(0.16, 0.4, 0.55, 24), or, [0, 0.57, 0]); put(C, ball(0.16, 18, 12), or, [0, 0.9, 0]);
     put(C, new THREE.LatheGeometry([[0.05, 0], [0.38, 0.1], [0.6, 0.45], [0.7, 1], [0.76, 1.05], [0.66, 1.03], [0.52, 0.5], [0.05, 0.2]].map(([x, y]) => new THREE.Vector2(x, y)), 36), or, [0, 0.98, 0]);
     for (const k of [-1, 1]) put(C, new THREE.TorusGeometry(0.36, 0.06, 10, 24, Math.PI), or, [k * 0.64, 1.6, 0], [0, 0, k * -Math.PI / 2]); put(C, ring(0.78, 0.05, 36), or, [0, 2.03, 0]);
     const s = board(titre, '#8b4fc4', 5.4, 0.9); s.position.set(0, 4.5, 0); g.add(s); lamps(g, Array.from({ length: 12 }, (_, i) => [-2.6 + i * 0.47, 3.9 + Math.sin(i * 1.1) * 0.08, 0])); applyStyle(g);
-    this.ceremonie = { g, C, t: 0, tir: 0 }; sound.cheer?.(); sound.star(); parler(titre, { force: true }); game.toast(`${titre} ${Math.max(a, b)} à ${Math.min(a, b)}.`);
+    this.ceremonie?.g.removeFromParent(); this.ceremonie = { g, C, t: 0, tir: 0 }; sound.cheer?.(); sound.star(); parler(titre, { force: true }); game.toast(`${titre} ${Math.max(a, b)} à ${Math.min(a, b)}.`);
     game.players.forEach((p) => { if (!gagnant || p.n === gagnant) p.walk.perform?.(0); });
   }
 
