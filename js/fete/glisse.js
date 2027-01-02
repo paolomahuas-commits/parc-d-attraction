@@ -239,5 +239,7 @@ export function glide(ctx) {
   spot(ctx, SKATE.x, SKATE.z - SKATE.d / 2 + 0.6, 'Préparer La Glisse', 'Rouler', (guest) => ctx.park.fete.playPlace(guest), 1.5);
   // La vitesse et la pesanteur choisies ne valent qu'ici.
   ctx.updaters.push(() => { for (const { walk } of ctx.walkers()) { const on = inside(walk); walk.zest = on ? opt('vitesse') : 1; walk.airy = on ? opt('pesanteur') : 1; } });
+  // À deux, chacun ne voit que ses portes et ses lettres.
+  ctx.views.push((viewer) => { for (const run of ctx.park.croix?.defis.runs.values() ?? []) if (run.match && run.host.id === 'glisse' && run.s?.own) run.s.own.visible = run.p.guest === viewer; });
   ctx.glisse = { chosen, rebuild, flat, get relief() { return GLISSE; } };
 }
