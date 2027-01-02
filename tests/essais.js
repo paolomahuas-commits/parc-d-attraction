@@ -553,9 +553,10 @@ const results = [];
     P.advance(4, 0.05);
     return wrong.length ? wrong.join(', ') : true;
   })));
-  await test('parc', 'autos tamponneuses : rampes à double sens et six défis', async () => run(() => {
+  await test('parc', 'autos tamponneuses : rampes à double sens et six défis', async () => walkMode().then(() => run(() => {
     const P = window.__parc, p = P.players[0], c = P.park.croix, step = (s, dt = 0.05) => P.advance(s, dt);
     if (p.walk.course) P.ensemble.passToPark();
+    P.fete.cine?.stop?.(); // l'arrivée met les défis en pause
     const ride = P.park.allRides.find((r) => r.id === 'autos');
     p.guest.board(ride);
     step(1);
@@ -583,16 +584,17 @@ const results = [];
     for (const d of ride.defis) {
       c.defis.play(p, c.host(p), d);
       const game = c.defis.runs.get(p);
-      for (let i = 0; i < 170 && !game.over; i++) step(1, 0.1);
+      // La difficulté ralentit parfois l’horloge du défi : 150 s peuvent en durer 200.
+      for (let i = 0; i < 260 && !game.over; i++) step(1, 0.1);
       const over = Boolean(game.over);
       c.defis.close(p);
       step(0.3);
-      if (!over) return `${d.id} ne finit pas`;
+      if (!over) return `${d.id} ne finit pas (${Math.round(game.time)} s au compteur, allure ${game.tempo})`;
     }
     p.guest.leave();
     step(1);
     return ride.defis.length >= 6 ? true : 'moins de six défis';
-  }));
+  })));
   await test('parc', 'montagnes russes : tailles, figures en plus et tours à la suite', async () => run(() => {
     const P = window.__parc, p = P.players[0];
     if (p.walk.course) P.ensemble.passToPark();

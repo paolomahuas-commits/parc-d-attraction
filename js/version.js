@@ -1,8 +1,18 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '5.1';
-export const DATE = '27 décembre 2026';
+export const VERSION = '5.4';
+export const DATE = '2 janvier 2027';
 
 export const NEWS = [
+  ['Douze activités aux neiges', 'Batailles de boules de neige, biathlon, motoneige, curling, ski, surf, hockey, igloo, saut à ski, patinage, pêche et chiens de traîneau.'],
+  ['La forêt des cimes', 'Une forêt de parcours suspendus : douze parcours, jusqu’à dix minutes, avec lianes, tornade et glands dorés.'],
+  ['Le voyage dans les étoiles', 'Marchez d’étoile en étoile, retrouvez les constellations et jouez leur mélodie.'],
+  ['Un skatepark à votre goût', 'Huit plans, plusieurs engins et cinq défis, dont le mot à écrire en l’air.'],
+  ['Les gens de la plage répondent', 'Cinq caractères : on vous éclabousse en retour, on vous parle, on vous prend dans ses bras… ou pas.'],
+  ['Des jurés qui ont des goûts', 'Au concours de sable, devinez ce qui plaît à chaque juré.'],
+  ['La marée contre votre construction', 'Posez vos défenses où vous voulez, puis appelez la mer.'],
+  ['De vrais Grands Prix', 'Huit tracés, des étages, des boîtes surprises et une vallée pour les plus longs circuits.'],
+  ['Un écran de fin qui propose', 'Rejouer, changer les réglages ou choisir un autre défi, sans quitter le lieu.'],
+  ['Les cris se règlent', 'Aucun, de joie seulement ou tous : le choix se trouve dans les réglages.'],
   ['Une mer où l’on entre à pied', 'La plage et la mer sont plus grandes, l’eau devient de plus en plus profonde et le personnage y réagit.'],
   ['Volley et concours de sable', 'Un match de volley, un château à défendre contre trois grosses vagues et un concours noté par des jurés.'],
   ['Cinq choix partout', 'Chaque réglage des manèges, des lieux, des stands et des dominos propose au moins cinq choix.'],
