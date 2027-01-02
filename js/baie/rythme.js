@@ -5,13 +5,15 @@ export const TONES = { left: '#ff5d97', down: '#2fbf8a', up: '#3f8fe8', right: '
 const FLECHES = { left: '←', down: '↓', up: '↑', right: '→' }, WINDOW = 0.24;
 
 // « air » : { bpm, base (Hz), notes (demi-tons), son, mesure }. « niveau » : de 0,5 à 1,6.
-export function bande(run, air, { niveau = 1, duree = 45, voix = null, hit, miss, beat } = {}) {
+export function bande(run, air, { niveau = 1, duree = 45, voix = null, suite = null, hit, miss, beat } = {}) {
   const canvas = document.createElement('canvas'), b = { t: -0.6, notes: [], good: 0, combo: 0, best: 0, miss: 0, beat: 60 / air.bpm, n: -1, done: false };
   canvas.width = 760; canvas.height = 130; canvas.className = 'danse';
   run.stage.append(canvas);
   let last = '';
   for (let n = 4, t = 0; t < duree - 2; n++) {
     t = n * b.beat;
+    // « suite » : les flèches d'une danse écrite d'avance, une par temps, reprise en boucle.
+    if (suite) { const w = suite[(n - 4) % suite.length]; if (w) b.notes.push({ t, w, k: (n - 4) % suite.length }); continue; }
     if (run.random() > 0.45 + niveau * 0.3) continue;
     let w = run.pick(WAYS);
     if (w === last && run.random() < 0.6) w = run.pick(WAYS);
@@ -27,7 +29,7 @@ export function bande(run, air, { niveau = 1, duree = 45, voix = null, hit, miss
     o.done = 'ok'; b.good++; b.combo++; b.best = Math.max(b.best, b.combo);
     const off = Math.abs(o.t - b.t), step = air.notes[Math.round(o.t / b.beat) % air.notes.length];
     (voix ?? ((k) => sound.tone(f(k + 12), 0.3, { type: 'triangle', gain: 0.14 })))(step, air.base);
-    hit?.(way, off, b);
+    hit?.(way, off, b, o);
     return off < 0.08 ? 'Parfait !' : off < 0.15 ? 'Très bien !' : 'Bien !';
   };
   b.update = (dt) => {

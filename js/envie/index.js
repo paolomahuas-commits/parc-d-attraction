@@ -447,6 +447,7 @@ class Envie {
     const chapter = this.chapter;
     const goal = chapter ? `Grand objectif : rallumer les lumières de la fête (${this.data.chapter - 1} sur 7).` : 'La fête est entièrement rallumée. Bravo !';
     this.show('Aventures', goal, [
+      { label: 'Jouer autrement', sub: 'Hasard, défi du jour, tournoi, cache-cache, trésor, handicaps', run: () => this.game.autrement() },
       { label: 'Mes missions', sub: 'Trois objectifs et le défi du jour', run: () => this.missions() },
       { label: 'Mon histoire', sub: chapter ? `Chapitre ${chapter.id} : ${chapter.title}` : 'Toute la fête brille', run: () => this.story_() },
       { label: 'Quêtes et amis', sub: 'Trésor, enquête, services, courses, votre stand', run: () => this.quetes.home() },

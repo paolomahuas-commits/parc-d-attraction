@@ -69,22 +69,22 @@ Les points marqués « FAIT » sont dans le jeu ; les autres ne sont pas réalis
 35. FAIT : Une fête surprise organisée pour un passant dont c'est l'anniversaire.
 
 ### Le personnage et les amis
-36. Une maison à soi dans le parc : meubles, couleurs, jardin et trophées exposés.
-37. Un animal de compagnie à choisir, à habiller et à emmener partout.
-38. Des tenues par thème, avec accessoires et motifs.
-39. Une danse à inventer, mouvement par mouvement, puis à apprendre à un ami.
-40. Un journal de bord qui raconte votre journée en images.
-41. Des passants qui vous reconnaissent et se souviennent de ce que vous avez fait ensemble.
-42. Un mode « tout au hasard » : lieu, réglages et défi tirés d'un seul bouton.
+36. FAIT : Une maison à soi dans le parc : meubles, couleurs, jardin et trophées exposés.
+37. FAIT : Un animal de compagnie à choisir, à habiller et à emmener partout.
+38. FAIT : Des tenues par thème, avec accessoires et motifs.
+39. FAIT : Une danse à inventer, mouvement par mouvement, puis à apprendre à un ami.
+40. FAIT : Un journal de bord qui raconte votre journée en images.
+41. FAIT : Des passants qui vous reconnaissent et se souviennent de ce que vous avez fait ensemble.
+42. FAIT : Un mode « tout au hasard » : lieu, réglages et défi tirés d'un seul bouton.
 
 ### Les défis
-43. Un défi du jour, avec les mêmes réglages pour les deux joueurs.
-44. Un tournoi à deux de cinq épreuves tirées au hasard, avec coupe à la fin.
-45. Un cache-cache dans tout le parc entre les deux joueurs.
-46. Une chasse au trésor avec carte à déchiffrer et indices dans plusieurs lieux.
-47. Un parcours à créer soi-même (obstacles, pièges, décor), puis à faire essayer à un ami.
-48. Des handicaps amusants au choix : pieds glissants, géant, minuscule, à l'envers.
+43. FAIT : Un défi du jour, avec les mêmes réglages pour les deux joueurs.
+44. FAIT : Un tournoi à deux de cinq épreuves tirées au hasard, avec coupe à la fin.
+45. FAIT : Un cache-cache dans tout le parc entre les deux joueurs.
+46. FAIT : Une chasse au trésor avec carte à déchiffrer et indices dans plusieurs lieux.
+47. FAIT : Un parcours à créer soi-même (obstacles, pièges, décor), puis à faire essayer à un ami.
+48. FAIT : Des handicaps amusants au choix : pieds glissants, géant, minuscule, à l'envers.
 
 ### Le confort
-49. Une visite guidée de trois minutes qui montre les nouveautés en jouant.
-50. Des réglages enregistrés : garder ses combinaisons préférées pour chaque lieu et les reprendre d'un bouton.
+49. FAIT : Une visite guidée de trois minutes qui montre les nouveautés en jouant.
+50. FAIT : Des réglages enregistrés : garder ses combinaisons préférées pour chaque lieu et les reprendre d'un bouton.

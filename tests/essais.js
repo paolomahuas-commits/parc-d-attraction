@@ -1462,6 +1462,132 @@ const results = [];
       p.fete.cine?.stop?.();
     });
   });
+  await test('maison', '« Chez vous » : réglages, épreuves, journal, favoris et portail', async () => {
+    await walkMode();
+    await envie(async () => { window.__parc.immediate = true; await window.__parc.ensemble.goMaison(); });
+    const bad = await envie(() => {
+      const p = window.__parc, one = p.players[0], c = p.park.croix, M = { x: 3000, z: -3000 };
+      p.advance(0.5, 0.05); p.fete.cine?.stop?.();
+      if (one.walk.course?.id !== 'maison') return 'on n’arrive pas chez soi';
+      const jeux = ['Aménager la maison', 'Retrouver mon animal', 'Ouvrir le dressing', 'Inventer une danse', 'Ouvrir mon journal', 'Créer un parcours'];
+      const go = (label) => { const s = p.park.spots.find((o) => o.label === label); c.defis.close(one); one.walk.pos.set(s.x, s.y ?? 0, s.z); p.advance(0.2, 0.05); return c.here(one); };
+      for (const label of jeux) {
+        const q = go(label);
+        if (!q?.id.startsWith('maison-')) return `« ${label} » : aucun lieu reconnu`;
+        const court = q.settings.find((s) => s.names.length < 5); if (court) return `« ${label} », réglage ${court.id} : moins de cinq choix`;
+        q.apercu?.open(one);
+        for (const s of q.settings) for (let i = s.names.length - 1; i >= 0; i--) { s.set(i, one); q.apercu?.changed(s.id, one); p.advance(0.05, 0.05); }
+        q.apercu?.close(one);
+        for (const way of ['up', 'down']) { const g = q.gestes?.[way]; if (g && !/Partager|Lire|Feuilleter/.test(g.label)) { g.run(one, c); p.advance(0.3, 0.05); } }
+        for (let i = 0; i < 3; i++) {
+          const h = go(label), stood = one.walk.pos.clone(); c.defis.play(one, c.placeHost(one, h), h.defis[i]);
+          if (!c.defis.runs.get(one)) return `${h.defis[i].name} ne démarre pas`;
+          p.advance(1, 0.05); c.defis.close(one); p.advance(0.2, 0.05);
+          if (one.walk.vitrine || one.walk.away) return `${h.defis[i].name} : le joueur n’est pas rendu`;
+          if (Math.hypot(one.walk.pos.x - stood.x, one.walk.pos.z - stood.z) > 8) return `${h.defis[i].name} : on n’est pas rendu au lieu`;
+        }
+      }
+      if (p.park.ciel) return 'le ciel de la maison reste forcé';
+      // 50. Une combinaison gardée revient telle quelle.
+      go('Aménager la maison'); c.personalise(one); const items = () => c.items(one), avant = items().map((it) => it.at());
+      c.button(one, 'y'); items()[0].step(1); items()[1].step(2); c.button(one, 'x');
+      if (items().some((it, i) => it.at() !== avant[i])) return 'la combinaison préférée n’est pas reprise';
+      c.shut(one);
+      // Chaque épreuve peut se gagner.
+      let st = { x: 0, y: 0 }, tient = false; const tenir = one.holds, CROIX = ['left', 'up', 'right', 'down'];
+      Object.defineProperty(one, 'steer', { configurable: true, get: () => st, set() {} }); one.holds = (k) => (k === 'a' && tient) || tenir.call(one, k);
+      const suivre = (b, r) => { const n = b.notes.find((o) => !o.done && Math.abs(o.t - b.t) < 0.04); if (n) r.def.dir(r, n.w); };
+      const aller = (s, x, z) => { const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz); st = d < 0.5 ? { x: 0, y: 0 } : { x: -dx / d, y: dz / d }; return d; };
+      const danse = (s, r) => { if (s.attend && !s.saisie.length) { const code = s.code ??= {}; if (code.pour !== s.attend) { code.pour = s.attend; const txt = s.codes.children[s.attend.id].firstChild.textContent, F = { '←': 'left', '↑': 'up', '→': 'right', '↓': 'down' }; for (const f of txt.split(' ')) r.def.dir(r, F[f]); } } };
+      const bot = {
+        'maison-demenage': (s, r) => { if (s.plan > 0) return; const k = s.porte, [x, z] = k ? [s.places[k][0], s.fond + s.places[k][1]] : [0, 6.2]; if (aller(s, x, z) < 1.3) r.def.action(r); },
+        'maison-absent': (s, r) => { if (s.choix) r.def.dir(r, CROIX[s.choix.indexOf(s.bon)]); },
+        'maison-arrose': (s, r) => { if (!s.eau) { if (aller(s, 0, -11.5) < 2) r.def.action(r); return; } const q = s.pots.filter((o) => !o.mort).sort((a, b) => b.soif - a.soif)[0]; if (q && aller(s, q.x, q.z) < 1 && q.soif > 0.3) r.def.action(r); },
+        'animal-agilite': (s, r) => { const o = s.liste.find((q) => !q.fait); if (o && o.a - s.a < 0.3) r.def.dir(r, o.way); },
+        'animal-disque': (s, r) => { const X = -18, Z = -4; if (s.phase === 'viser') { const a = Math.atan2(s.cx - X, Z - s.cz), d = Math.hypot(s.cx - X, s.cz - Z), f = Math.min(0.97, Math.max(0.03, (d - 5) / 18)), e = a - s.vise; st = { x: Math.abs(e) > 0.02 ? Math.sign(e) * Math.min(1, Math.abs(e) * 6) : 0, y: 0 }; tient = Math.abs(e) < 0.04 && !(s.tenu && s.force >= f); } else if (s.phase === 'vol') tient = s.u > 0.8 && s.u < 0.92; else tient = false; },
+        'animal-dressage': (s, r) => { if (s.phase === 'redire') r.def.dir(r, s.seq[s.k]); },
+        'dressing-defile': (s, r) => suivre(s.bande, r),
+        'dressing-retenir': (s, r) => { if (s.choix) r.def.dir(r, CROIX[s.choix.indexOf(s.goal[s.ordre[s.n % 3][0]])]); },
+        'dressing-minute': (s, r) => { if (s.fini > 0) return; const faux = s.demande.findIndex(([k]) => s.mine[k] !== s.goal[k]); if (faux < 0) r.def.action(r); else r.def.dir(r, s.line !== faux ? 'down' : 'right'); },
+        'danse-public': (s, r) => suivre(s.bande, r), 'danse-apprendre': danse, 'danse-duel': danse,
+        'journal-flou': (s, r) => { if (s.choix) r.def.dir(r, CROIX[s.choix.indexOf(s.nom)]); },
+        'journal-ordre': (s, r) => { if (s.attend) r.def.dir(r, CROIX[s.attend.indexOf(s.suite[s.k])]); },
+        'journal-morceaux': (s, r) => { if (s.fini > 0) return; const faux = s.ordre.findIndex((v, i) => v !== i); if (faux < 0) return; const but = s.tenu === null ? faux : s.ordre[s.tenu]; const cx = s.cur % s.W, cy = Math.floor(s.cur / s.W), bx = but % s.W, by = Math.floor(but / s.W); if (cx !== bx) r.def.dir(r, bx > cx ? 'right' : 'left'); else if (cy !== by) r.def.dir(r, by > cy ? 'down' : 'up'); else r.def.action(r); },
+        parcours: (s, r) => {
+          const [rangs, h] = s.obstacles(), q = s.c, T = [0.1, 0.18, 0.26]; let x = 0, go2 = 1;
+          const but = r.shared.etoiles?.filter((o) => o.g.visible && o.m > q.m + 0.2).sort((a, b) => a.m - b.m)[0]; if (but) x = but.x - q.x;
+          for (const g of rangs) { const d = q.m - g.m; if (d < -3 || d > 2.6) continue; const touche = (c2, v) => T.some((t) => g.def.touche?.({ ...q, ...c2 }, d + v * t, h + t)); if (g.def.id === 'pont') x = -q.x * 2; if (q.y > 0.1 || q.glisse > 0) continue; const v = Math.max(3, q.v); if (!touche({ y: 0, glisse: 0 }, v)) continue; if (!touche({ y: 1.1, glisse: 0 }, v)) { r.def.action(r); continue; } if (!touche({ y: 0, glisse: 1 }, v)) { r.def.button(r, 'x'); continue; } go2 = 0; let best = null; for (let k = -3; k <= 3; k += 0.3) if (!touche({ x: k, y: 0, glisse: 0 }, 5) && (best === null || Math.abs(k - q.x) < Math.abs(best - q.x))) best = k; if (best !== null) x = best - q.x; }
+          st = { x: Math.max(-1, Math.min(1, x * 2)), y: go2 };
+        },
+      };
+      const perdus = [], facile = (label, k, i) => go(label).settings.find((s) => s.id === k)?.set(i, one);
+      for (let i = 1; i <= 10; i++) facile('Créer un parcours', `r${i}`, 1 + (i % 2));
+      for (const label of jeux) for (let i = 0; i < 3; i++) {
+        let run = null;
+        for (let n = 0; n < 4 && !run?.over?.win; n++) {
+          const h = go(label); st = { x: 0, y: 0 }; tient = false; c.defis.play(one, c.placeHost(one, h), h.defis[i]); run = c.defis.runs.get(one); const play = bot[run.def.id] ?? bot[run.def.id.split('-')[0]];
+          for (let t = 0; t < 4500 && !run.over; t++) { play(run.s, run); p.advance(0.04, 0.04); }
+        }
+        if (!run.over?.win) perdus.push(`${run.def.id} (${run.score})`);
+      }
+      c.defis.close(one); delete one.steer; one.steer = { x: 0, y: 0 }; one.holds = tenir; p.advance(0.3, 0.05);
+      if (perdus.length) return `jamais gagnés : ${perdus.join(', ')}`;
+      if (!(p.ensemble.journal?.pages.length > 5)) return 'le journal ne se remplit pas';
+      p.ensemble.journal.ouvrir(); if (!document.querySelector('#journal .livre canvas')) return 'le journal ne s’ouvre pas'; p.ensemble.journal.carnet.close();
+    });
+    if (bad) return bad;
+    return envie(async () => {
+      const p = window.__parc, w = p.players[0].walk, passe = async (gate, c, arrive) => { for (let i = 0; i < 80 && !arrive(); i++) { const b = gate.at(4 - i * 0.12); w.pos.set(b.x + c.x, 0, b.z + c.z); p.advance(0.05, 0.05); await new Promise((ok) => setTimeout(ok, 5)); } return arrive(); };
+      if (!(await passe(p.ensemble.maison.gate, p.ensemble.maison.center, () => !w.course))) return 'le portail ne ramène pas au parc';
+      p.advance(0.5, 0.05);
+      if (!(await passe(p.ensemble.maisonGate, { x: 0, z: 0 }, () => w.course?.id === 'maison'))) return 'le portail du parc ne mène pas chez soi';
+      p.fete.cine?.stop?.();
+      // 41. Un ami invité garde le souvenir de ce que l'on a fait ensemble.
+      const a = p.ensemble.amis.tous[0]; p.ensemble.amis.inviter(a, p.players[0].guest); p.ensemble.amis.vecu('gagne', 'Essai'); p.ensemble.amis.inviter(a, p.players[0].guest);
+      if (!p.ensemble.amis.fiche(a).nous.some((x) => x.n === 'Essai')) return 'l’ami ne se souvient de rien';
+    });
+  });
+  await test('autrement', 'Jouer autrement : hasard, défi du jour, tournoi, cache-cache, trésor, handicaps, visite', async () => {
+    await walkMode();
+    await envie(async () => { window.__parc.immediate = true; await window.__parc.ensemble.jouerAutrement(); });
+    return envie(async () => {
+      const p = window.__parc, E = p.ensemble, A = E.autrement, D = p.park.croix.defis, one = p.players[0], attendre = async (ok, n = 500) => { for (let i = 0; i < n && !ok(); i++) { p.advance(0.1, 0.05); p.fete.cine?.stop?.(); await new Promise((r) => setTimeout(r, 4)); } return ok(); };
+      const ecran = (titre) => document.querySelector('#fete-screen:not([hidden]) h2')?.textContent === titre, clic = (label) => { const b = [...document.querySelectorAll('#fete-screen .grid button')].find((x) => x.querySelector('strong').textContent === label); if (!b) return false; b.click(); return true; };
+      if (!ecran('Jouer autrement')) return 'le menu ne s’ouvre pas';
+      const gagner = (win = true) => { for (const r of [...D.runs.values()]) if (!r.over && !r.lead) { r.score = 5; r.end(win, 'Essai'); } };
+      // 42. Trois tirages de suite : un défi démarre à chaque fois, avec ses réglages.
+      for (let i = 0; i < 3; i++) { A.hasard(); if (!(await attendre(() => D.runs.has(one)))) return `tirage ${i + 1} : rien ne démarre (${A.recents.at(-1).name})`; gagner(); p.advance(0.5, 0.05); D.next(D.runs.get(one)); if (!ecran('Tout au hasard')) return 'le tirage suivant n’est pas proposé'; }
+      // 43. Le même défi et les mêmes réglages, deux fois de suite.
+      const empreinte = () => { const r = D.runs.get(one), pl = one.guest.riding ? one.guest.base.options : p.park.croix.here(one).settings; return `${r.def.id}|${(pl ?? []).map((s) => s.at)}|${r.random()}`; }, vus = [];
+      for (let i = 0; i < 2; i++) { A.joueJour(); if (!(await attendre(() => D.runs.has(one)))) return 'le défi du jour ne démarre pas'; vus.push(empreinte()); gagner(); p.advance(0.3, 0.05); }
+      if (vus[0] !== vus[1]) return `le défi du jour change d’une partie à l’autre : ${vus.join(' / ')}`;
+      if (!JSON.parse(localStorage.getItem('parc.jour')).scores[1].win) return 'le défi du jour n’est pas noté';
+      // 44. Cinq épreuves, puis la coupe.
+      A.ouvrirTournoi();
+      for (let i = 0; i < 5; i++) { if (!clic(i ? 'Épreuve suivante' : 'Première épreuve')) return `tournoi, épreuve ${i + 1} : pas de bouton`; if (!(await attendre(() => D.runs.has(one)))) return `tournoi : l’épreuve ${i + 1} ne démarre pas (${A.partie?.liste[i]?.name})`; gagner(i !== 2); p.advance(0.3, 0.05); await attendre(() => ecran('Le tournoi'), 200); }
+      if (!clic('La remise de la coupe') || !A.ceremonie) return 'pas de coupe à la fin du tournoi';
+      p.advance(1, 0.05);
+      // 45. Seul : Milo se cache ; on le retrouve en s'approchant.
+      A.cache.regles.manches = 0; A.cache.ouvrir(); p.advance(0.5, 0.05);
+      if (!A.cache.jeu?.milo) return 'Milo ne se cache pas'; const m = A.cache.jeu.milo.position; one.walk.pos.set(m.x + 1, 0, m.z); p.advance(0.3, 0.05); if (A.cache.jeu.trouves !== 1) return 'Milo n’est pas trouvé'; p.advance(4, 0.05); if (!ecran('Cache-cache')) return 'pas de bilan à cache-cache';
+      // À deux : rideau, déguisement, puis recherche.
+      p.joinSecond(); p.advance(0.5, 0.05); const two = p.players[1]; A.cache.ouvrir(); p.advance(0.3, 0.05); const J = A.cache.jeu;
+      if (J.cache !== one || !document.querySelector('.cache-rideau') || !one.walk.deguise) return 'à deux, le cache-cache ne commence pas bien';
+      if (!E.autrement.fige(two) || E.autrement.fige(one)) return 'celui qui cherche peut tricher'; p.park.croix.press(one, 'right'); one.walk.pos.x += 12; p.park.croix.press(one, 'up'); p.advance(0.3, 0.05); if (J.phase !== 'chercher') return 'la recherche ne commence pas';
+      two.walk.pos.copy(one.walk.pos); p.advance(0.2, 0.05); if (J.phase !== 'attente') return 'le joueur caché n’est pas trouvé'; p.advance(3.6, 0.05); if (A.cache.jeu?.cache !== two) return 'les rôles ne s’échangent pas'; A.cache.finir(true); p.leaveSecond(); p.advance(0.3, 0.05);
+      if (one.walk.deguise || p.app.cachette) return 'le déguisement reste en place';
+      // 46. Chaque coffre s'ouvre, puis le trésor.
+      for (let c = 0; c < 7; c++) { A.tresor.regles.code = c; A.tresor.ouvrir(); if (!document.querySelector('#fete-screen .parchemin')) return 'la carte ne se montre pas'; }
+      const T = A.tresor; while (T.chasse && T.chasse.i < T.chasse.liste.length) { const q = T.chasse.liste[T.chasse.i], i = T.chasse.i; await ({ neige: () => E.goSnow(false, q.spot), chateau: () => E.goCastle(q.spot), baie: () => E.goBaie(q.spot), maison: () => E.goMaison(q.spot) })[q.genre](); if (!(await attendre(() => T.coffre))) return `pas de coffre : ${q.spot}`; one.walk.pos.x = T.coffre.g.position.x; one.walk.pos.z = T.coffre.g.position.z; p.advance(0.3, 0.05); if (T.chasse.i !== i + 1) return `le coffre ne s’ouvre pas : ${q.spot}`; p.advance(3, 0.05); }
+      E.goPlace(0, 20, 'La Place'); if (!(await attendre(() => T.coffre?.final))) return 'le trésor n’apparaît pas'; one.walk.pos.x = T.coffre.g.position.x; one.walk.pos.z = T.coffre.g.position.z; p.advance(6, 0.05); if (T.chasse || !ecran('Le trésor est à vous !')) return 'le trésor ne s’ouvre pas';
+      // 48. Les handicaps changent vraiment la commande ou la taille.
+      E.close(); const H = E.handicaps, commande = (i, mx, my) => { H.mettre(one, i); const c = { mx, my, run: false, jump: false }; H.stick(one, c, 0.05); return c; };
+      if (commande(4, 1, 0).mx !== -1) return 'le handicap à l’envers ne change rien'; if (!(Math.abs(commande(1, 1, 0).mx) < 0.5)) return 'les pieds ne glissent pas'; H.mettre(one, 2); p.advance(3, 0.05); if (!(one.walk.hero.group.scale.x > 2)) return 'le géant n’est pas grand'; H.mettre(one, 3); p.advance(3, 0.05); if (!(one.walk.hero.group.scale.x < 0.6)) return 'le minuscule n’est pas petit'; H.mettre(one, 0); p.advance(4, 0.05); if (Math.abs(one.walk.taille - 1) > 0.01) return 'on ne reprend pas sa taille';
+      // 49. Les sept étapes s'enchaînent toutes seules.
+      A.visite(); for (let i = 0; i < 7; i++) { if (!(await attendre(() => A.partie?.i === i && D.runs.has(one)))) return `visite : l’étape ${i + 1} ne démarre pas`; A.partie.reste = 0.1; p.advance(0.3, 0.05); }
+      if (!(await attendre(() => ecran('La visite est terminée'), 100))) return 'la visite ne se termine pas'; E.close(); p.advance(0.3, 0.05); if (document.querySelector('.visite')) return 'la barre de visite reste affichée';
+    });
+  });
   await test('chateau', 'grande salle, costumes et passage secret', async () => {
     await walkMode();
     await envie(async () => { window.__parc.immediate = true; await window.__parc.ensemble.goCastle('Essayer un costume'); });

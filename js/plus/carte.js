@@ -526,6 +526,7 @@ export class Carte {
   // Les flèches des promeneurs.
   marks(g, at, scale, turn = 0) {
     this.players.forEach((p, i) => {
+      if (p.walk.cache) return; // à cache-cache, la carte ne trahit personne
       const [x, y] = at(p.walk.pos.x, p.walk.pos.z);
       g.save();
       g.translate(x, y);
@@ -542,13 +543,21 @@ export class Carte {
   }
 
   // Au parc des neiges : un plan blanc, la montagne, les patinoires et un point par activité.
-  castleMap(walk, baie = false) {
+  castleMap(walk, lieu = 'chateau') {
+    const baie = lieu === 'baie', maison = lieu === 'maison', ton = baie ? '#1c9fc4' : maison ? '#8b4fc4' : '#c0405a';
     const css = this.canvas.clientWidth || 176, ratio = Math.min(2, window.devicePixelRatio || 1), size = Math.round(css * ratio);
     if (this.canvas.width !== size) this.canvas.width = this.canvas.height = size;
-    const { x: cx, z: cz } = walk.course.center, g = this.canvas.getContext('2d'), k = baie ? 1.42 : 1.5, at = (x, z) => [100 + x * k, (baie ? 84 : 82) + z * k];
+    const { x: cx, z: cz } = walk.course.center, g = this.canvas.getContext('2d'), k = maison ? 1.6 : baie ? 1.42 : 1.5, at = (x, z) => [(maison ? 82 : 100) + x * k, (maison ? 98 : baie ? 84 : 82) + z * k];
     const block = (color, x, z, w, d) => { g.fillStyle = color; g.fillRect(...at(x - w / 2, z - d / 2), w * k, d * k); };
     g.setTransform(size / 200, 0, 0, size / 200, 0, 0);
-    if (baie) {
+    if (maison) {
+      g.fillStyle = '#8fc861'; g.fillRect(0, 0, 200, 200);
+      g.strokeStyle = '#fff7ef'; g.lineWidth = 2; g.strokeRect(...at(-42, -31), 106 * k, 64 * k);
+      g.fillStyle = '#4fb6d8'; g.beginPath(); g.ellipse(...at(-33, 19), 10 * k, 7.4 * k, 0, 0, 7); g.fill();
+      block('#d8cdb8', 0, -10, 3.4, 42); block('#e2475f', 0, 14, 17, 11); block('#c0354a', 0, 14, 17, 1.4); // l'allée et la maison
+      block('#ff9ac4', 18, -14, 11, 6); block('#8b4fc4', 20, 20, 9, 9); block('#5f8fd0', -17, 17, 8, 8);
+      g.strokeStyle = '#ffb26a'; g.lineWidth = 7 * k; g.beginPath(); g.moveTo(...at(39, -13)); g.lineTo(...at(39, 21)); g.arc(...at(46, 21), 7 * k, Math.PI, 0, true); g.lineTo(...at(53, -13)); g.stroke();
+    } else if (baie) {
       g.fillStyle = '#f0d9a4';
       g.fillRect(0, 0, 200, 200);
       block('#9cc46a', 0, -48, 200, 30);
@@ -586,8 +595,8 @@ export class Carte {
     }
     this.marks(g, (x, z) => at(x - cx, z - cz), 1);
     const name = this.el.querySelector('.lieu');
-    name.textContent = tr(baie ? 'La baie du Phare' : 'Le château');
-    name.style.background = baie ? '#1c9fc4' : '#c0405a';
+    name.textContent = tr(baie ? 'La baie du Phare' : maison ? 'Chez vous' : 'Le château');
+    name.style.background = ton;
     const cap = this.el.querySelector('.cap');
     cap.hidden = !best || far > 120;
     if (best) {
@@ -595,7 +604,7 @@ export class Carte {
       if (cap.dataset.text !== text) {
         cap.dataset.text = text;
         cap.textContent = text;
-        cap.style.setProperty('--c', baie ? '#1c9fc4' : '#c0405a');
+        cap.style.setProperty('--c', ton);
       }
     }
   }
@@ -688,7 +697,7 @@ export class Carte {
     this.el.dataset.style = this.style;
     if (walk.course?.id === 'neiges') return this.snowMap(walk);
     if (walk.course?.id === 'chateau') return this.castleMap(walk);
-    if (walk.course?.id === 'baie') return this.castleMap(walk, true);
+    if (walk.course?.id === 'baie' || walk.course?.id === 'maison') return this.castleMap(walk, walk.course.id);
     const pos = walk.pos, q = quartierAt(pos.x, pos.z);
     this.el.querySelector('.lieu').textContent = q?.name ?? 'Le parc';
     this.el.querySelector('.lieu').style.background = q?.color ?? INK;

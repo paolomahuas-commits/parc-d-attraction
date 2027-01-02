@@ -1952,10 +1952,676 @@ Un peu à côté du rythme.|Slightly off the beat.|Un poco fuera de ritmo.|خا�
 Vos amis ont replongé trop vite.|Your friends dived back too fast.|Sus amigos se zambulleron demasiado rápido.|غاص أصدقاؤكم بسرعة.
 À vous ! Gauche cœur, haut étoile, droite anneaux, bas palmier.|Your turn! Left heart, up star, right rings, down palm.|¡Le toca! Izquierda corazón, arriba estrella, derecha anillos, abajo palmera.|دوركم! يسار قلب، أعلى نجمة، يمين حلقات، أسفل نخلة.
 Écoutez la phrase, puis rejouez-la avec les flèches|Listen to the tune, then replay it with the arrows|Escuche la frase y repítala con las flechas|استمعوا إلى الجملة ثم أعيدوها بالأسهم
+Abandonner|Give up|Abandonar|استسلام
+Abandonner la chasse|Give up the hunt|Abandonar la búsqueda|التخلي عن البحث
+Abandonner le tournoi|Quit the tournament|Abandonar el torneo|الانسحاب من البطولة
+Accessoire|Accessory|Accesorio|إكسسوار
+Adresse|Skill|Destreza|مهارة
+Ah, je vous cherchais !|Ah, I was looking for you!|¡Ah, le estaba buscando!|آه، كنت أبحث عنك!
+Ailes de papillon|Butterfly wings|Alas de mariposa|أجنحة فراشة
+Aller sur la Place|Go to the Square|Ir a la Plaza|الذهاب إلى الساحة
+Allez, allez !|Go, go!|¡Vamos, vamos!|هيا، هيا!
+Aménager|Furnish|Decorar|تأثيث
+Aménager la maison|Furnish the house|Decorar la casa|تأثيث المنزل
+Antennes lumineuses|Glowing antennae|Antenas luminosas|قرون مضيئة
+Appareil photo|Camera|Cámara de fotos|كاميرا
+Apprendre la danse|Learn the dance|Aprender el baile|تعلم الرقصة
+Arrivée ! Et sans chute, la prochaine fois ?|Finished! Without a fall next time?|¡Meta! ¿Sin caídas la próxima vez?|وصلت! وبلا سقوط في المرة القادمة؟
+Arroser ou remplir|Water or refill|Regar o llenar|سقي أو ملء
+Assis !|Sit!|¡Sentado!|اجلس!
+Attrapé au vol !|Caught in the air!|¡Atrapado al vuelo!|التقطه في الهواء!
+Attrapé en plein dans la cible !|Caught right on target!|¡Atrapado en plena diana!|التقطه في قلب الهدف!
+Au château, les joutes vous attendent. Visez bien !|The jousts await you at the castle. Aim well!|En el castillo le esperan las justas. ¡Apunte bien!|المبارزات تنتظرك في القلعة. صوّب جيدًا!
+Au ralenti|In slow motion|A cámara lenta|بالحركة البطيئة
+Au-dessus des nuages|Above the clouds|Por encima de las nubes|فوق الغيوم
+Aucun hasard ne vous arrête !|No surprise can stop you!|¡Ningún azar le detiene!|لا مفاجأة توقفك!
+Aucun indice|No hints|Sin pistas|بلا تلميحات
+Autocollants|Stickers|Pegatinas|ملصقات
+Autre déguisement|Another disguise|Otro disfraz|تنكر آخر
+Avec plaisir, je vous suis !|With pleasure, I'm coming!|¡Con mucho gusto, le sigo!|بكل سرور، سأتبعك!
+Baie du Phare|Lighthouse Bay|Bahía del Faro|خليج المنارة
+Bandana|Bandana|Bandana|باندانا
+Barre où glisser|Bar to slide under|Barra para deslizarse|عارضة للانزلاق تحتها
+Bien dansé !|Well danced!|¡Bien bailado!|رقص جميل!
+Bienvenue chez vous !|Welcome home!|¡Bienvenido a casa!|أهلا بك في بيتك!
+Blanc crème|Cream white|Blanco crema|أبيض كريمي
+Blanc de neige|Snow white|Blanco nieve|أبيض ثلجي
+Blanc et bleu|White and blue|Blanco y azul|أبيض وأزرق
+Bleu ciel|Sky blue|Azul cielo|أزرق سماوي
+Bleu et jaune|Blue and yellow|Azul y amarillo|أزرق وأصفر
+Bleu lavande|Lavender blue|Azul lavanda|أزرق خزامي
+Boing !|Boing!|¡Boing!|بوينغ!
+Bois clair|Light wood|Madera clara|خشب فاتح
+Bon retour chez vous !|Welcome back home!|¡Bienvenido de nuevo a casa!|أهلا بعودتك إلى بيتك!
+Bonjour, voisin !|Hello, neighbour!|¡Hola, vecino!|مرحبا يا جار!
+Bonnet de nuit|Nightcap|Gorro de dormir|قبعة نوم
+Bonnet à pompon|Bobble hat|Gorro con pompón|قبعة بكرة صوفية
+Boule qui balance|Swinging ball|Bola que se balancea|كرة متأرجحة
+Boule à facettes|Disco ball|Bola de espejos|كرة ديسكو
+Bouée canard|Duck float|Flotador de pato|عوامة بطة
+Boîte de nuit|Nightclub|Discoteca|ملهى ليلي
+Bras levés|Arms up|Brazos arriba|ارفع الذراعين
+Bravo, bravo !|Bravo, bravo!|¡Bravo, bravo!|برافو، برافو!
+Bravo, continuez !|Well done, keep going!|¡Bravo, siga!|أحسنت، واصل!
+Bravo, une friandise !|Well done, a treat!|¡Bravo, una golosina!|أحسنت، هذه مكافأة!
+Brique|Brick|Ladrillo|قرميد
+Briques|Bricks|Ladrillos|طوب
+Cadre des photos|Photo frame|Marco de las fotos|إطار الصور
+Cadre doré|Gold frame|Marco dorado|إطار ذهبي
+Cahier d’école|School notebook|Cuaderno escolar|دفتر مدرسي
+Camouflage|Camouflage|Camuflaje|تمويه
+Canard|Duck|Pato|بطة
+Canon à ballons|Ball cannon|Cañón de balones|مدفع كرات
+Cape de héros|Hero cape|Capa de héroe|عباءة بطل
+Carnet d’explorateur|Explorer's log|Cuaderno de explorador|دفتر مستكشف
+Carreaux|Checks|Cuadros|مربعات
+Carreaux bleus|Blue checks|Cuadros azules|مربعات زرقاء
+Casque audio|Headphones|Auriculares|سماعات رأس
+Casque d’astronaute|Astronaut helmet|Casco de astronauta|خوذة رائد فضاء
+Ce lieu se repose : un autre tirage ?|This place is resting: another draw?|Este lugar descansa: ¿otro sorteo?|هذا المكان يستريح: سحب آخر؟
+Ce n’est rien, on recommence !|Never mind, let's try again!|No pasa nada, ¡otra vez!|لا بأس، لنعد المحاولة!
+Ce n’était pas là. Trois secondes de perdues.|Not there. Three seconds lost.|No era ahí. Tres segundos perdidos.|ليس هنا. خسرت ثلاث ثوان.
+Ce parcours, c’est vous qui le construisez. Essayez-le !|You build this course yourself. Try it!|Este recorrido lo construye usted. ¡Pruébelo!|أنت من يبني هذا المسار. جربه!
+Champion d’agilité !|Agility champion!|¡Campeón de agilidad!|بطل الرشاقة!
+Change-minute|Quick change|Cambio rápido|تبديل سريع
+Changer les règles|Change the rules|Cambiar las reglas|تغيير القواعد
+Chapeau de champignon|Mushroom hat|Sombrero de seta|قبعة فطر
+Chapeau de paille|Straw hat|Sombrero de paja|قبعة قش
+Chapeau de sorcier|Wizard hat|Sombrero de mago|قبعة ساحر
+Chapeau melon|Bowler hat|Bombín|قبعة مستديرة
+Cherchez !|Seek!|¡Busque!|ابحث!
+Chez vous|Your home|Su casa|بيتك
+Chez vous : une maison, un jardin et un vallon rien qu’à vous. Suivez les ronds dorés !|Your home: a house, a garden and a valley all your own. Follow the golden rings!|Su casa: una casa, un jardín y un valle solo para usted. ¡Siga los círculos dorados!|بيتك: منزل وحديقة وواد لك وحدك. اتبع الدوائر الذهبية!
+Chien|Dog|Perro|كلب
+Choisir le lieu|Choose the place|Elegir el lugar|اختيار المكان
+Chut… vous êtes caché !|Shh… you are hidden!|Chis… ¡está escondido!|هس… أنت مختبئ!
+Ciel étoilé|Starry sky|Cielo estrellado|سماء مرصعة بالنجوم
+Cinq lieux surprises|Five surprise places|Cinco lugares sorpresa|خمسة أماكن مفاجئة
+Cinq minutes|Five minutes|Cinco minutos|خمس دقائق
+Cinq épreuves surprises et une coupe|Five surprise events and a cup|Cinco pruebas sorpresa y una copa|خمس منافسات مفاجئة وكأس
+Cinq épreuves tirées au hasard contre Tourbi, un rival imaginaire dont les points sont tirés au sort. Invitez un ami pour un vrai duel !|Five random events against Tourbi, an imaginary rival whose points are drawn at random. Invite a friend for a real duel!|Cinco pruebas al azar contra Tourbi, un rival imaginario cuyos puntos se sortean. ¡Invite a un amigo para un duelo de verdad!|خمس منافسات عشوائية ضد توربي، منافس خيالي تسحب نقاطه بالقرعة. ادع صديقا لمبارزة حقيقية!
+Cinq épreuves tirées au hasard. Trois points au vainqueur, un point chacun en cas d’égalité.|Five random events. Three points to the winner, one each for a tie.|Cinco pruebas al azar. Tres puntos al ganador, uno cada uno en caso de empate.|خمس منافسات عشوائية. ثلاث نقاط للفائز ونقطة لكل لاعب عند التعادل.
+Cinq étapes|Five stages|Cinco etapas|خمس مراحل
+Citron et framboise|Lemon and raspberry|Limón y frambuesa|ليمون وتوت
+Cochon|Pig|Cerdo|خنزير
+Code copié !|Code copied!|¡Código copiado!|تم نسخ الرمز!
+Code d’un ami|A friend's code|Código de un amigo|رمز صديق
+Collier de fleurs|Flower necklace|Collar de flores|قلادة زهور
+Comme dans du miel|Like wading through honey|Como en miel|كأنك في العسل
+Comme sur une savonnette|Like on a bar of soap|Como sobre jabón|كأنك على صابونة
+Commencer le tournoi|Start the tournament|Empezar el torneo|بدء البطولة
+Copier mon code|Copy my code|Copiar mi código|نسخ رمزي
+Coulés, mais pas vaincus. Nous reviendrons !|Sunk, but not beaten. We shall return!|Hundidos, pero no vencidos. ¡Volveremos!|غرقنا ولم نهزم. سنعود!
+Coupe géante|Giant cup|Copa gigante|كأس عملاقة
+Coupole de verre|Glass dome|Cúpula de cristal|قبة زجاجية
+Courez votre parcours le plus vite possible. A : sauter. X : glisser sous les barres|Run your course as fast as you can. A: jump. X: slide under the bars|Corra su recorrido lo más rápido posible. A: saltar. X: deslizarse bajo las barras|اركض في مسارك بأسرع ما يمكن. A: قفز. X: انزلاق تحت العوارض
+Couronne de fleurs|Flower crown|Corona de flores|تاج زهور
+Crème|Cream|Crema|كريمي
+Créer|Create|Crear|إنشاء
+Créer un parcours|Create a course|Crear un recorrido|إنشاء مسار
+Cuir rouge|Red leather|Cuero rojo|جلد أحمر
+Cœurs|Hearts|Corazones|قلوب
+C’est glacial|It's freezing|Está helado|بارد جدا
+Dans la cible !|On target!|¡En la diana!|في الهدف!
+Dans le grand parc|In the main park|En el parque grande|في الحديقة الكبرى
+Dans l’ordre !|In order!|¡En orden!|بالترتيب الصحيح!
+Dans quel ordre ?|In what order?|¿En qué orden?|بأي ترتيب؟
+Dans tout le parc, avec des déguisements|All over the park, with disguises|En todo el parque, con disfraces|في الحديقة كلها، مع أزياء تنكرية
+Danser votre danse|Dance your dance|Bailar su baile|ارقص رقصتك
+Dansez la chorégraphie que vous avez écrite : chaque mouvement commence par sa première flèche|Dance the routine you wrote: each move starts with its first arrow|Baile la coreografía que ha escrito: cada paso empieza por su primera flecha|ارقص الرقصة التي ألفتها: كل حركة تبدأ بسهمها الأول
+De la première à la dernière !|From first to last!|¡De la primera a la última!|من الأولى إلى الأخيرة!
+Demander un tour|Ask for a trick|Pedir un truco|طلب حركة
+Derrière vous|Behind you|Detrás de usted|خلفك
+Des étoiles brillent encore…|Some stars are still shining…|Aún brillan estrellas…|ما زالت نجوم تتلألأ…
+Deux manches|Two rounds|Dos rondas|جولتان
+Deux minutes|Two minutes|Dos minutos|دقيقتان
+Deux pentes|Gable roof|Dos aguas|سقف مائل
+Devant vous|In front of you|Delante de usted|أمامك
+Dix obstacles tirés au hasard, cinq chutes permises. A : sauter. X : glisser|Ten random obstacles, five falls allowed. A: jump. X: slide|Diez obstáculos al azar, cinco caídas permitidas. A: saltar. X: deslizarse|عشر عقبات عشوائية وخمس سقطات مسموحة. A: قفز. X: انزلاق
+Donnez ce code à un ami : votre parcours apparaîtra chez lui. Ou recopiez le sien ici.|Give this code to a friend and your course will appear in their game. Or type theirs here.|Dé este código a un amigo: su recorrido aparecerá en su juego. O escriba aquí el suyo.|أعط هذا الرمز لصديق ليظهر مسارك عنده، أو اكتب رمزه هنا.
+Dragonneau|Baby dragon|Dragoncito|تنين صغير
+Déchaînés|Wild|Desatados|جامحة
+Défi du jour réussi : 30 jetons !|Daily challenge complete: 30 tokens!|¡Reto del día superado: 30 fichas!|نجحت في تحدي اليوم: 30 قطعة!
+Déguisement|Disguise|Disfraz|تنكر
+Emménagement express|Express move-in|Mudanza exprés|انتقال سريع
+En hiver|In winter|En invierno|في الشتاء
+Encore un tirage|Another draw|Otro sorteo|سحب آخر
+Encore un tour !|One more lap!|¡Otra vuelta!|دورة أخرى!
+Encore une partie, réclame-t-il !|He wants another game!|¡Quiere otra partida!|يطلب جولة أخرى!
+Encore vous ? Quelle chance !|You again? How lucky!|¿Otra vez usted? ¡Qué suerte!|أنت مجددا؟ يا للحظ!
+Encore, encore !|Again, again!|¡Más, más!|مرة أخرى!
+Essayer ce code|Try this code|Probar este código|تجربة هذا الرمز
+Exactement !|Exactly!|¡Exacto!|بالضبط!
+Explorateur|Explorer|Explorador|مستكشف
+Expédition, premier jour. Le moral est excellent.|Expedition, day one. Morale is excellent.|Expedición, primer día. La moral es excelente.|الرحلة، اليوم الأول. المعنويات ممتازة.
+Façade|Front|Fachada|الواجهة
+Fermer et marcher un peu|Close and walk around|Cerrar y caminar un poco|إغلاق والتجول قليلا
+Fermez les yeux !|Close your eyes!|¡Cierre los ojos!|أغمض عينيك!
+Fermez les yeux…|Close your eyes…|Cierre los ojos…|أغمض عينيك…
+Fleur|Flower|Flor|زهرة
+Fleurs|Flowers|Flores|زهور
+Fleurs des champs|Wild flowers|Flores silvestres|زهور برية
+Flèches de château|Castle spires|Agujas de castillo|أبراج قلعة
+Gagné ! Et si l’on recommençait ailleurs ?|You won! How about again somewhere else?|¡Ganado! ¿Y si repetimos en otro sitio?|فزت! ماذا لو أعدنا في مكان آخر؟
+Gardez toutes les plantes en fleur : arrosez, et remplissez l’arrosoir au puits|Keep every plant in bloom: water them and refill the can at the well|Mantenga todas las plantas en flor: riegue y llene la regadera en el pozo|حافظ على إزهار النباتات: اسقها واملأ المرش من البئر
+Gauche devient droite, haut devient bas|Left becomes right, up becomes down|La izquierda es la derecha, arriba es abajo|اليسار يصبح يمينا والأعلى أسفل
+Geysers|Geysers|Géiseres|ينابيع فوارة
+Gilet rayé|Striped waistcoat|Chaleco de rayas|صدرية مخططة
+Glacier|Ice-cream seller|Heladero|بائع مثلجات
+Grand gala|Grand gala|Gran gala|حفل كبير
+Grand podium|Grand podium|Gran podio|منصة كبيرة
+Grand titre|Headline|Gran titular|عنوان كبير
+Grand tourniquet|Giant spinner|Gran molinete|دوامة كبيرة
+Gris perle|Pearl grey|Gris perla|رمادي لؤلؤي
+Grosse tête|Big head|Cabeza grande|رأس كبير
+Guitare dans le dos|Guitar on the back|Guitarra a la espalda|غيتار على الظهر
+Habit|Outfit|Ropa|لباس
+Haie à sauter|Hurdle|Valla para saltar|حاجز للقفز
+Hasard, défi du jour, tournoi, cache-cache, trésor|Random, daily challenge, tournament, hide-and-seek, treasure|Azar, reto del día, torneo, escondite, tesoro|عشوائي، تحدي اليوم، بطولة، غميضة، كنز
+Hasard, défi du jour, tournoi, cache-cache, trésor, handicaps|Random, daily challenge, tournament, hide-and-seek, treasure, handicaps|Azar, reto del día, torneo, escondite, tesoro, desventajas|عشوائي، تحدي اليوم، بطولة، غميضة، كنز، معوقات
+Hasard, tournoi, cache-cache, trésor, handicaps|Random, tournament, hide-and-seek, treasure, handicaps|Azar, torneo, escondite, tesoro, desventajas|عشوائي، بطولة، غميضة، كنز، معوقات
+Haut : sauter la haie. Bas : ramper sous l’arche. Gauche et droite : contourner du bon côté|Up: jump the hurdle. Down: crawl under the arch. Left and right: go round the correct side|Arriba: saltar la valla. Abajo: pasar bajo el arco. Izquierda y derecha: rodear por el lado correcto|أعلى: قفز الحاجز. أسفل: الزحف تحت القوس. يسار ويمين: الالتفاف من الجهة الصحيحة
+Haut-de-forme|Top hat|Sombrero de copa|قبعة عالية
+Herbe douce|Soft grass|Hierba suave|عشب ناعم
+Hop !|Hop!|¡Hop!|هوب!
+Huit étapes|Eight stages|Ocho etapas|ثماني مراحل
+Il change toutes les vingt secondes|It changes every twenty seconds|Cambia cada veinte segundos|يتغير كل عشرين ثانية
+Il faut encore répéter…|More rehearsal needed…|Hay que ensayar más…|تحتاج إلى مزيد من التدريب…
+Il reste des morceaux sur la table…|There are pieces left on the table…|Quedan piezas en la mesa…|بقيت قطع على الطاولة…
+Il vous accompagne désormais partout !|He now goes everywhere with you!|¡Ahora le acompaña a todas partes!|سيرافقك الآن في كل مكان!
+Il vous regarde, étonné. On recommence.|He looks at you, puzzled. Start again.|Le mira, extrañado. Otra vez.|ينظر إليك مستغربا. لنبدأ من جديد.
+Il était une fois un grand parc enchanté…|Once upon a time, in a great enchanted park…|Érase una vez un gran parque encantado…|كان يا ما كان، حديقة كبيرة مسحورة…
+Impossible de rester au sol|Impossible to stay on the ground|Imposible quedarse en el suelo|يستحيل البقاء على الأرض
+Incroyable !|Incredible!|¡Increíble!|لا يصدق!
+Inventer une danse|Invent a dance|Inventar un baile|ابتكار رقصة
+Jardin|Garden|Jardín|حديقة
+Jardin zen|Zen garden|Jardín zen|حديقة زن
+Jardinier|Gardener|Jardinero|بستاني
+Jaune soleil|Sunny yellow|Amarillo sol|أصفر شمسي
+Je file, mais je n’oublierai pas !|I must dash, but I won't forget!|Me voy, ¡pero no lo olvidaré!|سأذهب، لكنني لن أنسى!
+Je pars chercher|I'm off to search|Salgo a buscar|سأذهب للبحث
+Je suis avec vous !|I'm with you!|¡Estoy con usted!|أنا معك!
+Je suis caché ! Trouvez-moi !|I'm hidden! Find me!|¡Estoy escondido! ¡Encuéntreme!|أنا مختبئ! اعثر علي!
+Je suis prêt !|I'm ready!|¡Estoy listo!|أنا جاهز!
+Je te vois !|I see you!|¡Te veo!|أراك!
+Je t’ai vu !|I saw you!|¡Te he visto!|رأيتك!
+Jeter des pétales|Throw petals|Lanzar pétalos|نثر البتلات
+Jouer autrement|Play differently|Jugar de otra manera|العب بطريقة أخرى
+Jouer à deux|Play together|Jugar a dos|لعب ثنائي
+Journal de pirate|Pirate's log|Diario de pirata|يوميات قرصان
+Journal télévisé|TV news|Telediario|نشرة أخبار
+Juste à temps !|Just in time!|¡Justo a tiempo!|في الوقت المناسب!
+J’ai pensé à toi tout le long. Il faudra y retourner ensemble.|I thought of you the whole way. We must go back together.|Pensé en ti todo el rato. Tendremos que volver juntos.|فكرت فيك طوال الوقت. يجب أن نعود معا.
+J’arrive !|Here I come!|¡Allá voy!|أنا قادم!
+Kermesse|Village fête|Verbena|مهرجان شعبي
+La Grande Muraille|The Great Wall|La Gran Muralla|السور العظيم
+La cité de Pétra|The city of Petra|La ciudad de Petra|مدينة البتراء
+La croix est révélée !|The cross is revealed!|¡La cruz se revela!|ظهرت العلامة!
+La devinette est sur la carte|The riddle is on the map|El acertijo está en el mapa|اللغز على الخريطة
+La forêt|The forest|El bosque|الغابة
+La lampe|The lamp|La lámpara|المصباح
+La longueur|The length|La duración|الطول
+La main verte|Green fingers|Mano de jardinero|اليد الخضراء
+La maison|The house|La casa|المنزل
+La nuit|At night|De noche|ليلا
+La photo en morceaux|The jigsaw photo|La foto en pedazos|الصورة المجزأة
+La photo se précise peu à peu : plus vous trouvez tôt, plus vous marquez|The photo slowly sharpens: the sooner you guess, the more you score|La foto se aclara poco a poco: cuanto antes acierte, más puntos|تتضح الصورة شيئا فشيئا: كلما أسرعت زادت نقاطك
+La plante|The plant|La planta|النبتة
+La presse vous réclame !|The press is calling for you!|¡La prensa le reclama!|الصحافة تطلبك!
+La prochaine fois, tu viens m’aider, d’accord ?|Next time you'll come and help me, all right?|La próxima vez vienes a ayudarme, ¿vale?|في المرة القادمة تعال لمساعدتي، اتفقنا؟
+La remise de la coupe|The cup ceremony|La entrega de la copa|تسليم الكأس
+La récolte d’étoiles|The star harvest|La cosecha de estrellas|حصاد النجوم
+La révérence|The bow|La reverencia|الانحناءة
+La soirée mousse : suivez le rythme !|The foam party: follow the beat!|La fiesta de la espuma: ¡siga el ritmo!|حفلة الرغوة: اتبع الإيقاع!
+La table|The table|La mesa|الطاولة
+La tenue à retenir|The outfit to remember|El atuendo que recordar|الزي الذي يجب تذكره
+La tête qui tourne|Dizzy head|La cabeza da vueltas|رأس دائخ
+La vague|The wave|La ola|الموجة
+La visite est terminée|The tour is over|La visita ha terminado|انتهت الجولة
+La visite guidée|The guided tour|La visita guiada|الجولة المصحوبة
+La visite s’arrête ici. Revenez quand vous voulez !|The tour ends here. Come back any time!|La visita termina aquí. ¡Vuelva cuando quiera!|تتوقف الجولة هنا. عد متى شئت!
+Lapin|Rabbit|Conejo|أرنب
+Le Grand Canyon|The Grand Canyon|El Gran Cañón|الأخدود العظيم
+Le Nil|The Nile|El Nilo|النيل
+Le bureau|The desk|El escritorio|المكتب
+Le camion repart avec le reste…|The lorry leaves with the rest…|El camión se va con el resto…|غادرت الشاحنة بالباقي…
+Le canapé|The sofa|El sofá|الأريكة
+Le client est ravi !|The customer is delighted!|¡El cliente está encantado!|الزبون مسرور!
+Le code secret|The secret code|El código secreto|الرمز السري
+Le coffre|The chest|El cofre|الصندوق
+Le cœur|The heart|El corazón|القلب
+Le disco|The disco|El disco|الديسكو
+Le dragon gagna cette fois. Une fois seulement.|The dragon won this time. Only this time.|El dragón ganó esta vez. Solo esta vez.|فاز التنين هذه المرة، هذه المرة فقط.
+Le dressing|The dressing room|El vestidor|غرفة الملابس
+Le duel de danse|The dance duel|El duelo de baile|مبارزة الرقص
+Le décorer au hasard|Decorate at random|Decorar al azar|تزيين عشوائي
+Le défi|The challenge|El reto|التحدي
+Le défi du jour|The daily challenge|El reto del día|تحدي اليوم
+Le défilé de mode|The fashion show|El desfile de moda|عرض الأزياء
+Le fond de l’océan|The ocean floor|El fondo del océano|قاع المحيط
+Le joueur 1 se cache d’abord. Une moitié d’écran se couvre : pas de triche !|Player 1 hides first. Half the screen is covered: no cheating!|El jugador 1 se esconde primero. Media pantalla se cubre: ¡sin trampas!|يختبئ اللاعب 1 أولا. يغطى نصف الشاشة: لا غش!
+Le joueur 2 rejoint la partie|Player 2 joins the game|El jugador 2 se une a la partida|ينضم اللاعب 2 إلى اللعبة
+Le journal de bord|The logbook|El diario de a bordo|دفتر اليوميات
+Le lancer de jambe|The high kick|La patada alta|ركلة الساق
+Le lieu|The place|El lugar|المكان
+Le lit|The bed|La cama|السرير
+Le meilleur rapporteur du vallon !|The best fetcher in the valley!|¡El mejor cobrador del valle!|أفضل جالب في الوادي!
+Le message dit autre chose…|The message says something else…|El mensaje dice otra cosa…|الرسالة تقول شيئا آخر…
+Le meuble à images|The TV|La televisión|التلفاز
+Le miroir|The mirror|El espejo|المرآة
+Le même pour tout le monde, jusqu’à minuit|The same for everyone, until midnight|El mismo para todos, hasta medianoche|نفسه للجميع حتى منتصف الليل
+Le nombre de manches|Number of rounds|Número de rondas|عدد الجولات
+Le parcours de votre ami est prêt !|Your friend's course is ready!|¡El recorrido de su amigo está listo!|مسار صديقك جاهز!
+Le parcours d’agilité|The agility course|El circuito de agilidad|مسار الرشاقة
+Le parcours surprise|The surprise course|El recorrido sorpresa|المسار المفاجئ
+Le parcours à créer|The course to create|El recorrido por crear|المسار الذي تنشئه
+Le professeur danse, vous refaites : deux flèches par mouvement. La suite s’allonge|The teacher dances, you repeat: two arrows per move. The sequence grows|El profesor baila y usted repite: dos flechas por paso. La serie se alarga|يرقص المعلم وأنت تكرر: سهمان لكل حركة. وتطول السلسلة
+Le public attend la prochaine collection…|The audience awaits the next collection…|El público espera la próxima colección…|الجمهور ينتظر المجموعة القادمة…
+Le public connaît déjà votre danse !|The audience already knows your dance!|¡El público ya conoce su baile!|الجمهور يعرف رقصتك بالفعل!
+Le public réclame un mouvement : faites ses deux flèches avant la fin de la mesure|The crowd calls a move: press its two arrows before the bar ends|El público pide un paso: haga sus dos flechas antes de que acabe el compás|يطلب الجمهور حركة: اضغط سهميها قبل انتهاء الإيقاع
+Le public vous acclame !|The crowd cheers you!|¡El público le aclama!|الجمهور يهتف لك!
+Le rock|The rock|El rock|الروك
+Le saut étoile|The star jump|El salto estrella|قفزة النجمة
+Le serpent|The snake|La serpiente|الأفعى
+Le souvenir flou|The blurry memory|El recuerdo borroso|الذكرى الضبابية
+Le stade est plein, la journée peut commencer !|The stadium is full, the day can begin!|El estadio está lleno, ¡puede empezar el día!|الملعب ممتلئ، فليبدأ اليوم!
+Le studio de danse|The dance studio|El estudio de baile|استوديو الرقص
+Le surprendre|Surprise him|Sorprenderlo|مفاجأته
+Le tapis|The rug|La alfombra|السجادة
+Le temps est écoulé : bien caché !|Time's up: well hidden!|Se acabó el tiempo: ¡bien escondido!|انتهى الوقت: اختباء رائع!
+Le temps pour chercher|Time to seek|Tiempo para buscar|وقت البحث
+Le temps pour se cacher|Time to hide|Tiempo para esconderse|وقت الاختباء
+Le tournoi|The tournament|El torneo|البطولة
+Le trésor est à vous !|The treasure is yours!|¡El tesoro es suyo!|الكنز لك!
+Les clients s’impatientent…|The customers are getting impatient…|Los clientes se impacientan…|الزبائن ينفد صبرهم…
+Les dinosaures|The dinosaurs|Los dinosaurios|الديناصورات
+Les détails vous ont échappé…|The details escaped you…|Se le escaparon los detalles…|فاتتك التفاصيل…
+Les handicaps amusants|Funny handicaps|Desventajas divertidas|معوقات مسلية
+Les indices|The hints|Las pistas|التلميحات
+Les lettres mélangées|Scrambled letters|Letras mezcladas|حروف مبعثرة
+Les meubles ont profité de la nuit…|The furniture took advantage of the night…|Los muebles aprovecharon la noche…|استغل الأثاث الليل…
+Les montagnes enneigées|The snowy mountains|Las montañas nevadas|الجبال الثلجية
+Les nouveautés en trois minutes, en jouant|What's new in three minutes, by playing|Las novedades en tres minutos, jugando|الجديد في ثلاث دقائق من اللعب
+Les pages se sont mélangées…|The pages got mixed up…|Las páginas se han mezclado…|اختلطت الصفحات…
+Les photos défilent une fois. Remettez-les dans l’ordre|The photos go by once. Put them back in order|Las fotos pasan una vez. Póngalas en orden|تمر الصور مرة واحدة. أعد ترتيبها
+Les réglages|The settings|Los ajustes|الإعدادات
+Les symboles|The symbols|Los símbolos|الرموز
+Les voyelles envolées|Missing vowels|Vocales volanderas|حروف علة طائرة
+Les vôtres, tels quels|Yours, as they are|Los suyos, tal cual|إعداداتك كما هي
+Lettre à un ami|Letter to a friend|Carta a un amigo|رسالة إلى صديق
+Lire mon journal|Read my journal|Leer mi diario|قراءة يومياتي
+Lire mon journal en images|Read my picture journal|Leer mi diario ilustrado|قراءة يومياتي المصورة
+Livre ancien|Old book|Libro antiguo|كتاب قديم
+Lunettes étoiles|Star glasses|Gafas de estrellas|نظارات نجوم
+L’alphabet décalé|Shifted alphabet|Alfabeto desplazado|أبجدية مزاحة
+L’arrosoir est plein !|The watering can is full!|¡La regadera está llena!|المرش ممتلئ!
+L’arrosoir est vide : courez au puits !|The can is empty: run to the well!|La regadera está vacía: ¡corra al pozo!|المرش فارغ: اركض إلى البئر!
+L’autre joueur se cache. Le compte à rebours vous préviendra.|The other player is hiding. The countdown will tell you.|El otro jugador se esconde. La cuenta atrás le avisará.|اللاعب الآخر يختبئ. سينبهك العد التنازلي.
+L’école des tours|Trick school|La escuela de trucos|مدرسة الحركات
+L’étagère|The bookcase|La estantería|الرف
+Ma carte|My map|Mi mapa|خريطتي
+Ma carte au trésor|My treasure map|Mi mapa del tesoro|خريطة كنزي
+Ma maison|My house|Mi casa|منزلي
+Machine à écrire|Typewriter|Máquina de escribir|آلة كاتبة
+Maison, animal, dressing, danse, journal, parcours|House, pet, dressing room, dance, journal, course|Casa, mascota, vestidor, baile, diario, recorrido|منزل، حيوان، ملابس، رقص، يوميات، مسار
+Manuscrite|Handwritten|Manuscrita|خط يد
+Manège du parc|Park ride|Atracción del parque|لعبة من الحديقة
+Merci de votre visite !|Thank you for visiting!|¡Gracias por su visita!|شكرا لزيارتك!
+Mes préférés|My favourites|Mis preferidos|مفضلاتي
+Mes préférés (X)|My favourites (X)|Mis preferidos (X)|مفضلاتي (X)
++ Garder (Y)|+ Keep (Y)|+ Guardar (Y)|+ حفظ (Y)
++ Garder cette combinaison (Y)|+ Keep this combination (Y)|+ Guardar esta combinación (Y)|+ حفظ هذه التركيبة (Y)
+Gardez d’abord une combinaison avec Y.|Keep a combination with Y first.|Guarde primero una combinación con Y.|احفظ تركيبة أولا بزر Y.
+Mesdames et messieurs, bonsoir. Voici les titres.|Good evening, ladies and gentlemen. Here are the headlines.|Señoras y señores, buenas noches. Estos son los titulares.|سيداتي سادتي مساء الخير. إليكم العناوين.
+Message|Message|Mensaje|رسالة
+Meubles|Furniture|Muebles|أثاث
+Milo|Milo|Milo|ميلو
+Milo compte sur vous|Milo is counting on you|Milo cuenta con usted|ميلو يعتمد عليك
+Milo se cache et se déguise : retrouvez-le ! Avec un ami, chacun se cache à son tour.|Milo hides in disguise: find him! With a friend, each hides in turn.|Milo se esconde disfrazado: ¡encuéntrelo! Con un amigo, cada uno se esconde por turnos.|ميلو يختبئ متنكرا: اعثر عليه! مع صديق يختبئ كل بدوره.
+Mon journal|My journal|Mi diario|يومياتي
+Mon journal de bord|My logbook|Mi diario de a bordo|دفتر يومياتي
+Moquette rose|Pink carpet|Moqueta rosa|سجاد وردي
+Mur de médailles|Wall of medals|Pared de medallas|جدار ميداليات
+Mystère|Mystery|Misterio|لغز
+Mémoire|Memory|Memoria|ذاكرة
+Mêmes réglages, même tirage, même difficulté pour les deux joueurs. Il change à minuit.|Same settings, same draw, same difficulty for both players. It changes at midnight.|Mismos ajustes, mismo sorteo, misma dificultad para ambos jugadores. Cambia a medianoche.|نفس الإعدادات والسحب والصعوبة للاعبين. يتغير عند منتصف الليل.
+Nains de jardin|Garden gnomes|Enanitos de jardín|أقزام الحديقة
+Naturel|Natural|Natural|طبيعي
+Nerveux|Lively|Nerviosos|نشيطة
+Noir et argent|Black and silver|Negro y plata|أسود وفضي
+Noir élégant|Elegant black|Negro elegante|أسود أنيق
+Notes de musique|Music notes|Notas musicales|نوتات موسيقية
+Notre reporter y est monté. Il n’est pas redescendu le même.|Our reporter rode it and came back a changed person.|Nuestro reportero subió. No bajó siendo el mismo.|صعد مراسلنا ولم ينزل كما كان.
+Nuit d’encre|Inky night|Noche de tinta|ليل حالك
+Nuit noire|Dark night|Noche cerrada|ليل أسود
+Nuit tranquille|Quiet night|Noche tranquila|ليل هادئ
+Nœud papillon|Bow tie|Pajarita|ربطة فراشة
+Nœud rose|Pink bow|Lazo rosa|عقدة وردية
+Objectif atteint. L’équipe plante son drapeau.|Objective reached. The team plants its flag.|Objetivo alcanzado. El equipo planta su bandera.|تحقق الهدف. الفريق يغرس رايته.
+On a gagné !|We won!|¡Hemos ganado!|فزنا!
+On aère la maison…|Airing the house…|Ventilando la casa…|نهوي المنزل…
+On ne marche plus droit|You can't walk straight|Ya no se camina recto|لا يمكنك السير باستقامة
+On va presque trop vite|Almost too fast|Casi demasiado rápido|سرعة تكاد تكون مفرطة
+On y était presque !|So close!|¡Casi, casi!|كدنا ننجح!
+Orange et marine|Orange and navy|Naranja y azul marino|برتقالي وكحلي
+Oublier|Forget|Olvidar|نسيان
+Oups !|Oops!|¡Ups!|أوبس!
+Ouvrir le dressing|Open the dressing room|Abrir el vestidor|فتح غرفة الملابس
+Ouvrir mon journal|Open my journal|Abrir mi diario|فتح يومياتي
+Où est-il ?|Where is he?|¿Dónde está?|أين هو؟
+Où jouer|Where to play|Dónde jugar|أين نلعب
+Page précédente|Previous page|Página anterior|الصفحة السابقة
+Page suivante|Next page|Página siguiente|الصفحة التالية
+Pagode|Pagoda|Pagoda|باغودا
+Papier|Paper|Papel|ورق
+Papier quadrillé|Squared paper|Papel cuadriculado|ورق مربعات
+Papier à pois|Dotted paper|Papel de lunares|ورق منقط
+Papier étoilé|Starry paper|Papel estrellado|ورق نجوم
+Par l’extérieur|Outside|Por fuera|من الخارج
+Par l’intérieur|Inside|Por dentro|من الداخل
+Par mille sabords, quelle journée, moussaillons !|Shiver me timbers, what a day, me hearties!|¡Por mil cañones, qué día, grumetes!|يا للهول، يا له من يوم أيها البحارة!
+Par terre !|Down you go!|¡Al suelo!|سقطت أرضا!
+Parapluie|Umbrella|Paraguas|مظلة
+Parchemin|Parchment|Pergamino|رق قديم
+Parcours à créer|Course to create|Recorrido por crear|مسار للإنشاء
+Parfaitement à sa place !|Perfectly in place!|¡Perfectamente en su sitio!|في مكانه تماما!
+Parquet|Parquet|Parqué|باركيه
+Partager mon parcours|Share my course|Compartir mi recorrido|مشاركة مساري
+Partager par un code|Share with a code|Compartir con un código|مشاركة برمز
+Partir à l’aventure|Set off on an adventure|Salir a la aventura|الانطلاق في مغامرة
+Pas plus haut qu’une fleur|No taller than a flower|No más alto que una flor|لا أطول من زهرة
+Pas un morceau ne manque !|Not a piece is missing!|¡No falta ni una pieza!|لا تنقص أي قطعة!
+Patatras !|Crash!|¡Cataplum!|ارتطام!
+Pelage|Coat|Pelaje|الفرو
+Pellicule de film|Film strip|Película de cine|شريط فيلم
+Petit robot|Little robot|Robotito|روبوت صغير
+Petites ailes|Little wings|Alitas|أجنحة صغيرة
+Photo instantanée|Instant photo|Foto instantánea|صورة فورية
+Pieds glissants|Slippery feet|Pies resbaladizos|أقدام منزلقة
+Pingouin|Penguin|Pingüino|بطريق
+Piscine|Pool|Piscina|مسبح
+Piste étoilée|Starry floor|Pista estrellada|حلبة نجوم
+Pièce au-dessous|Item below|Prenda de abajo|القطعة أدناه
+Pièce au-dessus|Item above|Prenda de arriba|القطعة أعلاه
+Plus haut que les kiosques|Taller than the kiosks|Más alto que los quioscos|أعلى من الأكشاك
+Pois|Dots|Lunares|نقاط
+Pois roses|Pink dots|Lunares rosas|نقاط وردية
+Pont étroit|Narrow bridge|Puente estrecho|جسر ضيق
+Portes coulissantes|Sliding doors|Puertas correderas|أبواب منزلقة
+Pose à droite|Pose right|Pose a la derecha|وضعية يمين
+Pose à gauche|Pose left|Pose a la izquierda|وضعية يسار
+Potager|Vegetable patch|Huerto|حديقة خضار
+Pour vous mettre sur la voie|To set you on the right track|Para ponerle en el buen camino|لتضعك على الطريق
+Première page|First page|Primera página|الصفحة الأولى
+Première épreuve|First event|Primera prueba|المنافسة الأولى
+Prendre|Take|Coger|أخذ
+Prendre ou poser|Pick up or put down|Coger o dejar|أخذ أو وضع
+Prendre ou échanger|Take or swap|Coger o cambiar|أخذ أو تبديل
+Prenez le carton suivant|Take the next box|Coja la caja siguiente|خذ الصندوق التالي
+Presque tous les clients sont servis !|Almost every customer served!|¡Casi todos los clientes atendidos!|خدمت معظم الزبائن!
+Provisions excellentes. Il n’en reste plus rien.|Excellent provisions. Nothing is left.|Provisiones excelentes. No queda nada.|مؤونة ممتازة. لم يبق منها شيء.
+Prêts ?|Set?|¿Listos?|مستعدون؟
+Pyjama douillet|Cosy pyjamas|Pijama calentito|بيجامة دافئة
+Pâtissier|Pastry chef|Pastelero|حلواني
+Quatre manches|Four rounds|Cuatro rondas|أربع جولات
+Quatre étapes|Four stages|Cuatro etapas|أربع مراحل
+Quel drôle de compagnon !|What a funny companion!|¡Qué compañero tan curioso!|يا له من رفيق طريف!
+Quel est ce souvenir ?|Which memory is this?|¿Qué recuerdo es este?|ما هذه الذكرى؟
+Quel lieu faut-il comprendre ?|Which place does it mean?|¿Qué lugar hay que entender?|أي مكان المقصود؟
+Quel motif portait-il ?|What pattern was he wearing?|¿Qué estampado llevaba?|ما النقشة التي كان يرتديها؟
+Quel était son accessoire ?|What was his accessory?|¿Cuál era su accesorio?|ما كان إكسسواره؟
+Quel œil de styliste !|What a designer's eye!|¡Qué ojo de estilista!|عين مصمم أزياء!
+Quelle agilité !|What agility!|¡Qué agilidad!|يا للرشاقة!
+Quelle mémoire !|What a memory!|¡Qué memoria!|يا لها من ذاكرة!
+Quelle équipe !|What a team!|¡Qué equipo!|يا له من فريق!
+Quelle était sa tenue ?|What was his outfit?|¿Cuál era su ropa?|ماذا كان زيه؟
+Quelles étaient ses couleurs ?|What were his colours?|¿Cuáles eran sus colores?|ما كانت ألوانه؟
+Qui a disparu ?|What went missing?|¿Qué ha desaparecido?|ما الذي اختفى؟
+Qu’avait-il sur la tête ?|What was on his head?|¿Qué llevaba en la cabeza?|ماذا كان على رأسه؟
+Ramassez les étoiles de votre parcours avant la fin du temps. A : sauter. X : glisser|Collect the stars on your course before time runs out. A: jump. X: slide|Recoja las estrellas de su recorrido antes de que acabe el tiempo. A: saltar. X: deslizarse|اجمع نجوم مسارك قبل انتهاء الوقت. A: قفز. X: انزلاق
+Ramper|Crawl|Arrastrarse|زحف
+Raté : cinq secondes de perdues !|Missed: five seconds lost!|¡Fallo: cinco segundos perdidos!|أخطأت: خسرت خمس ثوان!
+Rayures vert d’eau|Sea-green stripes|Rayas verde agua|خطوط خضراء مائية
+Recevoir des amis|Have friends over|Recibir amigos|استقبال الأصدقاء
+Reconstituée !|Put back together!|¡Reconstruida!|اكتملت!
+Regardez bien chaque meuble…|Look carefully at each piece of furniture…|Mire bien cada mueble…|انظر جيدا إلى كل قطعة أثاث…
+Regardez le professeur|Watch the teacher|Mire al profesor|شاهد المعلم
+Rejouer cette épreuve|Replay this event|Repetir esta prueba|إعادة هذه المنافسة
+Relire la carte|Read the map again|Releer el mapa|قراءة الخريطة مجددا
+Rendez-vous sur la croix, dans le grand parc, et creusez !|Go to the cross in the main park and dig!|¡Vaya a la cruz, en el parque grande, y cave!|اذهب إلى العلامة في الحديقة الكبرى واحفر!
+Reportage sportif|Sports report|Crónica deportiva|تقرير رياضي
+Rester ici|Stay here|Quedarse aquí|البقاء هنا
+Retenez la place de chaque meuble|Remember where each piece goes|Recuerde el lugar de cada mueble|تذكر مكان كل قطعة أثاث
+Retenez tout : tenue, motif, couleurs, coiffe, accessoire…|Remember it all: outfit, pattern, colours, hat, accessory…|Recuérdelo todo: ropa, estampado, colores, sombrero, accesorio…|تذكر كل شيء: الزي والنقشة والألوان والقبعة والإكسسوار…
+Retenter le défi|Try again|Reintentar el reto|إعادة التحدي
+Retrouver|Find|Encontrar|لقاء
+Retrouver mon animal|Meet my pet|Ver a mi mascota|لقاء حيواني
+Rock|Rock|Rock|روك
+Rondins qui roulent|Rolling logs|Troncos rodantes|جذوع متدحرجة
+Rose et fuchsia|Pink and fuchsia|Rosa y fucsia|وردي وفوشيا
+Rosiers|Rose bushes|Rosales|شجيرات ورد
+Rouge : haut. Bleu : bas. Vert : gauche. Orange : droite.|Red: up. Blue: down. Green: left. Orange: right.|Rojo: arriba. Azul: abajo. Verde: izquierda. Naranja: derecha.|أحمر: أعلى. أزرق: أسفل. أخضر: يسار. برتقالي: يمين.
+Rouge et blanc|Red and white|Rojo y blanco|أحمر وأبيض
+Roulade !|Roll over!|¡Voltereta!|تدحرج!
+Roux|Ginger|Pelirrojo|أصهب
+Ruban adhésif|Sticky tape|Cinta adhesiva|شريط لاصق
+Rue en fête|Street party|Calle en fiesta|شارع احتفالي
+Répondre, et y aller si c’est juste|Answer, and go there if right|Responder e ir allí si es correcto|أجب واذهب إليه إن صحت الإجابة
+Sac à dos|Backpack|Mochila|حقيبة ظهر
+Salle d’arcade|Arcade|Salón recreativo|صالة ألعاب
+Saluer les voisins|Greet the neighbours|Saludar a los vecinos|تحية الجيران
+Sans accessoire|No accessory|Sin accesorio|بلا إكسسوار
+Sans coiffe|No hat|Sin sombrero|بلا قبعة
+Sans déguisement|No disguise|Sin disfraz|بلا تنكر
+Sans habit|No outfit|Sin ropa|بلا لباس
+Sans handicap|No handicap|Sin desventaja|بلا معوق
+Sans une seule chute !|Without a single fall!|¡Sin una sola caída!|بلا سقطة واحدة!
+Saut !|Jump!|¡Salto!|اقفز!
+Scandinave|Scandinavian|Escandinavo|إسكندنافي
+Scène de glace|Ice stage|Escenario de hielo|مسرح جليدي
+Se quitter|Say goodbye|Despedirse|وداع
+Sept nouveautés en trois minutes. Laquelle avez-vous préférée ?|Seven new things in three minutes. Which was your favourite?|Siete novedades en tres minutos. ¿Cuál prefirió?|سبع مستجدات في ثلاث دقائق. أيها فضلت؟
+Sept façons de redécouvrir tout le parc, seul ou à deux.|Seven ways to rediscover the park, alone or together.|Siete formas de redescubrir el parque, solo o a dos.|سبع طرق لإعادة اكتشاف الحديقة، وحدك أو مع صديق.
+Siffler (5 s de bonus)|Whistle (5 s bonus)|Silbar (5 s extra)|صفير (5 ثوان إضافية)
+Six manches|Six rounds|Seis rondas|ست جولات
+Six étapes|Six stages|Seis etapas|ست مراحل
+Soirée disco|Disco night|Noche disco|سهرة ديسكو
+Sol|Floor|Suelo|الأرضية
+Soleils|Suns|Soles|شموس
+Somnolents|Sleepy|Somnolientos|ناعسة
+Sport|Sport|Deporte|رياضة
+Studio aux miroirs|Mirror studio|Estudio de espejos|استوديو المرايا
+Studio de danse|Dance studio|Estudio de baile|استوديو رقص
+Sur la lune|On the moon|En la luna|على القمر
+Sur ressorts|On springs|Con muelles|على نوابض
+Surprise : une maison toute neuve !|Surprise: a brand new house!|¡Sorpresa: una casa nueva!|مفاجأة: منزل جديد تماما!
+Tapis roulant|Conveyor belt|Cinta transportadora|سير متحرك
+Tempo|Tempo|Tempo|الإيقاع
+Tenue|Outfit|Ropa|الزي
+Terrain de jeux|Playground|Parque infantil|ملعب أطفال
+Terrain difficile. Nouvelle tentative prévue bientôt.|Difficult terrain. New attempt planned soon.|Terreno difícil. Pronto habrá otro intento.|أرض صعبة. محاولة جديدة قريبا.
+Terrasse fleurie|Flowered terrace|Terraza florida|شرفة مزهرة
+Terre en vue, et quelle terre !|Land ho, and what a land!|¡Tierra a la vista, y qué tierra!|أرض في الأفق، ويا لها من أرض!
+Théâtre|Theatre|Teatro|مسرح
+Timbre|Stamp|Sello|طابع
+Toit|Roof|Tejado|السقف
+Tomettes|Terracotta tiles|Baldosas de barro|بلاط فخاري
+Ton du récit|Storytelling style|Tono del relato|أسلوب السرد
+Toque de chef|Chef's hat|Gorro de chef|قبعة طاه
+Tour !|Spin!|¡Giro!|دورة!
+Tourbi|Tourbi|Tourbi|توربي
+Tourbi garde la coupe !|Tourbi keeps the cup!|¡Tourbi se queda la copa!|توربي يحتفظ بالكأس!
+Vous gagnez la coupe !|You win the cup!|¡Gana la copa!|فزت بالكأس!
+Tournesols|Sunflowers|Girasoles|دوار الشمس
+Tous les indices|All hints|Todas las pistas|كل التلميحات
+Tout est encore un peu flou…|It's all still a bit blurry…|Todo sigue algo borroso…|ما زال كل شيء ضبابيا…
+Tout est normal|Everything is normal|Todo es normal|كل شيء طبيعي
+Tout redécorer au hasard|Redecorate at random|Redecorar al azar|إعادة التزيين عشوائيا
+Trois manches|Three rounds|Tres rondas|ثلاث جولات
+Trois minutes|Three minutes|Tres minutos|ثلاث دقائق
+Trois étapes|Three stages|Tres etapas|ثلاث مراحل
+Trop pressé|In a hurry|Con demasiada prisa|مستعجل جدا
+Trop tôt !|Too soon!|¡Demasiado pronto!|مبكر جدا!
+Trophées|Trophies|Trofeos|جوائز
+Trouvez dans le portant les trois pièces demandées. Haut et bas : la pièce. Gauche et droite : le choix|Find the three requested items. Up and down: the item. Left and right: the choice|Encuentre las tres prendas pedidas. Arriba y abajo: la prenda. Izquierda y derecha: la elección|اعثر على القطع الثلاث المطلوبة. أعلى وأسفل: القطعة. يسار ويمين: الاختيار
+Turquoise et corail|Turquoise and coral|Turquesa y coral|فيروزي ومرجاني
+Tutu|Tutu|Tutú|تنورة باليه
+Un animal, un dressing, un studio, un parcours|A pet, a dressing room, a studio, a course|Una mascota, un vestidor, un estudio, un recorrido|حيوان وغرفة ملابس واستوديو ومسار
+Un autre lieu, d’autres réglages|Another place, other settings|Otro lugar, otros ajustes|مكان آخر وإعدادات أخرى
+Un ballon sur les épaules|A balloon on your shoulders|Un globo sobre los hombros|بالون فوق الكتفين
+Un bonhomme de neige|A snowman|Un muñeco de nieve|رجل ثلج
+Un buisson|A bush|Un arbusto|شجيرة
+Un cadeau|A present|Un regalo|هدية
+Un canard géant|A giant duck|Un pato gigante|بطة عملاقة
+Un lieu, des réglages et un défi tirés au sort|A random place, settings and challenge|Un lugar, ajustes y un reto al azar|مكان وإعدادات وتحد بالقرعة
+Un meuble s’en va pendant que la lumière s’éteint : lequel ?|One item leaves while the lights are out: which one?|Un mueble se va mientras se apaga la luz: ¿cuál?|تختفي قطعة أثاث عند انطفاء الضوء: أي قطعة؟
+Un morceau de la carte !|A piece of the map!|¡Un trozo del mapa!|قطعة من الخريطة!
+Un nouveau trésor, tiré au hasard|A new treasure, drawn at random|Un nuevo tesoro, al azar|كنز جديد عشوائي
+Un parcours au hasard|A random course|Un recorrido al azar|مسار عشوائي
+Un parcours tout neuf vous attend !|A brand new course awaits!|¡Le espera un recorrido nuevo!|مسار جديد تماما ينتظرك!
+Un sifflement… vous l’avez entendu ?|A whistle… did you hear it?|Un silbido… ¿lo ha oído?|صفير… هل سمعته؟
+Un sifflet toutes les 15 secondes|A whistle every 15 seconds|Un silbido cada 15 segundos|صفير كل 15 ثانية
+Un tonneau|A barrel|Un barril|برميل
+Un vrai numéro de cirque !|A real circus act!|¡Un verdadero número de circo!|عرض سيرك حقيقي!
+Un, deux, trois… je compte !|One, two, three… I'm counting!|Uno, dos, tres… ¡estoy contando!|واحد، اثنان، ثلاثة… أنا أعد!
+Une autre chasse|Another hunt|Otra búsqueda|بحث آخر
+Une belle résistance. Le match retour sera passionnant.|A fine effort. The return match will be thrilling.|Una buena resistencia. La revancha será apasionante.|مقاومة جميلة. مباراة الإياب ستكون مثيرة.
+Une botte de foin|A hay bale|Una bala de heno|حزمة قش
+Une carte codée, des indices dans plusieurs lieux|A coded map, clues in several places|Un mapa en clave, pistas en varios lugares|خريطة مشفرة وتلميحات في عدة أماكن
+Une danse au hasard|A random dance|Un baile al azar|رقصة عشوائية
+Une devinette|A riddle|Un acertijo|لغز
+Une défaite de justesse. Les experts réclament une revanche.|A narrow defeat. Experts demand a rematch.|Una derrota por poco. Los expertos piden la revancha.|هزيمة بفارق ضئيل. الخبراء يطالبون بالثأر.
+Une flèche par moments|An arrow now and then|Una flecha de vez en cuando|سهم من حين لآخر
+Une habilleuse de théâtre n’irait pas plus vite !|No theatre dresser could go faster!|¡Ni una sastra de teatro iría más rápido!|لا أحد يلبس الممثلين أسرع منك!
+Une maison rien qu’à vous|A house all your own|Una casa solo para usted|منزل لك وحدك
+Une manche|One round|Una ronda|جولة واحدة
+Une minute|One minute|Un minuto|دقيقة واحدة
+Une minute et demie|A minute and a half|Un minuto y medio|دقيقة ونصف
+Une plante s’est fanée…|A plant has wilted…|Una planta se ha marchitado…|ذبلت نبتة…
+Une pluie d’étoiles !|A shower of stars!|¡Una lluvia de estrellas!|مطر من النجوم!
+Une pose par flèche, au moment où elle entre dans le cercle|One pose per arrow, as it enters the circle|Una pose por flecha, cuando entra en el círculo|وضعية لكل سهم عند دخوله الدائرة
+Une tenue au hasard|A random outfit|Ropa al azar|زي عشوائي
+Va chercher !|Fetch!|¡Ve a buscarlo!|أحضره!
+Valider la tenue|Confirm the outfit|Confirmar la ropa|تأكيد الزي
+Venise|Venice|Venecia|البندقية
+Vert et crème|Green and cream|Verde y crema|أخضر وكريمي
+Vert menthe|Mint green|Verde menta|أخضر نعناعي
+Vert pomme|Apple green|Verde manzana|أخضر تفاحي
+Vert sapin|Fir green|Verde abeto|أخضر صنوبري
+Violet et or|Purple and gold|Violeta y oro|بنفسجي وذهبي
+Vitrine de verre|Glass cabinet|Vitrina de cristal|خزانة زجاجية
+Voici votre animal. Guidez-le par-dessus les haies !|Here is your pet. Guide it over the hurdles!|Esta es su mascota. ¡Guíela por encima de las vallas!|هذا حيوانك. وجهه فوق الحواجز!
+Vos amis s’invitent chez vous !|Your friends are dropping in!|¡Sus amigos se presentan en su casa!|أصدقاؤك يزورونك!
+Votre animal enchaîne des tours : redemandez-les dans le même ordre|Your pet performs tricks: ask for them in the same order|Su mascota hace trucos: pídalos en el mismo orden|يؤدي حيوانك حركات: اطلبها بالترتيب نفسه
+Votre danse en public|Your dance in public|Su baile en público|رقصتك أمام الجمهور
+Votre jardin|Your garden|Su jardín|حديقتك
+Votre meilleur résultat est gardé|Your best result is kept|Se guarda su mejor resultado|تحفظ أفضل نتيجة لك
+Votre mémoire est un album !|Your memory is a photo album!|¡Su memoria es un álbum!|ذاكرتك ألبوم صور!
+Vous brûlez !|You're burning hot!|¡Se quema!|أنت قريب جدا!
+Vous connaissez toute la danse !|You know the whole dance!|¡Ya conoce todo el baile!|تعرف الرقصة كلها!
+Vous voilà chez vous !|You're home!|¡Ya está en casa!|ها أنت في بيتك!
+Vous y êtes presque !|You're almost there!|¡Ya casi está!|أوشكت على الوصول!
+Vous êtes imbattable !|You're unbeatable!|¡Es invencible!|لا تقهر!
+Y retourner|Go back there|Volver allí|العودة إليه
+Youpi ! On commence par quoi ?|Yippee! What shall we do first?|¡Yupi! ¿Por dónde empezamos?|رائع! بماذا نبدأ؟
+À la maison|At home|En casa|في المنزل
+À pied comme dans les épreuves. Tout redevient normal quand vous le voulez.|On foot and in events alike. Everything goes back to normal when you wish.|A pie y en las pruebas. Todo vuelve a la normalidad cuando quiera.|سيرا وفي المنافسات. يعود كل شيء طبيعيا متى شئت.
+À pied, ou par « Tout le parc en un clic »|On foot, or via “The whole park in one click”|A pie, o con «Todo el parque en un clic»|سيرا، أو عبر «الحديقة كلها بنقرة»
+À suivre|Up next|A continuación|التالي
+À vos côtés|At your side|A su lado|بجانبك
+À vos marques…|On your marks…|En sus marcas…|على الخط…
+À vous de demander !|Your turn to ask!|¡Le toca pedir!|دورك لتطلب!
+À vous, depuis le début !|Your turn, from the start!|¡Le toca, desde el principio!|دورك من البداية!
+Ça, je m’en souviendrai !|I'll remember that!|¡De esto me acordaré!|سأتذكر هذا!
+Éblouissant !|Dazzling!|¡Deslumbrante!|مبهر!
+Écharpe|Scarf|Bufanda|وشاح
+Éclairs|Lightning bolts|Rayos|بروق
+Écriture|Handwriting|Escritura|الخط
+Égalité : la coupe se partage !|A tie: the cup is shared!|Empate: ¡la copa se comparte!|تعادل: نتقاسم الكأس!
+Épreuve suivante|Next event|Prueba siguiente|المنافسة التالية
+Épreuve surprise|Surprise event|Prueba sorpresa|منافسة مفاجئة
+Étagère à coupes|Trophy shelf|Estante de copas|رف الكؤوس
+Étape suivante|Next stop|Etapa siguiente|المرحلة التالية
+à retenter|to retry|por repetir|يعاد
+Une moitié d’écran se couvre : pas de triche !|Half the screen is covered: no cheating!|Media pantalla se cubre: ¡sin trampas!|يغطى نصف الشاشة: لا غش!
+Déchiffrez la carte, trouvez le lieu, ouvrez le coffre : chaque coffre cache un morceau de la carte.|Decode the map, find the place, open the chest: each chest hides a piece of the map.|Descifre el mapa, encuentre el lugar, abra el cofre: cada cofre esconde un trozo del mapa.|فك شفرة الخريطة واعثر على المكان وافتح الصندوق: كل صندوق يخفي قطعة من الخريطة.
+Quel lieu se cache derrière ce message ? Un coffre vous y attend.|Which place hides behind this message? A chest awaits you there.|¿Qué lugar se esconde tras este mensaje? Allí le espera un cofre.|أي مكان يختبئ خلف هذه الرسالة؟ هناك صندوق ينتظرك.
+Une maison à meubler, un animal à élever, un dressing, un studio de danse, un journal en images et un parcours à construire, avec dix-huit épreuves.|A house to furnish, a pet to raise, a dressing room, a dance studio, a picture journal and a course to build, with eighteen events.|Una casa que amueblar, una mascota que criar, un vestidor, un estudio de baile, un diario ilustrado y un recorrido que construir, con dieciocho pruebas.|منزل تؤثثه، وحيوان تربيه، وغرفة ملابس، واستوديو رقص، ويوميات مصورة، ومسار تبنيه، مع ثماني عشرة منافسة.
+Tout au hasard, le défi du jour, un tournoi en cinq épreuves, un cache-cache avec déguisements et une chasse au trésor codée.|Totally random, the daily challenge, a five-event tournament, hide-and-seek with disguises and a coded treasure hunt.|Todo al azar, el reto del día, un torneo de cinco pruebas, un escondite con disfraces y una búsqueda del tesoro en clave.|كل شيء عشوائي، وتحدي اليوم، وبطولة من خمس منافسات، وغميضة بأزياء تنكرية، وبحث عن كنز مشفر.
+Quinze activités au bord de l’eau : phare, surf, tuba, concert, cinéma, spectacle de drones, soirée mousse…|Fifteen waterside activities: lighthouse, surfing, snorkelling, concert, cinema, drone show, foam party…|Quince actividades junto al agua: faro, surf, esnórquel, concierto, cine, espectáculo de drones, fiesta de la espuma…|خمسة عشر نشاطا على الماء: منارة وركوب أمواج وغوص سطحي وحفل موسيقي وسينما وعرض طائرات وحفلة رغوة…
+Des amis qui vous reconnaissent|Friends who recognise you|Amigos que le reconocen|أصدقاء يتعرفون عليك
+Six habitants se souviennent de vos parties. Invitez-en un : il vous suit dans tout le parc.|Six residents remember your games. Invite one and they follow you all over the park.|Seis habitantes recuerdan sus partidas. Invite a uno: le sigue por todo el parque.|ستة من السكان يتذكرون ألعابك. ادع أحدهم وسيتبعك في الحديقة كلها.
+Des handicaps amusants|Funny handicaps|Desventajas divertidas|معوقات مسلية
+Géant, minuscule, pieds glissants, tête qui tourne : seul ou à deux, dans les épreuves comme en promenade.|Giant, tiny, slippery feet, dizzy head: alone or together, in events or just strolling.|Gigante, diminuto, pies resbaladizos, mareo: solo o a dos, en las pruebas o de paseo.|عملاق، ضئيل، أقدام منزلقة، رأس دائخ: وحدك أو مع صديق، في المنافسات أو النزهة.
+Vos réglages préférés|Your favourite settings|Sus ajustes preferidos|إعداداتك المفضلة
+Dans « Personnaliser », Y garde la combinaison et X la reprend.|In “Customise”, Y keeps the combination and X brings it back.|En «Personalizar», Y guarda la combinación y X la recupera.|في «تخصيص»، يحفظ Y التركيبة ويستعيدها X.
+Au Parc des neiges, courez, sautez et glissez avant que la neige ne vous rattrape.|In the Snow Park, run, jump and slide before the snow catches you.|En el Parque de las Nieves, corra, salte y deslícese antes de que la nieve le alcance.|في حديقة الثلوج، اركض واقفز وانزلق قبل أن يلحق بك الثلج.
 '''
 
 N = r'([\d.,]+)'
 MODELS_Y = [
+  (r'^Arrosages : (\d+)$', 'Waterings: $1', 'Riegos: $1', 'مرات السقي: $1'),
+  (r'^Bonnes réponses : (\d+) sur 8$', 'Right answers: $1 of 8', 'Respuestas correctas: $1 de 8', 'إجابات صحيحة: $1 من 8'),
+  (r'^Clients habillés : (\d+) sur 6$', 'Customers dressed: $1 of 6', 'Clientes vestidos: $1 de 6', 'زبائن ارتدوا: $1 من 6'),
+  (r'^Coupes gagnées : joueur 1, (\d+) · joueur 2, (\d+)$', 'Cups won: player 1, $1 · player 2, $2', 'Copas ganadas: jugador 1, $1 · jugador 2, $2', 'الكؤوس: اللاعب 1، $1 · اللاعب 2، $2'),
+  (r'^Meubles posés : (\d+) sur 8$', 'Furniture placed: $1 of 8', 'Muebles colocados: $1 de 8', 'أثاث موضوع: $1 من 8'),
+  (r'^Mouvements appris : (\d+) sur 8$', 'Moves learnt: $1 of 8', 'Pasos aprendidos: $1 de 8', 'حركات متعلمة: $1 من 8'),
+  (r'^Mouvements réussis : (\d+)$', 'Moves landed: $1', 'Pasos logrados: $1', 'حركات ناجحة: $1'),
+  (r'^Obstacles franchis : (\d+)$', 'Obstacles cleared: $1', 'Obstáculos superados: $1', 'عقبات مجتازة: $1'),
+  (r'^Obstacles passés : (\d+) sur 10$', 'Obstacles passed: $1 of 10', 'Obstáculos pasados: $1 de 10', 'عقبات مجتازة: $1 من 10'),
+  (r'^Photos reconstituées : (\d+) sur 3$', 'Photos rebuilt: $1 of 3', 'Fotos reconstruidas: $1 de 3', 'صور مكتملة: $1 من 3'),
+  (r'^Points : (\d+) sur (\d+)$', 'Points: $1 of $2', 'Puntos: $1 de $2', 'النقاط: $1 من $2'),
+  (r'^Points de danse : (\d+)$', 'Dance points: $1', 'Puntos de baile: $1', 'نقاط الرقص: $1'),
+  (r'^Poses réussies : (\d+)$', 'Poses landed: $1', 'Poses logradas: $1', 'وضعيات ناجحة: $1'),
+  (r'^Suites remises en ordre : (\d+) sur 5$', 'Sequences sorted: $1 of 5', 'Series ordenadas: $1 de 5', 'سلاسل مرتبة: $1 من 5'),
+  (r'^Joueur (\d) : réussi · (.+)$', 'Player $1: complete · $2', 'Jugador $1: superado · $2', 'اللاعب $1: نجح · $2'),
+  (r'^Joueur (\d) : à retenter · (.+)$', 'Player $1: to retry · $2', 'Jugador $1: por repetir · $2', 'اللاعب $1: يعاد · $2'),
+  (r'^(\d+) messages déchiffrés en (\d+) minutes?, (\d+) aides?\. Vous gagnez (\d+) jetons\.$', '$1 messages decoded in $2 min, $3 hints. You win $4 tokens.', '$1 mensajes descifrados en $2 min, $3 ayudas. Gana $4 fichas.', 'فككت $1 رسائل في $2 دقيقة، $3 مساعدة. ربحت $4 قطعة.'),
+  (r'^Inviter (.+)$', 'Invite $1', 'Invitar a $1', 'دعوة $1'),
+  (r'^Dire au revoir à (.+)$', 'Say goodbye to $1', 'Despedirse de $1', 'توديع $1'),
+  (r'^Obstacle (\d+)$', 'Obstacle $1', 'Obstáculo $1', 'العقبة $1'),
+  (r'^Mouvement (\d+)$', 'Move $1', 'Paso $1', 'الحركة $1'),
+  (r'^Mouvement (\d+) sur (\d+)$', 'Move $1 of $2', 'Paso $1 de $2', 'الحركة $1 من $2'),
+  (r'^Obstacles : (\d+) sur (\d+)$', 'Obstacles: $1 of $2', 'Obstáculos: $1 de $2', 'العقبات: $1 من $2'),
+  (r'^Appris : (\d+) sur 8$', 'Learnt: $1 of 8', 'Aprendidos: $1 de 8', 'تعلمت: $1 من 8'),
+  (r'^Clients : (\d+) sur 6$', 'Customers: $1 of 6', 'Clientes: $1 de 6', 'الزبائن: $1 من 6'),
+  (r'^Poses : (\d+) sur (\d+)$', 'Poses: $1 of $2', 'Poses: $1 de $2', 'الوضعيات: $1 من $2'),
+  (r'^Suites : (\d+) sur (\d+)$', 'Sequences: $1 of $2', 'Series: $1 de $2', 'السلاسل: $1 من $2'),
+  (r'^Photos : (\d+) sur 3$', 'Photos: $1 of 3', 'Fotos: $1 de 3', 'الصور: $1 من 3'),
+  (r'^Photo (\d+) sur (\d+)$', 'Photo $1 of $2', 'Foto $1 de $2', 'الصورة $1 من $2'),
+  (r'^Pièce (\d+) sur 8$', 'Room $1 of 8', 'Sala $1 de 8', 'الغرفة $1 من 8'),
+  (r'^Modèle (\d+) sur 3$', 'Model $1 of 3', 'Modelo $1 de 3', 'النموذج $1 من 3'),
+  (r'^Lancer (\d+) sur 8$', 'Throw $1 of 8', 'Lanzamiento $1 de 8', 'الرمية $1 من 8'),
+  (r'^Tour (\d+) sur (\d+)$', 'Trick $1 of $2', 'Truco $1 de $2', 'الحركة $1 من $2'),
+  (r'^Chutes : (\d+)$', 'Falls: $1', 'Caídas: $1', 'السقطات: $1'),
+  (r'^Rival : (\d+)$', 'Rival: $1', 'Rival: $1', 'المنافس: $1'),
+  (r'^Eau : (.+)$', 'Water: $1', 'Agua: $1', 'الماء: $1'),
+  (r'^C’était : (.+)$', 'It was: $1', 'Era: $1', 'كان: $1'),
+  (r'^Cache-cache : (.+)$', 'Hide-and-seek: $1', 'Escondite: $1', 'الغميضة: $1'),
+  (r'^Étape (\d+) sur (\d+)$', 'Stop $1 of $2', 'Etapa $1 de $2', 'المرحلة $1 من $2'),
+  (r'^Étape (\d+) sur (\d+) · (\d+) s$', 'Stop $1 of $2 · $3 s', 'Etapa $1 de $2 · $3 s', 'المرحلة $1 من $2 · $3 ث'),
+  (r'^Épreuve (\d+) sur 5$', 'Event $1 of 5', 'Prueba $1 de 5', 'المنافسة $1 من 5'),
+  (r'^Nouveau handicap : (.+) !$', 'New handicap: $1!', '¡Nueva desventaja: $1!', 'معوق جديد: $1!'),
+  (r'^Combinaison gardée : préféré (\d+)\.$', 'Combination kept: favourite $1.', 'Combinación guardada: preferido $1.', 'حفظت التركيبة: المفضلة $1.'),
+  (r'^Reprendre la combinaison (\d+)$', 'Use combination $1', 'Usar la combinación $1', 'استعمال التركيبة $1'),
+  (r'^Joueur (\d) gagne la coupe !$', 'Player $1 wins the cup!', '¡El jugador $1 gana la copa!', 'اللاعب $1 يفوز بالكأس!'),
+  (r'^Égalité parfaite : (\d+) secondes chacun !$', 'A perfect tie: $1 seconds each!', '¡Empate perfecto: $1 segundos cada uno!', 'تعادل تام: $1 ثانية لكل لاعب!'),
+  (r'^Le joueur (\d) est le mieux caché : (\d+) secondes contre (\d+)\.$', 'Player $1 hid best: $2 seconds against $3.', 'El jugador $1 se escondió mejor: $2 segundos contra $3.', 'اللاعب $1 أفضل اختباء: $2 ثانية مقابل $3.'),
+  (r'^Milo retrouvé (\d+) fois sur (\d+), en (\d+) secondes de recherche\.$', 'Milo found $1 times out of $2, in $3 seconds of searching.', 'Milo encontrado $1 de $2 veces, en $3 segundos.', 'عثر على ميلو $1 من $2 مرات في $3 ثانية.'),
+  (r'^Joué aujourd’hui · série de (\d+) jours?$', 'Played today · $1-day streak', 'Jugado hoy · racha de $1 días', 'لعبت اليوم · سلسلة $1 أيام'),
+  (r'^Bonjour, moi, c’est (.+) ! On joue ensemble \?$', 'Hello, I am $1! Shall we play together?', '¡Hola, soy $1! ¿Jugamos juntos?', 'مرحبا، أنا $1! هل نلعب معا؟'),
+  (r'^Salut ! Je m’appelle (.+)\. Vous m’emmenez \?$', 'Hi! My name is $1. Will you take me along?', '¡Hola! Me llamo $1. ¿Me lleva?', 'أهلا! اسمي $1. هل تأخذني معك؟'),
+  (r'^Il paraît que vous avez gagné « (.+) ». Bravo !$', 'I hear you won “$1”. Well done!', 'Dicen que ganó «$1». ¡Bravo!', 'سمعت أنك فزت في «$1». أحسنت!'),
+  (r'^Tout le parc parle de votre victoire : « (.+) » !$', 'The whole park is talking about your win: “$1”!', '¡Todo el parque habla de su victoria: «$1»!', 'الحديقة كلها تتحدث عن فوزك: «$1»!'),
+  (r'^On s’entraîne ensemble pour « (.+) » \?$', 'Shall we practise “$1” together?', '¿Entrenamos juntos para «$1»?', 'هل نتدرب معا على «$1»؟'),
+  (r'^Je vous ai vu tout à l’heure : « (.+) » !$', 'I saw you earlier: “$1”!', '¡Le vi hace un rato: «$1»!', 'رأيتك قبل قليل: «$1»!'),
+  (r'^Alors, c’était bien, « (.+) » \?$', 'So, was “$1” good?', 'Y bien, ¿qué tal «$1»?', 'هل كان «$1» ممتعا؟'),
+  (r'^Vous vous souvenez \? « (.+) », c’était avec moi !$', 'Remember? “$1” was with me!', '¿Se acuerda? ¡«$1» fue conmigo!', 'هل تذكر؟ «$1» كان معي!'),
+  (r'^On recommence « (.+) » ensemble \?$', 'Shall we do “$1” again together?', '¿Repetimos «$1» juntos?', 'هل نعيد «$1» معا؟'),
+  (r'^J’ai encore ri de notre « (.+) »\.$', 'I am still laughing about our “$1”.', 'Todavía me río de nuestro «$1».', 'ما زلت أضحك من «$1» معك.'),
+  (r'^Notre victoire à « (.+) », je m’en souviens encore !$', 'I still remember our win at “$1”!', '¡Aún recuerdo nuestra victoria en «$1»!', 'ما زلت أذكر فوزنا في «$1»!'),
+  (r'^Avec vous, on a gagné « (.+) » !$', 'Together we won “$1”!', '¡Con usted ganamos «$1»!', 'معك فزنا في «$1»!'),
+  (r'^Cela faisait (\d+) jours ! Vous m’avez manqué\.$', 'It has been $1 days! I missed you.', '¡Han pasado $1 días! Le eché de menos.', 'مرت $1 أيام! اشتقت إليك.'),
   (r'^Ambiance : ' + N + r' sur 100$', 'Mood: $1 of 100', 'Ambiente: $1 de 100', 'الأجواء: $1 من 100'),
   (r'^Ambiance : ' + N + r'$', 'Mood: $1', 'Ambiente: $1', 'الأجواء: $1'),
   (r'^Amis éclaboussés : ' + N + r'$', 'Friends splashed: $1', 'Amigos salpicados: $1', 'الأصدقاء المبللون: $1'),

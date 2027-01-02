@@ -1,8 +1,15 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '5.5';
+export const VERSION = '5.6';
 export const DATE = '2 janvier 2027';
 
 export const NEWS = [
+  ['Chez vous', 'Une maison à meubler, un animal à élever, un dressing, un studio de danse, un journal en images et un parcours à construire, avec dix-huit épreuves.'],
+  ['Jouer autrement', 'Tout au hasard, le défi du jour, un tournoi en cinq épreuves, un cache-cache avec déguisements et une chasse au trésor codée.'],
+  ['La baie du Phare', 'Quinze activités au bord de l’eau : phare, surf, tuba, concert, cinéma, spectacle de drones, soirée mousse…'],
+  ['Des amis qui vous reconnaissent', 'Six habitants se souviennent de vos parties. Invitez-en un : il vous suit dans tout le parc.'],
+  ['Des handicaps amusants', 'Géant, minuscule, pieds glissants, tête qui tourne : seul ou à deux, dans les épreuves comme en promenade.'],
+  ['Vos réglages préférés', 'Dans « Personnaliser », Y garde la combinaison et X la reprend.'],
+  ['La fuite devant l’avalanche', 'Au Parc des neiges, courez, sautez et glissez avant que la neige ne vous rattrape.'],
   ['Le château vous attend', 'Un portail dans le parc mène au château des Tourbillon : évasion aux dix énigmes, train fantôme, toboggan, catapulte et vol à dos de dragon.'],
   ['Douze activités aux neiges', 'Batailles de boules de neige, biathlon, motoneige, curling, ski, surf, hockey, igloo, saut à ski, patinage, pêche et chiens de traîneau.'],
   ['La forêt des cimes', 'Une forêt de parcours suspendus : douze parcours, jusqu’à dix minutes, avec lianes, tornade et glands dorés.'],

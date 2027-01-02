@@ -76,6 +76,7 @@ export class Carnet {
   note(kind, name) {
     if (!name) return;
     this.data[kind][name] = (this.data[kind][name] ?? 0) + 1;
+    this.onNote?.(kind, name);
     this.save();
   }
 
@@ -164,6 +165,7 @@ export class Carnet {
     if (turns.length > 1) panel.append(el('p', 'note', `Relais de cette séance : ${turns.map(([n, s]) => `${n}, ${s} points`).join(' · ')}`));
     panel.append(el('p', 'note', `Journal tenu depuis le ${d.since.split('-').reverse().join('/')}.`));
     const row = el('div', 'row center');
+    if (this.livre) row.append(chip('Lire mon journal en images', () => this.livre(), 'chip big'));
     row.append(chip('Fermer', () => this.close(), 'chip big'));
     panel.append(row);
     node.hidden = false;

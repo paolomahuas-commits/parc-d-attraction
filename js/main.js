@@ -1949,10 +1949,12 @@ function readInput(p) {
   p.queuedAct = null;
   p.padJump = false;
   if (first) jumpQueued = false;
+  // Un handicap choisi (48) déforme la commande avant tout le reste.
+  ensemble?.handicaps.stick(p, input, Math.min(0.1, app.pas ?? 0.016));
   // Ce que le joueur demande, même quand un jeu lui retient les jambes.
   p.steer = { x: input.mx, y: input.my, run: input.run };
   // Pendant qu'on choisit, rien ne bouge.
-  if (settingsOpen() || topBar.p === p || (wardrobe.open && dresser !== p) || plus.blocks(p) || fete?.blocks() || ensemble?.watching(p) || gestes?.wheelOf(p).isOpen || croix.freezes(p) || croix.defis.holds(p)) Object.assign(input, { mx: 0, my: 0, jump: false, held: false, run: false, act: null });
+  if (settingsOpen() || topBar.p === p || (wardrobe.open && dresser !== p) || plus.blocks(p) || fete?.blocks() || ensemble?.watching(p) || ensemble?.autrement?.fige(p) || gestes?.wheelOf(p).isOpen || croix.freezes(p) || croix.defis.holds(p)) Object.assign(input, { mx: 0, my: 0, jump: false, held: false, run: false, act: null });
 }
 
 document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
@@ -2103,7 +2105,7 @@ ensemble = new Ensemble({
   renderer, scene, camera, park, walk, routes: world.routes, paving: world.paving, players, app, show, courses, stands, fireworks, confetti, padScreen, store, recall, toast,
   setMode: (mode) => setMode(mode), putAt, travelTo: (on) => travelTo(on), openVoyage: goRide, openRiver: goRiver,
   snap: () => (camState.snap = cam2.snap = true), time: () => time,
-  fete: () => fete, carnet: () => carnet, souvenirs: () => plus.souvenirs,
+  fete: () => fete, carnet: () => carnet, envie: () => envie, joinSecond: () => joinSecond(), souvenirs: () => plus.souvenirs,
   settingsOpen: () => settingsOpen(), closeSettings: () => closeSettings(),
 });
 
@@ -2244,6 +2246,7 @@ guide = new Guide({
 
 // 151 à 200 : missions, jetons, histoire, boutique, défis et zoom.
 envie = createEnvie({
+  autrement: () => ensemble.jouerAutrement(),
   THREE, app, park, walk, players, scene, camera, renderer, world, stands, arena, courses, voyages, wardrobe, spray, confetti, fireworks, show,
   riders: [rider, rider2], toast, store, recall, updateCounters, pickTravel, putAt,
   goPlace: (x, z, name) => ensemble.goPlace(x, z, name),
@@ -2463,8 +2466,8 @@ function decideViews() {
     // L'un sur un manège et pas l'autre, ou un regard depuis son siège : chacun sa vue.
     forced = attraction(a.guest) !== attraction(b.guest) || players.some((p) => p.guest.riding && p.guest.view === 'bord');
   }
-  // Pendant un défi à deux, chacun a sa moitié d'écran.
-  if (!croix.defis.duel && !screen2.split(distance, forced)) {
+  // Pendant un défi à deux ou un cache-cache, chacun a sa moitié d'écran.
+  if (!croix.defis.duel && !app.cachette && !screen2.split(distance, forced)) {
     if (screen2.mode !== 'one' || app.mode !== 'walk') return one(null);
     // « Une seule vue » : celui qui demande la vue à bord prend tout l'écran.
     return one(lead.guest.riding && lead.guest.view === 'bord' ? lead : null);
@@ -2779,7 +2782,7 @@ function duoStep() {
   const inPark = app.mode === 'walk';
   players.forEach((p, i) => {
     const mark = marks[i];
-    mark.visible = inPark && !wardrobe.open;
+    mark.visible = inPark && !wardrobe.open && !app.cachette;
     if (!mark.visible) return;
     if (p.guest.riding) mark.position.copy(p.guest.rider.group.getWorldPosition(seatSpot)).y += 2.1;
     else mark.position.copy(p.walk.pos).y += p.walk.hero.id === 'horse' ? 3.1 : 2.45;
@@ -3120,6 +3123,7 @@ function render() {
     draw(views[0], 0);
     fete?.photo.afterRender(renderer.domElement);
     envie?.escales.afterRender(renderer.domElement);
+    ensemble?.journal?.afterRender(renderer.domElement);
     return;
   }
   renderer.setScissorTest(true);
@@ -3134,6 +3138,7 @@ function render() {
   renderer.setViewport(0, 0, window.innerWidth, h);
   fete?.photo.afterRender(renderer.domElement);
   envie?.escales.afterRender(renderer.domElement);
+  ensemble?.journal?.afterRender(renderer.domElement);
 }
 
 // Une image, vue par la caméra donnée.
@@ -3196,10 +3201,10 @@ function drawView(v, i) {
     if (app.mode === 'walk') {
       park.prepareView(v.p?.guest ?? null);
       // Pendant qu'on se change, l'autre ne se met pas devant le miroir.
-      for (const o of players) o.walk.hero.group.visible = !o.guest.riding && !o.walk.away && !(wardrobe.open && o !== dresser) && !fete?.cine.aloft;
+      for (const o of players) o.walk.hero.group.visible = !o.guest.riding && !o.walk.away && !o.walk.deguise && !(wardrobe.open && o !== dresser) && !fete?.cine.aloft;
     }
     // Sa propre pastille ne sert à rien sur sa propre image.
-    marks.forEach((mark, n) => (mark.visible = app.mode === 'walk' && !wardrobe.open && !(views.length > 1 && (v.p?.n === n + 1 || croix.defis.alone(players[n])))));
+    marks.forEach((mark, n) => (mark.visible = app.mode === 'walk' && !wardrobe.open && !app.cachette && !(views.length > 1 && (v.p?.n === n + 1 || croix.defis.alone(players[n])))));
     if (views.length > 1) sky(v);
   } else if (app.mode === 'walk') {
     // Seul aussi : à bord, on ne voit pas son propre corps (la caméra serait dans sa tête).

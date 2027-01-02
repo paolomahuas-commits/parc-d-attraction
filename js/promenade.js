@@ -688,7 +688,7 @@ export class Walk {
     const ring = swimming && this.gear?.buoy ? 0.72 : 1;
     // Après avoir bu la tasse, on nage moins vite le temps de reprendre son souffle.
     const kick = swimming ? (1 + (this.stance.sprint ?? 0) * 0.35) * (this.stance.tired > 0 ? 0.55 : 1) : 1;
-    const top = (swimming ? (run ? stroke.run : stroke.walk) * fins * ring * kick : onFoot ? (run ? travel.sprint : travel.top) * (1 - Math.min(0.55, this.sunk * 0.42)) : travel.top * (run ? TURBO : 1) * (this.zest ?? 1)) * gentle * (this.crouch ? 0.45 : 1);
+    const top = (swimming ? (run ? stroke.run : stroke.walk) * fins * ring * kick : onFoot ? (run ? travel.sprint : travel.top) * (1 - Math.min(0.55, this.sunk * 0.42)) : travel.top * (run ? TURBO : 1) * (this.zest ?? 1)) * gentle * (this.crouch ? 0.45 : 1) * (this.taille ?? 1) ** 0.4;
     if (this.crouch) jump = false; // baissé, on ne saute pas
     if (run && !onFoot && my > -0.15) my = 1; // le bouton d'accélération suffit à rouler
     if (onFoot) {
@@ -697,7 +697,7 @@ export class Walk {
       const wish = new THREE.Vector3(mx * cos - my * sin, 0, -mx * sin - my * cos).multiplyScalar(top);
       // En plongeant, on file droit devant soi.
       if (this.stance?.dive !== undefined) wish.set(Math.sin(this.facing), 0, Math.cos(this.facing)).multiplyScalar(4.2 * gentle);
-      this.vel.lerp(wish, Math.min(1, dt * 10));
+      this.vel.lerp(wish, Math.min(1, dt * (this.patine ? 1.1 : 10)));
     } else {
       // En véhicule : avant et arrière pour rouler ou freiner, gauche et droite pour tourner.
       steer = -mx;
@@ -1529,10 +1529,10 @@ export class Walk {
     const inside = indoor && (indoor.by === 'hiver' ? indoor.dist * (this.camDist / (this.hero.id === 'walk' ? 9.5 : 11)) : Math.min(this.camDist * this.zoomPref, indoor.dist));
     // Allongé, on se voit de tout près, à hauteur de transat.
     const lens = this.stance?.lens;
-    const dist = THREE.MathUtils.lerp(lens ? lens.dist * (this.camDist / 9.5) : indoor ? inside : this.camDist * this.zoomPref, near, low);
+    const dist = THREE.MathUtils.lerp(lens ? lens.dist * (this.camDist / 9.5) : indoor ? inside : this.camDist * this.zoomPref * (this.taille ?? 1) ** 0.85, near, low);
     this.hero.rider.neck.getWorldPosition(eye);
     const under = Math.max(0.42, eye.y - this.pos.y + 0.25 - 1.7);
-    const height = lens ? lens.high : y * (whole ? 1 : 0.6) + THREE.MathUtils.lerp(1.7, under, low);
+    const height = lens ? lens.high : y * (whole ? 1 : 0.6) + THREE.MathUtils.lerp(1.7 * (this.taille ?? 1), under, low);
     const sin = Math.sin(this.camYaw), cos = Math.cos(this.camYaw);
     const side = 0.55 * low; // un peu de côté, pour que la tête ne masque pas le ciel
     // La caméra s'avance devant les échoppes au lieu de les traverser, et prend un peu de hauteur.
@@ -1555,7 +1555,7 @@ export class Walk {
     if (sky > 0) {
       const tilt = sky + Math.atan2(y * 0.15, dist) * (1 - low);
       out.target.set(out.pos.x - sin * Math.cos(tilt) * 10, out.pos.y + Math.sin(tilt) * 10, out.pos.z - cos * Math.cos(tilt) * 10);
-    } else out.target.set(this.pos.x, lens ? lens.high : y * (whole ? 1 : 0.75) + 1.7, this.pos.z);
+    } else out.target.set(this.pos.x, lens ? lens.high : y * (whole ? 1 : 0.75) + 1.7 * (this.taille ?? 1), this.pos.z);
     out.up.copy(UP);
     out.fov = 58 + this.boost * 9;
     out.stiff = 9;

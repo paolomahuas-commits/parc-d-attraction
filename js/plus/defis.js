@@ -517,6 +517,7 @@ export class Defis {
 
   // ---------- La difficulté ----------
   level(host, def) {
+    if (this.niveau !== undefined) return levelled(host, def) ? null : this.niveau; // le défi du jour : la même difficulté pour tous
     if (levelled(host, def)) return null;
     const kept = this.recall(`defi-niveau-${host.id}-${def.id}`);
     return kept ? Math.min(4, Math.max(0, Number(kept) || 0)) : 2;
@@ -644,7 +645,7 @@ export class Defis {
     const mate = this.mate?.(p, host, def);
     if (!mate) return void this.begin(p, host, def);
     this.close(mate.p);
-    const match = { seed: (Math.random() * 1e9) | 0, runs: [], players: [p, mate.p], shared: {} };
+    const match = { seed: this.graine || (Math.random() * 1e9) | 0, runs: [], players: [p, mate.p], shared: {} };
     this.begin(p, host, def, match);
     // « team » : une seule barque, on joue la même partie à deux.
     if (def.team) this.join(mate, this.runs.get(p));
@@ -668,7 +669,7 @@ export class Defis {
     const kind = KINDS[def.kind];
     // À deux, la même difficulté pour les deux : celle que choisit le premier.
     const level = this.level(host, def), tempo = match ? (match.tempo ??= ALLURES[level ?? 2][1]) : ALLURES[level ?? 2][1];
-    const random = match ? seeded(match.seed) : Math.random;
+    const random = match ? seeded(match.seed) : this.graine ? seeded(this.graine) : Math.random;
     const root = el(`<div class="defi"><p class="bandeau"><b></b><span class="points"></span><span class="vies"></span><span class="reste"></span></p>
       <div class="scene"></div><i class="viseur" hidden></i>
       <button type="button" class="quitter">Arrêter</button><button type="button" class="agir"></button></div>`);
@@ -774,6 +775,7 @@ export class Defis {
     if (!run || run.over) return;
     const { def, host, kind } = run;
     run.over = { win, title, at: run.time };
+    this.onEnd?.(run, win);
     for (const o of run.match?.players ?? [p]) o.touched?.clear();
     run.clear();
     kind.stop?.(run);
@@ -861,6 +863,7 @@ export class Defis {
   next(run) {
     const { p, def, host } = run;
     if (run.choices || !run.over) return;
+    if (this.suite?.(run)) return; // un tournoi, une visite ou un tirage mène la suite
     run.over.since = run.time;
     const tuned = host.prepare && (def.settings || !host.list.some((d) => d.settings));
     run.choices = [

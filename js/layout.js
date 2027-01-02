@@ -160,6 +160,8 @@ export const COURSES_GATE = { x: 8, z: -13.5 };
 export const PORTAIL = { x: 36.5, z: -92.5, ry: -Math.PI / 2, allee: [[3, -98.2], [8, -97.8], [13, -96.8], [18, -95.6], [23, -94.5], [29, -93.3], [35.2, -92.6]] };
 // Le portail du château, dans le pré derrière la fontaine : l'allée part du chemin et file droit dessus.
 export const CHATEAU = { x: -46, z: 63.5, ry: Math.PI, allee: [[-46, 53.6], [-46, 57], [-46, 62.6]] };
+// Celui de « Chez vous », le long de la piste cyclable, un peu au sud de celui de la baie.
+export const CHEZ = { x: 160, z: 12, ry: -Math.PI / 2, allee: [[152.9, 12], [156, 12.2], [159.6, 12], [165, 12]] };
 // Celui de la baie du Phare, entre la piste cyclable et la plage.
 export const BAIE = { x: 160, z: 35, ry: -Math.PI / 2, allee: [[152.6, 35], [156, 35.3], [159.6, 35], [165, 35]] };
 

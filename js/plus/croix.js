@@ -1,6 +1,7 @@
 // La croix selon l'endroit. Sur un manège, toujours la même règle : la flèche gauche personnalise
 // (on choisit la valeur avec LB et RB), la flèche droite ouvre les défis, et les flèches haut et bas
 // font deux gestes propres à l'attraction. Ailleurs, chaque lieu propose les siens.
+import { favoris, rangee, ajouter, suivant } from '../favoris.js';
 import { THREE, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
 import { Defis } from './defis.js';
@@ -76,6 +77,7 @@ const CANARD = {
 // Pour un manège qui n'aurait pas les siens.
 const GENERIC = [{ id: 'ballons', name: 'Les ballons', rule: 'Visez les ballons et lancez.', kind: 'viser', prop: 'balle' }];
 
+const lieuDe = (croix, p) => p.guest.base?.id ?? croix.here(p)?.id ?? null;
 export class Croix {
   constructor({ scene, toast, store, recall, rectOf, zone, effects, players = [] }) {
     Object.assign(this, { scene, toast, rectOf, zone, effects, players });
@@ -154,8 +156,8 @@ export class Croix {
       extras: [{ label: 'Photo souvenir', run: () => (place.photo ? place.photo() : p.guest.photo()) }, ...(place.extras ?? [])],
       // La neige, le volley et les concours se préparent avant de commencer, d'où qu'on les lance.
       // Un défi peut aussi apporter ses propres réglages.
-      prepare: place.defis?.some((d) => d.settings) || (place.settings?.length && /^(hiver-|chateau-|baie-|volley$|concours$|cimes$|etoiles$|glisse$)/.test(place.id))
-        ? (def) => (def.settings || /^(hiver-|chateau-|baie-|volley$|concours$|cimes$|etoiles$|glisse$)/.test(place.id) ? this.prepare(p, def) : void this.defis.play(p, this.placeHost(p, place), def)) : null,
+      prepare: place.defis?.some((d) => d.settings) || (place.settings?.length && /^(hiver-|chateau-|baie-|maison-|volley$|concours$|cimes$|etoiles$|glisse$)/.test(place.id))
+        ? (def) => (def.settings || /^(hiver-|chateau-|baie-|maison-|volley$|concours$|cimes$|etoiles$|glisse$)/.test(place.id) ? this.prepare(p, def) : void this.defis.play(p, this.placeHost(p, place), def)) : null,
       // Les lieux qui ont leur propre décor (les rivières) y font apparaître les objets du défi.
       scene: place.scene,
       valid: () => this.here(p)?.id === place.id,
@@ -224,6 +226,7 @@ export class Croix {
   }
 
   press(p, way) {
+    if (this.defis.state(p) === 'jeu') way = this.fleche?.(p, way) ?? way; // le handicap « à l'envers »
     // Un jeu en cours peut se servir des flèches avant tout le reste (pierre-feuille-ciseaux).
     if (this.capture?.(p, way)) return true;
     const prep = this.preps.get(p);
@@ -380,7 +383,15 @@ export class Croix {
 
   draw(p, panel = this.panels.get(p)) {
     if (!panel) return;
-    const items = this.items(p), list = panel.root.querySelector('ul');
+    const items = this.items(p), list = panel.root.querySelector('ul'), id = panel.def?.settings ? `${lieuDe(this, p)}-${panel.def.id}` : lieuDe(this, p);
+    // Les combinaisons préférées de ce lieu (50).
+    const signe = id && `${items.map((it) => it.at())}|${favoris(id).length}`;
+    if (signe && signe !== panel.signe) {
+      panel.signe = signe; panel.lieu = id;
+      const row = rangee(id, items, () => { panel.left = 9; panel.signe = null; this.draw(p, panel); });
+      const old = panel.root.querySelector('.favoris');
+      if (old) old.replaceWith(row); else list.after(row);
+    }
     while (list.children.length > items.length) list.lastChild.remove();
     items.forEach((item, i) => {
       let row = list.children[i];
@@ -425,6 +436,15 @@ export class Croix {
 
   // ---------- A et B ----------
   button(p, key) {
+    const panel = this.preps.get(p) ?? this.panels.get(p);
+    if (panel?.lieu && (key === 'x' || key === 'y')) {
+      const items = this.items(p);
+      if (key === 'y') { const n = ajouter(panel.lieu, items); this.toast(`Combinaison gardée : préféré ${n + 1}.`); } else if (suivant(panel.lieu, items) < 0) this.toast('Gardez d’abord une combinaison avec Y.');
+      sound.star();
+      panel.left = 9; panel.signe = null;
+      this.draw(p, panel);
+      return true;
+    }
     return this.defis.button(p, key);
   }
 
