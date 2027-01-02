@@ -120,6 +120,41 @@ const results = [];
     });
   });
 
+  // La forêt des cimes : chaque parcours se bâtit, on avance, on tombe, on revient à l'accueil.
+  await test('parc', 'les parcours de la forêt des cimes', async () => {
+    await walkMode();
+    return run(() => {
+      const P = window.__parc, c = P.park.croix, p = P.players[0], w = p.walk, sp = P.park.spots.find((q) => q.label === 'Choisir le parcours');
+      const home = () => { w.pos.set(sp.x, 0, sp.z); P.advance(0.3, 0.05); return c.here(p); };
+      let h = home();
+      if (h?.id !== 'cimes') return `à l'accueil, on est « ${h?.id} »`;
+      const set = (id, i) => { const o = c.here(p).settings.find((q) => q.id === id); o.set(i, p); };
+      const seen = new Set();
+      for (let i = 0; i < 12; i++) {
+        set('parcours', i);
+        set('vies', 2);
+        h = home();
+        c.defis.play(p, c.placeHost(p, h), h.defis[i % 3]);
+        const run = c.defis.runs.get(p), s = run.s;
+        if (!s) return `parcours ${i} : rien ne démarre`;
+        s.ride.steer = () => ({ x: 0, y: 1 });
+        P.advance(6, 0.05);
+        if (s.m < 8) return `parcours ${i} : on n'avance pas (${s.m.toFixed(1)} m)`;
+        seen.add(s.course.spans.map((q) => q.kind).join());
+        if (i === 0) {
+          const lives = s.lives;
+          s.help = 99; s.lat = 6; s.on = null;
+          P.advance(3, 0.05);
+          if (s.lives !== lives - 1) return 'tomber ne coûte rien';
+        }
+        c.defis.close(p);
+        P.advance(0.1, 0.05);
+        if (w.away || Math.hypot(w.pos.x - sp.x, w.pos.z - sp.z) > 6) return `parcours ${i} : on ne revient pas à l'accueil`;
+      }
+      if (seen.size < 11) return 'des parcours se ressemblent';
+    });
+  });
+
   // L'accrobranche s'est un jour fermée à ses propres grimpeurs : on refait le chemin jusqu'au sommet.
   await test('parc', 'monter à l’accrobranche', async () => {
     await walkMode();

@@ -834,7 +834,7 @@ export class Defis {
     let detail = low && !win ? '' : format(run.lead ?? run);
     if (other?.over) {
       const best = this.winner(run, other);
-      first = best === run;
+      first = best ? best === run : Boolean(run.over?.win); // à égalité, deux réussites restent une fête
       head = !best ? 'Égalité !' : first ? 'Vous avez gagné !' : `Le joueur ${best.p.n} gagne !`;
       rows = [run, other].sort((a, b) => a.p.n - b.p.n).map((r) => [`Joueur ${r.p.n}`, low && !r.over.win && !r.score ? r.over.title : format(r), r === best]);
       detail = '';

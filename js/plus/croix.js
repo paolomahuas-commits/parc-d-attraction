@@ -154,8 +154,8 @@ export class Croix {
       extras: [{ label: 'Photo souvenir', run: () => (place.photo ? place.photo() : p.guest.photo()) }, ...(place.extras ?? [])],
       // La neige, le volley et les concours se préparent avant de commencer, d'où qu'on les lance.
       // Un défi peut aussi apporter ses propres réglages.
-      prepare: place.defis?.some((d) => d.settings) || (place.settings?.length && /^(hiver-|volley$|concours$)/.test(place.id))
-        ? (def) => (def.settings || /^(hiver-|volley$|concours$)/.test(place.id) ? this.prepare(p, def) : void this.defis.play(p, this.placeHost(p, place), def)) : null,
+      prepare: place.defis?.some((d) => d.settings) || (place.settings?.length && /^(hiver-|volley$|concours$|cimes$)/.test(place.id))
+        ? (def) => (def.settings || /^(hiver-|volley$|concours$|cimes$)/.test(place.id) ? this.prepare(p, def) : void this.defis.play(p, this.placeHost(p, place), def)) : null,
       // Les lieux qui ont leur propre décor (les rivières) y font apparaître les objets du défi.
       scene: place.scene,
       valid: () => this.here(p)?.id === place.id,

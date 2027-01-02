@@ -29,7 +29,6 @@ K. Château (excursion) : accès plus clair et plus simple, visuels bien meilleu
 
 ## Demandes du 2/01 (images à l'appui), à faire avant les points 16 à 21
 
-N1. Acrobranche : voir devant soi le parcours changer pendant qu'on choisit ; 5 à 10 parcours vraiment différents, certains longs (5 à 10 min) et difficiles ; personnalisation plus poussée.
 N11. Montagne : une troisième épreuve (l'auteur attend des propositions).
 
 ## À faire, dans l'ordre

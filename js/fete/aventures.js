@@ -7,6 +7,7 @@ import { onFoot, collect, beacon, bit, squat, seconds } from './epreuves.js';
 import { FETE } from '../layout.js';
 import { bakeByArea } from '../park/kit.js';
 import { paint, box, cyl, ball, cone, ring, put, group, beam, glow, gold, white, dark, wood, board, banner, spot, patch } from './outils.js';
+import { treetops } from './cimes.js';
 import { addSurface, removeSurface } from './sols.js';
 import { swapSolids } from './dedales.js';
 import { sound } from '../audio.js';
@@ -32,6 +33,14 @@ export const COURSES = [
   {
     name: 'Difficile', sub: 'À 5,5 mètres : grands sauts, poutres étroites, plateformes mobiles', h: 5.4, color: '#e2475f', air: 4, prize: 40,
     spans: [['rondins', 1.7, 1.35], ['trous', 1.9], ['poutre', 0.6], ['mobile', 1.2, 0.8], ['mobile', 1.3, 0.9], ['rondins', 1.8, 1.35], ['poutre', 0.55]],
+  },
+  {
+    name: 'Expert', sub: 'À 7,5 mètres : rien que des sauts et des poutres', h: 7.4, color: '#8b4fc4', air: 4.2, prize: 55,
+    spans: [['poutre', 0.5], ['rondins', 1.9, 1.3], ['mobile', 1.4, 1], ['trous', 2], ['poutre', 0.48], ['mobile', 1.4, 1], ['rondins', 1.9, 1.3]],
+  },
+  {
+    name: 'Tout en bois souple', sub: 'À 2,5 mètres : tout bouge, mais la chute est petite', h: 2.6, color: '#ffb52e', air: 3.4, prize: 20,
+    spans: [['mobile', 0.8, 0.5], ['filet'], ['mobile', 0.9, 0.6], ['rondins', 0.9, 1.5], ['mobile', 0.9, 0.6], ['filet'], ['mobile', 1, 0.6]],
   },
 ];
 
@@ -291,10 +300,7 @@ export function ropeCourse(ctx) {
   const runs = new Map();
   ctx.spots.push({
     kind: 'use', x: desk.x - 1.1, z: desk.z, r: 1.4, label: 'Choisir le parcours', verb: 'Choisir', fete: true,
-    use: (guest) => ctx.open('menu', guest, {
-      title: 'L’Accrobranche', text: 'Montez par l’escalier, suivez les plateformes et sonnez la cloche. A : sauter.',
-      items: COURSES.map((course, i) => ({ label: course.name, sub: course.sub, run: () => { level = i; runs.clear(); build(guest.walk); ctx.open('toast', guest, 'Le parcours est prêt. Montez par l’escalier.'); } })),
-    }),
+    use: (guest) => ctx.park.fete.playPlace(guest),
   });
   ctx.points.branches = { x: FOOT - 1.5, z: P[0][1] };
 
@@ -452,6 +458,7 @@ export function ropeCourse(ctx) {
   ];
 
   const settings = (walk) => [
+    { id: 'niveau', title: 'Parcours d’ici', names: COURSES.map((q) => q.name), at: level, set: (i) => { level = i; runs.clear(); build(walk); } },
     { id: 'saison', title: 'Saison', names: SEASONS, at: season, set: (i) => { season = i; build(walk); } },
     { id: 'cabanes', title: 'Cabanes', names: ['sans', 'avec toboggan', 'sur chaque arbre', 'avec nids d’aigle', 'avec guirlandes'], at: cabins, set: (i) => { cabins = i; build(walk); } },
   ];
@@ -467,8 +474,11 @@ export function ropeCourse(ctx) {
     },
     down: { label: 'S’accroupir', run: (p) => squat(p.walk, 2) },
   };
+  // À l'accueil, on choisit parmi les grands parcours de la forêt ; sur les passerelles, on joue ici.
+  const woods = treetops(ctx, { home: { x: desk.x - 2, z: desk.z }, gestes: () => gestes });
   ctx.zones.push((p) => {
     const at = p.walk.pos;
+    if (woods.playing(p) || (onFoot(p) && !p.walk.stance && at.y < 0.6 && Math.hypot(at.x - desk.x, at.z - desk.z) < 4.6)) return { place: woods.place(p) };
     if (!onFoot(p) || p.walk.stance || Math.abs(at.x - c.x + 1) > 23 || Math.abs(at.z - c.z) > 11) return null;
     return { place: { id: 'branches', name: 'L’Accrobranche', settings: settings(p.walk), defis, gestes } };
   });

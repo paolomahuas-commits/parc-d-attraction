@@ -1513,7 +1513,7 @@ export class Walk {
     // Sur les pistes et en vol, la vue suit entièrement la hauteur.
     // Dans la neige, la montagne monte haut : la caméra doit monter avec le promeneur.
     const snowy = !this.course && Math.hypot(this.pos.x - NEIGES.x, this.pos.z - NEIGES.z) < 260;
-    const course = this.course, whole = course || this.hero.travel.fly || inPlaine(this.pos) || snowy;
+    const course = this.course, whole = course || this.hero.travel.fly || inPlaine(this.pos) || snowy || this.indoor?.high;
     const y = whole ? this.pos.y : Math.min(this.pos.y, 9);
     // Dans une maison, on regarde d'en haut, sans les murs devant l'objectif.
     const indoor = this.indoor;
