@@ -60,13 +60,13 @@ Les points marqués « FAIT » sont dans le jeu ; les autres ne sont pas réalis
 28. FAIT : Un phare à allumer la nuit pour guider les bateaux.
 
 ### La fête et les spectacles
-29. Un feu d'artifice à composer : couleurs, formes, ordre et musique.
-30. Un concert où l'on choisit son instrument et où l'on joue en rythme, seul ou à deux.
-31. Un spectacle de drones à dessiner soi-même.
-32. Un cinéma en plein air, avec couverture et gourmandises.
-33. Un grand défilé dont vous composez les chars, l'ordre et les costumes.
-34. Une soirée mousse avec intensité, couleur et musique au choix.
-35. Une fête surprise organisée pour un passant dont c'est l'anniversaire.
+29. FAIT : Un feu d'artifice à composer : couleurs, formes, ordre et musique.
+30. FAIT : Un concert où l'on choisit son instrument et où l'on joue en rythme, seul ou à deux.
+31. FAIT : Un spectacle de drones à dessiner soi-même.
+32. FAIT : Un cinéma en plein air, avec couverture et gourmandises.
+33. FAIT : Un grand défilé dont vous composez les chars, l'ordre et les costumes.
+34. FAIT : Une soirée mousse avec intensité, couleur et musique au choix.
+35. FAIT : Une fête surprise organisée pour un passant dont c'est l'anniversaire.
 
 ### Le personnage et les amis
 36. Une maison à soi dans le parc : meubles, couleurs, jardin et trophées exposés.

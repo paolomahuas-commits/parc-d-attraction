@@ -14,6 +14,8 @@ export { mount, cue } from '../hiver/commun.js';
 export const BAIE_JEUX = [
   ['La plongée au tuba', 'Mettre le tuba'], ['Le surf', 'Prendre une planche'], ['Le pédalo et le canoë', 'Monter à bord'], ['Les ricochets', 'Ramasser un galet'],
   ['Le barbecue du soir', 'Allumer le barbecue'], ['Le parc gonflable', 'Sauter sur les boudins'], ['La pêche à pied', 'Prendre un seau'], ['Le phare', 'Monter au phare'],
+  ['Le feu d’artifice', 'Composer un feu d’artifice'], ['Le concert de la plage', 'Monter sur scène'], ['Le ballet de drones', 'Piloter les drones'], ['Le cinéma de plage', 'Regarder un film'],
+  ['Le grand défilé', 'Composer un défilé'], ['La soirée mousse', 'Entrer dans la mousse'], ['La fête surprise', 'Préparer la fête'],
 ];
 
 const bend = (x) => 46 * smooth(Math.abs(x), 58, 150); // la baie se referme doucement de chaque côté
@@ -45,25 +47,26 @@ export function keepInside(p) {
   }
   if (best) [p.x, p.z] = best;
 }
-export function repose(p, x, z, facing = 0) {
-  const w = p.walk, px = B.x + x + (p.n > 1 ? 1.2 : 0), pz = B.z + z;
-  w.pos.set(px, floorAt(px, pz), pz);
+// « ctx » : le lieu d'où vient la partie ; la baie, ou la maison qui reprend les mêmes outils.
+export function repose(p, x, z, facing = 0, { center: O = B, floor = floorAt } = {}) {
+  const w = p.walk, px = O.x + x + (p.n > 1 ? 1.2 : 0), pz = O.z + z;
+  w.pos.set(px, floor(px, pz), pz);
   w.vel.set(0, 0, 0);
   w.facing = facing;
   w.camYaw = facing + Math.PI;
 }
 export const attraction = (ctx, o) => {
   const made = poste(ctx, o);
-  ctx.spots.at(-1).mark.position.y = floorAt(B.x + o.at[0], B.z + o.at[1]) + 0.16;
+  ctx.spots.at(-1).mark.position.y = ctx.floor(ctx.center.x + o.at[0], ctx.center.z + o.at[1]) + 0.16;
   return made;
 };
 // Le matériel d'une partie : ses objets (repère de la baie), sa vue, et de quoi tout ranger.
 export function partie(ctx, run, { fov = 58, stiff = 7, ciel = null, hide = false } = {}) {
-  const p = run.p, g = group(ctx.live), eye = oeil(p, fov, stiff);
+  const p = run.p, g = group(ctx.live), eye = oeil(p, fov, stiff), O = ctx.center;
   if (ciel) ctx.ciels.set(run, ciel);
   if (hide) { p.walk.away = true; p.walk.hero.group.visible = false; }
   run.s = { g, eye, view: eye.view, t: 0, phase: '' };
-  run.s.look = (x, y, z, tx, ty, tz) => { eye.view.pos.set(B.x + x, y, B.z + z); eye.view.target.set(B.x + tx, ty, B.z + tz); };
+  run.s.look = (x, y, z, tx, ty, tz) => { eye.view.pos.set(O.x + x, y, O.z + z); eye.view.target.set(O.x + tx, ty, O.z + tz); };
   run.s.dress = () => applyStyle(g);
   run.s.fin = (x, z, facing) => {
     ctx.ciels.delete(run);
@@ -73,7 +76,7 @@ export function partie(ctx, run, { fov = 58, stiff = 7, ciel = null, hide = fals
     if (hide) { p.walk.away = false; p.walk.hero.group.visible = true; }
     g.removeFromParent();
     g.traverse((o) => o.geometry?.dispose());
-    for (const o of run.match && run.def.team ? run.match.players : [p]) repose(o, x, z, facing);
+    for (const o of run.match && run.def.team ? run.match.players : [p]) repose(o, x, z, facing, ctx);
   };
   return run.s;
 }

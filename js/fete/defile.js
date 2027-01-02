@@ -367,7 +367,7 @@ const shuffle = (list) => list.map((v) => [Math.random(), v]).sort((a, b) => a[0
 // Un char : une petite voiture d'apparat devant, avec son conducteur, et un plateau de fête derrière,
 // drapé jusqu'au sol, encadré de colonnes torsadées et d'un grand éventail.
 const yellow = () => paint('#ffcb45', { rough: 0.3 }), silver = () => paint('#e6ebf3', { metal: 0.7, rough: 0.2 });
-function buildFloat(parent, kind, color, second) {
+export function buildFloat(parent, kind, color, second) {
   const g = group(parent), still = group(g), [motion, decor] = DECORS[kind], body = shiny(color), trim = shiny(second), pale = white(), bulbs = [];
   // Le plateau : un tapis de couleur à losanges, un rebord blanc et son jonc doré.
   put(still, box(2.6, 0.5, 4.9, 0.12), trim, [0, 0.78, -1.2]);

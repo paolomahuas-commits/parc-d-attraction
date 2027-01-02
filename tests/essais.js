@@ -1353,7 +1353,8 @@ const results = [];
       p.advance(0.5, 0.05);
       p.fete.cine?.stop?.();
       if (one.walk.course?.id !== 'baie') return 'on n’arrive pas à la baie';
-      const jeux = ['Mettre le tuba', 'Prendre une planche', 'Monter à bord', 'Ramasser un galet', 'Allumer le barbecue', 'Sauter sur les boudins', 'Prendre un seau', 'Monter au phare'];
+      const jeux2 = ['Composer un feu d’artifice', 'Monter sur scène', 'Piloter les drones', 'Regarder un film', 'Composer un défilé', 'Entrer dans la mousse', 'Préparer la fête'];
+      const jeux = ['Mettre le tuba', 'Prendre une planche', 'Monter à bord', 'Ramasser un galet', 'Allumer le barbecue', 'Sauter sur les boudins', 'Prendre un seau', 'Monter au phare', ...jeux2];
       const go = (label) => { const s = p.park.spots.find((o) => o.label === label); c.defis.close(one); one.walk.pos.set(s.x, s.y, s.z); p.advance(0.2, 0.05); return c.here(one); };
       for (const label of jeux) {
         const q = go(label);
@@ -1380,8 +1381,12 @@ const results = [];
       Object.defineProperty(one, 'steer', { configurable: true, get: () => st, set() {} });
       const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), vers = (s, x, z) => { const a = wrap(Math.atan2(x - s.x, z - s.z) - s.yaw); st = { x: -Math.max(-1, Math.min(1, a * 2.5)), y: 0 }; };
       const nage = (s, t) => { const a = wrap(Math.atan2(t.x - s.p.x, t.z - s.p.z) - s.yaw), d = Math.hypot(t.x - s.p.x, t.z - s.p.z), up = s.air < s.full * 0.35 ? 1 : Math.max(-1, Math.min(1, (t.y - s.p.y) / Math.max(1, d * 0.6))); st = { x: -Math.max(-1, Math.min(1, a * 2)), y: up }; };
+      const CROIX = ['left', 'up', 'right', 'down'], suivre = (s, r) => { const n = s.b.notes.find((o) => !o.done && Math.abs(o.t - s.b.t) < 0.03); if (n) r.def.dir(r, n.w); };
+      let tient = false;
+      const tenir = one.holds;
+      one.holds = (k) => (k === 'a' && tient) || tenir.call(one, k);
       const pos = (x, z) => one.walk.pos.set(O.x + x, one.walk.pos.y, O.z + z);
-      const regler = { 'Mettre le tuba': { air: 0 }, 'Prendre une planche': { hauteur: 2, temps: 0, note: 0 }, 'Monter à bord': { long: 0, mer: 0, equipier: 0, temps: 0 }, 'Ramasser un galet': { mer: 0, vent: 0, rival: 0, lancers: 1 }, 'Allumer le barbecue': { niveau: 1 }, 'Sauter sur les boudins': { long: 0, glisse: 0, houle: 0, taille: 0, saut: 1 }, 'Prendre un seau': { maree: 0, abondance: 3 }, 'Monter au phare': { largeur: 0, mer: 0, bateaux: 0 } };
+      const regler = { 'Mettre le tuba': { air: 0 }, 'Prendre une planche': { hauteur: 2, temps: 0, note: 0 }, 'Monter à bord': { long: 0, mer: 0, equipier: 0, temps: 0 }, 'Ramasser un galet': { mer: 0, vent: 0, rival: 0, lancers: 1 }, 'Allumer le barbecue': { niveau: 1 }, 'Sauter sur les boudins': { long: 0, glisse: 0, houle: 0, taille: 0, saut: 1 }, 'Prendre un seau': { maree: 0, abondance: 3 }, 'Monter au phare': { largeur: 0, mer: 0, bateaux: 0 }, 'Entrer dans la mousse': { intensite: 0 }, 'Monter sur scène': { niveau: 1 } };
       const bot = {
         'tuba-noms': (s, r) => { const f = p.ensemble.baie.tuba.vie.filter((o) => o.k === s.goal).sort((a, b) => a.g.position.distanceTo(s.p) - b.g.position.distanceTo(s.p))[0]; nage(s, f.g.position); if (f.g.position.distanceTo(s.p) < 3.6) r.def.action(r); },
         'tuba-tresor': (s) => nage(s, s.things[0] ?? { x: 4.2, y: -12, z: 9.4 }),
@@ -1405,15 +1410,36 @@ const results = [];
         'phare-guide': (s) => { const b = [...s.boats].sort((m, n) => m.z - n.z)[0]; if (b) { s.yaw = Math.atan2(b.x - 55, b.z - 16); s.far = Math.hypot(b.x - 55, b.z - 16); } },
         'phare-secours': (s) => { const b = s.boats[0]; if (b) { s.yaw = Math.atan2(b.x - 55, b.z - 16); s.far = Math.hypot(b.x - 55, b.z - 16); } },
         'phare-code': (s, r) => { if (s.phase === 'choix') r.def.dir(r, s.seq[s.step]); },
+        'artifices-composer': (s, r) => { if (s.phase === 'table' && !s.melange) { s.melange = true; r.def.button(r, 'y'); r.def.button(r, 'x'); } },
+        'artifices-rythme': (s, r) => suivre(s, r),
+        'artifices-memoire': (s, r) => { if (s.phase === 'choix') r.def.dir(r, s.seq[s.step]); },
+        'concert-concert': (s, r) => suivre(s, r),
+        'concert-impro': (s, r) => { const u = (s.t / s.beat) * 2, n = Math.round(u); if (n !== s.bat && Math.abs(u - n) < 0.15) { s.bat = n; r.def.dir(r, ['left', 'down', 'up', 'right'][n % 4]); } },
+        'concert-echo': (s, r) => { if (s.phase === 'choix') r.def.dir(r, s.seq[s.step]); },
+        'drones-dessin': (s, r) => { if (s.phase !== 'ciel') r.def.button(r, 'y'); },
+        'drones-copie': (s, r) => { const q = s.trous.find((o) => !o[3]); if (q) { [s.cx, s.cy, s.ton] = q; r.def.action(r); } },
+        'drones-mystere': (s, r) => { if (s.phase === 'choix') r.def.dir(r, ['left', 'down', 'up', 'right'][s.choix.indexOf(s.bon)]); },
+        'cinema-seance': (s, r) => { const e = s.bulle.textContent; if (e) r.def.dir(r, { '😂': 'left', '😱': 'right', '👏': 'up', '😢': 'down' }[e]); },
+        'cinema-quiz': (s, r) => { if (s.choix) r.def.dir(r, CROIX[s.choix.indexOf(s.bon)]); },
+        'cinema-bobine': (s, r) => { st = { x: Math.max(-1, Math.min(1, (s.cible - s.aim) * 12)), y: 0 }; if (s.coupe > 0) r.def.action(r); },
+        'parade-tete': (s, r) => suivre(s, r),
+        'parade-bonbons': (s, r) => { const q = s.proche?.(); st = { x: q ? Math.max(-1, Math.min(1, (s.vise - q.x) * s.cote * 2)) : 0, y: 0 }; if (q && Math.abs(q.x - s.vise) < 0.6) r.def.action(r); },
+        'parade-ordre': (s, r) => { if (s.choix) r.def.dir(r, CROIX[s.choix.indexOf(s.liste[s.i])]); },
+        'mousse-danse': (s, r) => suivre(s, r),
+        'mousse-jouets': (s, r) => { const d = (o) => Math.hypot(o.x - s.trou.x, o.z - s.trou.z), q = s.liste.filter((o) => !o.pris).sort((a, b) => d(a) - d(b))[0]; if (!q) return; st = { x: (q.x - s.trou.x) / d(q), y: -(q.z - s.trou.z) / d(q) }; if (d(q) < 0.6) r.def.action(r); },
+        'mousse-bataille': (s, r) => { const q = s.cibles.find((o) => !o.touche); st = { x: q ? Math.max(-1, Math.min(1, (q.x - s.aim) * 2)) : 0, y: 0 }; if (q && Math.abs(q.x - s.aim) < 0.3) r.def.action(r); },
+        'anniversaire-surprise': (s) => { tient = s.dos && !s.alerte; },
+        'anniversaire-gouts': (s, r) => { if (s.choix) r.def.dir(r, CROIX[s.choix.indexOf(s.bon)]); },
+        'anniversaire-bougies': (s) => { tient = s.air < s.zone - 0.02 && !(s.relache && s.air > 0.02); s.relache = !tient; },
       };
       const perdus = [];
       for (const label of jeux) {
-        for (const [k, i] of Object.entries(regler[label])) go(label).settings.find((s) => s.id === k).set(i, one);
+        for (const [k, i] of Object.entries(regler[label] ?? {})) go(label).settings.find((s) => s.id === k).set(i, one);
         for (let i = 0; i < 3; i++) {
           let run = null;
           // Le hasard peut jouer un mauvais tour au joueur calculé : trois parties au plus.
           for (let n = 0; n < 3 && !run?.over?.win; n++) {
-            const h = go(label); st = { x: 0, y: 0 }; c.defis.play(one, c.placeHost(one, h), h.defis[i]); run = c.defis.runs.get(one);
+            const h = go(label); st = { x: 0, y: 0 }; tient = false; c.defis.play(one, c.placeHost(one, h), h.defis[i]); run = c.defis.runs.get(one);
             const play = bot[run.def.id] ?? bot[run.def.id.split('-')[0]];
             for (let t = 0; t < 4200 && !run.over; t++) { play(run.s, run); p.advance(0.04, 0.04); }
           }
@@ -1422,6 +1448,7 @@ const results = [];
       }
       c.defis.close(one);
       delete one.steer; one.steer = { x: 0, y: 0 };
+      one.holds = tenir;
       p.advance(0.3, 0.05);
       if (perdus.length) return `jamais gagnés : ${perdus.join(', ')}`;
       if (!JSON.parse(localStorage.getItem('parc.coquillages') ?? '[]').length) return 'la collection de coquillages n’est pas gardée';

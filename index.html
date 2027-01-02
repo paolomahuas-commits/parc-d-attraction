@@ -636,6 +636,19 @@ html body.defi-chips[data-mode='walk'] #toast { top: 34%; }
 .defi .jauge { position: absolute; margin: 0; left: 50%; top: 64%; width: min(420px, 70%); height: 26px; transform: translateX(-50%); border-radius: 999px; background: var(--sugar); border: 4px solid var(--ink); box-shadow: 0 5px 0 var(--candy); }
 .defi .jauge i { position: absolute; top: 0; bottom: 0; background: #2fbf6a; border-radius: 8px; }
 .defi .jauge u { position: absolute; top: -9px; bottom: -9px; width: 8px; margin-left: -4px; border-radius: 4px; background: var(--ink); }
+.defi .bouquets { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); display: flex; gap: 8px; padding: 10px 14px; border-radius: 20px; background: rgba(25, 22, 60, .82); }
+.defi .bouquets b { position: relative; width: 52px; height: 56px; display: grid; place-items: center; border-radius: 12px; border: 3px solid transparent; font-size: 2rem; line-height: 1; }
+.defi .bouquets b.ici { border-color: #ffd23f; background: rgba(255, 255, 255, .16); }
+.defi .bouquets small { position: absolute; right: 4px; bottom: 2px; font-size: .68rem; color: #fff; opacity: .8; }
+@media (max-width: 640px), (max-height: 480px) { .defi .bouquets { gap: 3px; padding: 6px 8px; bottom: 26%; } .defi .bouquets b { width: 34px; height: 40px; font-size: 1.4rem; } }
+.defi .ardoise { position: absolute; left: 50%; bottom: 15%; transform: translateX(-50%); width: min(46%, 430px); max-height: 46%; object-fit: contain; }
+.defi .reponses { position: absolute; left: 50%; bottom: 16%; transform: translateX(-50%); display: grid; grid-template-areas: '. up .' 'left down right'; gap: 8px; }
+.defi .reponses b { min-width: 132px; padding: 10px 14px; text-align: center; border-radius: 14px; background: rgba(25, 22, 60, .86); border: 3px solid #ffd23f; color: #fff; }
+.defi .reponses .left { grid-area: left; } .defi .reponses .right { grid-area: right; } .defi .reponses .up { grid-area: up; } .defi .reponses .down { grid-area: down; }
+@media (max-width: 640px), (max-height: 480px) { .defi .reponses { bottom: 26%; gap: 4px; } .defi .reponses b { min-width: 84px; padding: 6px; font-size: .8rem; } .defi .ardoise { bottom: 24%; width: 54%; } }
+.defi .reponses p { position: static; transform: none; grid-column: 1 / -1; grid-row: 1; margin: 0 auto; padding: 8px 18px; border-radius: 14px; background: var(--sugar); color: var(--ink); font-weight: 800; }
+.defi .reponses:has(p) { grid-template-areas: 'q q q' '. up .' 'left down right'; }
+.defi .emotion { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); font-size: 4.4rem; line-height: 1; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .35)); }
 .defi .carnet-poisson { position: absolute; left: 16px; top: 20%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 18px; background: var(--sugar); border: 4px solid var(--ink); box-shadow: 0 5px 0 var(--candy); font-size: 1.05rem; }
 .defi .carnet-poisson i { width: 74px; height: 42px; border-radius: 50% 42% 42% 50%; background: linear-gradient(90deg, var(--a) 0 34%, var(--b) 34% 52%, var(--a) 52%); }
 .defi .sondeur { position: absolute; left: 16px; top: 18%; height: min(52vh, 420px); width: auto; border-radius: 18px; border: 5px solid var(--ink); box-shadow: 0 6px 0 var(--candy); }

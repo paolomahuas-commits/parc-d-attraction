@@ -20,6 +20,13 @@ import { barbecue } from './barbecue.js';
 import { gonflable } from './gonflable.js';
 import { pecheAPied } from './peche.js';
 import { phare } from './phare.js';
+import { artifices } from './artifices.js';
+import { concert } from './concert.js';
+import { drones } from './drones.js';
+import { cinema } from './cinema.js';
+import { parade } from './parade.js';
+import { mousse } from './mousse.js';
+import { anniversaire } from './anniversaire.js';
 
 const GOLD = '#ffc531';
 export function buildBaie(park, { say, confetti }) {
@@ -77,7 +84,7 @@ export function buildBaie(park, { say, confetti }) {
     put(still, one.fronds, leafPair('frond'), [x, y, z], [0, turn, 0], [s, s, s]);
     for (let i = 0; i < 3; i++) put(still, ball(0.2, 9, 7), paint('#7a4a24'), [x + Math.cos(turn) * 1.35 * s + Math.cos(i * 2.1) * 0.25, y + 6.3 * s, z - Math.sin(turn) * 1.35 * s + Math.sin(i * 2.1) * 0.25]);
   };
-  for (const [x, z, s, t] of [[-9, -24, 0.9, 2.6], [10, -25, 1, 0.4], [-20, -27, 1.05, 1.2], [22, -28, 0.95, 2], [-52, -16, 1, 5.6], [-55, -6, 0.9, 5], [-47, -28, 1.1, 0.6], [40, -20, 1, 1.5], [47, -27, 1.1, 2.4], [34, -30, 0.9, 0.9]]) { plant(x, z, s, t); solid(x, z, { r: 0.4, tall: 5 }); }
+  for (const [x, z, s, t] of [[-7, -28, 0.9, 2.6], [12, -27, 1, 0.4], [-20, -27, 1.05, 1.2], [22, -28, 0.95, 2], [-52, -16, 1, 5.6], [-55, -6, 0.9, 5], [-47, -28, 1.1, 0.6], [52, -19, 1, 1.5], [47, -27, 1.1, 2.4], [28, -31, 0.9, 0.9]]) { plant(x, z, s, t); solid(x, z, { r: 0.4, tall: 5 }); }
   for (let i = 0, n = 0; n < 46 && i < 400; i++) { const a = rand() * 6.28, d = 62 + rand() * 120, x = Math.sin(a) * d, z = Math.cos(a) * d; if (z > -34 && Math.abs(x) < 76 || sol(x, z) < 0.8) continue; n++; plant(x, z, 0.9 + rand() * 0.6, rand() * 6); }
   const blade = new THREE.ConeGeometry(0.05, 0.9, 4);
   for (let i = 0; i < 90; i++) { const x = (rand() - 0.5) * 128, z = -29 - rand() * 14, y = sol(x, z); if (Math.abs(x) < 5) continue; for (let k = 0; k < 5; k++) put(still, blade.clone(), paint(k % 2 ? '#8fae4c' : '#b8b85c', { rough: 1 }), [x + (rand() - 0.5) * 0.5, y + 0.35, z + (rand() - 0.5) * 0.5], [(rand() - 0.5) * 0.9, 0, (rand() - 0.5) * 0.9]); }
@@ -119,7 +126,7 @@ export function buildBaie(park, { say, confetti }) {
   // ---------- Les parasols, les serviettes et les vacanciers ----------
   const folk = [], tones = ['#e2475f', '#3f7fd8', '#ffb52e', '#2fbf8a', '#8b4fc4', '#ff6fae'];
   const person = (x, z, ry, pose, o = {}) => { const v = new Visitor(live, { scale: o.scale ?? 1.02 + rand() * 0.1, wear: o.wear }); v.group.position.set(x, sol(x, z), z); v.group.rotation.y = ry; folk.push({ v, pose, x, z, ry, ...o }); return v; };
-  for (const [x, z, i] of [[-15, 2, 0], [-8, 4.5, 1], [-20, -4, 2], [7, 4, 3], [34, 1, 4], [41, 4, 5], [-35, 2, 1], [-46, 4, 3]]) {
+  for (const [x, z, i] of [[-15, 3, 0], [-8, 4.5, 1], [-22, -6.4, 2], [7, 4, 3], [34, 3, 4], [41, 4, 5], [-35, 3, 1], [-46, 4, 3]]) {
     const g = group(still, x, 0, z, i);
     put(g, cyl(0.04, 0.05, 2.5, 8), white, [0, 1.2, 0], [0.12, 0, 0]);
     put(g, new THREE.ConeGeometry(1.7, 0.62, 16, 1, true), cloth(tones[i], '#fff7ef', 16), [0, 2.35, 0.15], [0.12, 0, 0]);
@@ -127,7 +134,7 @@ export function buildBaie(park, { say, confetti }) {
     put(g, box(0.5, 0.36, 0.34, 0.06), paint(tones[(i + 3) % 6]), [0, 0.18, 1.5]); put(g, box(0.52, 0.08, 0.36, 0.03), white, [0, 0.38, 1.5]);
     solid(x, z, { r: 0.35, tall: 2 });
   }
-  for (const [x, z, ry, pose] of [[-12, 6.5, 0.3, 'wave'], [-11, 7, -2, 'stand'], [3, 9, 0.2, 'cheer'], [37, 5, 2.4, 'clap'], [38, 6.4, -0.6, 'dance'], [-38, 6, 1, 'stand'], [26, -10, 1.4, 'wave'], [-5, -8, 0.5, 'stand']]) person(x, z, ry, pose);
+  for (const [x, z, ry, pose] of [[-12, 6.5, 0.3, 'wave'], [-11, 7, -2, 'stand'], [3, 9, 0.2, 'cheer'], [37, 5, 2.4, 'clap'], [38, 6.4, -0.6, 'dance'], [-38, 6, 1, 'stand'], [26, -10, 1.4, 'wave'], [-4, -7, 0.5, 'stand']]) person(x, z, ry, pose);
   const walkers = [0, 1, 2, 3].map((i) => ({ v: person(0, 0, 0, 'march'), a: i * 1.6, s: (i % 2 ? 1 : -1) * 0.055, r: 1 + i * 0.1 }));
   for (const w of walkers) folk.find((q) => q.v === w.v).walk = w;
   // Les mouettes tournent au-dessus de l'eau.
@@ -139,7 +146,7 @@ export function buildBaie(park, { say, confetti }) {
   const tick = (dt, time) => {
     ola = Math.max(0, ola - dt);
     for (const q of folk) {
-      if (q.walk) { const w = q.walk; w.a += w.s * dt; const x = Math.sin(w.a) * 34, z = 8 + Math.cos(w.a * 2) * 3 + w.r; q.v.group.position.set(x, sol(x, z), z); q.v.group.rotation.y = Math.cos(w.a) * w.s > 0 ? Math.PI / 2 : -Math.PI / 2; poses.march(q.v, time * 0.75); continue; }
+      if (q.walk) { const w = q.walk; w.a += w.s * dt; const x = Math.sin(w.a) * 34, z = 2.6 + Math.cos(w.a * 2) * 0.7 + w.r; q.v.group.position.set(x, sol(x, z), z); q.v.group.rotation.y = Math.cos(w.a) * w.s > 0 ? Math.PI / 2 : -Math.PI / 2; poses.march(q.v, time * 0.75); continue; }
       (ola > 0 ? poses.cheer : poses[q.pose])(q.v, time);
     }
     for (const q of gulls) { const a = time * 0.16 + q.p; q.g.position.set(q.cx + Math.sin(a) * q.r, q.h + Math.sin(time * 0.7 + q.p) * 1.2, q.cz + Math.cos(a) * q.r * 0.7); q.g.rotation.set(0, a + Math.PI / 2, 0.25); const f = Math.sin(time * 5 + q.p) * (0.5 + 0.4 * Math.sin(time * 0.5 + q.p)); q.wings[0].rotation.z = -f; q.wings[1].rotation.z = f; }
@@ -151,9 +158,9 @@ export function buildBaie(park, { say, confetti }) {
   area.gate = portique(site, { x: 0, z: -25, ry: 0, title: 'Le Parc', color: '#e2475f', baie: false });
   for (const s of area.gate.solids) solid(s.x, s.z, { r: s.r, tall: s.tall });
   { const crossed = area.gate.crossed; area.gate.crossed = (w) => crossed({ pos: { x: w.pos.x - B.x, y: w.pos.y, z: w.pos.z - B.z } }, w); }
-  { const title = board('La baie du Phare', '#1c9fc4', 6.4, 1.1); title.position.set(0, 4.1, -12); title.rotation.y = Math.PI; live.add(title); for (const s of [-1, 1]) { put(still, cyl(0.09, 0.12, 4.6, 8), wood, [s * 3.3, 2.3, -12]); solid(s * 3.3, -12, { r: 0.25, tall: 4 }); lamps(live, swag([s * 3.3, 4.5, -12], [s * 14, 3.4, -4], 12, 1), undefined, 0.1); put(still, cyl(0.07, 0.09, 3.5, 8), wood, [s * 14, 1.75, -4]); solid(s * 14, -4, { r: 0.25, tall: 3 }); } }
+  { const title = board('La baie du Phare', '#1c9fc4', 6.4, 1.1); title.position.set(0, 4.1, -12); title.rotation.y = Math.PI; live.add(title); for (const s of [-1, 1]) { put(still, cyl(0.09, 0.12, 4.6, 8), wood, [s * 3.3, 2.3, -12]); solid(s * 3.3, -12, { r: 0.25, tall: 4 }); } }
 
-  for (const build of [tuba, surf, pedalo, ricochets, barbecue, gonflable, pecheAPied, phare]) build(ctx);
+  for (const build of [tuba, surf, pedalo, ricochets, barbecue, gonflable, pecheAPied, phare, artifices, concert, drones, cinema, parade, mousse, anniversaire]) build(ctx);
 
   const gestes = {
     up: { label: 'Lancer une ola', run: (p) => { ola = 3; sound.cheer?.(); p.walk.emote?.('coucou'); say('Toute la plage lève les bras !'); } },
