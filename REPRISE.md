@@ -29,7 +29,7 @@ Château fait et mis dans le jeu (`js/chateau/`, centre (3200, 500) du parc, con
 
 Commande de l'auteur du 2/01 à 09 h 50 UTC (durée annoncée : 12 à 15 h), à livrer point par point :
 
-- M2 (`js/hiver/avalanche.js`), 11 à 20 (`js/plus/bord.js`, `surprise.js`, `plongeon.js`, `cinema4d.js`, `dessin.js`), 4 et 5 (`js/chateau/enigmes2.js`, `histoires.js`) sont FAITS. Restent les propositions 1 à 50 de `PROPOSITIONS.md`, dans cet ordre : 1 à 3, 6 à 10, 21 à 28, 29 à 35, 36 à 50. Rayer chaque point livré (« FAIT »).
+- M2 (`js/hiver/avalanche.js`), 11 à 20 (`js/plus/bord.js`, `surprise.js`, `plongeon.js`, `cinema4d.js`, `dessin.js`), 4 et 5 (`js/chateau/enigmes2.js`, `histoires.js`), 1 (`joutes.js`), 3 (`blason.js`), 6 (`siege.js`) et 7 (`dragon.js`, `dragonnet.js`) sont FAITS. Restent les propositions 1 à 50 de `PROPOSITIONS.md`, dans cet ordre : 2, 8 à 10, 21 à 28, 29 à 35, 36 à 50. Rayer chaque point livré (« FAIT »).
 - Non demandés : M1, M3 à M5, N1 à N10.
 - Cris : ils doivent varier et rester réalistes. Le tirage au sort est fait (`JOIES` dans `js/audio.js`). Les voix restent calculées : déposer de vrais enregistrements libres de droits dans `sons/` et les nommer dans `ENREGISTRES`. Freesound interdit les programmes automatiques ; Wikimedia Commons est autorisé dans l'environnement mais limite les demandes.
 - Fait : palais des glaces déplacé aux Hauteurs (`PLUS.glaces`), luge.

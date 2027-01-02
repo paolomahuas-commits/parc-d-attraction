@@ -1,5 +1,6 @@
 // Le dragon : on grimpe sur son dos et l'on survole le château. Il crache du feu… ou des bulles.
-import { THREE, applyStyle } from '../core.js';
+import { THREE, applyStyle, mat, canvasTexture } from '../core.js';
+import { t } from '../fete/langue.js';
 import { sound } from '../audio.js';
 import { paint, glow, box, cyl, ball, cone, put, group, board } from '../park/kit.js';
 import { mount } from '../hiver/commun.js';
@@ -13,10 +14,25 @@ const SOUFFLES = [['Feu', ['#ff6a1f', '#ffc531', '#ff3a1f']], ['Glace', ['#bff0f
 const COMBIEN = [['6', 6], ['8', 8], ['10', 10], ['14', 14], ['20', 20]];
 const RIVAUX = [['1 dragon', 1], ['2 dragons', 2], ['3 dragons', 3], ['5 dragons', 5], ['7 dragons', 7]];
 
+// Votre dragon (proposition 7) : cornes, ailes, motifs et nom se choisissent.
+const CORNES = [['Droites', 'droites'], ['De bélier', 'belier'], ['De licorne', 'licorne'], ['De cerf', 'cerf'], ['Couronne de pointes', 'couronne'], ['Oreilles de lapin', 'lapin']];
+const AILES = [['De dragon', 'dragon'], ['De papillon', 'papillon'], ['Arc-en-ciel', 'arc'], ['De glace', 'glace'], ['Toutes petites', 'petites'], ['Immenses', 'immenses']];
+const MOTIFS = [['Uni', 'uni'], ['Taches', 'taches'], ['Rayures', 'rayures'], ['Étoiles', 'etoiles'], ['Flammes', 'flammes'], ['Écailles dorées', 'or']];
+const NOMS = ['Braise', 'Pissenlit', 'Tonnerre', 'Guimauve', 'Ouragan', 'Câlin', 'Sire Croquant', 'Nuage', 'Zigzag', 'Capitaine Fumée', 'Mirabelle', 'Éclair au chocolat'].map((n) => [n, n]);
+const ARC = ['#ff5d8f', '#ffb52e', '#ffe45e', '#4fd08a', '#4fb4ff', '#9a6bff'];
 // Le dragon : corps en écailles, cou souple, grandes ailes de toile, queue qui suit.
-function dragonModel(robe, scale) {
+function dragonModel(robe, scale, { cornes = 'droites', ailes = 'dragon', motif = 'uni' } = {}) {
   const [skin, belly, wing] = robe, g = new THREE.Group(), all = group(g), c = paint(skin, { rough: 0.45 }), b = paint(belly, { rough: 0.6 }), d = paint(wing, { rough: 0.6 }), w = paint(wing, { rough: 0.7, side: THREE.DoubleSide }), bone = paint('#fff2d8', { rough: 0.5 });
   all.scale.setScalar(scale);
+  const tone = { arc: '#ffffff', glace: '#bfeaff', papillon: belly }[ailes] ?? wing, toile = ailes === 'dragon' ? w : paint(tone, { rough: ailes === 'glace' ? 0.1 : 0.6, side: THREE.DoubleSide }), span = { petites: 0.5, immenses: 1.45, papillon: 1.1 }[ailes] ?? 1;
+  // Le motif : des pastilles posées sur les flancs et le dos.
+  if (motif !== 'uni') for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
+    const a = 0.25 + (i % 3) * 0.5, z = 1.15 - Math.floor(i / 3) * 1.05 - (i % 3) * 0.2, R = Math.sqrt(Math.max(0.1, 1 - (z / 1.7) ** 2)), x = s * Math.cos(a) * 0.95 * R, y = Math.sin(a) * 0.88 * R, mark = group(all, x, y, z); mark.lookAt(all.localToWorld(new THREE.Vector3(x * 2, y * 2, z))); mark.rotation.order = 'XYZ'; mark.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(x, y, z * 0.2).normalize());
+    if (motif === 'etoiles') for (let k = 0; k < 5; k++) put(mark, cone(0.06, 0.24, 4), paint('#ffe45e', { rough: 0.3 }), [Math.sin(k * 1.257) * 0.1, Math.cos(k * 1.257) * 0.1, 0], [0, 0, -k * 1.257], [1, 1, 0.4]);
+    else if (motif === 'rayures') put(mark, box(0.13, 0.62, 0.08, 0.03), d, [0, 0, -0.02]);
+    else if (motif === 'flammes') put(mark, cone(0.17, 0.55, 7), paint(i % 2 ? '#ffb52e' : '#ff5a2a'), [0, 0, 0], [0, 0, s * 0.5], [1, 1, 0.3]);
+    else put(mark, ball(motif === 'or' ? 0.15 : 0.12 + (i % 3) * 0.06, 12, 8), motif === 'or' ? paint('#ffc531', { rough: 0.25, metal: 0.7 }) : b, [0, 0, 0], null, [1, 1, 0.3]);
+  }
   put(all, ball(1, 24, 16), c, [0, 0, 0], null, [0.92, 0.85, 1.7]);
   put(all, ball(0.9, 20, 14), b, [0, -0.24, 0.1], null, [0.78, 0.76, 1.55]);
   for (let i = 0; i < 6; i++) put(all, cone(0.16, 0.5, 5), d, [0, 0.86 - Math.abs(i - 2.5) * 0.06, 0.1 - i * 0.28 - 0.35], [-0.5, 0, 0], [0.5, 1, 1]);
@@ -34,16 +50,24 @@ function dragonModel(robe, scale) {
     put(head, ball(0.17, 14, 10), paint('#fffbe8', { rough: 0.15 }), [s * 0.33, 0.24, 0.34]);
     put(head, ball(0.1, 12, 9), paint('#20162e', { rough: 0.1 }), [s * 0.39, 0.25, 0.45], null, [0.6, 1.3, 0.8]);
     put(head, ball(0.1, 8, 6), d, [s * 0.17, 0.2, 0.98]);
-    put(head, cone(0.11, 0.75, 8), bone, [s * 0.27, 0.62, -0.25], [-0.75, 0, -s * 0.2]);
+    if (cornes === 'droites') put(head, cone(0.11, 0.75, 8), bone, [s * 0.27, 0.62, -0.25], [-0.75, 0, -s * 0.2]);
+    if (cornes === 'belier') { put(head, new THREE.TorusGeometry(0.27, 0.11, 10, 22, 4.6), bone, [s * 0.5, 0.42, -0.15], [0, Math.PI / 2, 0]); put(head, ball(0.12, 10, 8), bone, [s * 0.5, 0.42, 0.12]); }
+    if (cornes === 'cerf') { put(head, cyl(0.05, 0.08, 0.9, 8), bone, [s * 0.34, 0.85, -0.2], [-0.3, 0, -s * 0.4]); for (const [u, t] of [[0.85, 1], [1.1, -1]]) put(head, cyl(0.03, 0.05, 0.42, 7), bone, [s * (0.3 + u * 0.22), u + 0.08, -0.2 + t * 0.12], [t * 0.7, 0, -s * 0.9]); }
+    if (cornes === 'lapin') { put(head, ball(0.2, 14, 10), c, [s * 0.24, 0.95, -0.2], [-0.2, 0, -s * 0.15], [0.7, 2.7, 0.45]); put(head, ball(0.13, 12, 8), b, [s * 0.24, 0.95, -0.13], [-0.2, 0, -s * 0.15], [0.65, 2.9, 0.4]); }
     put(head, cone(0.16, 0.5, 4), d, [s * 0.52, 0.12, -0.15], [-1.2, 0, -s * 0.8], [1, 1, 0.3]);
     for (let i = 0; i < 4; i++) put(head, cone(0.045, 0.15, 6), bone, [s * 0.2, -0.17, 0.45 + i * 0.15], [Math.PI, 0, 0]);
   }
+  if (cornes === 'licorne') for (let i = 0; i < 6; i++) put(head, cyl(0.1 - (i + 1) * 0.015, 0.11 - i * 0.015, 0.18, 10), i % 2 ? paint('#ffc531', { rough: 0.3, metal: 0.6 }) : bone, [0, 0.52 + i * 0.165, 0.18 + i * 0.05], [0.3, 0, 0]);
+  if (cornes === 'couronne') for (let i = 0; i < 7; i++) put(head, cone(0.07, 0.38, 7), paint('#ffc531', { rough: 0.3, metal: 0.6 }), [Math.sin(i * 0.5 - 1.5) * 0.42, 0.45 + Math.cos(i * 0.5 - 1.5) * 0.14, -0.3], [-0.5, 0, -(i * 0.5 - 1.5)]);
   // Une aile : deux parties articulées, des nervures et une membrane festonnée.
   const wings = [-1, 1].map((s) => {
     const root = group(all, s * 0.65, 0.55, 0.35), outer = group(root, s * 2.3, 0, 0);
     const skinOf = (pts) => { const sh = new THREE.Shape(); sh.moveTo(pts[0][0] * s, pts[0][1]); for (const p of pts.slice(1)) if (p.length === 4) sh.quadraticCurveTo(p[0] * s, p[1], p[2] * s, p[3]); else sh.lineTo(p[0] * s, p[1]); return new THREE.ShapeGeometry(sh, 8).rotateX(Math.PI / 2); };
-    put(root, skinOf([[0, 0.5], [2.3, 0.75], [2.3, -1.9], [1.5, -1.3, 1.1, -1.9], [0.6, -1.2, 0, -1.3]]), w);
-    put(outer, skinOf([[0, 0.75], [1.5, 0.5], [3.1, -0.9], [2.3, -0.9, 1.9, -1.9], [1.2, -1.3, 0.7, -2.2], [0.4, -1.6, 0, -1.9]]), w);
+    put(root, skinOf([[0, 0.5], [2.3, 0.75], [2.3, -1.9], [1.5, -1.3, 1.1, -1.9], [0.6, -1.2, 0, -1.3]]), toile);
+    put(outer, skinOf([[0, 0.75], [1.5, 0.5], [3.1, -0.9], [2.3, -0.9, 1.9, -1.9], [1.2, -1.3, 0.7, -2.2], [0.4, -1.6, 0, -1.9]]), toile);
+    root.scale.setScalar(span);
+    if (ailes === 'arc') ARC.forEach((t, i) => { const q = paint(t, { rough: 0.6, side: THREE.DoubleSide }), k = i / 6; put(root, box(2.2, 0.03, 0.27, 0.01), q, [s * 1.15, 0.03, 0.35 - k * 1.75]); put(outer, box(1.5 - k * 0.5, 0.03, 0.27, 0.01), q, [s * (0.85 + k * 0.2), 0.03, 0.35 - k * 1.85]); });
+    if (ailes === 'papillon') for (const [o, x, z, r] of [[root, 1.1, -0.4, 0.5], [outer, 1, -0.5, 0.55], [outer, 2, -0.7, 0.28], [root, 1.7, -0.9, 0.25]]) { put(o, cyl(r, r, 0.05, 22), d, [s * x, 0.02, z]); put(o, cyl(r * 0.6, r * 0.6, 0.07, 20), paint('#ffe45e'), [s * x, 0.02, z]); }
     const rod = (parent, a, z, r = 0.08) => { const A = new THREE.Vector3(a[0] * s, 0.02, a[1]), B = new THREE.Vector3(z[0] * s, 0.02, z[1]), D = B.clone().sub(A), m = put(parent, cyl(r * 0.5, r, D.length(), 8), c, A.clone().addScaledVector(D, 0.5).toArray()); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.normalize()); };
     rod(root, [0, 0.5], [2.3, 0.75], 0.13); rod(root, [2.2, 0.7], [1.1, -1.9]); rod(outer, [0, 0.75], [1.5, 0.5], 0.1); rod(outer, [1.5, 0.5], [3.1, -0.9], 0.07); rod(outer, [0, 0.7], [1.9, -1.9], 0.06); rod(outer, [0, 0.7], [0.7, -2.2], 0.06);
     put(outer, cone(0.08, 0.35, 6), bone, [0, 0.05, 0.95], [1.2, 0, 0]);
@@ -67,6 +91,7 @@ function dragonModel(robe, scale) {
 }
 
 export function dragon(ctx) {
+  const parure = () => ({ cornes: set.opt('cornes'), ailes: set.opt('ailes'), motif: set.opt('motif') });
   const set = {}, gold = paint('#ffc531', { rough: 0.3, metal: 0.6 }), dark = paint('#2b2440');
   // Le nid : un socle de pierre, de la paille, des œufs tachetés, et le dragon qui attend.
   const [nx, nz] = NEST;
@@ -80,8 +105,13 @@ export function dragon(ctx) {
   ctx.live.add(sign);
   put(ctx.still, cyl(0.07, 0.09, 3, 8), dark, [AT[0] + 1, 1.5, AT[1] - 4.5]);
   ctx.solid(AT[0] + 1, AT[1] - 4.5, { r: 0.25 });
-  let idle = null, flying = 0, key = '';
-  const nest = () => { const k = `${set.chosen.robe},${set.chosen.taille}`; if (k === key) return; key = k; wipe(idle?.g); idle = dragonModel(set.opt('robe'), set.opt('taille')); idle.g.position.set(nx, 1.05 + set.opt('taille') * 1.05, nz); idle.g.rotation.y = 1.9; ctx.live.add(idle.g); applyStyle(idle.g); };
+  let idle = null, flying = 0, key = '', had = {};
+  try { had = JSON.parse(localStorage.getItem('parc.dragon')) ?? {}; } catch { /* stockage refusé */ }
+  const garder = () => { try { localStorage.setItem('parc.dragon', JSON.stringify(set.chosen)); } catch { /* stockage refusé */ } };
+  // Son nom, gravé sur une plaque devant le nid.
+  const ecrit = canvasTexture(512, 112, () => {}), plate = put(ctx.live, new THREE.PlaneGeometry(3, 0.66), mat('#ffffff', { map: ecrit, realColor: '#ffffff', rough: 0.6 }), [nx + 4.3, 0.95, nz + 0.1], [0, Math.PI / 2, 0]);
+  const plaque = () => { const g = ecrit.image.getContext('2d'), nom = t(set.opt('nom')); g.fillStyle = '#8a5a14'; g.fillRect(0, 0, 512, 112); g.fillStyle = '#ffe2a0'; g.fillRect(10, 10, 492, 92); g.fillStyle = '#4a2e10'; g.textAlign = 'center'; g.textBaseline = 'middle'; let z = 64; do g.font = `800 ${z}px "Baloo 2", "Trebuchet MS", sans-serif`; while (g.measureText(nom).width > 460 && (z -= 3) > 20); g.fillText(nom, 256, 60); ecrit.needsUpdate = true; plate.visible = true; };
+  const nest = () => { const k = `${set.chosen.robe},${set.chosen.taille},${set.chosen.cornes},${set.chosen.ailes},${set.chosen.motif},${set.chosen.nom}`; if (k === key) return; key = k; wipe(idle?.g); idle = dragonModel(set.opt('robe'), set.opt('taille'), parure()); plaque?.(); garder?.(); idle.g.position.set(nx, 1.05 + set.opt('taille') * 1.05, nz); idle.g.rotation.y = 1.9; ctx.live.add(idle.g); applyStyle(idle.g); };
   ctx.updaters.push((dt, time) => { if (!idle) return; idle.g.visible = !flying; if (!flying) idle.fly(dt, time, { rest: true, turn: Math.sin(time * 0.5) * 0.9 }); });
 
   // Les braseros à allumer : sur les tours, le donjon et dans les prés.
@@ -97,7 +127,7 @@ export function dragon(ctx) {
       flying++;
       run.p.guest.cut = true;
       ctx.rideau();
-      const size = set.opt('taille'), beast = dragonModel(set.opt('robe'), size), thing = new THREE.Group();
+      const size = set.opt('taille'), beast = dragonModel(set.opt('robe'), size, parure()), thing = new THREE.Group();
       thing.add(beast.g);
       const ride = mount(ctx, run, thing, { pose: 'straddle', seat: [0, 0.72 * size, 0.35 * size], cam: [9 + size * 4, 0.34] }), things = group(ctx.live), n = mode === 'libre' ? 8 : set.opt('combien');
       const s = (run.s = { beast, ride, things, size, p: new THREE.Vector3(nx + (run.match ? (run.p.n === 1 ? -3 : 3) : 0), 5, nz), h: 1.1, v: 4, turn: 0, climb: 0.5, t: 0, breath: 0, dash: 0, roll: 0, rings: [], fires: [], balls: [], rivals: [], next: 0, arrow: fleche(run), wait: 2.2, aim: new THREE.Vector3() });
@@ -110,7 +140,7 @@ export function dragon(ctx) {
       }
       if (mode === 'braseros') s.fires = run.shuffle(SPOTS).slice(0, n).map(([x, y, z]) => { const b = brasero(things, x, y, z); return { ...b, at: new THREE.Vector3(x + (y > 5 ? 4.9 : 0), y + (y > 5 ? 1.3 : 3.6), z) }; });
       if (mode === 'ballons') s.balls = Array.from({ length: n }, (_, i) => { const a = run.random() * 6.28, d = run.rand(44, 95), g = group(things), c = ['#e2475f', '#3f7fd8', '#ffc531', '#2fbf6a', '#ff7ab8'][i % 5]; put(g, ball(1.7, 20, 14), paint(c, { rough: 0.25 }), [0, 0, 0], null, [1, 1.15, 1]); put(g, cone(0.3, 0.5, 8), paint(c), [0, -2.05, 0]); put(g, cyl(0.03, 0.03, 3, 5), paint('#ffffff'), [0, -3.7, 0]); return { g, a, d, y: run.rand(9, 30), w: run.rand(0.03, 0.08) * (run.random() < 0.5 ? -1 : 1), p: run.random() * 6 }; });
-      if (mode === 'course') s.rivals = Array.from({ length: set.opt('rivaux') }, (_, i) => { const m = dragonModel(ROBES[(set.chosen.robe + i + 1) % ROBES.length][1], 0.9); things.add(m.g); return { m, p: new THREE.Vector3(nx + (i % 2 ? -1 : 1) * (4 + i * 1.6), 5 + i, nz + 4), h: 1.1, next: 0, pace: run.rand(0.74, 0.95), off: new THREE.Vector3(run.rand(-1, 1), run.rand(-1, 1), run.rand(-1, 1)).multiplyScalar(2.2), done: false }; });
+      if (mode === 'course') s.rivals = Array.from({ length: set.opt('rivaux') }, (_, i) => { const m = dragonModel(ROBES[(set.chosen.robe + i + 1) % ROBES.length][1], 0.9, { cornes: CORNES[(i * 2 + 1) % 6][1], ailes: AILES[(i + 1) % 4][1], motif: MOTIFS[(i + 2) % 6][1] }); things.add(m.g); return { m, p: new THREE.Vector3(nx + (i % 2 ? -1 : 1) * (4 + i * 1.6), 5 + i, nz + 4), h: 1.1, next: 0, pace: run.rand(0.74, 0.95), off: new THREE.Vector3(run.rand(-1, 1), run.rand(-1, 1), run.rand(-1, 1)).multiplyScalar(2.2), done: false }; });
       if (mode === 'ballons') run.limit = 90;
       applyStyle(things);
       sound.tone(110, 0.9, { type: 'sawtooth', gain: 0.07, to: 70 });
@@ -200,11 +230,12 @@ export function dragon(ctx) {
   const nearest = (list, p) => list.reduce((best, q) => (!best || q.distanceTo(p) < best.distanceTo(p) ? q : best), null);
   Object.assign(set, attraction(ctx, {
     id: 'dragon', name: 'Le vol à dos de dragon', at: [AT[0], AT[1], 3.6], label: 'Monter sur le dragon', verb: 'S’envoler',
-    settings: [['robe', 'Robe du dragon', ROBES], ['taille', 'Taille', TAILLES, 2], ['allure', 'Allure', ALLURES, 2], ['souffle', 'Souffle', SOUFFLES], ['combien', 'Anneaux, braseros, ballons', COMBIEN, 2], ['rivaux', 'Dragons rivaux', RIVAUX, 2]],
-    defis: ['libre', 'anneaux', 'braseros', 'course', 'ballons'].map(defi), onSet: () => void nest(),
+    settings: [['robe', 'Robe du dragon', ROBES, had.robe], ['cornes', 'Cornes', CORNES, had.cornes], ['ailes', 'Ailes', AILES, had.ailes], ['motif', 'Motif', MOTIFS, had.motif], ['nom', 'Nom', NOMS, had.nom], ['taille', 'Taille', TAILLES, had.taille ?? 2], ['allure', 'Allure', ALLURES, 2], ['souffle', 'Souffle', SOUFFLES], ['combien', 'Anneaux, braseros, ballons', COMBIEN, 2], ['rivaux', 'Dragons rivaux', RIVAUX, 2]],
+    defis: ['libre', 'anneaux', 'braseros', 'course', 'ballons'].map(defi), onSet: (k, v) => { nest(); return k === 'nom' ? `Votre dragon s’appelle ${v}.` : undefined; },
     gestes: () => ({ up: ctx.cour.up, down: ctx.cour.down }),
-    apercu: survol(ctx, { refresh: nest, around: (key) => { const s = set.opt('taille'); return { x: C.x + nx, y: 1.6 + s * 1.3, z: C.z + nz, far: key === 'allure' ? 12 : 6 + s * 3.4, high: 2 + s, from: 1.6, span: 1 }; } }),
+    apercu: survol(ctx, { refresh: nest, around: (key) => { const s = set.opt('taille'); if (key === 'nom') return { x: C.x + nx + 2, y: 1.5, z: C.z + nz, far: 7.5, high: 1.2, from: 1.6, span: 0.5 }; return { x: C.x + nx, y: 1.6 + s * 1.3, z: C.z + nz, far: key === 'allure' ? 12 : 6 + s * 3.4, high: 2 + s, from: 1.6, span: 1 }; } }),
   }));
   nest();
+  ctx.dragon = { set, CORNES, AILES, MOTIFS, NOMS };
 }
 export { dragonModel, ROBES };

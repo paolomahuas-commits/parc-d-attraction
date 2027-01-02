@@ -16,6 +16,10 @@ import { train } from './train.js';
 import { toboggan } from './toboggan.js';
 import { catapulte } from './catapulte.js';
 import { dragon } from './dragon.js';
+import { blason as atelierBlason } from './blason.js';
+import { joutes, LICE } from './joutes.js';
+import { siege } from './siege.js';
+import { dragonnet } from './dragonnet.js';
 
 const MAIL = '#b9c0cc', DARK = '#2b2440', GOLD = '#ffc531';
 const gold = () => paint(GOLD, { rough: 0.3, metal: 0.6 }), steel = () => paint(MAIL, { rough: 0.28, metal: 0.8 }), wood = () => paint('#8a5a34', { rough: 0.9 }), dark = () => paint(DARK, { rough: 0.8 });
@@ -59,7 +63,7 @@ export function buildChateau(park, { say, confetti, leave }) {
   // ---------- Les prés, les douves et les collines ----------
   {
     // À l'est, le champ de tir de la catapulte reste presque plat.
-    const calm = (x, z) => 1 - 0.9 * THREE.MathUtils.smoothstep(x, 0, 60) * (1 - THREE.MathUtils.smoothstep(Math.abs(z - 7), 48, 130)) * (1 - THREE.MathUtils.smoothstep(x, 215, 300));
+    const calm = (x, z) => THREE.MathUtils.smoothstep(Math.max(Math.abs(x - LICE[0]) - 58, Math.abs(z - LICE[1]) - 20), 0, 34) * (1 - 0.9 * THREE.MathUtils.smoothstep(x, 0, 60) * (1 - THREE.MathUtils.smoothstep(Math.abs(z - 7), 48, 130)) * (1 - THREE.MathUtils.smoothstep(x, 215, 300)));
     const g = new THREE.PlaneGeometry(720, 720, 240, 240).rotateX(-Math.PI / 2), p = g.attributes.position, colors = new Float32Array(p.count * 3), c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
       let x = p.getX(i), z = p.getZ(i);
@@ -117,7 +121,7 @@ export function buildChateau(park, { say, confetti, leave }) {
     const kinds = ['chene', 'tilleul', 'bouleau', 'pommier'];
     for (let i = 0, n = 0; n < 95 && i < 900; i++) {
       const a = rand() * 6.28, d = 64 + rand() ** 0.7 * 150, x = Math.sin(a) * d, z = Math.cos(a) * d;
-      if ((x > 40 && Math.abs(z - 10) < 34) || Math.abs(x) < 20 && z > 0 && z < 84 || noise3(x * 0.03, 7, z * 0.03) < 0.42) continue;
+      if ((x > 40 && Math.abs(z - 10) < 34) || (Math.abs(x - LICE[0]) < 62 && Math.abs(z - LICE[1]) < 20) || Math.abs(x) < 20 && z > 0 && z < 84 || noise3(x * 0.03, 7, z * 0.03) < 0.42) continue;
       n++;
       const t = broadleaf(n % 7, kinds[n % 4]), s = 1.1 + rand() * 0.9, y = THREE.MathUtils.smoothstep(d, 90, 300) * (noise3(x * 0.011, 4, z * 0.011) * 46 - 8) * calm(x, z);
       const green = ['#6fb23c', '#55993a', '#8cbd3e', '#438c4a', '#e8a8c8', '#c9a83a'][Math.floor(rand() * 5.6)], at = [x, y - 0.2, z], ry = [0, rand() * 6, 0], k = [s, s, s];
@@ -344,7 +348,7 @@ export function buildChateau(park, { say, confetti, leave }) {
   };
   ctx.cour = gestes;
 
-  for (const build of [evasion, train, toboggan, catapulte, dragon]) build(ctx);
+  for (const build of [evasion, train, toboggan, catapulte, dragon, atelierBlason, joutes, siege, dragonnet]) build(ctx);
   // La cour elle-même, quand on n'est devant aucune attraction.
   park.plus.ctx.zones.push((p) => (!p.guest.riding && p.walk.course === area && p.walk.pos.z > C.z - 60 && !park.croix?.defis.runs.get(p) ? { up: gestes.up, down: gestes.down } : null));
 
@@ -371,7 +375,8 @@ export function buildChateau(park, { say, confetti, leave }) {
   // ---------- Petites aides ----------
   function habillage(w, d) { const g = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / 6, (uv.getY(i) * d) / 6); return g; }
   function cloth2(w, h) { return new THREE.PlaneGeometry(w, h, 4, 8); }
-  function null2(i) { ctx.blasons ??= [['#a8354a', '#ffd98a'], ['#2f4f9c', '#ffe9b0']].map(([a, b]) => mat('#ffffff', { map: blason(a, b), realColor: '#ffffff', rough: 0.95, side: THREE.DoubleSide })); return ctx.blasons[i]; }
+  function null2(i) { ctx.blasons ??= [['#a8354a', '#ffd98a'], ['#2f4f9c', '#ffe9b0']].map(([a, b]) => mat('#ffffff', { map: keepMap(blason(a, b)), realColor: '#ffffff', rough: 0.95, side: THREE.DoubleSide })); return ctx.blasons[i]; }
+  function keepMap(m) { (ctx.blasonMaps ??= []).push(m); return m; }
   function beamBox(w) { return box(w, 0.09, 0.09, 0.02); }
   function shift(w) { return { pos: { x: w.pos.x - C.x, y: w.pos.y, z: w.pos.z - C.z } }; }
 }

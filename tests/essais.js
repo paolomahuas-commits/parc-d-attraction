@@ -1247,7 +1247,7 @@ const results = [];
     if (!/proche|plan/i.test(text) && seen[1] !== 0) return `le bouton dit « ${text} »`;
   });
 
-  await test('chateau', 'les cinq jeux du château démarrent, l’évasion se résout et le portail ramène au parc', async () => {
+  await test('chateau', 'les jeux du château démarrent, l’évasion se résout et le portail ramène au parc', async () => {
     await walkMode();
     await envie(async () => { window.__parc.immediate = true; await window.__parc.ensemble.goCastle(); });
     const bad = await envie(() => {
@@ -1255,7 +1255,7 @@ const results = [];
       p.advance(0.5, 0.05);
       p.fete.cine?.stop?.();
       if (one.walk.course?.id !== 'chateau') return 'on n’arrive pas au château';
-      const jeux = { 'Tenter l’évasion': 3, 'Monter dans le train fantôme': 4, 'Dévaler le toboggan': 4, 'S’installer dans la catapulte': 5, 'Monter sur le dragon': 5 };
+      const jeux = { 'Tenter l’évasion': 3, 'Monter dans le train fantôme': 4, 'Dévaler le toboggan': 4, 'S’installer dans la catapulte': 5, 'Monter sur le dragon': 5, 'Composer votre blason': 2, 'Entrer en lice': 3, 'Monter aux remparts': 3, 'S’occuper de l’œuf': 2 };
       const go = (label) => { const s = p.park.spots.find((o) => o.label === label); c.defis.close(one); one.walk.pos.set(s.x, 0, s.z); p.advance(0.3, 0.05); return c.here(one); };
       for (const [label, n] of Object.entries(jeux)) {
         const place = go(label);
@@ -1293,6 +1293,56 @@ const results = [];
       return w.course ? 'le portail ne ramène pas au parc' : undefined;
     });
     return back;
+  });
+
+  await test('chateau', 'joutes et blasons : bagues, chevaliers, bannières repeintes', async () => {
+    await walkMode();
+    await envie(async () => { window.__parc.immediate = true; await window.__parc.ensemble.goCastle('Entrer en lice'); });
+    return envie(() => {
+      const p = window.__parc, one = p.players[0], c = p.park.croix;
+      p.advance(0.5, 0.05); p.fete.cine?.stop?.();
+      const go = (label) => { const s = p.park.spots.find((o) => o.label === label); c.defis.close(one); one.walk.pos.set(s.x, 0, s.z); p.advance(0.3, 0.05); return c.here(one); };
+      const play = (label, i) => { const q = go(label); c.defis.play(one, c.placeHost(one, q), q.defis[i]); return c.defis.runs.get(one); };
+      let run = play('Entrer en lice', 1);
+      for (let i = 0; i < 900 && !run.over; i++) { const r = run.s.rings.find((o) => !o.done); if (r) (run.s.ax = r.ax, run.s.ay = r.ay); if (run.s.phase === 'pret') run.def.action(run); p.advance(0.05, 0.05); }
+      if (!run.over?.win || run.score !== 16) return `bagues : ${run.score} sur 16`;
+      run = play('Entrer en lice', 2);
+      for (let i = 0; i < 4200 && !run.over; i++) { run.s.ax = 0; run.s.ay = 0.68; if (run.s.phase === 'pret' || run.s.v < 0.9) run.def.action(run); p.advance(0.05, 0.05); }
+      if (!run.over?.win) return `chevaliers battus : ${run.score} sur 6`;
+      run = play('Composer votre blason', 1);
+      for (let i = 0; i < 400 && !run.over; i++) { run.s.goal.forEach((v, k) => (run.s.mine[k] = v)); if (!(run.s.done > 0)) run.def.action(run); p.advance(0.05, 0.05); }
+      if (!run.over?.win) return 'le peintre pressé ne se termine pas';
+      const q = go('Composer votre blason'), before = JSON.parse(localStorage.getItem('parc.blason') ?? 'null')?.animal;
+      q.settings.find((s) => s.id === 'animal').set((before ?? 0) + 1, one);
+      if (JSON.parse(localStorage.getItem('parc.blason')).animal !== (before ?? 0) + 1) return 'le blason n’est pas gardé';
+    });
+  });
+
+  await test('chateau', 'remparts et couveuse : siège gagné et perdu, œuf éclos, dragon habillé', async () => {
+    await walkMode();
+    await envie(async () => { window.__parc.immediate = true; await window.__parc.ensemble.goCastle('Monter aux remparts'); });
+    return envie(() => {
+      const p = window.__parc, one = p.players[0], c = p.park.croix;
+      p.advance(0.5, 0.05); p.fete.cine?.stop?.();
+      const go = (label) => { const s = p.park.spots.find((o) => o.label === label); c.defis.close(one); one.walk.pos.set(s.x, 0, s.z); p.advance(0.3, 0.05); return c.here(one); };
+      const play = (label, i) => { const q = go(label); c.defis.play(one, c.placeHost(one, q), q.defis[i]); return c.defis.runs.get(one); };
+      let run = play('Monter aux remparts', 0);
+      for (let i = 0; i < 6000 && !run.over; i++) { const f = run.s.foes.filter((o) => !o.out).sort((a, b) => a.x - b.x)[0], k = run.s.crews[0]; if (f) { k.x = Math.max(53, f.x - f.speed * (0.5 + (f.x - 34) / 105)); k.gz = f.z; run.def.action(run, null, one); } p.advance(0.05, 0.05); }
+      if (!run.over?.win) return `siège : ${run.score} points, vague ${run.s.wave}`;
+      run = play('Monter aux remparts', 2);
+      for (let i = 0; i < 4000 && !run.over; i++) p.advance(0.05, 0.05);
+      if (run.over?.win !== false) return 'sans tirer, la porte devrait céder';
+      const before = JSON.parse(localStorage.getItem('parc.dragonnets') ?? '[]').length;
+      run = play('S’occuper de l’œuf', 0);
+      for (let i = 0; i < 1500 && !run.over; i++) { const k = ['a', 'x', 'y'][run.s.need]; if (k === 'a') run.def.action(run); else if (k) run.def.button(run, k); p.advance(0.05, 0.05); }
+      if (!run.over?.win || JSON.parse(localStorage.getItem('parc.dragonnets')).length !== before + 1) return 'le dragonnet n’est pas né';
+      run = play('S’occuper de l’œuf', 1);
+      for (let i = 0; i < 2400 && !run.over; i++) { if (run.s.phase === 'choix') { run.s.at = run.s.eggs[run.s.hide].x; run.def.action(run); } p.advance(0.05, 0.05); }
+      if (!run.over?.win) return `mélanges : ${run.score}`;
+      const q = go('Monter sur le dragon');
+      for (const id of ['cornes', 'ailes', 'motif', 'nom']) q.settings.find((s) => s.id === id).set(2, one);
+      if (JSON.parse(localStorage.getItem('parc.dragon')).nom !== 2) return 'le dragon n’est pas gardé';
+    });
   });
 
   const failed = results.filter((r) => r.failure);

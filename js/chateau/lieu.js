@@ -17,6 +17,8 @@ export const chrono = (s) => `${s.toFixed(1).replace('.', ',')} s`;
 export const CHATEAU_JEUX = [
   ['L’évasion du donjon', 'Tenter l’évasion'], ['Le train fantôme', 'Monter dans le train fantôme'], ['Le toboggan du donjon', 'Dévaler le toboggan'],
   ['La catapulte', 'S’installer dans la catapulte'], ['Le dragon', 'Monter sur le dragon'],
+  ['L’atelier des blasons', 'Composer votre blason'], ['Les joutes à cheval', 'Entrer en lice'],
+  ['La défense des remparts', 'Monter aux remparts'], ['La couveuse du dragon', 'S’occuper de l’œuf'],
 ];
 export const COULEURS = [['Rouge', '#d8364a'], ['Bleu', '#3f7fd8'], ['Or', '#f0b429'], ['Vert', '#2fa85f'], ['Violet', '#7c4fd0'], ['Rose', '#ff6aa8'], ['Turquoise', '#16b3a6'], ['Noir', '#3a3550']];
 
@@ -203,7 +205,7 @@ export function survol(ctx, { around, refresh, close: shut }) {
     view.pos.set(x + Math.sin(t) * far, y + high, z + Math.cos(t) * far);
   });
   return {
-    open(p) { who = p; key = null; a = 0; refresh?.(); view.cut = true; document.body.classList.toggle('en-vitrine', !ctx.duo?.()); p.walk.vitrine = view; },
+    open(p) { who = ctx.visiteur = p; key = null; a = 0; refresh?.(); view.cut = true; document.body.classList.toggle('en-vitrine', !ctx.duo?.()); p.walk.vitrine = view; },
     changed(k) { if (!who) return; if (k !== key) view.cut = true; key = k; refresh?.(k); },
     close(p) { if (who !== p) return; who = null; document.body.classList.remove('en-vitrine'); p.walk.vitrine = null; p.guest.cut = true; shut?.(); },
   };

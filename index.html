@@ -584,6 +584,17 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 /* La consigne : une petite ligne discrète sous le titre, pour laisser voir le jeu. */
 .defi p.consigne { top: 146px; width: max-content; max-width: min(620px, 80%); white-space: normal; text-align: center; font-size: 0.9rem; padding: 4px 14px; border-radius: 14px; background: #1d2150d9; box-shadow: none; animation: defi-pop 0.3s ease-out; }
 .defi p.consigne:empty { display: none; }
+.defi canvas.ecu { position: absolute; top: 29%; left: calc(50% + 14px); width: min(190px, 24vw); height: auto; filter: drop-shadow(0 5px 0 rgba(20, 16, 40, 0.5)); }
+.defi canvas.ecu.modele { left: auto; right: calc(50% + 14px); }
+.defi canvas[hidden], .defi .traits[hidden] { display: none; }
+.defi .traits { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); margin: 0; padding: 8px 12px; list-style: none; width: min(330px, 62vw); border-radius: 18px; background: rgba(20, 16, 40, 0.82); color: #fff; font-size: 0.86rem; }
+.defi .traits li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 10px; border-radius: 10px; }
+.defi .traits li.on { background: var(--sugar); color: var(--ink); }
+.defi .traits li.juste b::after { content: ' ✓'; color: #2fbf6a; }
+.defi .traits li.faux b::after { content: ' ✗'; color: #ff4d6d; }
+.defi canvas.visee { position: absolute; left: 20px; top: 27%; width: min(170px, 22vw); height: auto; }
+body.duo .defi .traits { width: min(280px, 44vw); font-size: 0.72rem; bottom: 120px; }
+body.duo .defi canvas.ecu { width: 16vw; } body.duo .defi canvas.visee { width: 13vw; left: 10px; }
 .defi .gouts { position: absolute; left: 16px; bottom: 130px; display: grid; gap: 5px; justify-items: start; width: min(290px, 34%); }
 .defi .gouts span { background: #1d2150d9; color: #fff6e6; font-weight: 700; font-size: 0.8rem; line-height: 1.25; padding: 5px 12px; border-radius: 12px; }
 .defi p.choix { position: absolute; left: 50%; top: auto; bottom: 96px; transform: translateX(-50%); margin: 0; display: flex; align-items: center; gap: 8px; background: #fffaf2; color: #1d2150; border: 3px solid #1d2150; border-radius: 16px; padding: 4px 14px; font-weight: 800; font-size: 0.95rem; white-space: nowrap; }
