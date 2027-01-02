@@ -254,7 +254,7 @@ export function buildAttractions(parent, world, effects) {
     const at = new THREE.Vector3();
     const spot = { x: CAROUSEL.x + away.x * 11.2, z: CAROUSEL.z + away.y * 11.2 };
     const carousel = {
-      id: 'carrousel', name: 'Carrousel', pose: 'straddle', seat, distance: 7.5, spot,
+      id: 'carrousel', name: 'Carrousel', pose: 'straddle', seat, distance: 7.5, boost: true, spot,
       places: world.horses.length, placeName: 'Cheval',
       place(i) { mine = i % herd().length; herd()[mine].horse.add(seat); },
       leave() { dress(herd()[mine].horse, mine % models.length); },
@@ -350,7 +350,8 @@ export function buildAttractions(parent, world, effects) {
     });
     rides.push(carousel);
     updaters.push((dt, t, on) => {
-      world.carouselRate = on.has(carousel) ? carousel.rate : 1;
+      const rate = on.has(carousel) ? carousel.rate * (on.get(carousel).boost ? 2.6 : 1) : 1;
+      world.carouselRate += (rate - world.carouselRate) * Math.min(1, 2.5 * dt);
       // Sans passager, le manège reprend sa forme ordinaire.
       if (!on.has(carousel) && floors > 1) {
         floors = 1;
@@ -872,7 +873,7 @@ export function buildAttractions(parent, world, effects) {
           mattress.material = pair[settings.style];
         },
       };
-      run.step = (dt, rate, waiting) => {
+      run.step = (dt, rate, waiting, boost) => {
         if (run.done) return;
         if (run.hold > 0) {
           if (waiting) return;
@@ -881,7 +882,7 @@ export function buildAttractions(parent, world, effects) {
           return;
         }
         curve.getTangentAt(Math.min(1, run.s / length), t);
-        run.v = THREE.MathUtils.clamp(run.v + (-t.y * 16 - run.v * 0.14 + 1.4) * dt, 1.5, 11 + top / 10);
+        run.v = THREE.MathUtils.clamp(run.v + (-t.y * 16 - run.v * 0.14 + (boost ? 9 : 1.4)) * dt, 1.5, (boost ? 17 : 11) + top / 10);
         run.s += run.v * dt * (0.4 + 0.6 * rate);
         place();
         if (run.s >= length - short) {
@@ -899,7 +900,7 @@ export function buildAttractions(parent, world, effects) {
       for (const run of [first, other]) if (run.used) run.board();
     };
     const ride = {
-      id: 'toboggan', name: 'Toboggan géant', pose: 'slide', seat: first.seat, distance: 9, spot: { x: x + 6.2, z: z - R }, starts: true, centre: new THREE.Vector3(x, 0, z),
+      id: 'toboggan', name: 'Toboggan géant', pose: 'slide', seat: first.seat, distance: 9, boost: true, spot: { x: x + 6.2, z: z - R }, starts: true, centre: new THREE.Vector3(x, 0, z),
       get done() { return first.done; },
       board: first.board,
       leave: first.leave,
@@ -929,8 +930,8 @@ export function buildAttractions(parent, world, effects) {
       // Personne dessus : la tour reprend sa taille.
       if (!who && ride.lift.level) build(SLIDES[(ride.lift.level = 0)]);
       if (!who) return;
-      if (who.main) first.step(dt, ride.rate, ride.waiting);
-      if (who.duo) other.step(dt, ride.rate, ride.waiting);
+      if (who.main) first.step(dt, ride.rate, ride.waiting, who.main.boost);
+      if (who.duo) other.step(dt, ride.rate, ride.waiting, who.duo.boost);
     });
     signpost(root, still, x + 6.4, z + 0.4, 'Toboggan', '#ff5d97', Math.PI / 2);
   }

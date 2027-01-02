@@ -26,6 +26,7 @@ const SPEEDS = [['Douce', 0.5], ['Normale', 1], ['Rapide', 1.7], ['Folle', 2.6],
 // Ce que les visiteurs répondent aux gestes du promeneur.
 const ANSWERS = { wave: 'salut', pet: 'salut', bell: 'salut', horn: 'salut', lights: 'salut', dance: 'danse' };
 const IDLE = { x: 0, y: 0, boost: false };
+const SPARK = new THREE.Vector3();
 
 // Les endroits animés : où, combien de scènes, et les trajets de ceux qui se promènent.
 function crowdZones() {
@@ -188,6 +189,15 @@ export class Park {
       entry.climb = entry.climb || ctl.v || 0;
     });
     this.plus.occupy(on);
+    // Le turbo se voit : des étincelles derrière le siège, et un souffle au moment où il démarre.
+    for (const [ride, entry] of on) {
+      const fast = Boolean(entry.boost && ride.boost && !ride.waiting);
+      if (fast && !ride.fast) sound.hiss(0.5, { freq: 500, to: 1900, q: 0.8, gain: 0.14 });
+      ride.fast = fast;
+      if (!fast || ride.drives || (this.spark = (this.spark ?? 0) - dt) > 0) continue;
+      this.spark = 0.16;
+      for (const g of guests) if (g.base === ride && g.riding) this.effects.confetti.burst(g.rider.group.getWorldPosition(SPARK), 7, 2.2, 0.35, Math.random() < 0.5 ? '#ffd23f' : '#ff8a3c');
+    }
     this.attractions.update(dt, time, on);
     this.rides2.update(dt, time, on);
     this.plus.update(dt, time, on);
@@ -574,6 +584,8 @@ export class Guest {
       out.fov = 58;
       out.stiff = ride.centre ? 14 : 7;
     }
+    // Le turbo élargit la vue : tout paraît filer plus vite.
+    if (this.base.fast && !this.binoculars && !reducedMotion) out.fov += 11;
     // Ce que le manège a monté ou descendu à cette image : la caméra le suit sans retard.
     out.climb = this.base.lift?.climb ?? 0;
     out.cut = this.cut;

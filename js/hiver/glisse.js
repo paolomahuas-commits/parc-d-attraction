@@ -5,6 +5,7 @@ import { sound } from '../audio.js';
 import { paint, box, cyl, cone, ball, put, group, board } from '../park/kit.js';
 import { Passenger } from '../boats/passenger.js';
 import { makePiste, apercu, allureDe, TRACES, DUREES, PENTES } from './piste.js';
+import { gear } from './engins.js';
 import { O, clamp, lerp, chrono, COLOURS, PACES, activity, cue, mount } from './commun.js';
 
 const TOP = -96, END = -36; // les repères plantés sur la montagne du parc, en z
@@ -97,25 +98,6 @@ export function glisse(ctx) {
     rider.group.position.y = 0.08;
     if (kind === 'surf') rider.group.rotation.y = -Math.PI / 2;
     rider.update(m + left);
-  };
-
-  const gear = (kind, color) => {
-    const g = new THREE.Group();
-    g.rotation.order = 'YXZ';
-    const paintIt = paint(color, { rough: 0.3 });
-    if (kind === 'ski') {
-      for (const s of [-1, 1]) {
-        put(g, box(0.13, 0.05, 1.75, 0.02), paintIt, [s * 0.17, 0.04, 0.05]);
-        put(g, box(0.13, 0.05, 0.28, 0.02), paintIt, [s * 0.17, 0.11, 0.99], [-0.55, 0, 0]);
-        put(g, cyl(0.018, 0.018, 1.05, 5), paint('#4a4f5e', { metal: 0.8, rough: 0.3 }), [s * 0.4, 0.55, 0.2], [0.55, 0, 0]);
-      }
-    } else {
-      // La planche est en long : le surfeur se tient de côté dessus.
-      put(g, box(0.42, 0.06, 1.55, 0.03), paintIt, [0, 0.05, 0]);
-      for (const s of [-1, 1]) put(g, cyl(0.21, 0.21, 0.06, 16), paintIt, [0, 0.05, s * 0.77]);
-      put(g, box(0.1, 0.02, 1.5), paint('#fff7ef'), [0, 0.09, 0]);
-    }
-    return g;
   };
 
   // La descente, commune aux deux : départ au compte à rebours, direction et vitesse.

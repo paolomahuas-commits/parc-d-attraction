@@ -301,6 +301,43 @@ const results = [];
     });
   }
 
+  // Le turbo : bouton affiché partout où il sert, et un trajet nettement plus long quand on l'emploie.
+  for (const id of ['carrousel', 'toboggan', 'tyrolienne', 'elastique', 'catapulte', 'chenille', 'etoiles']) {
+    await test('manèges', `turbo : ${id}`, async () => {
+      const travel = [];
+      for (const fast of [false, true]) {
+        await run((id) => {
+          const p = window.__parc, guest = p.players[0].guest;
+          if (p.app.mode !== 'walk') p.setMode('walk');
+          guest.leave();
+          p.advance(1);
+          p.ensemble.goRide(p.park.allRides.find((r) => r.id === id));
+          p.advance(0.5);
+        }, id);
+        if (await run(() => document.querySelector('#run').hidden)) return 'le bouton Turbo manque';
+        if (fast) await page.keyboard.down('ShiftLeft');
+        travel.push(await run((id) => {
+          const p = window.__parc, seat = p.players[0].guest.base.seat;
+          const ride = p.players[0].guest.base;
+          for (let i = 0; i < 90 && (i < 4 || ride.waiting); i++) p.advance(0.25, 0.05);
+          if (['elastique', 'catapulte'].includes(id)) ride.act?.();
+          let far = 0, was = null;
+          for (let i = 0; i < 60; i++) {
+            p.advance(0.1, 0.05);
+            const e = seat.matrixWorld.elements, now = [e[12], e[13], e[14]];
+            if (was) far += Math.hypot(now[0] - was[0], now[1] - was[1], now[2] - was[2]);
+            was = now;
+          }
+          return far;
+        }, id));
+        await page.keyboard.up('ShiftLeft');
+      }
+      await run(() => { window.__parc.players[0].guest.leave(); window.__parc.advance(0.5); });
+      if (!(travel[1] > travel[0] * 1.12)) return `${travel.map((v) => v.toFixed(1)).join(' m puis ')} m avec le turbo`;
+      if (process.env.MESURES) console.log(`    ${id} : ${travel.map((v) => v.toFixed(1)).join(' m, puis ')} m`);
+    });
+  }
+
   const stands = await run(async () => (await import(new URL('js/stands/index.js', location.href))).GAMES.map((g) => g.id));
   for (const [i, id] of stands.entries()) {
     await test('stands', id, async () => {
@@ -806,6 +843,45 @@ const results = [];
     }
     p.ensemble.passToPark();
     p.advance(0.5);
+  }));
+  await test('neiges', 'avalanche : aperçu, trois défis, rattrapé, refuge, à deux', async () => run(async () => {
+    const p = window.__parc, me = p.players[0], c = p.park.croix;
+    await p.ensemble.goSnow();
+    p.advance(0.5);
+    const spot = p.park.spots.find((s) => s.label === 'Fuir devant l’avalanche'), here = () => { me.walk.pos.set(spot.x, 0, spot.z); p.advance(0.2); return c.here(me); };
+    if (here()?.id !== 'hiver-avalanche') return `on est à : ${c.here(me)?.id}`;
+    if (c.here(me).settings.some((s) => s.names.length < 5)) return 'un réglage a moins de cinq choix';
+    c.prepare(me, c.here(me).defis[0]);
+    p.advance(1);
+    if (!me.walk.vitrine) return 'pas d’aperçu';
+    c.confirm(me);
+    for (const i of [0, 1, 2]) {
+      if (i) { const place = here(); c.defis.play(me, c.placeHost(me, place), place.defis[i]); }
+      const play = c.defis.runs.get(me);
+      p.advance(4, 0.1);
+      if (i === 2) play.shared.av.m = play.s.z - 1;
+      else play.s.z = play.s.end - 3;
+      for (let k = 0; k < 60 && !play.over; k++) p.advance(0.1, 0.1);
+      if (!play.over) return `le défi ${i + 1} ne finit pas`;
+      if (!i && !play.over.win) return 'le refuge ne fait pas gagner';
+      if (i === 2 && play.over.win) return 'rattrapé, mais gagnant';
+      c.defis.close(me);
+      p.advance(0.3, 0.1);
+      if (me.walk.vitrine || me.walk.away || Math.hypot(me.walk.pos.x - spot.x, me.walk.pos.z - spot.z) > 6) return `défi ${i + 1} : on ne revient pas au départ`;
+    }
+    p.joinSecond();
+    p.advance(0.3);
+    const place = here();
+    p.players[1].walk.pos.set(spot.x + 1.5, 0, spot.z);
+    p.advance(0.2);
+    c.defis.play(me, c.placeHost(me, place), place.defis[0]);
+    const [a, b] = p.players.map((o) => c.defis.runs.get(o)), one = a?.shared.av && a.shared.av === b?.shared.av;
+    c.defis.close(me);
+    c.defis.close(p.players[1]);
+    p.leaveSecond();
+    p.ensemble.passToPark();
+    p.advance(0.5);
+    return one ? undefined : 'les deux joueurs n’ont pas la même avalanche';
   }));
   await test('créations', 'feu d’artifice', async () => {
     await walkMode();

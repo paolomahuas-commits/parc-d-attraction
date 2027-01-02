@@ -1,7 +1,7 @@
 import json, sys, os, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
 entries = {}
-for letter in 'abcdefghijklmnopqrstuvwx':
+for letter in 'abcdefghijklmnopqrstuvwxy':
     spec = importlib.util.spec_from_file_location(letter, f'{HERE}/{letter}.py')
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     for line in getattr(m, letter.upper()).strip().split('\n'):
@@ -140,6 +140,9 @@ models = _wm.MODELS_W + models
 # La série x : le château.
 _xx = importlib.util.spec_from_file_location('xm', f'{HERE}/x.py'); _xm = importlib.util.module_from_spec(_xx); _xx.loader.exec_module(_xm)
 models = _xm.MODELS_X + models
+# La série y : l'avalanche et les cinquante propositions.
+_yy = importlib.util.spec_from_file_location('ym', f'{HERE}/y.py'); _ym = importlib.util.module_from_spec(_yy); _yy.loader.exec_module(_ym)
+models = _ym.MODELS_Y + models
 js = ['// Les traductions (125) : chaque phrase française, puis l’anglais, l’espagnol et l’arabe.', '// Fichier établi à partir des textes affichés par le jeu ; une phrase absente reste en français.', 'export const DICTIONNAIRE = {']
 for fr, out in entries.items():
     js.append(f'  {json.dumps(fr, ensure_ascii=False)}: {json.dumps(out, ensure_ascii=False)},')

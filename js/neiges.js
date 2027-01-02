@@ -30,7 +30,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
   const area = {
     id: 'neiges', name: 'Le Parc des neiges', music: 'flocons', solids,
     spawn: { x: O.x, z: O.z + 24, facing: Math.PI },
-    story: 'Le Parc des neiges : douze activités. Suivez les ronds dorés !',
+    story: 'Le Parc des neiges : treize activités. Suivez les ronds dorés !',
     floor, ceiling: () => Infinity, lip: () => null, center: O,
     keepInside(p) {
       const dx = p.x - O.x, dz = p.z - O.z, d = Math.hypot(dx, dz);

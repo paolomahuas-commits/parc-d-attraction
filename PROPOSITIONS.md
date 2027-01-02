@@ -1,11 +1,11 @@
 # Propositions pour Parc Tourbillon
 
-Rien de ce qui suit n'est réalisé. Il suffit de répondre par des numéros, par exemple « M2, N4, 12, 37 ».
+Les points marqués « FAIT » sont dans le jeu ; les autres ne sont pas réalisés. Il suffit de répondre par des numéros, par exemple « M2, N4, 12, 37 ».
 
 ## Une troisième épreuve de montagne
 
 - M1. Bobsleigh à quatre : pousser, sauter dans l'engin au bon moment, puis se pencher dans les virages. À deux, le second freine.
-- M2. Fuite devant l'avalanche : descendre en ski ou en luge pendant que la neige gronde derrière, avec des raccourcis tirés au hasard. (Ma préférée : elle change à chaque partie.)
+- M2. FAIT : Fuite devant l'avalanche : descendre en ski ou en luge pendant que la neige gronde derrière, avec des raccourcis tirés au hasard. (Ma préférée : elle change à chaque partie.)
 - M3. Ski-parapente : prendre de l'élan, décoller, suivre les courants et se poser sur une cible.
 - M4. Grande tyrolienne des sommets : freiner, accélérer et attraper des objets au-dessus de la vallée.
 - M5. Ascension au piolet : choisir sa voie, planter les piolets en rythme, gérer le vent et le froid.
@@ -38,7 +38,7 @@ Rien de ce qui suit n'est réalisé. Il suffit de répondre par des numéros, pa
 10. Un passage secret caché dans la cour, différent à chaque visite.
 
 ### Les manèges
-11. Le turbo sur les manèges qui ne l'affichent pas encore : carrousel, toboggan géant, tyrolienne, élastique, catapulte, chenille et manège des étoiles.
+11. FAIT : Le turbo sur les manèges qui ne l'affichent pas encore : carrousel, toboggan géant, tyrolienne, élastique, catapulte, chenille et manège des étoiles.
 12. Un manège surprise : thème, mouvement, hauteur et musique tirés au hasard.
 13. Le dessin du grand huit au doigt ou au stick, puis l'essai immédiat.
 14. Un grand huit dans l'eau, qui plonge dans un tunnel sous-marin.

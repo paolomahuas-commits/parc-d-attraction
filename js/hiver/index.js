@@ -11,8 +11,9 @@ import { traineau } from './traineau.js';
 import { igloo } from './igloo.js';
 import { peche } from './peche.js';
 import { luge } from './luge.js';
+import { avalanche } from './avalanche.js';
 
-const ACTIVITIES = [glisse, saut, bataille, biathlon, patin, hockey, curling, circuit, traineau, igloo, peche, luge];
+const ACTIVITIES = [glisse, saut, bataille, biathlon, patin, hockey, curling, circuit, traineau, igloo, peche, luge, avalanche];
 
 export function activities(deps) {
   const { park, say } = deps;

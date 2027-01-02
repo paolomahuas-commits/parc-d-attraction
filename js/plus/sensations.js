@@ -71,7 +71,7 @@ function tyrolienne(ctx) {
   let done = 0;
   const [a, b] = trolleys;
   const ride = base('tyrolienne', 'La Tyrolienne', spot, {
-    seat: seats[0], pose: 'hang', starts: true, distance: 9, follow: true, yaw: facing, pitch0: 0.3, eyeHeight: 1.35, actName: 'Lâcher une main', speed: 0,
+    seat: seats[0], pose: 'hang', starts: true, boost: true, distance: 9, follow: true, yaw: facing, pitch0: 0.3, eyeHeight: 1.35, actName: 'Lâcher une main', speed: 0,
     exit: landing,
     board() { a.u = a.v = 0; b.u = b.v = 0; done = 0; this.done = false; b.used = false; return 0; },
     leave() { a.u = a.v = 0; this.done = false; },
@@ -94,7 +94,7 @@ function tyrolienne(ctx) {
         if (done > 1.4 && t.u < 1) {
           // La pente donne la vitesse ; le frein d'arrivée la reprend.
           const slope = (top.y - end.y - SAG * 4 * (2 * t.u - 1) * -1) / 98;
-          t.v = clamp(t.v + (slope * 30 - t.v * t.v * 0.006 + (on.get(ride).boost ? 2.5 : 0)) * dt, 3, 19);
+          t.v = clamp(t.v + (slope * 30 - t.v * t.v * 0.006 + (on.get(ride).boost ? 9 : 0)) * dt, 3, on.get(ride).boost ? 27 : 19);
           if (t.u > 0.86) t.v = Math.max(2.4, t.v - 14 * dt);
           t.u = Math.min(1, t.u + (t.v * dt) / 98);
           if (t === a && Math.random() < dt * 8) sound.hiss(0.14, { freq: 500 + t.v * 70, q: 1.2, gain: 0.07 });
@@ -146,7 +146,7 @@ function elastique(ctx) {
   const down = new THREE.Vector3(), over = new THREE.Vector3(1, 0, 0);
   const ride = base('elastique', 'Le Saut à l’élastique', spot, {
     // La caméra suit le sauteur sans traîner, de côté, comme depuis un pont voisin.
-    seat, pose: 'hang', distance: 11, roll: 0, starts: true, eyeHeight: 1.3, pitch0: 0.08, follow: true, yaw: 0, actName: 'Sauter !', speed: 0, exit: { x: x - 4, z: z - 5.5 },
+    seat, pose: 'hang', distance: 11, boost: true, roll: 0, starts: true, eyeHeight: 1.3, pitch0: 0.08, follow: true, yaw: 0, actName: 'Sauter !', speed: 0, exit: { x: x - 4, z: z - 5.5 },
     // À bord : on plonge du regard vers le tapis, sans que l'image se retourne à chaque rebond.
     gaze(ahead, up) {
       if (!dive) return;
@@ -173,11 +173,16 @@ function elastique(ctx) {
       if (t > 9) ride.act();
       y = H;
     } else if (state === 'fall') {
-      t += dt;
+      // Le turbo : chaque rebond repart plus fort, et le tapis renvoie ceux qui le touchent.
+      const boost = on.get(ride).boost;
+      t += dt * (boost ? 0.6 : 1);
+      if (boost && Math.abs(v) > 1.5) v = clamp(v + Math.sign(v) * 7 * dt, -27, 27);
       const stretch = Math.max(0, H - y - L);
       for (let i = 0, h = dt / 4; i < 4; i++) {
         v += (9.8 - K * Math.max(0, H - y - L) - 0.012 * v * Math.abs(v) - (stretch ? 0.42 * v : 0.05 * v)) * h;
         y -= v * h;
+        if (y < 1.5) (y = 1.5), (v = -Math.abs(v) * 0.9), sound.tone(160, 0.3, { type: 'sine', gain: 0.12, to: 320 });
+        if (y > H + 1.5) (y = H + 1.5), (v = Math.abs(v) * 0.3);
       }
       if (t > 11) state = 'down';
     } else {
@@ -234,7 +239,7 @@ function catapulte(ctx) {
   let y = REST, v = 0, state = 'wait', t = 0, turn = 0, rate = 0, power = 2;
   const POWERS = [{ pull: 1.6, top: H - 17 }, { pull: 2.1, top: H - 10 }, { pull: 2.9, top: H - 3.5 }, { pull: 4.2, top: H + 12 }, { pull: 5.6, top: H + 36 }];
   const ride = base('catapulte', 'La Catapulte', spot, {
-    seat: seats[0], distance: 15, roll: 0.25, starts: true, actName: 'Lâchez tout !', speed: 0, eyeHeight: 1.35, pitch0: 0.05,
+    seat: seats[0], distance: 15, boost: true, roll: 0.25, starts: true, actName: 'Lâchez tout !', speed: 0, eyeHeight: 1.35, pitch0: 0.05,
     board() { y = REST; v = 0; state = 'wait'; t = 0; turn = 0; this.done = false; return 0; },
     leave() { state = 'wait'; y = REST; v = 0; turn = 0; this.done = false; },
     second() {
@@ -260,7 +265,10 @@ function catapulte(ctx) {
       if (t > 7) ride.act();
     }
     if (mine && state === 'fly') {
-      t += dt;
+      // Le turbo : on monte plus haut et la capsule tourne plus vite.
+      const boost = on.get(ride).boost;
+      t += dt * (boost ? 0.6 : 1);
+      if (boost) (rate = Math.min(13, rate + 6 * dt)), (v += Math.sign(v) * 11 * dt);
       for (let i = 0, h = dt / 4; i < 4; i++) {
         v += (POWERS[power].pull * Math.max(-3, POWERS[power].top - y) - 9.8 - 0.24 * v) * h;
         y += v * h;
@@ -476,7 +484,7 @@ function chenille(ctx) {
   let a = 0, speed = 0.4, cover = 0, t = 0;
   const reshape = (change) => { change(); rails(); };
   const ride = base('chenille', 'La Chenille', spot, {
-    seat, distance: 9, noSpeed: false, roll: 0.6, centre: { x, z }, swing: 0.3, starts: true, actName: 'Lever les bras', speed: 0,
+    seat, distance: 9, boost: true, noSpeed: false, roll: 0.6, centre: { x, z }, swing: 0.3, starts: true, actName: 'Lever les bras', speed: 0,
     board() { t = 0; speed = 0.2; return 0; },
     second() { return secondSeat(cars[0].g, 0.36, 0.27, -0.38, cars[0].mate); },
     act(rider) { rider.cheer(); sound.voice('youhou'); },
@@ -489,7 +497,7 @@ function chenille(ctx) {
   });
   ctx.updaters.push((dt, time, on) => {
     const mine = on.has(ride);
-    speed = ease(speed, mine ? (ride.waiting ? 0 : (on.get(ride).boost ? 1.9 : 1.35) * Math.min(2, ride.rate)) : 0.35, dt, 0.45);
+    speed = ease(speed, mine ? (ride.waiting ? 0 : (on.get(ride).boost ? 2.5 : 1.35) * Math.min(2, ride.rate)) : 0.35, dt, 0.45);
     a = (a + speed * dt) % (Math.PI * 2);
     t += mine && !ride.waiting ? dt : 0;
     // La bâche se referme toutes les dix-huit secondes, pendant sept secondes.
@@ -668,7 +676,7 @@ function etoiles(ctx) {
   const seat = seatAt(sleighs[0].rise, -0.32, 0.25, -0.4);
   let turn = 0, speed = 0.3, height = 0;
   const ride = base('etoiles', 'Le Manège des Étoiles', spot, {
-    seat, noSpeed: false, distance: 9, centre: { x, z }, swing: 0.4, starts: true, actName: 'Faire un vœu', speed: 0, climbs: true,
+    seat, noSpeed: false, boost: true, distance: 9, centre: { x, z }, swing: 0.4, starts: true, actName: 'Faire un vœu', speed: 0, climbs: true,
     tip: 'Croix haut et bas, maintenue : faites monter ou descendre votre traîneau.',
     board() { height = 1.5; return 0; },
     second() { return secondSeat(sleighs[0].rise, 0.32, 0.25, -0.4, sleighs[0].mate); },
@@ -682,7 +690,7 @@ function etoiles(ctx) {
   });
   ctx.updaters.push((dt, time, on) => {
     const mine = on.has(ride), entry = on.get(ride);
-    speed = ease(speed, mine ? (ride.waiting ? 0 : (entry.boost ? 0.95 : 0.55) * Math.min(2.4, ride.rate)) : 0.14, dt, 0.6);
+    speed = ease(speed, mine ? (ride.waiting ? 0 : (entry.boost ? 1.25 : 0.55) * Math.min(2.4, ride.rate)) : 0.14, dt, 0.6);
     // Les traîneaux avancent vers l'avant : les rennes tirent.
     turn -= speed * dt;
     height = clamp(mine ? height + (ride.waiting ? 0 : (entry.climb ?? 0) * 5 * dt) : height - dt * 3, 0, 24);
