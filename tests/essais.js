@@ -241,8 +241,79 @@ const results = [];
     await run(() => { window.__parc.ensemble.backToPark(0, 7); window.__parc.advance(1); });
     if (!there) return 'on n’est pas sur la piste';
   });
-  await test('parc', 'mer de balles : équipements, grand tour, plongeons et grandes profondeurs', async () => run(() => {
+  await test('neiges', 'traîneau : le stick à droite mène à droite, la trace dorée évite tout, arrivée', async () => walkMode().then(() => run(async () => {
+    const P = window.__parc, p = P.players[0], c = P.park.croix, w = p.walk;
+    P.ensemble.close();
+    await P.ensemble.goSnow();
+    P.advance(1, 0.05);
+    P.fete.cine?.stop?.();
+    w.pos.set(23.5, 0, -1956);
+    P.advance(0.5, 0.05);
+    if (c.here(p)?.id !== 'hiver-traineau') return `on est à : ${c.here(p)?.id}`;
+    for (const o of c.here(p).settings) if (o.names.length < 5) return `réglage trop court : ${o.title}`;
+    const set = (id, i) => { const o = c.here(p).settings.find((q) => q.id === id); o.at = i; o.set(i, p); };
+    set('longueur', 0);
+    set('obstacles', 2);
+    c.prepare(p, c.here(p).defis[0]);
+    for (const [id, n] of [['chiens', 7], ['race', 10], ['formation', 5], ['traineau', 6], ['charge', 6], ['tenue', 7]]) for (let i = 0; i < n; i++) (set(id, i), c.preps.get(p).apercu.changed(id, p), P.advance(0.1, 0.05));
+    c.unprepare(p);
+    // Même course, même instant : stick à gauche, puis à droite. Où sont les chiens de tête à l'écran ?
+    const ahead = (x) => {
+      const host = c.here(p);
+      c.defis.play(p, c.placeHost(p, host), host.defis[0]);
+      const s = c.defis.runs.get(p).s;
+      P.advance(3.5, 0.05);
+      s.ride.steer = () => ({ x, y: 0 });
+      P.advance(1, 0.05);
+      const a = s.ride.thing.position, far = (o) => Math.hypot(o.position.x - a.x, o.position.z - a.z), d = s.pack.dogs.reduce((m, o) => (far(o) > far(m) ? o : m)).position;
+      const at = { x: d.x, z: d.z, h: w.camYaw + Math.PI };
+      c.defis.close(p);
+      w.pos.set(23.5, 0, -1956);
+      P.advance(0.5, 0.05);
+      return at;
+    };
+    const left = ahead(-1), right = ahead(1), off = (left.x - right.x) * Math.cos(left.h) + (right.z - left.z) * Math.sin(left.h);
+    if (off < 2) return `le stick à droite ne mène pas à droite (écart ${off.toFixed(2)} m)`;
+    for (const k of [0, 1]) {
+      const host = c.here(p);
+      c.defis.play(p, c.placeHost(p, host), host.defis[k]);
+      const game = c.defis.runs.get(p), s = game.s;
+      P.advance(3.5, 0.05);
+      let hits = 0;
+      game.flash = () => hits++;
+      s.ride.steer = () => ({ x: Math.max(-1, Math.min(1, (s.path(s.m + s.pack.long + 2) - s.lead) * 1.6)), y: 0 });
+      for (let i = 0; i < 300 && !game.over; i++) P.advance(0.25, 0.05);
+      if (!game.over) return `${host.defis[k].id} ne finit pas`;
+      if (hits > 2) return `${hits} chocs en suivant la trace`;
+      c.defis.close(p);
+      w.pos.set(23.5, 0, -1956);
+      P.advance(0.5, 0.05);
+    }
+  })));
+  await test('stands', 'gourmandises : trois questions au plus, quatre choix au plus', async () => run(async () => {
+    const { CARTES, compose } = await import('../js/fete/comptoir.js');
+    const P = window.__parc, guest = P.players[0].guest;
+    for (const kind of Object.keys(CARTES)) for (let turn = 0; turn < 8; turn++) {
+      let asked = null, served = false, count = 0, bad = null;
+      const park = { fete: { open: (name, who, menu) => { asked = menu; } } };
+      compose(park, guest, kind, () => { served = true; });
+      while (asked && !bad) {
+        const menu = asked;
+        asked = null;
+        if (++count > 4) bad = `${kind} : trop de questions`;
+        else if (menu.items.length > 4) bad = `${kind} : ${menu.items.length} choix à « ${menu.text} »`;
+        else if (/personne/.test(menu.text)) bad = `${kind} demande encore pour combien de personnes`;
+        else menu.items[(turn + count) % menu.items.length].run();
+      }
+      if (bad) return bad;
+      if (!served) return `${kind} : rien n'est servi`;
+      P.advance(0.1, 0.05);
+    }
+  }));
+  await test('parc', 'mer de balles : équipements, grand tour, plongeons et grandes profondeurs', async () => walkMode().then(() => run(() => {
     const P = window.__parc, p = P.players[0], c = P.park.croix, w = p.walk, step = (s, dt = 0.05) => P.advance(s, dt);
+    P.ensemble.close();
+    P.fete.cine?.stop?.();
     if (w.course) P.ensemble.passToPark();
     p.guest.leave?.();
     const home = () => (w.stance = null, w.pos.set(119.5, 0, 146), w.vel.set(0, 0, 0), (w.vy = 0), step(0.3));
@@ -262,21 +333,20 @@ const results = [];
       home();
       return over ? true : `${id} ne finit pas (${game.score})`;
     };
-    // On se pose sur chaque équipement (est, sud, ouest, nord), puis l'on retombe dans les balles.
+    // On se pose en haut de chaque équipement, puis l'on retombe au milieu des balles.
     const visit = (game, d) => {
-      for (const [x, z] of [[0, 4.4], [4.4, 0], [0, -4.4], [-4.4, 0]]) {
-        for (const y of [3, 4, 5, 6, 2.5]) {
-          if (game.over) return;
-          w.stance = null;
-          w.pos.set(119.5 + x, y + 0.1, 148 + z);
-          w.vy = 0;
-          step(0.1);
-          w.stance = null;
-          w.pos.set(119.5, 2.2, 148);
-          step(0.25);
-          d.action?.(game);
-          step(1, 0.1);
-        }
+      for (const j of c.here(p).jeux()) {
+        if (game.over) return;
+        w.stance = null;
+        const [tx, tz, ty] = j.perch ?? [...j.out(119.5, 151), 3]; // le canon n'a pas de point haut : on y vole
+        w.pos.set(tx, ty + 0.1, tz);
+        w.vy = 0;
+        step(0.1);
+        w.stance = null;
+        w.pos.set(121.4, 2.2, 149.9); // à l'écart du pont de singe, qui traverse le milieu
+        step(0.25);
+        d.action?.(game);
+        step(1, 0.1);
       }
     };
     set('etage', 3);
@@ -290,7 +360,62 @@ const results = [];
     const back = [w.pos.x, w.pos.z];
     if (high < 10) return `surface à ${high} m`;
     return Math.hypot(back[0] - 119.5, back[1] - 148) < 20 ? true : `retour manqué : ${back}`;
-  }));
+  })));
+  // Le joueur marche vraiment (touche avancer) : il monte sans sauter, et le flanc l'arrête.
+  await test('parc', 'mer de balles : monter à pied, être arrêté par le flanc, trois tailles', async () => walkMode().then(() => run(() => {
+    const P = window.__parc, p = P.players[0], c = P.park.croix, w = p.walk;
+    P.ensemble.close();
+    P.fete.cine?.stop?.();
+    if (w.course) P.ensemble.passToPark();
+    p.guest.leave?.();
+    const go = (x, y, z) => { w.stance = null; w.pos.set(x, y, z); w.vel.set(0, 0, 0); w.vy = 0; P.advance(0.2, 0.05); };
+    const set = (id, i) => { const o = c.here(p).settings.find((q) => q.id === id); o.at = i; o.set(i, p); P.advance(0.1, 0.05); };
+    const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyW', key: 'KeyW', bubbles: true }));
+    const walk = (points, seconds) => {
+      key('keydown');
+      let t = 0;
+      for (const [x, z] of points) while (t++ < seconds * 20 && !w.stance) {
+        const dx = x - w.pos.x, dz = z - w.pos.z;
+        if (Math.hypot(dx, dz) < 0.35) break;
+        w.camYaw = Math.atan2(-dx, -dz);
+        P.advance(0.05, 0.05);
+      }
+      key('keyup');
+      w.vel.set(0, 0, 0);
+    };
+    go(119.5, 0, 146);
+    P.advance(4, 0.05);
+    const wrong = [];
+    set('etage', 1);
+    for (const [first, grand] of [[2, 1], [4, 1], [5, 1], [7, 1], [9, 1], [10, 1], [4, 3], [10, 4]]) {
+      set('ampleur', grand);
+      set('premier', first);
+      const j = c.here(p).jeux()[0], name = `${j.kind} ×${j.G}`, [a, b, top] = j.ramp, A = j.out(...a), B = j.out(...b), ux = B[0] - A[0], uz = B[1] - A[1], L = Math.hypot(ux, uz);
+      go(A[0] - (ux / L) * 0.6, 0, A[1] - (uz / L) * 0.6);
+      const ground = w.pos.y;
+      walk([B], 16);
+      if (w.pos.y - ground < top * j.G * 0.85) wrong.push(`${name} : monté à ${(w.pos.y - ground).toFixed(1)} sur ${top * j.G}`);
+      // De côté, au quart de la volée : on ne doit pas passer au travers.
+      const mx = A[0] + ux * 0.28, mz = A[1] + uz * 0.28, sx = -uz / L, sz = ux / L, W = 2 * j.G;
+      go(mx + sx * W, 0, mz + sz * W);
+      walk([[mx - sx * W, mz - sz * W]], 3);
+      const side = (w.pos.x - mx) * sx + (w.pos.z - mz) * sz;
+      if (top * j.G * 0.28 < 1.9 && side < 0) wrong.push(`${name} : traversé (${side.toFixed(1)})`);
+      if (j.chute) {
+        const way = [];
+        for (let k = 1; k >= 0; k -= 0.02) { const q = j.chute(k); way.push(j.out(q[0], q[2])); }
+        const q = j.chute(1.06), [x, z] = j.out(q[0], q[2]);
+        go(x, 0, z);
+        walk(way, 40);
+        if (w.pos.y < top * j.G - 0.6) wrong.push(`${name} : spirale remontée à ${w.pos.y.toFixed(1)}`);
+      }
+    }
+    set('ampleur', 1);
+    set('taille', 1);
+    go(119.5, 0, 146);
+    P.advance(4, 0.05);
+    return wrong.length ? wrong.join(', ') : true;
+  })));
   await test('parc', 'autos tamponneuses : rampes à double sens et six défis', async () => run(() => {
     const P = window.__parc, p = P.players[0], c = P.park.croix, step = (s, dt = 0.05) => P.advance(s, dt);
     if (p.walk.course) P.ensemble.passToPark();
@@ -487,6 +612,8 @@ const results = [];
     const host = c.here(p);
     if (host?.defis?.length !== 5) return `défis : ${host?.defis?.length}`;
     for (const d of host.settings) if (d.names.length < 5) return `réglage trop court : ${d.title}`;
+    // Un patineur tombé tout près remplace la figure par une main tendue : on attend qu'il se relève.
+    for (let i = 0; i < 20 && c.actions(p).up?.label !== 'Figure'; i++) step(0.5);
     const before = c.actions(p);
     if (!before.up || !before.down) return 'les deux gestes manquent';
     if (!P.walk.skating) return 'on ne patine pas à pied';

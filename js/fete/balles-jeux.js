@@ -120,28 +120,51 @@ export function paintedBalls(parent, { x, z, R, base, h }) {
 // ---------- Les équipements. y = 0 : le sol où l'on marche ; (x, z) : le centre de la mer ----------
 // « side » : le côté de la mer où il se dresse, en quarts de tour. Il se construit toujours pareil ;
 // c'est son repère que l'on fait tourner. « top » : les étages du château.
-export function stageFor(kind, { stage: root, surface: lay, x, z, R, h, base, side = 0, floors = 3 }) {
+// « G » : combien de fois plus grand que nature. Tout se dessine à la taille normale, puis s'agrandit.
+// Les couleurs d'un équipement : chaque teinte d'origine a la sienne dans l'habillage choisi.
+export const HABITS = [
+  ['multicolore', null], ['bois et corde', ['#8a5a34', '#b9875a', '#d9b27c', '#6f8f4a', '#5f4630', '#c98d52']], ['bonbon', ['#ff6fa8', '#8fd3ff', '#fff0a8', '#a8e6b8', '#c9a2ff', '#ffb3d6']],
+  ['océan', ['#1f6fd1', '#1b4a9c', '#e8f6ff', '#2cc3b4', '#35a7e8', '#7fd6f5']], ['jungle', ['#c2572b', '#2f7d3f', '#f2c14e', '#6fae3c', '#7a4a26', '#e8893a']], ['château fort', ['#a8303c', '#7d8594', '#e0c070', '#5d6675', '#4a5468', '#b9c0cc']],
+  ['nuit étoilée', ['#7c3fd0', '#26306e', '#ffe27a', '#3a57b8', '#4b2a8a', '#c86bff']],
+];
+const SHADES = { '#e2475f': 0, '#ff5d97': 5, '#3f7fd8': 1, '#3fb8c4': 1, '#ffd23f': 2, '#ffb52e': 2, '#2fbf6a': 3, '#8b4fc4': 4 };
+const bare = paint;
+export function stageFor(kind, { stage: root, surface: lay, x, z, R: wide, h: depth, base, side = 0, floors = 3, G = 1, habit = null, full = false }) {
   if (kind === 'aucun') return null;
-  const C = [1, 0, -1, 0][side], S = [0, 1, 0, -1][side];
-  const out = (px, pz) => [x + (px - x) * C + (pz - z) * S, z - (px - x) * S + (pz - z) * C];
-  const inn = (px, pz) => [x + (px - x) * C - (pz - z) * S, z + (px - x) * S + (pz - z) * C];
+  const paint = (c, o) => bare(habit ? habit[SHADES[c] ?? (COLORS.indexOf(c) >= 0 ? COLORS.indexOf(c) % 6 : -1)] ?? c : c, o);
+  const R = wide / G, h = depth / G, angle = (side * Math.PI) / 2, C = Math.round(Math.cos(angle) * 1e6) / 1e6, S = Math.round(Math.sin(angle) * 1e6) / 1e6;
+  const out = (px, pz) => [x + ((px - x) * C + (pz - z) * S) * G, z + (-(px - x) * S + (pz - z) * C) * G];
+  const inn = (px, pz) => [x + ((px - x) * C - (pz - z) * S) / G, z + ((px - x) * S + (pz - z) * C) / G];
   const pivot = group(root), stage = group(pivot);
   pivot.position.set(x, 0, z);
-  pivot.rotation.y = (side * Math.PI) / 2;
+  pivot.rotation.y = angle;
+  pivot.scale.setScalar(G);
   stage.position.set(-x, 0, -z);
-  const surface = (x0, z0, x1, z1, top) => lay(...out(x0, z0), ...out(x1, z1), typeof top === 'function' ? (px, pz) => top(...inn(px, pz)) : top);
+  // Un sol où l'on marche, plein en dessous ; tourné comme l'équipement, même en biais.
+  const surface = (x0, z0, x1, z1, top, { slab = 0.3, guard = false, levels = null } = {}) => {
+    const corners = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([a, b]) => out(a, b)), xs = corners.map((c) => c[0]), zs = corners.map((c) => c[1]);
+    const lx = Math.min(x0, x1) - 1e-3, hx = Math.max(x0, x1) + 1e-3, lz = Math.min(z0, z1) - 1e-3, hz = Math.max(z0, z1) + 1e-3;
+    const at = (wx, wz) => { const [a, b] = inn(wx, wz); return a < lx || a > hx || b < lz || b > hz ? null : [a, b]; };
+    lay(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), (wx, wz) => { const q = at(wx, wz); return q ? (typeof top === 'function' ? top(...q) : top) * G : -1e4; },
+      { slab: slab * G, guard, levels: levels && ((wx, wz) => { const q = at(wx, wz); return q ? levels(...q).map((v) => v * G) : []; }) });
+  };
+  // Un pilier plein : on en fait le tour.
+  const pillar = (px, pz, r, top) => surface(px - r, pz - r, px + r, pz + r, top, { slab: top + 1 });
   // Dans une grande mer, l'équipement se dresse près du centre, là où l'on arrive.
-  const E = R > 10 ? 9 : R;
-  let trigger = null, push = null;
+  const E = R > 10 ? 9 : Math.max(R, 2.6);
+  let trigger = null, push = null, ramp = null, chute = null, perch = null; // l'escalier, le toboggan et le point haut
   const red = () => paint('#e2475f'), blue = () => paint('#3f7fd8', { rough: 0.3 });
 
   // Un escalier droit avec ses rampes : on le monte à pied.
   const stairs = (x0, z0, x1, z1, top, width = 1.4) => {
-    const along = Math.abs(x1 - x0) > Math.abs(z1 - z0), n = Math.round(top / 0.24);
+    const along = Math.abs(x1 - x0) > Math.abs(z1 - z0), n = Math.min(64, Math.round((top * G) / 0.24)), run = Math.abs(along ? x1 - x0 : z1 - z0), deep = (run / n) * 1.04;
     for (let k = 0; k < n; k++) {
       const u = (k + 0.5) / n;
-      put(stage, box(along ? 0.36 : width, 0.1, along ? width : 0.36, 0.02), wood(), [x0 + (x1 - x0) * u, top * u - 0.02, z0 + (z1 - z0) * u]);
+      put(stage, box(along ? deep : width, 0.1 / G, along ? width : deep, 0.02 / G), wood(), [x0 + (x1 - x0) * u, top * u - 0.02, z0 + (z1 - z0) * u]);
+      put(stage, box(along ? 0.05 / G : width, top / n, along ? width : 0.05 / G, 0.01 / G), k % 2 ? blue() : red(), [along ? x0 + (x1 - x0) * (k / n) : x0, top * u - top / n / 2, along ? z0 : z0 + (z1 - z0) * (k / n)]);
     }
+    // Les deux limons, pleins : on voit que l'escalier est un vrai bloc.
+    for (const s of [-1, 1]) beam(stage, along ? [x0, 0.02, z0 + (s * width) / 2] : [x0 + (s * width) / 2, 0.02, z0], along ? [x1, top - 0.08, z1 + (s * width) / 2] : [x1 + (s * width) / 2, top - 0.08, z1], 0.11, blue(), 6);
     for (const side of [-width / 2 - 0.05, width / 2 + 0.05]) {
       const dx = along ? 0 : side, dz = along ? side : 0;
       beam(stage, [x0 + dx, 0.9, z0 + dz], [x1 + dx, top + 0.9, z1 + dz], 0.05, gold(), 6);
@@ -151,42 +174,44 @@ export function stageFor(kind, { stage: root, surface: lay, x, z, R, h, base, si
       }
     }
     const rise = (px, pz) => top * THREE.MathUtils.clamp(along ? (px - x0) / (x1 - x0) : (pz - z0) / (z1 - z0), 0, 1);
+    ramp ??= [[x0, z0], [x1, z1], top];
     const wide = width / 2;
-    if (along) surface(x0, z0 - wide, x1, z0 + wide, rise);
-    else surface(x0 - wide, z0, x0 + wide, z1, rise);
+    if (along) surface(x0, z0 - wide, x1, z0 + wide, rise, { slab: 0.45, guard: true });
+    else surface(x0 - wide, z0, x0 + wide, z1, rise, { slab: 0.45, guard: true });
   };
-  const deck = (x0, z0, x1, z1, top, material = blue(), posts = true) => {
+  const deck = (x0, z0, x1, z1, top, material = blue(), posts = true, guard = false) => {
     put(stage, box(Math.abs(x1 - x0), 0.14, Math.abs(z1 - z0), 0.04), material, [(x0 + x1) / 2, top - 0.07, (z0 + z1) / 2]);
     if (posts) for (const px of [x0, x1]) for (const pz of [z0, z1]) beam(stage, [px, 0, pz], [px, top, pz], 0.09, gold(), 8);
-    surface(x0, z0, x1, z1, top);
+    surface(x0, z0, x1, z1, top, { slab: 0.2, guard });
   };
   const flag = (px, pz, top, color) => {
     beam(stage, [px, top, pz], [px, top + 2, pz], 0.05, gold(), 6);
     put(stage, box(0.9, 0.5, 0.05, 0.02), paint(color), [px + 0.48, top + 1.7, pz]);
   };
   // Se laisser emporter le long d'un chemin (toboggan, câble, canon).
-  const carry = (walk, path, seconds, pose = {}) => {
+  const carry = (walk, path, time, pose = {}) => {
+    const seconds = time * G ** 0.6;
     walk.stance = {
       kind: 'zip', ...pose, t: 0,
       drive(dt, input, w) {
         this.t = Math.min(1, this.t + dt / seconds);
         // Les hauteurs du chemin partent du sol de la mer.
         const [px, py, pz, ry] = path(this.t), [wx, wz] = out(px, pz);
-        w.pos.set(wx, py + base, wz);
-        w.facing = ry + (side * Math.PI) / 2;
+        w.pos.set(wx, py * G + base, wz);
+        w.facing = ry + angle;
         if (this.t >= 1) w.stance = null;
       },
     };
   };
   // Le promeneur (à pied, libre) est-il dans ce rectangle, à cette hauteur ?
   const at = (walk, x0, x1, z0, z1, low, high) => {
-    const [px, pz] = inn(walk.pos.x, walk.pos.z), y = walk.pos.y - base;
+    const [px, pz] = inn(walk.pos.x, walk.pos.z), y = (walk.pos.y - base) / G;
     return px > x0 && px < x1 && pz > z0 && pz < z1 && y > low && y < high;
   };
 
   // Un toboggan qui descend en tournant autour de son mât, du haut « top » jusque dans les balles.
   const spiral = (cx, cz, top, turn) => {
-    const low = h + 0.1, radius = 1.4, turns = Math.max(1, Math.round(top / 2.6)) - 0.25, n = Math.round(turns * 32);
+    const low = 0.3 / G, radius = 1.6, half = 0.68, turns = Math.max(1, Math.round(top / 2.6)) - 0.25, n = Math.round(turns * 32);
     put(stage, cyl(0.22, 0.22, top + 0.6, 10), gold(), [cx, top / 2 + 0.3, cz]);
     put(stage, ball(0.4, 14, 10), paint('#ffd23f', { rough: 0.3 }), [cx, top + 0.9, cz]);
     const spot = (u) => {
@@ -195,11 +220,30 @@ export function stageFor(kind, { stage: root, surface: lay, x, z, R, h, base, si
     };
     for (let k = 0; k < n; k++) {
       const [px, py, pz, ry] = spot((k + 0.5) / n), tint = paint(COLORS[Math.floor(k / 4) % 6], { rough: 0.2, metal: 0.2 });
-      put(stage, box(0.9, 0.09, 0.36, 0.03), tint, [px, py - 0.08, pz], [0, ry, 0]);
-      const a = turn + ((k + 0.5) / n) * turns * Math.PI * 2;
-      put(stage, box(0.08, 0.34, 0.36, 0.03), tint, [cx + Math.cos(a) * (radius + 0.45), py + 0.06, cz + Math.sin(a) * (radius + 0.45)], [0, ry, 0]);
+      const a = turn + ((k + 0.5) / n) * turns * Math.PI * 2, tilt = Math.atan((top - low) / (turns * Math.PI * 2 * radius));
+      // On tourne d'abord, on penche ensuite dans le sens de la descente.
+      const q = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, ry, 0, 'YXZ'))), lean = [q.x, q.y, q.z];
+      put(stage, box(half * 2, 0.13, 0.5, 0.02), tint, [px, py - 0.07, pz], lean);
+      for (const s of [-1, 1]) put(stage, box(0.1, s > 0 ? 0.5 : 0.34, s > 0 ? 0.5 : 0.26, 0.02), tint, [cx + Math.cos(a) * (radius + s * half), py + 0.1, cz + Math.sin(a) * (radius + s * half)], lean);
+      if (k % 8 === 0) beam(stage, [cx, py - 0.15, cz], [cx + Math.cos(a) * (radius - half), py - 0.12, cz + Math.sin(a) * (radius - half)], 0.06, gold(), 6);
     }
+    // On peut aussi le remonter à pied : autant de dessus que de tours, et du plein entre deux.
+    const reach = radius + half + 0.05;
+    surface(cx - reach, cz - reach, cx + reach, cz + reach, 0, { slab: 0.3, guard: true, levels(px, pz) {
+      const d = Math.hypot(px - cx, pz - cz), list = [];
+      if (d < radius - half - 0.08 || d > reach) return list;
+      const a = Math.atan2(pz - cz, px - cx) - turn, first = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI * 2);
+      for (let k = first; k <= turns + 1e-6; k++) list.push(top + (low - top) * (k / turns));
+      return list;
+    } });
+    pillar(cx, cz, 0.3, top + 0.6);
+    chute = spot;
     return spot;
+  };
+  // On ne part en glissade que si l'on s'avance vers le toboggan : pas quand on vient de le remonter.
+  const keen = (walk, spot) => {
+    const [px, , pz] = spot(0.03), [wx, wz] = out(px, pz), ry = spot(0.03)[3] + angle, { x: vx, z: vz } = walk.vel;
+    return Math.hypot(walk.pos.x - wx, walk.pos.z - wz) < 0.85 * G && vx * Math.sin(ry) + vz * Math.cos(ry) > 0.5;
   };
   const slide = (walk, spot, seconds) => {
     carry(walk, spot, seconds, { sit: true });
@@ -216,7 +260,7 @@ export function stageFor(kind, { stage: root, surface: lay, x, z, R, h, base, si
       const run = 4.4, n = 11;
       for (let i = 0; i < n; i++) put(stage, box(0.46, 0.1, 1.15, 0.02), wood(), [x + way * (-run / 2 + (run * (i + 0.5)) / n), y + (H * (i + 0.5)) / n - 0.02, lane]);
       const rise = (px) => y + H * THREE.MathUtils.clamp((way * (px - x) + run / 2) / run, 0, 1);
-      surface(x - run / 2, lane - 0.6, x + run / 2, lane + 0.6, rise);
+      surface(x - run / 2, lane - 0.6, x + run / 2, lane + 0.6, rise, { slab: 0.4, guard: true });
       for (const e of [-0.6, 0.6]) beam(stage, [x - (way * run) / 2, y + 0.95, lane + e], [x + (way * run) / 2, up + 0.95, lane + e], 0.045, gold(), 6);
       deck(x + way * (run / 2 - 0.05), z1 - 0.05, x + way * (run / 2 + 1.25), lanes[0] + 0.65, up, tint);
       // L'étage et son balcon ouvert au milieu.
@@ -242,7 +286,7 @@ export function stageFor(kind, { stage: root, surface: lay, x, z, R, h, base, si
       for (let y = 1.4; y < top + 1.6; y += H) put(stage, box(0.26, 0.5, 0.1, 0.05), paint('#31456b', { rough: 0.3 }), [x + e * 3.55, y, z1 - 0.78]);
     }
     const spot = spiral(x + 2.2, z0 - 1.5, top, Math.PI / 2);
-    trigger = (walk) => at(walk, x + 1.3, x + 3.2, z0 - 0.2, z0 + 0.75, top - 0.3, top + 0.4) && slide(walk, spot, 1.6 + floors * 0.9);
+    trigger = (walk) => at(walk, x + 0.6, x + 3.4, z0 - 1.2, z0 + 1, top - 0.5, top + 0.4) && keen(walk, spot) && slide(walk, spot, 1.6 + floors * 0.9);
   } else if (kind === 'plongeoir') {
     const foot = z + E + 4.4, head = z + E - 0.2, tip = z + E - 2.2;
     stairs(x, foot, x, head, 3, 1.3);
@@ -250,26 +294,28 @@ export function stageFor(kind, { stage: root, surface: lay, x, z, R, h, base, si
     put(stage, box(1.2, 0.04, 0.3), paint('#ffd23f'), [x, 3.02, tip + 0.2]);
     for (const s of [-0.62, 0.62]) beam(stage, [x + s, 0, head + 0.2], [x + s, 2.9, head + 0.2], 0.09, gold(), 8);
   } else if (kind === 'passerelle et toboggan') {
-    const from = x + E + 4, head = x + E + 0.2, mid = x, end = x - Math.min(3.6, E - 0.3);
+    const from = x + E + 4, head = x + E + 0.2, mid = full ? x + E * 0.5 : x, end = mid - Math.min(4.6, E - 0.3);
     stairs(from, z, head, z, 2.4);
-    deck(mid, z - 0.75, head, z + 0.75, 2.4, wood(), false);
+    deck(mid, z - 0.75, head, z + 0.75, 2.4, wood(), false, true);
     for (const s of [-0.74, 0.74]) {
       beam(stage, [mid, 3.25, z + s], [head, 3.25, z + s], 0.05, gold(), 6);
       for (let px = mid; px <= head + 0.01; px += Math.max(1, (head - mid) / 5)) beam(stage, [px, 2.4, z + s], [px, 3.25, z + s], 0.035, red(), 6);
       beam(stage, [mid, 0, z + s], [mid, 2.4, z + s], 0.09, gold(), 8);
     }
     // Le toboggan, tout lisse, qui finit sous les balles.
-    const drop = 2.4 - (h - 0.2), len = Math.hypot(mid - end, drop);
-    const chute = put(stage, box(len, 0.1, 1.3, 0.04), paint('#ff5d97', { rough: 0.15, metal: 0.2 }), [(mid + end) / 2, 2.4 - drop / 2 - 0.05, z]);
-    chute.rotation.z = Math.atan2(drop, mid - end);
-    for (const s of [-0.66, 0.66]) beam(stage, [mid, 2.65, z + s], [end, h + 0.05, z + s], 0.09, paint('#ffd23f', { rough: 0.25 }), 8);
-    surface(end, z - 0.65, mid, z + 0.65, (px) => 2.4 - ((mid - px) / (mid - end)) * drop);
+    const drop = 2.4 - 0.25 / G, len = Math.hypot(mid - end, drop);
+    const plank = put(stage, box(len, 0.1, 1.3, 0.04), paint('#ff5d97', { rough: 0.15, metal: 0.2 }), [(mid + end) / 2, 2.4 - drop / 2 - 0.05, z]);
+    plank.rotation.z = Math.atan2(drop, mid - end);
+    for (const s of [-0.66, 0.66]) beam(stage, [mid, 2.65, z + s], [end, 0.5, z + s], 0.09, paint('#ffd23f', { rough: 0.25 }), 8);
+    surface(end, z - 0.65, mid, z + 0.65, (px) => 2.4 - ((mid - px) / (mid - end)) * drop, { slab: 0.25, guard: true });
     // La pente emporte.
     push = (dt, walk) => {
-      if (!at(walk, end, mid, z - 0.7, z + 0.7, h - 0.1, 3)) return;
+      if (!at(walk, end, mid, z - 0.7, z + 0.7, 0.2, 3)) return;
+      // Qui le remonte à pied y reste ; qui se laisse aller glisse.
+      if (walk.vel.x * C - walk.vel.z * S > 0.8) return;
       walk.vel.x -= 11 * dt * C;
       walk.vel.z += 11 * dt * S;
-      walk.facing = -Math.PI / 2 + (side * Math.PI) / 2;
+      walk.facing = -Math.PI / 2 + angle;
     };
   } else if (kind === 'tour à sauter') {
     const foot = z + E + 4.4, head = z + E - 0.6, tip = z + E - 2.8;
@@ -283,9 +329,9 @@ export function stageFor(kind, { stage: root, surface: lay, x, z, R, h, base, si
     stairs(x + E + 4.6, z, x + E + 0.4, z, 5);
     deck(edge, z - 1, x + E + 0.4, z + 1, 5, paint('#2fbf6a'));
     const spot = spiral(edge - 1.4, z, 5, 0);
-    trigger = (walk) => at(walk, edge - 0.2, edge + 0.9, z - 1, z + 1, 4.7, 5.4) && slide(walk, spot, 3.2);
+    trigger = (walk) => at(walk, edge - 1.4, edge + 1.1, z - 1.2, z + 1.2, 4.4, 5.4) && keen(walk, spot) && slide(walk, spot, 3.2);
   } else if (kind === 'pont de singe') {
-    const east = x + E - 0.8, west = x - E + 1.6, sag = Math.min(0.6, E * 0.12);
+    const east = x + E - 0.8, west = full ? x + Math.max(0.6, E * 0.3) : x - E + 1.6, sag = Math.min(0.6, E * 0.12);
     stairs(x + E + 4, z, x + E + 0.2, z, 2.4);
     deck(east, z - 0.9, x + E + 0.2, z + 0.9, 2.4, wood());
     deck(west - 1.2, z - 0.9, west, z + 0.9, 2.4, wood());
@@ -294,7 +340,7 @@ export function stageFor(kind, { stage: root, surface: lay, x, z, R, h, base, si
       return 2.4 - sag * 4 * u * (1 - u);
     };
     for (let px = west + 0.2; px < east; px += 0.42) put(stage, box(0.3, 0.08, 0.7, 0.02), wood(), [px, dip(px) - 0.05, z]);
-    surface(west, z - 0.38, east, z + 0.38, dip);
+    surface(west, z - 0.42, east, z + 0.42, dip, { slab: 0.15, guard: true });
     for (const s of [-0.42, 0.42]) {
       for (let k = 0; k < 8; k++) {
         const a = west + ((east - west) * k) / 8, b = west + ((east - west) * (k + 1)) / 8;
@@ -312,11 +358,11 @@ export function stageFor(kind, { stage: root, surface: lay, x, z, R, h, base, si
     }
     for (let k = 1; k < 10; k++) beam(stage, [x - 1.6, k * 0.4, foot - ((foot - head) * k) / 10], [x + 1.6, k * 0.4, foot - ((foot - head) * k) / 10], 0.04, rope, 5);
     for (const s of [-1.7, 1.7]) beam(stage, [x + s, 0, foot], [x + s, 4, head], 0.1, red(), 8);
-    surface(x - 1.6, head, x + 1.6, foot, (px, pz) => height(pz));
+    surface(x - 1.6, head, x + 1.6, foot, (px, pz) => height(pz), { slab: 0.15, guard: true });
     deck(x - 1.6, z + E - 1.8, x + 1.6, head, 4, paint('#ffb52e'));
     flag(x + 1.6, head, 4, '#3f7fd8');
   } else if (kind === 'tyrolienne') {
-    const edge = x + E - 1, far = x - E + 1.4, top = 5, low = h + 0.6, hang = 1.95;
+    const edge = x + E - 1, far = full ? x + E * 0.15 : x - E + 1.4, top = 5, low = h + 0.6, hang = 1.95;
     stairs(x + E + 4.6, z, x + E + 0.4, z, top);
     deck(edge, z - 1, x + E + 0.4, z + 1, top, paint('#3fb8c4'));
     for (const [px, y] of [[x + E + 0.2, top], [far - 0.8, low]]) {
@@ -350,7 +396,7 @@ export function stageFor(kind, { stage: root, surface: lay, x, z, R, h, base, si
         if (!fired) {
           fired = true;
           sound.hiss(0.5, { freq: 500, q: 0.6, gain: 0.6, to: 80 });
-          ctx.effects.confetti.burst(new THREE.Vector3(out(x, gz - 1.4)[0], base + 3.1, out(x, gz - 1.4)[1]), 120, 8, 0.7);
+          ctx.effects.confetti.burst(new THREE.Vector3(out(x, gz - 1.4)[0], base + 3.1 * G, out(x, gz - 1.4)[1]), 120, 8, 0.7);
         }
         const from = gz - 1.2;
         return [x, 2.6 * (1 - v) + (h + 0.6) * v + Math.sin(v * Math.PI) * apex, from + (to - from) * v, Math.PI];
@@ -368,17 +414,68 @@ export function stageFor(kind, { stage: root, surface: lay, x, z, R, h, base, si
     const roof = put(stage, cone(2.5, 1.5, 4), red(), [x, top + 2.55, (front + back) / 2]);
     roof.rotation.y = Math.PI / 4;
     flag(x, (front + back) / 2, top + 3.1, '#2fbf6a');
+  } else if (kind === 'grand toboggan à bosses') {
+    // Trois couloirs de front, quatre bosses : on le dévale, ou l'on remonte la pente à pied.
+    const foot = z + E + 6.4, head = z + E + 1.6, lip = z + E, end = lip - 7.6, top = 4.2, wide = 1.75;
+    stairs(x, foot, x, head, top, 1.5);
+    deck(x - wide, lip, x + wide, head, top, paint('#3f7fd8'));
+    const height = (pz) => { const u = THREE.MathUtils.clamp((lip - pz) / (lip - end), 0, 1); return top + (0.28 / G - top) * u + Math.sin(u * Math.PI * 8 - Math.PI / 2) * 0.16 * Math.sin(u * Math.PI) ** 0.5; };
+    const n = 44;
+    for (let k = 0; k < n; k++) {
+      const a = lip + ((end - lip) * k) / n, b = lip + ((end - lip) * (k + 1)) / n, ya = height(a), yb = height(b), tilt = Math.atan2(ya - yb, a - b), long = Math.hypot(a - b, ya - yb) * 1.06;
+      for (let c = 0; c < 3; c++) put(stage, box(1.1, 0.12, long, 0.02), paint(['#e2475f', '#ffb52e', '#2fbf6a'][c], { rough: 0.15, metal: 0.2 }), [x + (c - 1) * 1.14, (ya + yb) / 2 - 0.06, (a + b) / 2], [-tilt, 0, 0]);
+      for (const s of [-1.75, -0.57, 0.57, 1.75]) put(stage, box(0.1, Math.abs(s) > 1 ? 0.5 : 0.24, long, 0.03), paint('#8b4fc4', { rough: 0.3 }), [x + s, (ya + yb) / 2 + 0.08, (a + b) / 2], [-tilt, 0, 0]);
+      if (k % 9 === 4 && ya > 1) for (const s of [-1.6, 1.6]) beam(stage, [x + s, 0, a], [x + s, ya - 0.1, a], 0.09, gold(), 8);
+    }
+    surface(x - wide, end, x + wide, lip, (px, pz) => height(pz), { slab: 0.3, guard: true });
+    for (const s of [-wide, wide]) flag(x + s, head, top, s > 0 ? '#ffd23f' : '#e2475f');
+    push = (dt, walk) => {
+      if (!at(walk, x - wide, x + wide, end, lip - 0.05, 0.2, top + 0.5)) return;
+      const up = walk.vel.x * S + walk.vel.z * C;
+      if (up > 0.8) return;
+      walk.vel.x -= 26 * dt * S;
+      walk.vel.z -= 26 * dt * C;
+      walk.facing = Math.PI + angle;
+    };
+  } else if (kind === 'pyramide de mousse') {
+    // Des gradins à hauteur de marche, quelle que soit sa taille, puis on saute de tout en haut.
+    const cz = z + E - 0.4, tiers = Math.round(6 * G), tier = 0.42 / G;
+    for (let k = 0; k < tiers; k++) {
+      const half = 2.9 - (k * 2.64) / tiers, tint = paint(COLORS[(k * 2 + 1) % 6], { rough: 0.55 });
+      put(stage, box(half * 2, tier, half * 2, 0.07), tint, [x, tier * (k + 0.5), cz]);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) put(stage, ball(0.13, 10, 8), paint('#ffd23f', { rough: 0.4 }), [x + a * (half - 0.14), tier * (k + 1) + 0.03, cz + b * (half - 0.14)]);
+      surface(x - half, cz - half, x + half, cz + half, tier * (k + 1), { slab: tier * (k + 1) + 1 });
+    }
+    flag(x, cz, tier * tiers, '#e2475f');
+    perch = [x, tier * tiers, cz + 0.2];
+  } else if (kind === 'plots à sauter') {
+    // Des plots ronds de plus en plus hauts : on saute de l'un à l'autre au-dessus des balles.
+    // L'écart reste celui d'un saut ; en grand, les plots sont plus larges, plus nombreux et montent plus haut.
+    const fat = (0.5 + G * 0.5) / G, gap = (1.24 * fat * G + 0.5) / G;
+    const near = z + E + 1.4, last = full ? z + E * 0.3 : z - E * 0.45, count = Math.max(5, Math.round((near - last) / gap));
+    for (let k = 0; k <= count; k++) {
+      const pz = near + ((last - near) * k) / count, px = x + (k ? Math.sin(k * 1.9) * 0.55 * fat : 0), top = k ? (0.9 + Math.min(k, 6 * G) * 0.24) / G : 0.42 / G, r = (k === count ? 0.95 : 0.62) * fat, tint = paint(COLORS[k % 6], { rough: 0.5 });
+      put(stage, cyl(r, r * 1.08, top, 22), tint, [px, top / 2, pz]);
+      put(stage, cyl(r * 0.78, r * 0.78, 0.05, 22), paint('#fff7ef', { rough: 0.6 }), [px, top + 0.01, pz]);
+      surface(px - r * 0.86, pz - r * 0.86, px + r * 0.86, pz + r * 0.86, top, { slab: top + 1 });
+      if (k === count) flag(px, pz, top, '#ffd23f'), (perch = [px, top, pz + 0.3]);
+    }
   }
 
-  const [ax, az] = out(x - E - 3, z - 3), [bx, bz] = out(x + E + 5.5, z + E + 5.5);
-  const reach = kind === 'château à étages' ? floors * 2.6 : 2.4;
+  const far = [[x - E - 3, z - 3], [x + E + 6.5, z - 3], [x - E - 3, z + E + 6.5], [x + E + 6.5, z + E + 6.5]].map(([a, b]) => out(a, b)), ax = Math.min(...far.map((o) => o[0])), bx = Math.max(...far.map((o) => o[0])), az = Math.min(...far.map((o) => o[1])), bz = Math.max(...far.map((o) => o[1]));
+  if (ramp && kind !== 'château à étages') perch ??= [ramp[1][0], ramp[2], ramp[1][1]];
+  const reach = (kind === 'château à étages' ? floors * 2.6 : 2.4) * G;
   return {
-    kind, reach,
-    area: { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) },
+    kind, reach, G, out, ramp, chute,
+    area: { x0: ax, x1: bx, z0: az, z1: bz },
     // Est-on monté sur cet équipement ? (pour le défi « le grand tour »)
+    perch: perch && [...out(perch[0], perch[2]), perch[1] * G],
     on(walk) {
-      const p = walk.pos, [px, pz] = inn(p.x, p.z), east = ['passerelle et toboggan', 'toboggan en spirale', 'pont de singe', 'tyrolienne'].includes(kind);
-      return p.y - base > 1.9 && (east ? px > x && Math.abs(pz - z) < 3 : pz > z && Math.abs(px - x) < 5);
+      const p = walk.pos, [px, pz] = inn(p.x, p.z);
+      // En haut, c'est près du point le plus haut : deux équipements voisins ne se confondent pas.
+      if (perch) return Math.hypot(px - perch[0], pz - perch[2]) < 2.4 && (p.y - base) / G > perch[1] * 0.75;
+      const east = ['passerelle et toboggan', 'toboggan en spirale', 'pont de singe', 'tyrolienne'].includes(kind);
+      return (p.y - base) / G > 1.9 && (east ? px > x && Math.abs(pz - z) < 3 : pz > z && Math.abs(px - x) < 5);
     },
     update(dt, walk, guest, ctx) {
       push?.(dt, walk);

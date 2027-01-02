@@ -43,7 +43,7 @@ const surprise = (r) => {
 
 let firs = null;
 // « half » : demi-largeur de la piste ; « ice » : couloir de glace bordé, sinon neige damée.
-export function makePiste(ctx, { x: BX, z: BZ, half, ice }) {
+export function makePiste(ctx, { x: BX, z: BZ, half, ice, arch = ice ? 4.4 : 5 }) {
   const root = group(ctx.moving), signs = group(root);
   root.visible = false;
   let scene = null, X, Y, Z, H, K, S, M = 0, length = 0, spec = null, gaps = [], caves = [];
@@ -70,7 +70,7 @@ export function makePiste(ctx, { x: BX, z: BZ, half, ice }) {
   pair.track = mat('#ffffff', { vertexColors: true, realColor: '#ffffff', rough: ice ? 0.16 : 0.9, map: strokes });
   const shell = new THREE.MeshBasicMaterial({ color: '#9fdcff', transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
   const gates = [['Départ', '#2f6fb8'], ['Arrivée', '#c0405a']].map(([text, color]) => {
-    const g = group(signs), w = half + 0.9, tall = ice ? 4.4 : 5;
+    const g = group(signs), w = half + 0.9, tall = arch;
     for (const s of [-1, 1]) {
       put(g, cyl(0.14, 0.17, tall, 10), paint('#8a5a3b'), [s * w, tall / 2, 0]);
       put(g, ball(0.34), paint('#ffffff'), [s * w, tall + 0.1, 0]);
@@ -140,7 +140,7 @@ export function makePiste(ctx, { x: BX, z: BZ, half, ice }) {
   };
 
   // « speed » : l'allure moyenne en m/s, pour que la durée annoncée soit la bonne.
-  piste.build = (choice, { seconds, speed, steep = 1, seed = 1, extra = {} }) => {
+  piste.build = (choice, { seconds, speed, steep = 1, seed = 1, extra = {}, most = 1400 }) => {
     const r = rng(seed * 7919 + 13);
     spec = choice.random ? surprise(r) : choice;
     if (scene) {
@@ -153,10 +153,10 @@ export function makePiste(ctx, { x: BX, z: BZ, half, ice }) {
     // L'élan du départ prend deux bonnes secondes : elles comptent dans la durée annoncée.
     let time = 2.3, m = 0, k = 0;
     const lead = [[14, 0, 0.12, '']];
-    while (time < seconds && m < 1400) {
+    while (time < seconds && m < most) {
       const part = k < lead.length ? lead[k] : spec.parts[(k - lead.length) % spec.parts.length];
       k++;
-      const [long, angle, fall, mark = ''] = part, f = fall * steep;
+      const [long, angle, fall, mark = ''] = part, f = fall * steep * (choice.calm ?? 1);
       // Un tour complet de la liste repart en miroir : la piste ne se répète pas à l'identique.
       const flip = Math.floor((k - 1 - lead.length) / spec.parts.length) % 2 === 1 ? -1 : 1;
       if (mark) marks.push([mark, m, m + long]);
@@ -228,7 +228,7 @@ export function makePiste(ctx, { x: BX, z: BZ, half, ice }) {
 
     // ---------- La forêt, en paquets pour ne dessiner que ce qui se voit ----------
     firs ??= [1, 2, 3].map((n) => conifer(true, n));
-    const packs = new Map(), dummy = new THREE.Object3D(), many = Math.min(520, Math.round((length + 60) * 0.95 * spec.trees));
+    const packs = new Map(), dummy = new THREE.Object3D(), many = Math.min(Math.max(520, length * 0.34), Math.round((length + 60) * 0.95 * spec.trees));
     for (let i = 0; i < many; i++) {
       const s = r() < 0.5 ? -1 : 1, mm = -36 + r() * (length + 80), p = at(mm, s * (half + 3.6 + r() ** 1.6 * 46)), g = ground(p.x, p.z), size = 0.55 + r() * 0.75;
       if (g.out < 3.2 + size * 1.4 || ravine(g.m) > 0.1 || caves.some(([a, b]) => g.m > a - 4 && g.m < b + 4 && g.out < 7)) continue;
@@ -382,8 +382,8 @@ export function makePiste(ctx, { x: BX, z: BZ, half, ice }) {
 
 // L'aperçu pendant les réglages : la caméra survole la piste choisie, ou s'arrête au départ quand on
 // change d'engin, de couleur ou d'adversaires. « dress(group) » pose ce qu'on verra au départ.
-export function apercu(ctx, piste, { ready, dress, front = [], lay }) {
-  let who = null, m = 0, hold = 0, props = null, spin = 0;
+export function apercu(ctx, piste, { ready, dress, front = [], lay, near, tick, first = false }) {
+  let who = null, m = 0, hold = 0, props = null, spin = 0, time = 0;
   const clear = () => { props?.removeFromParent(); props = null; };
   const refresh = () => {
     clear();
@@ -395,9 +395,15 @@ export function apercu(ctx, piste, { ready, dress, front = [], lay }) {
   const show = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 58, cut: true };
   ctx.updaters.push((dt) => {
     if (!who) return;
+    tick?.(dt, (time += dt));
     if (hold > 0) {
       hold -= dt;
       spin += dt;
+      if (near) {
+        near(spin, show);
+        if (hold <= 0) (show.cut = true, m = 0);
+        return;
+      }
       const p = piste.at(2.5), d = piste.half > 4 ? 8 : 6.2, a = p.heading + 0.28 + Math.sin(spin * 0.5) * 0.2;
       show.pos.set(p.x + Math.sin(a) * d, p.y + 1.9, p.z + Math.cos(a) * d);
       const q = piste.at(0.6);
@@ -418,7 +424,8 @@ export function apercu(ctx, piste, { ready, dress, front = [], lay }) {
       who = p;
       document.body.classList.toggle('en-vitrine', !ctx.duo?.());
       m = 0;
-      hold = 0;
+      hold = first ? 7 : 0;
+      spin = 0;
       show.cut = true;
       piste.root.visible = true;
       refresh();
@@ -429,7 +436,7 @@ export function apercu(ctx, piste, { ready, dress, front = [], lay }) {
       ready();
       refresh();
       show.cut = true;
-      if (front.includes(key)) (hold = 5, spin = 0);
+      if (front.includes(key)) (hold = near ? 9 : 5, spin = near ? spin : 0);
       else (hold = 0, m = 0);
     },
     close(p) {

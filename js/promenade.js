@@ -1,7 +1,7 @@
 // La promenade : un petit explorateur et des activités satisfaisantes à déclencher.
 import { THREE, RoundedBoxGeometry, mat, mesh, instanced, setInstance, rng, signTexture } from './core.js';
 import { SPAWN, ACTIVITIES, LAGOON, CAROUSEL, WORLD_RADIUS, PASSERELLE, inBeach, ROCHER, waterAt, MER, onGreve } from './layout.js';
-import { surfaceAt, trampolines } from './fete/sols.js';
+import { surfaceAt, blockedAt, guardedAt, trampolines } from './fete/sols.js';
 import { fence, inPlaine } from './park/plaine.js';
 import { NEIGES, floor as snowFloor } from './hiver/lieu.js';
 import { sound } from './audio.js';
@@ -743,9 +743,12 @@ export class Walk {
       // En vol, au-dessus des toits, plus rien n'arrête.
       if (!(travel.fly && this.pos.y > 7)) this.settle(this.pos, margin, this.pos.y, hit);
       // Le flanc d'une rampe est trop haut pour une marche : il arrête comme un mur.
+      const held0 = this.course || blockedAt(px, pz, this.pos.y), kept = !this.course && this.onGround && this.vy <= 0 && guardedAt(px, pz, this.pos.y);
       const tooHigh = (x, z) => {
         const rise = this.floorAt(x, z) - this.pos.y;
-        return rise > step && !(rise < 1.4 && this.grid.onRock(x, z));
+        if (rise > step && !(rise < 1.4 && this.grid.onRock(x, z))) return true;
+        // Sous un toboggan ou contre un escalier : le plein arrête. Et un garde-corps retient qui marche dessus.
+        return (!held0 && blockedAt(x, z, this.pos.y)) || (kept && rise < -0.9);
       };
       if (tooHigh(this.pos.x, this.pos.z)) {
         if (!tooHigh(this.pos.x, pz)) this.pos.z = pz;
@@ -827,6 +830,7 @@ export class Walk {
       if (this.pos.y >= travel.fly.ceiling && this.vy > 0) this.vy = 0;
       this.airDone = false;
     }
+    if (this.vy > 0 && !this.course && blockedAt(this.pos.x, this.pos.z, this.pos.y, 1.7)) this.vy = 0; // la tête touche le plancher
     const falling = this.vy;
     this.pos.y += this.vy * dt;
     if (this.pos.y <= floor) {

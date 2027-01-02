@@ -315,20 +315,21 @@ export function village({ park, root, still, moving, solids, spot, smokes, floor
     put(g, cyl(0.46, 0.34, 0.3, 22), paint('#2b2b33', { metal: 0.6, rough: 0.4 }), [-0.95, 1.18, 0.25]);
     put(g, cyl(0.41, 0.41, 0.04, 22), glow('#ff6a2a', 0.9, 2.2), [-0.95, 1.31, 0.25]);
     for (let i = 0; i < 30; i++) { const q = Math.sqrt(i / 30) * 0.37, a = i * 2.4; put(g, ball(0.05, 9, 7), paint(i % 4 ? '#5f3318' : '#7d4722', { rough: 0.35 }), [-0.95 + Math.cos(a) * q, 1.37, 0.25 + Math.sin(a) * q], [0, a, 0], [1.1, 0.8, 1]); }
-    ['cornet', 'sac', 'barquette', 'bol', 'panier'].forEach((forme, i) => show(g, 'marrons', { forme, size: 8 }, -0.15 + i * 0.38, 1.1, 0.36, 1.25));
+    ['cornet', 'bol', 'panier', 'cornet', 'bol'].forEach((forme, i) => show(g, 'marrons', { forme, size: 8 }, -0.15 + i * 0.38, 1.1, 0.36, 1.25));
   });
   smoke(nuts.world(-0.95, 0.25)[0], 1.5, nuts.world(-0.95, 0.25)[1], 0.4);
   const wool = stall(7.6, 20, -Math.PI / 2, 'Bonnets et gants', '#2f6fb8', 'raye', (g) => {
-    BONNETS.slice(1).forEach(([, kind], i) => {
+    // Les trois bonnets de la vente, dans toutes leurs couleurs.
+    Array.from({ length: 9 }, (_, i) => BONNETS[1 + (i % (BONNETS.length - 1))]).forEach(([, kind], i) => {
       const row = i < 5 ? 0 : 1, x = -1.3 + (i % 5) * 0.65, head = group(g, x, row ? 1.62 : 1.05, row ? -1.05 : 0.3);
       if (!row) put(head, cyl(0.03, 0.09, 0.16, 10), paint('#8a5a3b'), [0, 0.06, 0]);
       else put(head, box(0.56, 0.04, 0.36, 0.01), paint('#5a3a26'), [0, 0, 0]);
       put(head, ball(0.15, 14, 12), paint('#efd9bd', { rough: 0.8 }), [0, 0.27, 0], null, [0.95, 1.1, 1]);
-      makeBonnet(kind, ['#e2475f', '#2f6fd0', '#ffc531', '#2f9a5a', '#ff7ab8'][(i * 2 + row) % 5], group(head, 0, 0.08, 0));
+      makeBonnet(kind, ['#e2475f', '#2f6fd0', '#ffc531', '#ff7ab8'][(i + (i / 4 | 0)) % 4], group(head, 0, 0.08, 0));
     });
   });
   const globes = stall(7.6, 8.5, -Math.PI / 2, 'Boules à neige', '#7c5cd6', 'lutin', (g) => {
-    const scenes = ['sapin', 'bonhomme', 'chalet', 'roue', 'carrousel', 'chateau', 'renne'], feet = ['#8a5a34', '#ffc531', '#e2475f', '#26407a', '#f4f0ea'];
+    const scenes = ['bonhomme', 'chalet', 'roue', 'chateau', 'bonhomme', 'chalet', 'roue'], feet = ['#8a5a34', '#ffc531', '#e2475f', '#26407a', '#f4f0ea'];
     scenes.forEach((scene, i) => show(g, 'boule', { scene, socle: feet[i % 5], size: 1 }, -1.35 + i * 0.45, 1.08, 0.35, i % 2 ? 1.5 : 2));
     put(g, box(3, 0.05, 0.36, 0.01), paint('#5a3a26'), [0, 1.7, -1.1]);
     scenes.slice(0, 6).forEach((scene, i) => show(g, 'boule', { scene: scenes[(i + 3) % 7], socle: feet[(i + 2) % 5], flocons: i % 2 ? 'or' : 'blanc', size: 1 }, -1.25 + i * 0.5, 1.75, -1.1, 1.5));

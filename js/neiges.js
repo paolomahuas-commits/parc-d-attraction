@@ -10,6 +10,7 @@ import { paint, glow, box, cyl, ball, cone, put, group, board, bake, lamps, swag
 import { NEIGES, RADIUS, HILL, floor, SNOW_ACTIVITIES } from './hiver/lieu.js';
 import { activities } from './hiver/index.js';
 import { village } from './hiver/village.js';
+import { decors } from './hiver/decors.js';
 import { buildPortal } from './hiver/portail.js';
 import { SNOWMOBILE } from './hiver/circuit.js';
 
@@ -383,6 +384,8 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
 
   const hiver = activities({ park, root, still, moving, solids, spot, floor, say, confetti, rand, fir, dirty: () => area.grid?.dirty(), deck: (d) => decks.push(d) });
 
+  const scenes = [];
+  root.userData.decors = decors({ park, root, still, moving, solids, floor, rand, updaters: scenes });
   bake(still);
   applyStyle(root);
   area.grid = new SolidGrid(solids);
@@ -404,6 +407,7 @@ export function buildNeiges(park, walk, { say, confetti, leave }) {
     if (!walkers.length) return;
     hiver.update(dt, time, walkers);
     bourg.update(dt, time, walkers);
+    for (const u of scenes) u(dt, time, walkers);
     const focus = walkers[0].vitrine?.target ?? walkers[0].pos, p = geo.attributes.position, base = Math.max(0, focus.y - 7);
     flakes.forEach((f, i) => {
       f.y -= dt * 0.9;

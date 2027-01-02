@@ -3,7 +3,7 @@
 import { THREE, mat, applyStyle, instanced, setInstance } from '../core.js';
 import { FETE, PLAINE } from '../layout.js';
 import { occupy, fence, inPlaine } from '../park/plaine.js';
-import { paintedBalls, stageFor, palette } from './balles-jeux.js';
+import { paintedBalls, stageFor, palette, HABITS } from './balles-jeux.js';
 import { bake, bakeByArea } from '../park/kit.js';
 import { Visitor } from '../park/crowd.js';
 import { paint, cyl, ball, ring, put, group, banner, COLORS } from './outils.js';
@@ -20,7 +20,10 @@ const DEPTHS = [
   { name: 'aux épaules', said: 'jusqu’aux épaules', h: 1.4, drag: 3.6 },
   ...[5, 20, 50, 100, 200].map((h) => ({ name: `${h} m`, said: `sur ${h} mètres de fond`, h, drag: 3 })),
 ];
-const KINDS = ['plongeoir', 'passerelle et toboggan', 'tour à sauter', 'toboggan en spirale', 'pont de singe', 'filet à grimper', 'tyrolienne', 'canon à balles', 'cabane perchée'];
+const KINDS = ['plongeoir', 'passerelle et toboggan', 'tour à sauter', 'toboggan en spirale', 'pont de singe', 'filet à grimper', 'tyrolienne', 'canon à balles', 'cabane perchée', 'grand toboggan à bosses', 'pyramide de mousse', 'plots à sauter'];
+// Combien de fois plus grands que nature ; « selon la mer » : plus la mer est large, plus ils grandissent.
+const GRAND = [['selon la mer', 0], ['normale', 1], ['une fois et demie', 1.5], ['double', 2], ['triple', 3], ['quadruple', 4]];
+const OWN = [1, 1, 1.2, 1.6, 2.2, 3]; // par taille de mer
 const CROWDS = [0, 3, 8, 15, 24];
 const CASTLE = 'château à étages';
 // « Au hasard » laisse choisir la disposition ; sinon, l'équipement demandé est toujours là.
@@ -73,11 +76,19 @@ export function ballPool(ctx) {
     spray.instanceMatrix.needsUpdate = true;
   };
   const all = group(ctx.root), stage = group(ctx.root), friends = group(ctx.moving);
-  let size = 1, depth = 1, many = 2, first = 0, floors = 0, layout = 0, tone = 0, crowd = 1, kit = [], items = [], solids = [], surfaces = [], awake = 0;
+  let size = 1, depth = 1, many = 2, first = 0, floors = 0, layout = 0, tone = 0, crowd = 1, grand = 0, habit = 0, kit = [], items = [], solids = [], surfaces = [], awake = 0;
   const hidden = new Map(); // les promeneurs enfouis, et les balles qui les recouvrent
   const radius = () => SIZES[size] / 2;
   // Plus de 20 mètres de large ou un fond géant : la mer part dans la plaine des géants.
-  const far = () => SIZES[size] > 20 || DEPTHS[depth].h > 2;
+  const far = () => SIZES[size] > 20 || DEPTHS[depth].h > 2 || (many > 0 && GRAND[grand][1] > 1);
+  const scale = () => GRAND[grand][1] || (far() ? OWN[size] : 1);
+  // Assez de place pour tout le monde : la mer s'élargit s'il le faut. Rend vrai si elle a changé.
+  const fit = () => {
+    const was = size;
+    while (size < SIZES.length - 1 && many && radius() < scale() * (DEPTHS[depth].h > 2 && GRAND[grand][1] > 1 ? 10 : many > 4 ? 9 : GRAND[grand][1] > 1 ? 4.5 : 0)) size++;
+    settings[0].at = size;
+    return size !== was;
+  };
   const local = () => Math.min(DEPTHS[depth].h, 1.4); // ce que l'on a de balles autour de soi
   const at = { x: c.x, z: c.z }; // le centre du moment
   const focus = { x: c.x, z: c.z };
@@ -92,6 +103,7 @@ export function ballPool(ctx) {
     while (take.length < many) take.push(...rest.splice(Math.floor(dice() * rest.length), 1));
     const sides = dice() < 0.5 ? [0, 1, 3, 2] : [1, 0, 3, 2];
     if (floors) sides.splice(0, 4, 0, ...(dice() < 0.5 ? [1, 3] : [3, 1]), 2);
+    sides.push(...(dice() < 0.5 ? [0.5, 3.5, 1.5, 2.5] : [3.5, 0.5, 2.5, 1.5])); // au-delà de quatre, dans les coins
     // Ceux qui s'ouvrent vers l'est se tournent pour que chacun ait bien son côté.
     return take.map((kind, i) => ({ kind, side: ['passerelle et toboggan', 'toboggan en spirale', 'pont de singe', 'tyrolienne'].includes(kind) ? (sides[i] + 3) % 4 : sides[i], wall: sides[i] }));
   };
@@ -179,10 +191,10 @@ export function ballPool(ctx) {
     stage.position.set(0, base, 0);
     for (const s of surfaces) removeSurface(s);
     surfaces = [];
-    const surface = (x0, z0, x1, z1, h) => surfaces.push(addSurface(x0, z0, x1, z1, typeof h === 'function' ? (x, z) => base + h(x, z) : base + h));
+    const surface = (x0, z0, x1, z1, h, { levels, ...more } = {}) => surfaces.push(addSurface(x0, z0, x1, z1, typeof h === 'function' ? (x, z) => base + h(x, z) : base + h, 0.55, { ...more, levels: levels && ((x, z) => levels(x, z).map((v) => base + v)) }));
     // Au fond des mers profondes, le plancher est à la hauteur du ponton.
     if (base) surface(at.x - radius() - 9, at.z - radius() - 9, at.x + radius() + 9, at.z + radius() + 9, (x, z) => (Math.hypot(x - at.x, z - at.z) <= radius() + 9 ? 0 : -base));
-    jeux = kit.map((o) => stageFor(o.kind, { stage, surface, x: at.x, z: at.z, R: radius(), h: local(), base, side: o.side, floors: Math.max(1, floors) }));
+    jeux = kit.map((o) => stageFor(o.kind, { stage, surface, x: at.x, z: at.z, R: radius(), h: local(), base, side: o.side, floors: Math.max(1, floors), G: scale(), habit: HABITS[habit][1], full: kit.length > 3 }));
     bake(stage);
     applyStyle(stage);
   };
@@ -240,6 +252,9 @@ export function ballPool(ctx) {
   const shrink = () => {
     size = Math.min(size, 1);
     depth = Math.min(depth, 2);
+    grand = Math.min(grand, 1);
+    if (many > 4) many = settings[2].at = 4;
+    settings.find((s) => s.id === 'ampleur').at = grand;
     settings[0].at = size;
     settings[1].at = depth;
   };
@@ -334,6 +349,7 @@ export function ballPool(ctx) {
     // Qui est dans la mer la suit, là où elle va.
     const inside = [...ctx.walkers()].filter(({ walk }) => walk === p.walk || Math.hypot(walk.pos.x - at.x, walk.pos.z - at.z) < radius() + 10);
     const was = at.x !== c.x, deepBefore = base; // là où la mer se trouvait encore
+    if (fit()) text = `${text} La mer s’élargit à ${SIZES[size]} mètres pour leur faire de la place.`;
     build(p.walk);
     write();
     wayBack(far());
@@ -346,7 +362,7 @@ export function ballPool(ctx) {
   const settings = [
     { id: 'taille', title: 'Taille', names: SIZES.map((s) => `${s} m`), at: size, set: (i, p) => ((size = i), remake(p, `La mer de balles fait ${SIZES[i]} mètres de large.`)) },
     { id: 'fond', title: 'Profondeur', names: DEPTHS.map((d) => d.name), at: depth, set: (i, p) => ((depth = i), remake(p, `Des balles ${DEPTHS[i].said} !`)) },
-    { id: 'etage', title: 'Équipements', names: ['aucun', '1', '2', '3', '4'], at: many, set: (i, p) => {
+    { id: 'etage', title: 'Équipements', names: ['aucun', '1', '2', '3', '4', '5', '6', '7', '8'], at: many, set: (i, p) => {
       many = i;
       if (!i) floors = settings[3].at = 0;
       remake(p, i ? `Autour de la mer : ${said()}.` : 'Plus d’équipement : la mer, rien que la mer.');
@@ -363,7 +379,13 @@ export function ballPool(ctx) {
       remake(p, `Autour de la mer : ${said()}.`);
     } },
     { id: 'plan', title: 'Disposition', names: Array.from({ length: LAYOUTS }, (_, i) => `n° ${i + 1}`), at: layout, set: (i, p) => ((layout = i), remake(p, many ? `Autour de la mer : ${said()}.` : 'Choisissez d’abord un équipement.')) },
-    { id: 'teintes', title: 'Couleurs', names: TINTS.map((t) => t[0]), at: tone, set: (i, p) => ((tone = i), dye(), say(p, `Couleurs : ${TINTS[i][0]}.`)) },
+    { id: 'ampleur', title: 'Taille des équipements', names: GRAND.map((g) => g[0]), at: grand, set: (i, p) => {
+      grand = i;
+      if (i > 1 && !many) many = settings[2].at = 2;
+      remake(p, i > 1 ? `Des équipements ${['', '', 'une fois et demie plus grands', 'deux fois plus grands', 'trois fois plus grands', 'quatre fois plus grands'][i]} !` : i ? 'Des équipements de taille normale.' : 'Plus la mer est large, plus les équipements sont grands.');
+    } },
+    { id: 'habits', title: 'Couleurs des équipements', names: HABITS.map((t) => t[0]), at: habit, set: (i, p) => ((habit = i), buildStage(), say(p, `Équipements : ${HABITS[i][0]}.`)) },
+    { id: 'teintes', title: 'Couleurs des balles', names: TINTS.map((t) => t[0]), at: tone, set: (i, p) => ((tone = i), dye(), say(p, `Couleurs : ${TINTS[i][0]}.`)) },
     { id: 'monde', title: 'Compagnie', names: ['seul', '3 visiteurs', '8 visiteurs', '15 visiteurs', '24 visiteurs'], at: crowd, set: (i, p) => ((crowd = i), gather(), say(p, i ? 'Des visiteurs vous rejoignent.' : 'La mer est à vous seul.')) },
   ];
 
@@ -666,7 +688,7 @@ export function ballPool(ctx) {
         const next = jeux.find((o) => !run.done.has(o.kind));
         run.status(run.up ? 'Plongez !' : next ? `Montez : ${next.kind}` : '', `${run.done.size} / ${jeux.length} · ${Math.round(run.time)} s`);
         if (run.done.size >= jeux.length) run.end(true, `Tout fait en ${Math.round(run.time)} secondes !`);
-        else if (run.time > 180) run.end(false, 'Trois minutes : la mer va fermer.');
+        else if (run.time > 180 * Math.max(1, scale())) run.end(false, 'Le temps a filé : la mer va fermer.');
       },
       stop(run) {
         if (run.alone && kit !== run.shared.kit) equip(run.shared.kit);
@@ -674,7 +696,17 @@ export function ballPool(ctx) {
     },
   ];
 
-  const place = { id: 'balles', name: 'La mer de balles', settings, defis, gestes };
+  const place = { id: 'balles', name: 'La mer de balles', settings, defis, gestes, jeux: () => jeux,
+    extras: [{ label: 'Surprise : tout au hasard', rule: 'Taille, profondeur, équipements, château, couleurs : le parc choisit pour vous. Jamais deux fois la même mer.', run: (p) => surprise(p) }] };
+  // Un tirage complet, mais toujours raisonnable : ni mer vide, ni profondeur de deux cents mètres une fois sur deux.
+  const surprise = (p) => {
+    const any = (n, from = 0) => from + Math.floor(Math.random() * (n - from));
+    const drawn = { taille: any(5), fond: Math.random() < 0.75 ? any(3) : any(6, 3), etage: any(9, 2), chateau: Math.random() < 0.5 ? 0 : any(6, 1), premier: any(FIRST.length), plan: any(LAYOUTS), ampleur: any(GRAND.length), habits: any(HABITS.length), teintes: any(TINTS.length), monde: any(CROWDS.length, 1) };
+    for (const s of settings) s.at = drawn[s.id] ?? s.at;
+    ({ taille: size, fond: depth, etage: many, chateau: floors, premier: first, plan: layout, ampleur: grand, habits: habit, teintes: tone, monde: crowd } = drawn);
+    dye();
+    remake(p, `Surprise ! ${many} équipement${many > 1 ? 's' : ''} ${GRAND[grand][0] === 'normale' ? 'de taille normale' : GRAND[grand][1] ? `en ${GRAND[grand][0]}` : 'à l’échelle de la mer'}, couleurs ${HABITS[habit][0]}.`);
+  };
   ctx.zones.push((p) => {
     const q = p.walk.pos, R = radius();
     // La zone englobe la mer, son ponton et l'équipement.

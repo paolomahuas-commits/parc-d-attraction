@@ -4,10 +4,10 @@ import { THREE, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
 import { paint, glow, box, cyl, ball, cone, put, group } from '../park/kit.js';
 
-const COLORS = [['Rouge', '#e2475f'], ['Bleu', '#2f6fd0'], ['Jaune', '#ffc531'], ['Vert', '#2f9a5a'], ['Violet', '#7c5cd6'], ['Rose', '#ff7ab8'], ['Turquoise', '#12b5a5'], ['Noir', '#2b2b38']];
-export const BONNETS = [['Tête nue', null], ['À pompon', 'pompon'], ['Rayé', 'raye'], ['Péruvien', 'perou'], ['Chapka', 'chapka'], ['Cache-oreilles', 'oreilles'], ['Lutin', 'lutin'], ['Bois de renne', 'renne'], ['Ourson', 'ourson'], ['Casque de ski', 'casque']];
-const SCARVES = [['Sans écharpe', null], ['Unie', 'unie'], ['Rayée', 'rayee'], ['Très longue', 'longue'], ['Tour de cou', 'tube'], ['Plaid', 'plaid']];
-const GLOVES = [['Mains nues', null], ['Moufles', 'moufles'], ['Gants', 'gants'], ['Moufles à revers', 'revers'], ['Gants de ski', 'ski'], ['Mitaines', 'mitaines']];
+const COLORS = [['Rouge', '#e2475f'], ['Bleu', '#2f6fd0'], ['Jaune', '#ffc531'], ['Rose', '#ff7ab8']];
+export const BONNETS = [['Tête nue', null], ['À pompon', 'pompon'], ['Chapka', 'chapka'], ['Ourson', 'ourson']];
+const SCARVES = [['Sans écharpe', null], ['Unie', 'unie'], ['Rayée', 'rayee'], ['Très longue', 'longue']];
+const GLOVES = [['Mains nues', null], ['Moufles', 'moufles'], ['Gants', 'gants'], ['Gants de ski', 'ski']];
 const white = () => paint('#fffaf2', { rough: 1 });
 const dome = (r, from = 0, to = Math.PI / 2) => new THREE.SphereGeometry(r, 20, 12, 0, Math.PI * 2, from, to);
 
@@ -100,7 +100,10 @@ export function outfit(n) {
   if (!looks.has(n)) {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(key(n))); } catch { /* stockage refusé */ }
-    looks.set(n, { bonnet: 0, couleur: 0, echarpe: 0, couleur2: 1, gants: 0, couleur3: 0, ...saved });
+    const look = { bonnet: 0, couleur: 0, echarpe: 0, couleur2: 1, gants: 0, couleur3: 0, ...saved };
+    // Une tenue gardée d'avant peut désigner un modèle qui n'est plus en vente.
+    for (const [field, list] of [['bonnet', BONNETS], ['echarpe', SCARVES], ['gants', GLOVES], ['couleur', COLORS], ['couleur2', COLORS], ['couleur3', COLORS]]) look[field] %= list.length;
+    looks.set(n, look);
   }
   return looks.get(n);
 }
@@ -175,7 +178,6 @@ export function fitting(park, guest) {
       sound.star();
       main();
     } },
-    { label: 'Tout retirer', run: () => { Object.assign(o, { bonnet: 0, echarpe: 0, gants: 0 }); wearAll(park, p); main(); } },
   ]);
   main();
 }

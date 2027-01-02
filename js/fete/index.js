@@ -15,7 +15,6 @@ import { Accueil } from './accueil.js';
 import { Telephone } from './telephone.js';
 import { drawLogo, drawPoster, POSTERS } from './identite.js';
 import { t, Langue } from './langue.js';
-import { feast } from './partage.js';
 
 const tmp = new THREE.Vector3();
 
@@ -627,6 +626,5 @@ class Fete {
     this.jeux.update(dt, time);
     this.accueil.update(dt, time);
     this.telephone.update(dt);
-    feast(dt);
   }
 }
