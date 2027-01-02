@@ -592,6 +592,8 @@ body.sky:not(.haut) #carte, body.dressing #carte, body.model #carte { display: n
 .defi .traits li.on { background: var(--sugar); color: var(--ink); }
 .defi .traits li.juste b::after { content: ' ✓'; color: #2fbf6a; }
 .defi .traits li.faux b::after { content: ' ✗'; color: #ff4d6d; }
+.defi canvas.danse { position: absolute; left: 50%; bottom: 15%; width: min(560px, 74vw); height: auto; transform: translateX(-50%); }
+body.duo .defi canvas.danse { width: 42vw; }
 .defi canvas.visee { position: absolute; left: 20px; top: 27%; width: min(170px, 22vw); height: auto; }
 body.duo .defi .traits { width: min(280px, 44vw); font-size: 0.72rem; bottom: 120px; }
 body.duo .defi canvas.ecu { width: 16vw; } body.duo .defi canvas.visee { width: 13vw; left: 10px; }

@@ -19,6 +19,7 @@ export const CHATEAU_JEUX = [
   ['La catapulte', 'S’installer dans la catapulte'], ['Le dragon', 'Monter sur le dragon'],
   ['L’atelier des blasons', 'Composer votre blason'], ['Les joutes à cheval', 'Entrer en lice'],
   ['La défense des remparts', 'Monter aux remparts'], ['La couveuse du dragon', 'S’occuper de l’œuf'],
+  ['La boutique de costumes', 'Essayer un costume'], ['Le banquet du roi', 'S’asseoir au banquet'], ['Le bal masqué', 'Ouvrir le bal'], ['Le passage secret', 'Lire le parchemin'],
 ];
 export const COULEURS = [['Rouge', '#d8364a'], ['Bleu', '#3f7fd8'], ['Or', '#f0b429'], ['Vert', '#2fa85f'], ['Violet', '#7c4fd0'], ['Rose', '#ff6aa8'], ['Turquoise', '#16b3a6'], ['Noir', '#3a3550']];
 
@@ -29,8 +30,10 @@ export const moat = (x, z) => {
 };
 // Où l'on marche dehors : la cour, le pont et l'esplanade du portail.
 const YARD = [[-WALL.x + 1.9, WALL.north + 1.9, WALL.x - 1.9, WALL.south - 1.9], [-2.3, WALL.south - 4, 2.3, WALL.south + 18], [-17, WALL.south + 16, 17, WALL.south + 40]];
-const rooms = []; // les pièces où l'on marche, ajoutées par l'évasion : rectangles du monde
-export const addRooms = (list) => { rooms.length = 0; rooms.push(...list); };
+// Les pièces où l'on marche, hors de la cour : rectangles du monde, par lieu (évasion, grande salle, cachette).
+let rooms = [];
+const byPlace = new Map();
+export const addRooms = (list, place = 'evasion') => { byPlace.set(place, list); rooms = [...byPlace.values()].flat(); };
 export function keepInside(p) {
   let best = null, far = Infinity;
   const all = p.z < C.z - 250 ? rooms : YARD;
@@ -164,17 +167,17 @@ export const waveFlags = (time) => {
 };
 
 // ---------- Une attraction : ses réglages, ses défis, son rond doré ----------
-export function attraction(ctx, { id, name, at: [x, z, r], label, verb, settings, defis, onSet, apercu, gestes, swap }) {
+export function attraction(ctx, { id, name, at: [x, z, r], label, verb, settings, defis, onSet, apercu, gestes, swap, lire }) {
   const chosen = Object.fromEntries(settings.map(([key, , , start = 0]) => [key, start])), lists = Object.fromEntries(settings.map(([key, , list]) => [key, list]));
   const opt = (key) => lists[key][chosen[key]][1], host = `chateau-${id}`;
   for (const d of defis) d.gain ??= (win) => (win ? 200 : 50);
   const place = (p) => ({
     id: host, name, defis, apercu, gestes: gestes?.(p), swap,
     settings: settings.filter(([key]) => key !== 'duo' || ctx.duo()).map(([key, title, list]) => ({
-      id: key, title, names: list.map((v) => v[0]), at: chosen[key],
+      id: key, title, names: list.map((v) => v[0]), at: lire?.(key, p) ?? chosen[key],
       set: (i, p) => {
         chosen[key] = i;
-        const note = onSet?.(key, opt(key), chosen);
+        const note = onSet?.(key, opt(key), chosen, p);
         ctx.toast(p.guest, typeof note === 'string' ? note : `${list[i][0]}.`);
       },
     })),

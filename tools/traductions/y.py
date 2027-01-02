@@ -740,10 +740,291 @@ Faites éclore d’autres œufs pour agrandir la famille.|Hatch more eggs to gro
 7 mélanges|7 shuffles|7 mezclas|7 مرات
 10 mélanges|10 shuffles|10 mezclas|10 مرات
 15 mélanges|15 shuffles|15 mezclas|15 مرة
+Affamés|Starving|Hambrientos|جائعون جدًا
+Ailes de chauve-souris|Bat wings|Alas de murciélago|جناحا خفاش
+Appuyez sur la flèche quand elle entre dans le cercle|Press the arrow when it enters the circle|Pulse la flecha cuando entre en el círculo|اضغطوا السهم عندما يدخل الدائرة
+Argent|Silver|Plata|فضة
+Aucun masque ne vous résiste !|No mask can fool you!|¡Ninguna máscara se le resiste!|لا قناع يخدعكم!
+Aucun trésor pour l’instant. Lisez l’énigme et cherchez !|No treasure yet. Read the riddle and search!|Ningún tesoro por ahora. ¡Lea el acertijo y busque!|لا كنوز بعد. اقرؤوا اللغز وابحثوا!
+Baguette magique|Magic wand|Varita mágica|عصا سحرية
+Beignets sucrés|Sugared doughnuts|Rosquillas azucaradas|دونات محلاة
+Bien !|Good!|¡Bien!|جيد!
+Très bien !|Very good!|¡Muy bien!|جيد جدًا!
+Blanc et argent|White and silver|Blanco y plata|أبيض وفضي
+Vert forêt|Forest green|Verde bosque|أخضر غابي
+Violet magique|Magic purple|Violeta mágico|بنفسجي سحري
+Rose bonbon|Candy pink|Rosa caramelo|وردي حلوى
+Rose et or|Pink and gold|Rosa y oro|وردي وذهبي
+Rouge royal|Royal red|Rojo real|أحمر ملكي
+Or et noir|Gold and black|Oro y negro|ذهبي وأسود
+Bois|Wood|Madera|خشب
+Boisson|Drink|Bebida|المشروب
+Bon danseur|Good dancer|Buen bailarín|راقص جيد
+Danseur|Dancer|Bailarín|راقص
+Premiers pas|First steps|Primeros pasos|الخطوات الأولى
+Virtuose|Virtuoso|Virtuoso|بارع
+Bouffon|Jester|Bufón|مهرج
+Bouquet|Bouquet|Ramo|باقة
+Cape|Cape|Capa|العباءة
+D’hermine|Ermine|De armiño|من فرو القاقم
+Étoilée|Starry|Estrellada|مرصعة بالنجوم
+Sans cape|No cape|Sin capa|بلا عباءة
+Capricieux|Fussy|Caprichosos|متقلبون
+Difficiles|Hard to please|Exigentes|صعبو الإرضاء
+Gourmands|Food lovers|Golosos|محبو الطعام
+Cavalier|Partner|Pareja|الشريك
+Ce n’était pas la commande !|That was not the order!|¡Eso no era el pedido!|لم يكن هذا هو الطلب!
+Ce n’était pas le bon masque.|That was not the right mask.|No era la máscara correcta.|لم يكن القناع الصحيح.
+Chandelles|Candlelight|Velas|ضوء الشموع
+Chaque convive réclame un plat : envoyez-lui le bon avant qu’il ne boude|Each guest asks for a dish: send the right one before they sulk|Cada comensal pide un plato: envíele el correcto antes de que se enfade|كل ضيف يطلب طبقًا: أرسلوا الصحيح قبل أن يعبس
+Chaud ou froid|Hot or cold|Caliente o frío|ساخن أم بارد
+Chevalier|Knight|Caballero|فارس
+Citronnade bleue|Blue lemonade|Limonada azul|ليمونادة زرقاء
+Clair de lune|Moonlight|Claro de luna|ضوء القمر
+Feu de dragon|Dragon fire|Fuego de dragón|نار التنين
+Clients|Customers|Clientes|الزبائن
+Convives|Guests|Comensales|الضيوف
+Costume|Costume|Disfraz|الزي
+Costumes|Costumes|Disfraces|أزياء
+C’est lui !|That’s the one!|¡Es ese!|إنه هو!
+Danse|Dance|Baile|الرقصة
+Danseur précédent|Previous dancer|Bailarín anterior|الراقص السابق
+Danseur suivant|Next dancer|Bailarín siguiente|الراقص التالي
+Dessert|Dessert|Postre|الحلوى
+Dix figures sans faute de goût !|Ten figures in perfect taste!|¡Diez figuras con muy buen gusto!|عشر حركات بذوق رفيع!
+Démasqué !|Unmasked!|¡Desenmascarado!|انكشف!
+En cuisine !|To the kitchen!|¡A la cocina!|إلى المطبخ!
+Enrhumé|Stuffy|Resfriado|مزكوم
+Très fin|Very keen|Muy fino|دقيق جدًا
+Nez bouché|Blocked nose|Nariz tapada|أنف مسدود
+Votre flair|Your nose|Su olfato|حاسة شمكم
+Entrer dans la grande salle|Enter the great hall|Entrar en el gran salón|دخول القاعة الكبرى
+Bienvenue dans la grande salle : le banquet à gauche du roi, le bal au milieu.|Welcome to the great hall: the banquet by the king’s table, the ball in the middle.|Bienvenido al gran salón: el banquete junto al rey, el baile en el centro.|مرحبًا بكم في القاعة الكبرى: المأدبة قرب الملك والحفل في الوسط.
+Essayer un costume|Try on a costume|Probarse un disfraz|تجربة زي
+Examiner|Look closely|Examinar|فحص
+Examiner le massif|Look in the flower bed|Examinar el macizo|فحص حوض الزهور
+Examiner le puits|Look at the well|Examinar el pozo|فحص البئر
+Examiner les barriques|Look at the casks|Examinar las barricas|فحص البراميل الكبيرة
+Examiner les roses|Look at the roses|Examinar las rosas|فحص الورود
+Examiner les tonneaux|Look at the barrels|Examinar los toneles|فحص البراميل
+Regarder derrière le trône|Look behind the throne|Mirar detrás del trono|النظر خلف العرش
+Soulever le tonneau|Lift the barrel|Levantar el tonel|رفع البرميل
+Toucher la fontaine|Touch the fountain|Tocar la fuente|لمس النافورة
+Toucher la pierre usée|Touch the worn stone|Tocar la piedra gastada|لمس الحجر البالي
+Fouiller le foin|Search the hay|Registrar el heno|تفتيش القش
+Festoyer|Feast|Festejar|احتفال
+Flan tremblant|Wobbly flan|Flan tembloroso|فلان مرتجف
+Frites croustillantes|Crispy chips|Patatas crujientes|بطاطا مقرمشة
+Fée|Fairy|Hada|جنية
+Garniture|Side dish|Guarnición|الطبق الجانبي
+Glace trois boules|Three-scoop ice cream|Helado de tres bolas|بوظة بثلاث كرات
+Gâteau à étages|Tiered cake|Pastel de pisos|كعكة بطوابق
+Habillez tous les clients comme le modèle, le plus vite possible|Dress every customer like the model, as fast as you can|Vista a todos los clientes como el modelo, lo más rápido posible|ألبسوا كل الزبائن مثل النموذج بأسرع ما يمكن
+Hamburger médiéval|Medieval burger|Hamburguesa medieval|برغر القرون الوسطى
+Il s’est éclipsé !|He slipped away!|¡Se ha escabullido!|لقد اختفى!
+Il voulait autre chose…|They wanted something else…|Quería otra cosa…|كان يريد شيئًا آخر…
+Inviter toute la salle|Invite the whole hall|Invitar a toda la sala|دعوة القاعة كلها
+Jus de pomme|Apple juice|Zumo de manzana|عصير تفاح
+Un trésor invisible se cache dans la cour : suivez la chaleur, puis creusez dessus|An invisible treasure is hidden in the courtyard: follow the warmth, then dig|Un tesoro invisible se esconde en el patio: siga el calor y cave encima|كنز خفي في الفناء: اتبعوا الحرارة ثم احفروا فوقه
+La boussole étourdie|The dizzy compass|La brújula despistada|البوصلة الشاردة
+La boutique de costumes|The costume shop|La tienda de disfraces|متجر الأزياء
+La clé qui n’ouvre rien|The key that opens nothing|La llave que no abre nada|المفتاح الذي لا يفتح شيئًا
+La cour|The courtyard|El patio|الفناء
+La cour applaudit !|The court applauds!|¡La corte aplaude!|البلاط يصفق!
+La couronne de poche|The pocket crown|La corona de bolsillo|تاج الجيب
+La cuisine est débordée !|The kitchen is swamped!|¡La cocina está desbordada!|المطبخ غارق في العمل!
+La danse du bal|The ballroom dance|El baile del salón|رقصة الحفل
+La grotte aux trésors|The treasure cave|La cueva de los tesoros|مغارة الكنوز
+La plume du premier poème|The quill of the first poem|La pluma del primer poema|ريشة القصيدة الأولى
+La polka des bouffons|The jesters’ polka|La polca de los bufones|بولكا المهرجين
+La princesse|The princess|La princesa|الأميرة
+La reine commande…|The queen orders…|La reina pide…|الملكة تطلب…
+La reine des neiges|The snow queen|La reina de las nieves|ملكة الثلج
+La samba des épices|The spice samba|La samba de las especias|سامبا التوابل
+La tasse du géant|The giant’s cup|La taza del gigante|فنجان العملاق
+La valse des nuages|The cloud waltz|El vals de las nubes|فالس الغيوم
+Lait à la fraise|Strawberry milk|Leche con fresa|حليب بالفراولة
+Le bal masqué|The masked ball|El baile de máscaras|الحفل التنكري
+Le banquet du roi|The king’s banquet|El banquete del rey|مأدبة الملك
+Le bouffon|The jester|El bufón|المهرج
+Le canard en or|The golden duck|El pato de oro|البطة الذهبية
+Le cavalier a mal aux pieds.|Your partner’s feet hurt.|A su pareja le duelen los pies.|قدما الشريك تؤلمانه.
+Le chevalier|The knight|El caballero|الفارس
+Le coup de feu|The rush|La hora punta|وقت الذروة
+Le dé toujours chanceux|The ever-lucky die|El dado siempre afortunado|النرد المحظوظ دائمًا
+Le fromage éternel|The everlasting cheese|El queso eterno|الجبن الأبدي
+Le grelot du bouffon|The jester’s bell|El cascabel del bufón|جرس المهرج
+Le magicien|The wizard|El mago|الساحر
+Le menuet des souris|The mice’s minuet|El minué de los ratones|مينويت الفئران
+Le miroir poli|The polite mirror|El espejo educado|المرآة المهذبة
+Le passage secret|The secret passage|El pasadizo secreto|الممر السري
+Passage secret ?|Secret passage?|¿Pasadizo secreto?|ممر سري؟
+Le petit château|The little castle|El castillito|القلعة الصغيرة
+Le rock du donjon|The dungeon rock|El rock de la torre|روك البرج
+Le roi attend toujours sa tenue.|The king is still waiting for his outfit.|El rey sigue esperando su traje.|ما زال الملك ينتظر زيه.
+Le roi commande une pizza…|The king orders a pizza…|El rey pide una pizza…|الملك يطلب بيتزا…
+Le roi commande…|The king orders…|El rey pide…|الملك يطلب…
+Le roi part en chemise de nuit…|The king leaves in his nightshirt…|El rey se va en camisón…|الملك يغادر بقميص النوم…
+Le roi vous nomme grand chef !|The king names you head chef!|¡El rey le nombra gran chef!|الملك يعينكم كبير الطهاة!
+Le rubis qui chatouille|The ticklish ruby|El rubí que hace cosquillas|الياقوتة المدغدغة
+Le sablier pressé|The hurried hourglass|El reloj de arena con prisa|الساعة الرملية المستعجلة
+Le tango du dragon|The dragon tango|El tango del dragón|تانغو التنين
+Le temps est écoulé.|Time is up.|Se acabó el tiempo.|انتهى الوقت.
+Les clients pressés|Customers in a hurry|Los clientes con prisa|الزبائن المستعجلون
+Les masques gardent leur secret.|The masks keep their secret.|Las máscaras guardan su secreto.|الأقنعة تحتفظ بسرها.
+Lire le parchemin|Read the parchment|Leer el pergamino|قراءة الرق
+Lire l’énigme|Read the riddle|Leer el acertijo|قراءة اللغز
+Loup de velours|Velvet mask|Antifaz de terciopelo|قناع مخملي
+Lune d’argent|Silver moon|Luna de plata|قمر فضي
+L’épouvantail|The scarecrow|El espantapájaros|الفزاعة
+L’étoile tombée|The fallen star|La estrella caída|النجمة الساقطة
+L’œuf de dragon fossile|The fossil dragon egg|El huevo de dragón fósil|بيضة التنين المتحجرة
+Magicien|Wizard|Mago|ساحر
+Mains libres|Empty hands|Manos libres|يدان حرتان
+Marotte|Jester’s stick|Cetro de bufón|عصا المهرج
+Montagne de purée|Mash mountain|Montaña de puré|جبل من الهريس
+Ouvrir le bal|Open the ball|Abrir el baile|افتتاح الحفل
+Papillon|Butterfly|Mariposa|فراشة
+Pas en arrière|Step back|Paso atrás|خطوة إلى الخلف
+Pas en avant|Step forward|Paso adelante|خطوة إلى الأمام
+Pas à droite|Step right|Paso a la derecha|خطوة إلى اليمين
+Pas à gauche|Step left|Paso a la izquierda|خطوة إلى اليسار
+Petits légumes|Little vegetables|Verduritas|خضار صغيرة
+Pirate|Pirate|Pirata|قرصان
+Pizza du roi|King’s pizza|Pizza del rey|بيتزا الملك
+Plaire au roi|Please the king|Complacer al rey|إرضاء الملك
+Plat|Main dish|Plato|الطبق
+Plat de droite|Dish on the right|Plato de la derecha|الطبق الأيمن
+Plat de gauche|Dish on the left|Plato de la izquierda|الطبق الأيسر
+Plumes de paon|Peacock feathers|Plumas de pavo real|ريش الطاووس
+Poisson couronné|Crowned fish|Pescado coronado|سمكة متوجة
+Porcelaine bleue|Blue china|Porcelana azul|خزف أزرق
+Porter un toast|Make a toast|Hacer un brindis|رفع نخب
+Potion verte|Green potion|Poción verde|جرعة خضراء
+Poulet rôti|Roast chicken|Pollo asado|دجاج مشوي
+Pressé|In a hurry|Con prisa|مستعجل
+Quel flair !|What a nose!|¡Qué olfato!|يا لها من حاسة!
+Quelle élégance !|So elegant!|¡Qué elegancia!|يا للأناقة!
+Quelqu’un a gravé : « Presque ! »|Someone carved: “Almost!”|Alguien grabó: «¡Casi!»|نقش أحدهم: «تقريبًا!»
+Rien ici, à part une araignée qui vous salue.|Nothing here, except a spider waving at you.|Aquí no hay nada, salvo una araña que le saluda.|لا شيء هنا سوى عنكبوت يحييكم.
+Vous trouvez une chaussette. Une seule.|You find a sock. Just one.|Encuentra un calcetín. Solo uno.|وجدتم جوربًا. واحدًا فقط.
+Un courant d’air vous tire la langue.|A draught sticks its tongue out at you.|Una corriente de aire le saca la lengua.|تيار هواء يمد لسانه لكم.
+Une souris referme sa porte, vexée.|A mouse shuts its door, offended.|Un ratón cierra su puerta, ofendido.|فأر يغلق بابه منزعجًا.
+Seulement de la poussière… et un vieux bonbon.|Only dust… and an old sweet.|Solo polvo… y un caramelo viejo.|غبار فقط… وحلوى قديمة.
+Là où dort le jus de pomme, le mur sonne creux.|Where the apple juice sleeps, the wall sounds hollow.|Donde duerme el zumo de manzana, la pared suena hueca.|حيث ينام عصير التفاح، يبدو الجدار أجوف.
+Je suis rond et profond, et je vous rends votre voix.|I am round and deep, and I give you back your voice.|Soy redondo y profundo, y le devuelvo su voz.|أنا مستدير وعميق وأعيد إليكم صوتكم.
+Les chevaux me mangent, les aiguilles s’y perdent.|Horses eat me, needles get lost in me.|Los caballos me comen, las agujas se pierden en mí.|تأكلني الخيول وتضيع فيّ الإبر.
+Nous piquons qui nous cueille, non loin du grand escalier.|We prick whoever picks us, not far from the great steps.|Pinchamos a quien nos coge, cerca de la gran escalera.|نخز من يقطفنا، غير بعيد عن الدرج الكبير.
+L’eau y danse toute la journée sans jamais se fatiguer.|Water dances here all day and never gets tired.|El agua baila aquí todo el día sin cansarse.|يرقص الماء هنا طوال اليوم دون تعب.
+Trois sœurs de bois gardent le mur de l’est.|Three wooden sisters guard the east wall.|Tres hermanas de madera guardan el muro del este.|ثلاث أخوات من خشب يحرسن الجدار الشرقي.
+Le roi me tourne le dos sans le savoir.|The king turns his back on me without knowing it.|El rey me da la espalda sin saberlo.|الملك يدير لي ظهره دون أن يعلم.
+Parmi les fleurs, du côté où le bouffon jongle.|Among the flowers, on the side where the jester juggles.|Entre las flores, del lado donde el bufón hace malabares.|بين الزهور، في الجهة التي يتلاعب فيها المهرج بالكرات.
+Derrière les épices, on roule mais on ne parle pas.|Behind the spices, one rolls but never speaks.|Detrás de las especias, uno rueda pero no habla.|خلف التوابل، من يتدحرج ولا يتكلم.
+Au pied du donjon, une pierre a été trop caressée.|At the foot of the keep, one stone has been stroked too often.|Al pie de la torre, una piedra ha sido demasiado acariciada.|عند سفح البرج، حجر لمسته الأيدي كثيرًا.
+Qui est sous le masque ?|Who is behind the mask?|¿Quién está tras la máscara?|من خلف القناع؟
+Regardez bien la tenue demandée, puis retrouvez-la de mémoire|Study the outfit, then find it again from memory|Mire bien el traje pedido y reconstrúyalo de memoria|تأملوا الزي المطلوب ثم أعيدوه من الذاكرة
+Retenez la commande du roi, puis servez les plats dans l’ordre|Remember the king’s order, then serve the dishes in order|Recuerde el pedido del rey y sirva los platos en orden|احفظوا طلب الملك ثم قدموا الأطباق بالترتيب
+Retenez le masque montré, puis retrouvez-le parmi les danseurs|Remember the mask shown, then find it among the dancers|Recuerde la máscara y encuéntrela entre los bailarines|احفظوا القناع ثم اعثروا عليه بين الراقصين
+Retenez bien ce masque.|Remember this mask well.|Recuerde bien esta máscara.|احفظوا هذا القناع جيدًا.
+Retenez-la bien…|Remember it well…|Recuérdela bien…|احفظوه جيدًا…
+Copiez la tenue du mannequin de gauche.|Copy the outfit on the left-hand model.|Copie el traje del maniquí de la izquierda.|انسخوا زي التمثال الأيسر.
+Regardez les pas…|Watch the steps…|Mire los pasos…|راقبوا الخطوات…
+À vous : gauche, droite, puis A.|Your turn: left, right, then A.|Su turno: izquierda, derecha y luego A.|دوركم: يسار، يمين، ثم A.
+Reine|Queen|Reina|ملكة
+Roi|King|Rey|ملك
+Renard|Fox|Zorro|ثعلب
+Troubadour|Troubadour|Trovador|شاعر جوال
+Remonter|Go up|Subir|صعود
+Remonter dans la cour|Go back up to the courtyard|Subir al patio|الصعود إلى الفناء
+Reprendre vos vêtements|Put your own clothes back on|Recuperar su ropa|استعادة ملابسكم
+Retourner dans la cour|Back to the courtyard|Volver al patio|العودة إلى الفناء
+Revoilà votre cachette. Un nouveau trésor viendra à la prochaine visite.|Here is your hideout again. A new treasure will come on your next visit.|Aquí está otra vez su escondite. En la próxima visita habrá un nuevo tesoro.|ها هو مخبؤكم من جديد. كنز جديد في الزيارة القادمة.
+Votre collection est complète ! Voici 25 jetons.|Your collection is complete! Here are 25 tokens.|¡Su colección está completa! Aquí tiene 25 fichas.|اكتملت مجموعتكم! إليكم 25 قطعة.
+Rien ici. Suivez la chaleur.|Nothing here. Follow the warmth.|Nada aquí. Siga el calor.|لا شيء هنا. اتبعوا الحرارة.
+Trouvé ! Au suivant.|Found it! On to the next.|¡Encontrado! A por el siguiente.|وجدتموه! إلى التالي.
+Vous brûlez ! Encore un peu…|You are burning! A little more…|¡Se quema! Un poco más…|أنتم قريبون جدًا! قليلًا بعد…
+Riz en étoile|Star-shaped rice|Arroz en estrella|أرز على شكل نجمة
+Rythme|Pace|Ritmo|الإيقاع
+Répétez après moi|Repeat after me|Repita conmigo|كرروا بعدي
+Sa Majesté se régale !|Their Majesty loves it!|¡Su Majestad disfruta!|جلالته يستمتع!
+Salade du jardin|Garden salad|Ensalada del huerto|سلطة الحديقة
+Sans masque|No mask|Sin máscara|بلا قناع
+Sceptre|Sceptre|Cetro|صولجان
+Servez ce qu’il montre, vite !|Serve what they show, quickly!|¡Sirva lo que muestra, rápido!|قدموا ما يطلبه بسرعة!
+Servir votre assiette|Serve your plate|Servir su plato|تقديم طبقكم
+Sirop d’étoiles|Star syrup|Sirope de estrellas|شراب النجوم
+Soupe magique|Magic soup|Sopa mágica|حساء سحري
+S’asseoir au banquet|Sit at the banquet|Sentarse al banquete|الجلوس إلى المأدبة
+S’habiller|Dress up|Vestirse|ارتداء
+Tarte aux fraises|Strawberry tart|Tarta de fresas|فطيرة فراولة
+Temps pour regarder|Time to look|Tiempo para mirar|وقت المشاهدة
+Tour de crêpes|Pancake tower|Torre de crepes|برج الفطائر
+Tourte géante|Giant pie|Empanada gigante|فطيرة عملاقة
+Tous les clients sont ravis !|Every customer is thrilled!|¡Todos los clientes están encantados!|كل الزبائن سعداء!
+Tout le monde en piste !|Everybody on the floor!|¡Todos a la pista!|الجميع إلى الحلبة!
+On reprend son souffle.|Time to catch your breath.|A recuperar el aliento.|لنلتقط أنفاسنا.
+Tout le monde est repu !|Everyone is full!|¡Todos están llenos!|شبع الجميع!
+Trop tard : il boude.|Too late: they are sulking.|Demasiado tarde: está enfadado.|فات الأوان: إنه عابس.
+Très calme|Very calm|Muy tranquilo|هادئ جدًا
+Trésors cachés|Hidden treasures|Tesoros escondidos|كنوز مخفية
+Un costume au hasard|A random costume|Un disfraz al azar|زي عشوائي
+Un masque au hasard|A random mask|Una máscara al azar|قناع عشوائي
+Une belle soirée !|A lovely evening!|¡Una velada preciosa!|أمسية رائعة!
+Vaisselle|Tableware|Vajilla|الأواني
+Vos pieds ont deux chaussures gauches…|You have two left feet…|Tiene dos pies izquierdos…|لديكم قدمان يساريتان…
+Vos vêtements|Your own clothes|Su ropa|ملابسكم
+Vous voilà de nouveau vous-même.|You are yourself again.|Vuelve a ser usted mismo.|عدتم كما كنتم.
+Votre cavalier montre des pas : refaites-les dans le même ordre|Your partner shows some steps: repeat them in the same order|Su pareja muestra unos pasos: repítalos en el mismo orden|يعرض شريككم خطوات: أعيدوها بالترتيب نفسه
+Votre collection|Your collection|Su colección|مجموعتكم
+Votre masque|Your mask|Su máscara|قناعكم
+Vous êtes l’étoile du bal !|You are the star of the ball!|¡Es la estrella del baile!|أنتم نجم الحفل!
+À vous ! Haut et bas : la ligne. Gauche et droite : le choix.|Your turn! Up and down: the line. Left and right: the choice.|¡Su turno! Arriba y abajo: la línea. Izquierda y derecha: la opción.|دوركم! أعلى وأسفل: السطر. يمين ويسار: الخيار.
+À vous de danser !|Your turn to dance!|¡Le toca bailar!|دوركم في الرقص!
+Épée en mousse|Foam sword|Espada de espuma|سيف إسفنجي
+« À la santé du château ! »|“To the health of the castle!”|«¡A la salud del castillo!»|«نخب القلعة!»
+Très chaud|Very hot|Muy caliente|ساخن جدًا
+Glacial|Freezing|Helado|متجمد
+3 clients|3 customers|3 clientes|3 زبائن
+4 clients|4 customers|4 clientes|4 زبائن
+5 clients|5 customers|5 clientes|5 زبائن
+7 clients|7 customers|7 clientes|7 زبائن
+10 clients|10 customers|10 clientes|10 زبائن
+3 commandes|3 orders|3 pedidos|3 طلبات
+5 commandes|5 orders|5 pedidos|5 طلبات
+7 commandes|7 orders|7 pedidos|7 طلبات
+10 commandes|10 orders|10 pedidos|10 طلبات
+15 commandes|15 orders|15 pedidos|15 طلبًا
+3 trésors|3 treasures|3 tesoros|3 كنوز
+5 trésors|5 treasures|5 tesoros|5 كنوز
+7 trésors|7 treasures|7 tesoros|7 كنوز
+10 trésors|10 treasures|10 tesoros|10 كنوز
+15 trésors|15 treasures|15 tesoros|15 كنزًا
 '''
 
 N = r'([\d.,]+)'
 MODELS_Y = [
+  (r'^Client ' + N + r' sur ' + N + r'$', 'Customer $1 of $2', 'Cliente $1 de $2', 'الزبون $1 من $2'),
+  (r'^Commande ' + N + r' sur ' + N + r'$', 'Order $1 of $2', 'Pedido $1 de $2', 'الطلب $1 من $2'),
+  (r'^Figure ' + N + r' sur 10$', 'Figure $1 of 10', 'Figura $1 de 10', 'الحركة $1 من 10'),
+  (r'^Figures réussies : ' + N + r'$', 'Figures completed: $1', 'Figuras logradas: $1', 'الحركات الناجحة: $1'),
+  (r'^Masque ' + N + r' sur 8$', 'Mask $1 of 8', 'Máscara $1 de 8', 'القناع $1 من 8'),
+  (r'^Masques reconnus : ' + N + r'$', 'Masks recognised: $1', 'Máscaras reconocidas: $1', 'الأقنعة المكتشفة: $1'),
+  (r'^Pas ' + N + r' sur ' + N + r'$', 'Step $1 of $2', 'Paso $1 de $2', 'الخطوة $1 من $2'),
+  (r'^Pas justes : ' + N + r' sur ' + N + r'$', 'Right steps: $1 of $2', 'Pasos correctos: $1 de $2', 'الخطوات الصحيحة: $1 من $2'),
+  (r'^Pas justes : ' + N + r' · Meilleure série : ' + N + r'$', 'Right steps: $1 · Best streak: $2', 'Pasos correctos: $1 · Mejor racha: $2', 'الخطوات الصحيحة: $1 · أفضل سلسلة: $2'),
+  (r'^Plat ' + N + r' sur ' + N + r'$', 'Dish $1 of $2', 'Plato $1 de $2', 'الطبق $1 من $2'),
+  (r'^Plats servis : ' + N + r'$', 'Dishes served: $1', 'Platos servidos: $1', 'الأطباق المقدمة: $1'),
+  (r'^Plats servis : ' + N + r' sur ' + N + r'$', 'Dishes served: $1 of $2', 'Platos servidos: $1 de $2', 'الأطباق المقدمة: $1 من $2'),
+  (r'^Série : ' + N + r'$', 'Streak: $1', 'Racha: $1', 'السلسلة: $1'),
+  (r'^Tenue ' + N + r' sur ' + N + r'$', 'Outfit $1 of $2', 'Traje $1 de $2', 'الزي $1 من $2'),
+  (r'^' + N + r' détails justes sur 4\.$', '$1 correct details out of 4.', '$1 detalles correctos de 4.', '$1 تفاصيل صحيحة من 4.'),
+  (r'^Trésor trouvé : (.+) ! Votre collection : ' + N + r' sur ' + N + r'\. Et 25 jetons\.$', 'Treasure found: $1! Your collection: $2 of $3. Plus 25 tokens.', '¡Tesoro encontrado: $1! Su colección: $2 de $3. Y 25 fichas.', 'وجدتم كنزًا: $1! مجموعتكم: $2 من $3. و25 قطعة.'),
+  (r'^Trésors : ' + N + r'$', 'Treasures: $1', 'Tesoros: $1', 'الكنوز: $1'),
+  (r'^Trésors : ' + N + r' sur ' + N + r'$', 'Treasures: $1 of $2', 'Tesoros: $1 de $2', 'الكنوز: $1 من $2'),
+  (r'^Trésors trouvés : ' + N + r' sur ' + N + r'\. Le dernier : (.+)\.$', 'Treasures found: $1 of $2. The latest: $3.', 'Tesoros encontrados: $1 de $2. El último: $3.', 'الكنوز المكتشفة: $1 من $2. الأخير: $3.'),
+  (r'^La salle se lève ! Votre assiette reçoit ' + N + r' sur 20\.$', 'The hall rises! Your plate scores $1 out of 20.', '¡La sala se pone en pie! Su plato recibe $1 de 20.', 'القاعة تقف! نال طبقكم $1 من 20.'),
+  (r'^Quel festin ! Votre assiette reçoit ' + N + r' sur 20\.$', 'What a feast! Your plate scores $1 out of 20.', '¡Qué festín! Su plato recibe $1 de 20.', 'يا لها من وليمة! نال طبقكم $1 من 20.'),
+  (r'^Votre assiette reçoit ' + N + r' sur 20\. Le roi murmure : « J’aurais préféré .+ »$', 'Your plate scores $1 out of 20. The king whispers: “I would have liked another dessert…”', 'Su plato recibe $1 de 20. El rey murmura: «Habría preferido otro postre…»', 'نال طبقكم $1 من 20. همس الملك: «كنت أفضل حلوى أخرى…»'),
   (r'^Bonnes réponses : ' + N + r'$', 'Right answers: $1', 'Respuestas correctas: $1', 'إجابات صحيحة: $1'),
   (r'^Chaleur : ' + N + r' %$', 'Warmth: $1%', 'Calor: $1 %', 'الدفء: $1%'),
   (r'^Dragonnets élevés : ' + N + r'$', 'Baby dragons raised: $1', 'Dragoncitos criados: $1', 'التنانين التي ربيتموها: $1'),

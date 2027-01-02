@@ -27,15 +27,15 @@ Les points marqués « FAIT » sont dans le jeu ; les autres ne sont pas réalis
 
 ### Le château
 1. FAIT : Un tournoi de joutes à cheval : viser le bouclier, tenir la lance, choisir ses couleurs.
-2. Un banquet où l'on compose son assiette et où les convives réagissent.
+2. FAIT : Un banquet où l'on compose son assiette et où les convives réagissent.
 3. FAIT : Votre blason : forme, animal, couleurs et devise, affiché ensuite sur les bannières du château.
 4. FAIT : Dix énigmes de plus dans l'évasion, pour ne jamais retrouver la même partie.
 5. FAIT : Une évasion d'un autre thème : pyramide, sous-marin, vaisseau ou manoir.
 6. FAIT : L'attaque du château : défendre les remparts avec la catapulte contre des assaillants en mousse.
 7. FAIT : Votre dragon : taille, cornes, ailes, motifs, nom, et un œuf à faire éclore.
-8. Un bal masqué le soir, avec une danse à suivre et un masque au choix.
-9. Une boutique de costumes : chevalier, reine, magicien, bouffon, dragon.
-10. Un passage secret caché dans la cour, différent à chaque visite.
+8. FAIT : Un bal masqué le soir, avec une danse à suivre et un masque au choix.
+9. FAIT : Une boutique de costumes : chevalier, reine, magicien, bouffon, dragon.
+10. FAIT : Un passage secret caché dans la cour, différent à chaque visite.
 
 ### Les manèges
 11. FAIT : Le turbo sur les manèges qui ne l'affichent pas encore : carrousel, toboggan géant, tyrolienne, élastique, catapulte, chenille et manège des étoiles.

@@ -9,6 +9,7 @@ import { poses } from '../fete/outils.js';
 import { sound } from '../audio.js';
 import { paint, glow, box, cyl, ball, cone, ring, put, group, beam, board, bake, bakeByArea, lamps, swag, cloth, sheet } from '../park/kit.js';
 import { waterUniforms } from '../world.js';
+import { abri } from '../fx/weather.js';
 import { C, WALL, KEEP, WATER, clamp, moat, keepInside, pierre, pave, tuile, bloc, fut, toit, tour, creneaux, waveFlags, flags } from './lieu.js';
 import { porte } from './portail.js';
 import { evasion } from './evasion.js';
@@ -20,6 +21,9 @@ import { blason as atelierBlason } from './blason.js';
 import { joutes, LICE } from './joutes.js';
 import { siege } from './siege.js';
 import { dragonnet } from './dragonnet.js';
+import { costumes } from './costumes.js';
+import { passage } from './passage.js';
+import { grandeSalle } from './salle.js';
 
 const MAIL = '#b9c0cc', DARK = '#2b2440', GOLD = '#ffc531';
 const gold = () => paint(GOLD, { rough: 0.3, metal: 0.6 }), steel = () => paint(MAIL, { rough: 0.28, metal: 0.8 }), wood = () => paint('#8a5a34', { rough: 0.9 }), dark = () => paint(DARK, { rough: 0.8 });
@@ -348,7 +352,7 @@ export function buildChateau(park, { say, confetti, leave }) {
   };
   ctx.cour = gestes;
 
-  for (const build of [evasion, train, toboggan, catapulte, dragon, atelierBlason, joutes, siege, dragonnet]) build(ctx);
+  for (const build of [evasion, train, toboggan, catapulte, dragon, atelierBlason, joutes, siege, dragonnet, costumes, passage, grandeSalle]) build(ctx);
   // La cour elle-même, quand on n'est devant aucune attraction.
   park.plus.ctx.zones.push((p) => (!p.guest.riding && p.walk.course === area && p.walk.pos.z > C.z - 60 && !park.croix?.defis.runs.get(p) ? { up: gestes.up, down: gestes.down } : null));
 
@@ -358,12 +362,15 @@ export function buildChateau(park, { say, confetti, leave }) {
   area.grid = new SolidGrid(solids);
   area.group = root;
   root.visible = false;
+  let gone = true;
   area.update = (dt, time, guests) => {
     const on = guests.length > 0;
     root.visible = on;
-    if (!on) return;
+    if (!on) { if (!gone) { gone = true; abri.on = false; ctx.passageNeuf?.(); } return; }
+    gone = false;
     const outside = guests.some((w) => w.pos.z > C.z - 250 && w.pos.x > C.x - 300);
     site.visible = outside;
+    abri.on = !outside;
     if (outside) { tick(dt, time, guests); waveFlags(time); for (const o of live.children) if (o.userData.sway !== undefined) o.rotation.y = Math.sin(time * 1.4 + o.userData.sway) * 0.12; }
     for (const u of updaters) u(dt, time, guests);
     sparks.update(dt);

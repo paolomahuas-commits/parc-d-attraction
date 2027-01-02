@@ -1255,7 +1255,7 @@ const results = [];
       p.advance(0.5, 0.05);
       p.fete.cine?.stop?.();
       if (one.walk.course?.id !== 'chateau') return 'on n’arrive pas au château';
-      const jeux = { 'Tenter l’évasion': 3, 'Monter dans le train fantôme': 4, 'Dévaler le toboggan': 4, 'S’installer dans la catapulte': 5, 'Monter sur le dragon': 5, 'Composer votre blason': 2, 'Entrer en lice': 3, 'Monter aux remparts': 3, 'S’occuper de l’œuf': 2 };
+      const jeux = { 'Tenter l’évasion': 3, 'Monter dans le train fantôme': 4, 'Dévaler le toboggan': 4, 'S’installer dans la catapulte': 5, 'Monter sur le dragon': 5, 'Composer votre blason': 2, 'Entrer en lice': 3, 'Monter aux remparts': 3, 'S’occuper de l’œuf': 2, 'Essayer un costume': 2, 'Lire le parchemin': 1, 'S’asseoir au banquet': 2, 'Ouvrir le bal': 3 };
       const go = (label) => { const s = p.park.spots.find((o) => o.label === label); c.defis.close(one); one.walk.pos.set(s.x, 0, s.z); p.advance(0.3, 0.05); return c.here(one); };
       for (const [label, n] of Object.entries(jeux)) {
         const place = go(label);
@@ -1342,6 +1342,41 @@ const results = [];
       const q = go('Monter sur le dragon');
       for (const id of ['cornes', 'ailes', 'motif', 'nom']) q.settings.find((s) => s.id === id).set(2, one);
       if (JSON.parse(localStorage.getItem('parc.dragon')).nom !== 2) return 'le dragon n’est pas gardé';
+    });
+  });
+
+  await test('chateau', 'grande salle, costumes et passage secret', async () => {
+    await walkMode();
+    await envie(async () => { window.__parc.immediate = true; await window.__parc.ensemble.goCastle('Essayer un costume'); });
+    return envie(() => {
+      const p = window.__parc, one = p.players[0], c = p.park.croix, spot = (label) => p.park.spots.find((o) => o.label === label);
+      p.advance(0.5, 0.05); p.fete.cine?.stop?.();
+      const go = (label) => { const s = spot(label); c.defis.close(one); one.walk.pos.set(s.x, 0, s.z); p.advance(0.3, 0.05); return c.here(one); };
+      const play = (label, i) => { const q = go(label); c.defis.play(one, c.placeHost(one, q), q.defis[i]); return c.defis.runs.get(one); };
+      const until = (run, max, step) => { for (let i = 0; i < max && !run.over; i++) { step(run.s, run); p.advance(0.05, 0.05); } return run.over?.win; };
+      const neck = one.walk.hero.rider.neck, bare = neck.children.length;
+      go('Essayer un costume').settings.find((s) => s.id === 'costume').set(2, one);
+      if (neck.children.length <= bare) return 'le costume ne se voit pas';
+      for (const i of [0, 1]) if (!until(play('Essayer un costume', i), 900, (s, r) => { if (!(s.done > 0) && !(s.look > 0)) { s.mine = [...s.goal]; r.def.action(r); } })) return `costumes, défi ${i}`;
+      if (!until(play('Lire le parchemin', 0), 2400, (s, r) => { one.walk.pos.set(3200 + s.x, 0, 500 + s.z); r.def.action(r); })) return 'chaud ou froid';
+      for (const s of p.park.spots.filter((o) => o.verb === 'Examiner')) {
+        one.walk.pos.set(s.x, 0, s.z); p.advance(0.2, 0.05);
+        if (Math.hypot(one.walk.pos.x - s.x, one.walk.pos.z - s.z) > 1) return `${s.label} : cachette hors d’atteinte`;
+      }
+      for (const s of p.park.spots.filter((o) => o.verb === 'Examiner')) { s.use(one.guest); if (one.walk.pos.z < 0) break; }
+      if (one.walk.pos.z > 0 || !JSON.parse(localStorage.getItem('parc.tresors') ?? '[]').length) return 'le passage ne s’ouvre pas';
+      p.advance(0.5, 0.05);
+      spot('Remonter dans la cour').use(one.guest); p.advance(0.3, 0.05);
+      if (one.walk.pos.z < 400) return 'on ne remonte pas de la grotte';
+      spot('Entrer dans la grande salle').use(one.guest); p.advance(0.3, 0.05);
+      if (!until(play('S’asseoir au banquet', 0), 3000, (s, r) => { if (s.phase === 'choix') { s.at = s.menu.indexOf(s.order[s.step]); r.def.action(r); } })) return 'plaire au roi';
+      if (!until(play('S’asseoir au banquet', 1), 2400, (s, r) => { if (s.ask) { s.at = s.menu.indexOf(s.ask.k); r.def.action(r); } })) return 'le coup de feu';
+      if (!until(play('Ouvrir le bal', 0), 1400, (s, r) => { const n = s.notes.find((o) => !o.done && Math.abs(o.t - s.t) < 0.03); if (n) r.def.dir(r, n.w); })) return 'la danse du bal';
+      if (!until(play('Ouvrir le bal', 1), 3000, (s, r) => { if (s.phase === 'choix') r.def.dir(r, s.seq[s.step]); })) return 'répétez après moi';
+      if (!until(play('Ouvrir le bal', 2), 3000, (s, r) => { if (s.phase === 'choix') { s.pick = s.crowd.find((o) => o.k === s.goal && o.t === s.tint); r.def.action(r); } })) return 'qui est sous le masque';
+      c.defis.close(one);
+      spot('Retourner dans la cour').use(one.guest); p.advance(0.3, 0.05);
+      if (one.walk.pos.z < 400 || one.walk.away) return 'on ne revient pas dans la cour';
     });
   });
 

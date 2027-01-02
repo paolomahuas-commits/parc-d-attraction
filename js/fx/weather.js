@@ -4,6 +4,7 @@ import { THREE, U, rng, smooth, toward } from './common.js';
 import { paint, box, cyl, ball, cone, put, group, bake } from '../park/kit.js';
 import { WHEELS, ATTRACTIONS, TOWER } from '../layout.js';
 
+export const abri = { on: false }; // vrai quand tout le monde est dans une salle couverte
 export const DAY = 480; // secondes pour un jour et une nuit complets
 
 // Repères du cycle : [instant, soir, nuit, doré, hauteur du soleil (°), azimut (°)].
@@ -342,7 +343,7 @@ export class Weather {
   // Avant de dessiner une image : la pluie accompagne la caméra qui regarde.
   before(camera, height) {
     for (const [fx, amount] of [[this.rain, this.air.rain], [this.flakes, this.air.snow]]) {
-      fx.object.visible = amount > 0.01;
+      fx.object.visible = amount > 0.01 && !abri.on;
       fx.uniforms.amount.value = amount;
       fx.uniforms.center.value.copy(camera.position);
       fx.uniforms.scale.value = height;

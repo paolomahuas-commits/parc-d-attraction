@@ -3,6 +3,7 @@
 import { THREE, applyStyle } from '../core.js';
 import { sound } from '../audio.js';
 import { paint, glow, box, cyl, ball, cone, put, group } from '../park/kit.js';
+import { deguiser, deguise, COSTUMES, TEINTES, CAPES, OBJETS, MASQUES } from '../deguisements.js';
 
 const COLORS = [['Rouge', '#e2475f'], ['Bleu', '#2f6fd0'], ['Jaune', '#ffc531'], ['Rose', '#ff7ab8']];
 export const BONNETS = [['Tête nue', null], ['À pompon', 'pompon'], ['Chapka', 'chapka'], ['Ourson', 'ourson']];
@@ -100,14 +101,14 @@ export function outfit(n) {
   if (!looks.has(n)) {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(key(n))); } catch { /* stockage refusé */ }
-    const look = { bonnet: 0, couleur: 0, echarpe: 0, couleur2: 1, gants: 0, couleur3: 0, ...saved };
+    const look = { bonnet: 0, couleur: 0, echarpe: 0, couleur2: 1, gants: 0, couleur3: 0, costume: 0, teinte: 0, cape: 0, objet: 0, masque: 0, ...saved };
     // Une tenue gardée d'avant peut désigner un modèle qui n'est plus en vente.
-    for (const [field, list] of [['bonnet', BONNETS], ['echarpe', SCARVES], ['gants', GLOVES], ['couleur', COLORS], ['couleur2', COLORS], ['couleur3', COLORS]]) look[field] %= list.length;
+    for (const [field, list] of [['bonnet', BONNETS], ['echarpe', SCARVES], ['gants', GLOVES], ['couleur', COLORS], ['couleur2', COLORS], ['couleur3', COLORS], ['costume', COSTUMES], ['teinte', TEINTES], ['cape', CAPES], ['objet', OBJETS], ['masque', MASQUES]]) look[field] %= list.length;
     looks.set(n, look);
   }
   return looks.get(n);
 }
-export const hasBonnet = (n) => Boolean(BONNETS[outfit(n).bonnet]?.[1]);
+export const hasBonnet = (n) => Boolean(BONNETS[outfit(n).bonnet]?.[1]) || deguise(outfit(n));
 
 // Habille une silhouette (celle du promeneur, du passager ou du double d'un jeu).
 const worn = new WeakMap();
@@ -120,7 +121,8 @@ export function dress(body, n) {
     parent.add(piece);
     list.push(piece);
   };
-  const hat = BONNETS[o.bonnet]?.[1], scarf = SCARVES[o.echarpe]?.[1], glove = GLOVES[o.gants]?.[1];
+  deguiser(body, o, wear);
+  const hat = !deguise(o) && BONNETS[o.bonnet]?.[1], scarf = SCARVES[o.echarpe]?.[1], glove = GLOVES[o.gants]?.[1];
   if (hat) wear(body.neck, makeBonnet(hat, COLORS[o.couleur][1]));
   if (scarf) wear(body.neck, makeScarf(scarf, COLORS[o.couleur2][1]));
   if (glove) body.arms.forEach((arm, i) => wear(arm.lower, makeGlove(glove, COLORS[o.couleur3][1], i ? -1 : 1)));
