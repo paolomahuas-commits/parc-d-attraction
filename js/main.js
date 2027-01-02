@@ -2535,6 +2535,8 @@ function walkPose(v, out) {
   }
   const [a, b] = players, chooser = players.find((o) => o.walk.vitrine && !o.walk.vitrine.own);
   if (chooser) return void chooser.walk.cameraPose(out);
+  // En équipe dans une même salle : la vue imposée par le jeu sert aux deux.
+  if (a.walk.vitrine?.own && b.walk.vitrine?.own && a.walk.vitrine.target.distanceTo(b.walk.vitrine.target) < 3) return void a.walk.cameraPose(out);
   const A = focusOf(a, spots[0]), B = focusOf(b, spots[1]);
   if (a.guest.riding && b.guest.riding && a.guest.base === b.guest.base) {
     // Ensemble sur le même manège : on recule juste assez pour les tenir tous les deux.

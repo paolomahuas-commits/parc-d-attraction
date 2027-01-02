@@ -45,72 +45,8 @@ export function buildExcursions(ctx, park) {
   };
 
   // ---------- Le château ----------
-  {
-    const { x, z, y } = FAR.chateau;
-    const a = area(ctx, {
-      id: 'chateau', name: 'La cour du château', music: 'feerie',
-      floor: () => y,
-      inside: inRect(x - 31, z + 3.8, x + 31, z + 21.6),
-      spawn: { x, z: z + 14, facing: Math.PI },
-      story: 'Le château des Tourbillon veille sur la vallée. Augustine Tourbillon y dessina son premier manège, sur une nappe.',
-    });
-    // Les murs et les tours arrêtent aussi la caméra : elle ne passe jamais derrière eux.
-    for (const sx of [-9, 9]) a.solids.push({ x: x + sx, z: z + 24, r: 4.2, tall: y + 24 });
-    for (const sx of [-34, 34]) a.solids.push({ x: x + sx, z: z + 24, r: 6.6, tall: y + 30 });
-    a.solids.push({ x, z: z + 24, hw: 34, hd: 1.6, tall: y + 7 });
-    a.solids.push({ x, z: z - 8, hw: 15, hd: 11, tall: y + 24 });
-    // La grande porte du donjon, ses vitraux et ses torches.
-    const face = z + 3.15;
-    put(still, box(4.6, 4, 0.3), wood(), [x, y + 2, face]);
-    put(still, new THREE.CircleGeometry(2.3, 24, 0, Math.PI), wood(), [x, y + 4, face + 0.16]);
-    put(still, new THREE.TorusGeometry(2.45, 0.2, 8, 30, Math.PI), stone(), [x, y + 4, face + 0.1]);
-    for (let i = -2; i <= 2; i++) put(still, box(0.08, 4.2, 0.08), dark(), [x + i * 0.9, y + 2.1, face + 0.2]);
-    for (const sx of [-1, 1]) {
-      put(still, ball(0.16), gold(), [x + sx * 0.45, y + 2.1, face + 0.28]);
-      put(still, cyl(0.07, 0.09, 0.8, 8), dark(), [x + sx * 3.2, y + 2.6, face + 0.25]);
-      put(still, cone(0.22, 0.6, 8), glow('#ffb52e', 1.2, 3), [x + sx * 3.2, y + 3.25, face + 0.25]);
-    }
-    [-24, -18, -12, -6.4, 6.4, 12, 18, 24].forEach((sx, i) => {
-      if (Math.abs(sx) > 14) return;
-      const tone = glow(COLORS[i % 6], 0.35, 2);
-      put(still, box(1.4, 2.4, 0.16), tone, [x + sx, y + 3.3, face]);
-      put(still, new THREE.CircleGeometry(0.7, 16, 0, Math.PI), tone, [x + sx, y + 4.5, face + 0.09]);
-      put(still, box(0.1, 3, 0.12), stone(), [x + sx, y + 3.6, face + 0.14]);
-      put(still, box(1.7, 0.18, 0.3), stone(), [x + sx, y + 2, face + 0.1]);
-    });
-    put(still, box(62, 0.12, 19), paint('#c9bba8', { rough: 1 }), [x, y + 0.04, z + 12.8]);
-    put(still, box(5, 0.14, 19), paint('#a83f55', { rough: 1 }), [x, y + 0.07, z + 12.8]);
-    // La fontaine.
-    put(still, cyl(2.6, 2.8, 0.7, 24), stone(), [x - 13, y + 0.35, z + 12]);
-    put(still, cyl(2.3, 2.3, 0.1, 24), paint('#38b6e8', { rough: 0.1 }), [x - 13, y + 0.72, z + 12]);
-    put(still, cyl(0.3, 0.4, 2, 10), stone(), [x - 13, y + 1.4, z + 12]);
-    put(still, ball(0.45), gold(), [x - 13, y + 2.6, z + 12]);
-    a.solids.push({ x: x - 13, z: z + 12, r: 2.8 });
-    // Les armures et les bannières.
-    for (let i = 0; i < 6; i++) {
-      const px = x - 25 + i * 10, pz = z + 4.6;
-      if (Math.abs(px - x) < 4) continue;
-      put(still, cyl(0.35, 0.45, 1.3, 10), paint('#b9c0cc', { metal: 0.8, rough: 0.3 }), [px, y + 0.75, pz]);
-      put(still, ball(0.34), paint('#b9c0cc', { metal: 0.8, rough: 0.3 }), [px, y + 1.7, pz]);
-      put(still, cone(0.14, 0.45, 8), paint(COLORS[i % 6]), [px, y + 2.15, pz]);
-      // Les bannières du haut, au-dessus des vitraux.
-      put(still, box(1.3, 2.4, 0.08), paint(COLORS[i % 6]), [px + 2.4, y + 7.4, z + 3.2]);
-      put(still, ball(0.3), gold(), [px + 2.4, y + 7.6, z + 3.3], null, [1, 1, 0.25]);
-      a.solids.push({ x: px, z: pz, r: 0.5 });
-    }
-    // Le trône.
-    const tx = x + 15, tz = z + 8;
-    put(still, box(3.4, 0.35, 3), stone(), [tx, y + 0.17, tz]);
-    put(still, box(1.5, 0.3, 1.3), paint('#a83f55'), [tx, y + 0.85, tz]);
-    put(still, box(1.6, 2.4, 0.3), gold(), [tx, y + 1.8, tz - 0.65]);
-    for (const sx of [-0.8, 0.8]) put(still, box(0.22, 0.9, 1.3), gold(), [tx + sx, y + 1.1, tz]);
-    a.solids.push({ x: tx, z: tz, r: 1.4 });
-    Object.assign(spot(ctx, tx, tz + 2.6, 'S’asseoir sur le trône', 'Régner', (guest) => ctx.open('throne', guest), 1.3), { area: a.id, y: y + 0.16 });
-    person(x + 4, y, z + 9, 0.6);
-    person(x - 5, y, z + 15, -1.2);
-    back(a, x + 6, z + 18.5, y);
-    areas.chateau = a;
-  }
+  // C'est désormais un lieu complet (js/chateau/) : le petit train y mène, comme le portail à pied.
+  areas.chateau = { id: 'chateau', name: 'Le château des Tourbillon', story: 'Une évasion, un train fantôme, un toboggan, une catapulte et un dragon', visit: () => park.versChateau?.() };
 
   // ---------- Le phare ----------
   {

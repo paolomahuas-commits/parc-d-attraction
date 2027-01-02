@@ -1112,6 +1112,54 @@ const results = [];
     if (!/proche|plan/i.test(text) && seen[1] !== 0) return `le bouton dit « ${text} »`;
   });
 
+  await test('chateau', 'les cinq jeux du château démarrent, l’évasion se résout et le portail ramène au parc', async () => {
+    await walkMode();
+    await envie(async () => { window.__parc.immediate = true; await window.__parc.ensemble.goCastle(); });
+    const bad = await envie(() => {
+      const p = window.__parc, one = p.players[0], c = p.park.croix;
+      p.advance(0.5, 0.05);
+      p.fete.cine?.stop?.();
+      if (one.walk.course?.id !== 'chateau') return 'on n’arrive pas au château';
+      const jeux = { 'Tenter l’évasion': 3, 'Monter dans le train fantôme': 4, 'Dévaler le toboggan': 4, 'S’installer dans la catapulte': 5, 'Monter sur le dragon': 5 };
+      const go = (label) => { const s = p.park.spots.find((o) => o.label === label); c.defis.close(one); one.walk.pos.set(s.x, 0, s.z); p.advance(0.3, 0.05); return c.here(one); };
+      for (const [label, n] of Object.entries(jeux)) {
+        const place = go(label);
+        if (!place?.id.startsWith('chateau-')) return `« ${label} » : aucun lieu reconnu`;
+        if (place.defis.length !== n) return `« ${label} » : ${place.defis.length} défis au lieu de ${n}`;
+        const court = place.settings.find((s) => s.values && s.id !== 'duo' && s.values.length < 5);
+        if (court) return `« ${label} », réglage ${court.id} : moins de cinq choix`;
+        for (let i = 0; i < n; i++) {
+          const q = go(label), stood = one.walk.pos.clone();
+          c.defis.play(one, c.placeHost(one, q), q.defis[i]);
+          const run = c.defis.runs.get(one);
+          if (!run) return `${q.defis[i].name} ne démarre pas`;
+          p.advance(3, 0.05);
+          c.defis.close(one);
+          p.advance(0.2, 0.05);
+          if (one.walk.vitrine) return `${q.defis[i].name} : la vue reste bloquée`;
+          if (Math.hypot(one.walk.pos.x - stood.x, one.walk.pos.z - stood.z) > 12) return `${q.defis[i].name} : on n’est pas rendu au lieu`;
+        }
+      }
+      const q = go('Tenter l’évasion');
+      q.settings.find((s) => s.id === 'salles').set(4, one);
+      c.defis.play(one, c.placeHost(one, q), q.defis[0]);
+      const run = c.defis.runs.get(one);
+      if (run.s.rooms.length !== 10 || new Set(run.s.rooms.map((r) => r.puzzle.name)).size !== 10) return 'les dix énigmes ne sont pas toutes là';
+      run.s.rooms.forEach((room, k) => { if (!room.puzzle.hint()) return; room.puzzle.solve(); p.advance(1.6, 0.05); const next = run.s.rooms[k + 1]; if (next) { one.walk.pos.set(next.wx, 0, next.wz + 3); p.advance(0.4, 0.05); } });
+      p.advance(3, 0.05);
+      if (!run.over?.win) return `l’évasion n’est pas gagnée (${run.s.solved} salles)`;
+      c.defis.close(one);
+      p.advance(0.3, 0.05);
+    });
+    if (bad) return bad;
+    const back = await envie(async () => {
+      const p = window.__parc, castle = p.ensemble.chateau, w = p.players[0].walk;
+      for (let i = 0; i < 80 && w.course; i++) { const b = castle.gate.at(4 - i * 0.12); w.pos.set(b.x + castle.center.x, 0, b.z + castle.center.z); p.advance(0.05, 0.05); await new Promise((r) => setTimeout(r, 15)); }
+      return w.course ? 'le portail ne ramène pas au parc' : undefined;
+    });
+    return back;
+  });
+
   const failed = results.filter((r) => r.failure);
   console.log(`\n${results.length - failed.length} essai(s) réussi(s) sur ${results.length}.`);
   await browser.close();

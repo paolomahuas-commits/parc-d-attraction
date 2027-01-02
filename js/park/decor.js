@@ -2,7 +2,7 @@
 // (un village gourmand, un jardin fleuri et une aire de jeux).
 import { dressCounter } from '../fete/vitrines.js';
 import { THREE, mat, mesh, instanced, setInstance, rng, canvasTexture } from '../core.js';
-import { WHEELS, PLAZA_RADIUS, LAGOON, WORLD_RADIUS, CYCLEWAY, inBeach } from '../layout.js';
+import { WHEELS, PLAZA_RADIUS, LAGOON, WORLD_RADIUS, CYCLEWAY, inBeach, CHATEAU } from '../layout.js';
 import { paint, glow, cloth, box, cyl, ball, cone, ring, put, group, beam, bake, board, lamps, swag, bakeByArea } from './kit.js';
 import { Visitor } from './crowd.js';
 import { canopy, tinted, foliage, bark } from '../arbres.js';
@@ -242,13 +242,15 @@ export function buildDecor(parent, world, free, solids) {
   for (let i = 0; i < 9; i++) put(still, box(0.34, 0.012, 0.56, 0.12), paint('#ffc531', { rough: 0.6 }), [i % 2 ? 0.35 : -0.35, 0.082, -8.6 - i * 1.0], [0, i % 2 ? -0.12 : 0.12, 0]);
 
   // ---------- Le long des allées : réverbères, bancs, jardinières ----------
+  // Rien devant le portail du château ni sur son allée.
+  const gateway = (x, z) => Math.hypot(x - CHATEAU.x, z - CHATEAU.z) < 8 || (Math.abs(x - CHATEAU.x) < 3.4 && z > CHATEAU.z - 12.5 && z < CHATEAU.z);
   world.routes.forEach((route, n) => {
     const curve = new THREE.CatmullRomCurve3(route.map(([x, z]) => new THREE.Vector3(x, 0, z)));
     const length = curve.getLength(), count = Math.floor(length / 5.2);
     for (let i = 1; i <= count; i++) {
       const k = i / (count + 1), p = curve.getPointAt(k), t = curve.getTangentAt(k);
       const side = (i + n) % 2 ? 1 : -1, x = p.x - t.z * side * 3.1, z = p.z + t.x * side * 3.1;
-      if (!free(x, z, 0.9) || Math.hypot(x, z) < PLAZA_RADIUS + 1) continue;
+      if (!free(x, z, 0.9) || Math.hypot(x, z) < PLAZA_RADIUS + 1 || gateway(x, z)) continue;
       const what = (i + n * 2) % 4;
       // Jamais un réverbère au milieu d'une autre allée, là où deux chemins se rejoignent.
       if ((what === 0 || what === 2) && world.pathSamples.some((q) => Math.hypot(x - q.x, z - q.z) < 2.75)) continue;
@@ -266,6 +268,7 @@ export function buildDecor(parent, world, free, solids) {
     const what = placed % 6;
     const r = what === 0 ? 1.3 + rand() * 0.9 : 0.9;
     if (!free(x, z, r + 0.4) || Math.hypot(x - LAGOON.x, z - LAGOON.z) < LAGOON.r + 4) continue;
+    if (gateway(x, z)) { placed++; continue; }
     if (what === 0) bed(x, z, r);
     else if (what === 1) topiary(x, z, placed % 3);
     else bush(x, z, 0.6 + rand() * 0.55);

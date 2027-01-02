@@ -1,8 +1,9 @@
 // Le numéro de version affiché (277) et le journal des nouveautés (276).
-export const VERSION = '5.4';
+export const VERSION = '5.5';
 export const DATE = '2 janvier 2027';
 
 export const NEWS = [
+  ['Le château vous attend', 'Un portail dans le parc mène au château des Tourbillon : évasion aux dix énigmes, train fantôme, toboggan, catapulte et vol à dos de dragon.'],
   ['Douze activités aux neiges', 'Batailles de boules de neige, biathlon, motoneige, curling, ski, surf, hockey, igloo, saut à ski, patinage, pêche et chiens de traîneau.'],
   ['La forêt des cimes', 'Une forêt de parcours suspendus : douze parcours, jusqu’à dix minutes, avec lianes, tornade et glands dorés.'],
   ['Le voyage dans les étoiles', 'Marchez d’étoile en étoile, retrouvez les constellations et jouez leur mélodie.'],

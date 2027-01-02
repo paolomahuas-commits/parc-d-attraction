@@ -519,6 +519,48 @@ export class Carte {
   }
 
   // Au parc des neiges : un plan blanc, la montagne, les patinoires et un point par activité.
+  castleMap(walk) {
+    const css = this.canvas.clientWidth || 176, ratio = Math.min(2, window.devicePixelRatio || 1), size = Math.round(css * ratio);
+    if (this.canvas.width !== size) this.canvas.width = this.canvas.height = size;
+    const { x: cx, z: cz } = walk.course.center, g = this.canvas.getContext('2d'), k = 1.5, at = (x, z) => [100 + x * k, 82 + z * k];
+    const block = (color, x, z, w, d) => { g.fillStyle = color; g.fillRect(...at(x - w / 2, z - d / 2), w * k, d * k); };
+    g.setTransform(size / 200, 0, 0, size / 200, 0, 0);
+    g.fillStyle = '#a9cf7a';
+    g.fillRect(0, 0, 200, 200);
+    block('#6cc3d8', 0, -3, 88, 86); // les douves
+    block('#a9cf7a', 0, -3, 74, 72);
+    block('#a9997f', 0, -3, 71, 69); // les remparts
+    block('#dccaa6', 0, -3, 65, 63);
+    block('#9a6a3c', 0, 36, 7, 16); // le pont
+    block('#dccaa6', 0, 58, 34, 24);
+    block('#b04a5c', 0, 22, 5, 44);
+    block('#8c7f9c', 0, -20, 18, 14); // le donjon
+    g.fillStyle = '#3f5fae';
+    for (const [x, z] of [[-34, -36], [34, -36], [-34, 30], [34, 30], [-7, 30], [7, 30]]) { g.beginPath(); g.arc(...at(x, z), 5.5, 0, Math.PI * 2); g.fill(); }
+    let best = null, far = Infinity;
+    for (const spot of walk.course.spots ?? []) {
+      g.fillStyle = '#ff4f8b';
+      g.beginPath();
+      g.arc(...at(spot.x - cx, spot.z - cz), 4.5, 0, Math.PI * 2);
+      g.fill();
+      const d = Math.hypot(spot.x - walk.pos.x, spot.z - walk.pos.z);
+      if (d < far && spot.label !== 'Reprendre le petit train') (best = spot), (far = d);
+    }
+    this.marks(g, (x, z) => at(x - cx, z - cz), 1);
+    const name = this.el.querySelector('.lieu');
+    name.textContent = tr('Le château');
+    name.style.background = '#c0405a';
+    const cap = this.el.querySelector('.cap');
+    cap.hidden = !best || far > 120;
+    if (best) {
+      const text = `${tr(best.label)} : ${Math.round(far)} m`;
+      if (cap.dataset.text !== text) {
+        cap.dataset.text = text;
+        cap.textContent = text;
+        cap.style.setProperty('--c', '#c0405a');
+      }
+    }
+  }
   snowMap(walk) {
     const css = this.canvas.clientWidth || 176, ratio = Math.min(2, window.devicePixelRatio || 1), size = Math.round(css * ratio);
     if (this.canvas.width !== size) this.canvas.width = this.canvas.height = size;
@@ -607,6 +649,7 @@ export class Carte {
     this.drawn = this.style;
     this.el.dataset.style = this.style;
     if (walk.course?.id === 'neiges') return this.snowMap(walk);
+    if (walk.course?.id === 'chateau') return this.castleMap(walk);
     const pos = walk.pos, q = quartierAt(pos.x, pos.z);
     this.el.querySelector('.lieu').textContent = q?.name ?? 'Le parc';
     this.el.querySelector('.lieu').style.background = q?.color ?? INK;

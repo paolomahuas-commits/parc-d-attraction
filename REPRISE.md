@@ -4,7 +4,7 @@ Fichier de passation entre deux conversations. Il est public comme le reste du d
 
 ## Le projet
 
-Jeu de parc d'attractions en 3D (Three.js 0.170, modules ES, sans étape de construction) : `index.html`, `css/`, `js/`. Le jeu se joue dans un artefact claude.ai titré « Parc Tourbillon » (lien donné dans le message de reprise). Version affichée : 5.4.
+Jeu de parc d'attractions en 3D (Three.js 0.170, modules ES, sans étape de construction) : `index.html`, `css/`, `js/`. Le jeu se joue dans un artefact claude.ai titré « Parc Tourbillon » (lien donné dans le message de reprise). Version affichée : 5.5.
 
 ## Règles de travail demandées par l'auteur
 
@@ -23,9 +23,7 @@ Fait et mis dans le jeu : bouées et ballon ; marée contre construction (dépla
 
 Point 6 fait et mis dans le jeu : bataille de boules de neige (`js/hiver/bataille.js`, terrain dans `js/hiver/bataille-terrain.js`). Marche baissée : `walk.crouch = true`. Bouton maintenu (clavier, écran, manette) : `player.holds('a' | 'x' | 'y')`. Niveaux communs aux deux équipes : `NIVEAUX` dans `js/hiver/commun.js`. Face-à-face à deux dans une même partie : `run.apart = true`.
 
-## Demandes du 31/12 (à mener avec les points ci-dessous, en commençant par les plus simples)
-
-K. Château (excursion) : accès plus clair et plus simple, visuels bien meilleurs, de vraies activités (attractions ou jeu d'évasion) ; questions posées à l'auteur, attendre ses réponses.
+Château fait et mis dans le jeu (`js/chateau/`, centre (3200, 500) du parc, construit à la première visite) : portail à pied (`portail.js`, `CHATEAU` dans `js/layout.js`) ou petit train ; cour (`index.js`), évasion (`evasion.js`, dix énigmes dans `enigmes.js`, chacune avec `hint()` et `solve()`), train fantôme, toboggan, catapulte et dragon. Aides communes dans `lieu.js` (`attraction`, `survol`, `oeil`). Carte du château : `castleMap` dans `js/plus/carte.js`. Questions posées à l'auteur sans réponse : choix par défaut appliqués.
 
 ## Demandes du 2/01 (images à l'appui), à faire avant les points 16 à 21
 
@@ -34,7 +32,7 @@ N11. Montagne : une troisième épreuve (l'auteur attend des propositions).
 ## À faire, dans l'ordre
 
 21. Fin du lot :
-    - fait : traductions (`w.py`), essais complets (145 au total), `js/version.js` ;
+    - fait : traductions (`w.py`, `x.py`), essais complets (146 au total), `js/version.js` ;
     - compte rendu : durée réelle, ce qui est vérifié et ses limites (manettes simulées seulement) ; dans la marée, des surprises ont été ajoutées sans demande (réglage « Aucune » possible) ;
     - proposer 10 nouvelles activités de neige, sans les réaliser sans choix ;
     - explications dues : « Votre mot » des dominos (`js/shows.js`), le turbo (16 manèges l'ont, proposer les autres), la question du raccourci vers la carte ;
@@ -49,5 +47,5 @@ N11. Montagne : une troisième épreuve (l'auteur attend des propositions).
 - Sondes : `window.__parc` (`P.immediate = true`, `P.setMode('walk')`, `P.advance(s, dt)`, `P.shot()`, `P.players[0].walk`, `P.park.croix`, `P.park.spots`). Parc des neiges : `await P.ensemble.goSnow()`. Manettes : remplacer `navigator.getGamepads` au chargement.
 - Avant chaque commit : `node tools/lister_fichiers.mjs`, puis vérifier qu'aucune information personnelle n'est ajoutée (dépôt public). Messages de commit en français, branche `main`.
 - Artefact : mise à jour avec `publish_files` en mode patch (lire la version avec `get_artifact`, puis `list_files`). Ne pas y envoyer `fichiers.json`, `sw.js`, `tests/`, `REPRISE.md` ni `tools/` (sauf les trois `make_*.py`, déjà présents). Dire « mis à jour », pas « publié ».
-- Traductions : `python3 -I tools/traductions/build.py` reconstruit `js/fete/langues-data.js` (lignes « FR|EN|ES|AR » ; nouveau fichier suivant : `x.py`, à ajouter dans la boucle). `node tools/traductions/extraire.mjs` liste les chaînes non traduites après `git fetch --unshallow origin main` (environ 520 lignes au 30/12, faux positifs compris). Les versions 5.2 à 5.4 sont traduites ; les répliques des visiteurs restent en français.
+- Traductions : `python3 -I tools/traductions/build.py` reconstruit `js/fete/langues-data.js` (lignes « FR|EN|ES|AR » ; nouveau fichier suivant : `y.py`, à ajouter dans la boucle). `node tools/traductions/extraire.mjs` liste les chaînes non traduites après `git fetch --unshallow origin main` (environ 520 lignes au 30/12, faux positifs compris). Les versions 5.2 à 5.5 sont traduites ; les répliques des visiteurs restent en français.
 - Dans les défis (`js/plus/croix.js`, `js/plus/defis.js`), `free: true` laisse marcher pendant que les flèches servent au jeu.

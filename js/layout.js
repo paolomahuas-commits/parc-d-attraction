@@ -153,6 +153,8 @@ export const COURSES_GATE = { x: 8, z: -13.5 };
 
 // Le portail du Parc des neiges, au bout du téléphérique : on descend de la cabine, et l'arche est en face.
 export const PORTAIL = { x: 36.5, z: -92.5, ry: -Math.PI / 2, allee: [[3, -98.2], [8, -97.8], [13, -96.8], [18, -95.6], [23, -94.5], [29, -93.3], [35.2, -92.6]] };
+// Le portail du château, dans le pré derrière la fontaine : l'allée part du chemin et file droit dessus.
+export const CHATEAU = { x: -46, z: 63.5, ry: Math.PI, allee: [[-46, 53.6], [-46, 57], [-46, 62.6]] };
 
 export const CYCLE_HALF = 2;
 export const cycleCurve = () => new THREE.CatmullRomCurve3(CYCLEWAY.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');

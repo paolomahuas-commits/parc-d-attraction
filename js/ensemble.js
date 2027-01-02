@@ -16,10 +16,12 @@ import { VERSION } from './version.js';
 import { RIDES } from './rides/index.js';
 import { RIVERS } from './boats/index.js';
 import { GAMES } from './stands/index.js';
-import { QUARTIERS, PORTAIL } from './layout.js';
+import { QUARTIERS, PORTAIL, CHATEAU } from './layout.js';
 import { ribbon } from './world.js';
 import { paint, ball, put, group, bake } from './park/kit.js';
 import { buildPortal } from './hiver/portail.js';
+import { porte } from './chateau/portail.js';
+import { CHATEAU_JEUX } from './chateau/lieu.js';
 import { parler } from './voix.js';
 
 const $ = (id) => document.getElementById(id);
@@ -43,11 +45,13 @@ export class Ensemble {
     this.locked = false;
     this.spectator = null;
     this.neiges = null;
+    this.chateau = null;
     this.idle = 0;
     this.shareWait = 30;
     this.saisons = new Saisons(scene, park, walk, { store, recall });
     park.saisons = this.saisons; // les défilés suivent la saison choisie
     this.buildGate();
+    park.versChateau = () => this.goCastle();
     this.transports = buildTransports(park, walk, { say: toast, time: () => this.game.time(), arrived: (back) => this.arrived(back) });
     this.compte = new Compte({
       show: (options) => game.fete().show(options), close: () => game.fete().screen.close(), toast,
@@ -89,6 +93,7 @@ export class Ensemble {
     this.landmarks = el('<div class="reperes"></div>');
     const points = QUARTIERS.filter((q) => LANDMARKS.includes(q.id)).map((q) => ({ name: q.name, x: q.x, z: q.z, run: () => this.goPlace(q.x, q.z, q.name) }));
     points.push({ name: 'Parc des neiges', x: PORTAIL.x, z: PORTAIL.z, y: 9, run: () => this.goSnow() });
+    points.push({ name: 'Le château', x: CHATEAU.x, z: CHATEAU.z, y: 13, run: () => this.goCastle() });
     this.marks = points.map((p) => {
       const button = el('<button type="button" class="repere" tabindex="-1"></button>');
       button.textContent = p.name;
@@ -146,6 +151,7 @@ export class Ensemble {
     this.show('Tout le parc en un clic', 'Choisissez un genre, puis une destination.', [
       { label: 'Les manèges du parc', sub: `${rides.length + 1} manèges`, run: list('Les manèges du parc', [...rides.map((r) => ({ label: r.name, run: () => this.goRide(r) })), { label: 'La luge', sub: 'au Parc des neiges', run: () => this.goSnow(true) }]) },
       { label: 'Les activités de neige', sub: `${SNOW_ACTIVITIES.length} jeux`, run: list('Les activités de neige', SNOW_ACTIVITIES.map(([name, spot]) => ({ label: name, run: () => this.goSnow(false, spot) }))) },
+      { label: 'Le château des Tourbillon', sub: `${CHATEAU_JEUX.length} attractions`, run: list('Le château des Tourbillon', [{ label: 'La cour du château', run: () => this.goCastle() }, ...CHATEAU_JEUX.map(([name, spot]) => ({ label: name, run: () => this.goCastle(spot) }))]) },
       { label: 'Les grands voyages', sub: `${RIDES.length} voyages`, run: list('Les grands voyages', RIDES.map((r, i) => ({ label: r.name, run: () => { this.close(); this.game.openVoyage(i); } }))) },
       { label: 'Les balades en bateau', sub: `${RIVERS.length} balades`, run: list('Les balades en bateau', RIVERS.map((r, i) => ({ label: r.name, run: () => { this.close(); this.game.openRiver(i); } }))) },
       { label: 'Les stands', sub: `${GAMES.length} jeux`, run: list('Les stands', GAMES.map((g, i) => ({ label: g.name, run: () => this.goStand(i) }))) },
@@ -260,6 +266,59 @@ export class Ensemble {
       this.game.snap();
     }
   }
+  // ---------- Le château des Tourbillon : construit à la première visite, lui aussi ----------
+  async buildCastle() {
+    if (!this.chateau) {
+      const { buildChateau } = await import('./chateau/index.js');
+      const { park, confetti, toast } = this.game;
+      park.rideau ??= () => this.game.show.curtain.show('walk');
+      park.joueurs ??= () => this.game.players.length;
+      this.chateau ??= buildChateau(park, { say: toast, confetti, leave: () => this.game.fete().home() });
+    }
+    return this.chateau;
+  }
+  async goCastle(activity = null) {
+    this.close();
+    if (!this.chateau) this.game.toast('Le château se prépare…');
+    const area = await this.buildCastle();
+    this.enterArea(area);
+    this.game.toast(area.story);
+    this.game.carnet()?.note('manèges', 'Le château des Tourbillon');
+    const to = activity && this.game.park.spots.find((s) => s.label === activity);
+    if (!to) return;
+    this.game.players.forEach((p, i) => this.game.putAt(p.walk, to.x + i * 1.2, to.z, Math.PI));
+    this.game.snap();
+  }
+  passToCastle() {
+    this.passing = true;
+    sound.star();
+    this.game.show.curtain.show('walk');
+    this.later(0.05, async () => {
+      try {
+        const area = await this.buildCastle();
+        this.enterArea(area);
+        this.game.carnet()?.note('manèges', 'Le château des Tourbillon');
+        this.greet();
+      } finally { this.passing = false; }
+    });
+  }
+  // L'arrivée au château : on survole les tours, puis l'on redescend devant le pont-levis.
+  greet() {
+    const { fete, confetti } = this.game, first = !this.greeted, O = this.chateau.center, v = (x, y, z) => [O.x + x, y, O.z + z];
+    this.greeted = true;
+    [0, 4, 7, 12].forEach((n, k) => sound.note(n, 0.3 + k * 0.05));
+    if (!first) return this.game.toast('Le château des Tourbillon');
+    parler('Bienvenue au château des Tourbillon !', { pitch: 1.05, force: true });
+    fete().cine.play({
+      kind: 'chateau', tapStops: true, music: 'feerie', help: 'Appuyez pour commencer',
+      shots: [
+        { title: 'Le château des Tourbillon', sub: 'Bienvenue !', from: v(74, 34, 86), to: v(34, 27, 84), at: v(0, 10, -8), at2: v(0, 12, -10), long: 3.8, fov: 54 },
+        { title: 'Une évasion et quatre attractions', sub: 'Suivez les ronds dorés', from: v(-20, 15, 24), to: v(13, 11, 24), at: v(2, 5, -14), at2: v(0, 7, -16), long: 3.6, fov: 58 },
+      ],
+      onStop: () => { const a = this.chateau.spawn; confetti.burst(new THREE.Vector3(a.x, 2.6, a.z), 60, 4, 0.5, '#ffd23f'); this.game.toast(this.chateau.story); },
+    });
+  }
+
   // Le portail, au pied de la gare d'arrivée du téléphérique : on le traverse à pied, et l'on est aux neiges.
   buildGate() {
     const { park, walk, paving } = this.game;
@@ -275,17 +334,27 @@ export class Ensemble {
     }
     bake(drift, { cast: false });
     applyStyle(drift);
+    // Celui du château, entre ses deux tours, au bout d'une allée qui part du chemin.
+    this.castleGate = porte(park.group, { x: CHATEAU.x, z: CHATEAU.z, ry: CHATEAU.ry, title: 'Le Château', color: '#c0405a', castle: true });
+    walk.solids.push(...this.castleGate.solids);
+    mesh(ribbon(new THREE.CatmullRomCurve3(CHATEAU.allee.map(([x, z]) => new THREE.Vector3(x, 0, z))), 12, -2.1, 2.1, 0.04, 4), paving, { parent: park.group, cast: false });
   }
   // Chaque passage sous l'un des deux portails.
   watchGates(time) {
-    const { app, players, park } = this.game, snow = this.neiges;
+    const { app, players, park } = this.game, snow = this.neiges, castle = this.chateau;
     this.gate.update(time);
+    this.castleGate.update(time);
     snow?.gate.update(time);
+    castle?.gate.update(time);
     if (app.mode !== 'walk' || this.passing) return;
     for (const p of players) {
-      const w = p.walk, gate = !w.course ? this.gate : w.course === snow ? snow.gate : null;
-      if (!gate || p.guest.riding || w.mate || w.away || park.croix?.defis.runs.has(p)) continue;
-      if (gate.crossed(w)) return void (gate === this.gate ? this.passToSnow() : this.passToPark());
+      const w = p.walk;
+      if (p.guest.riding || w.mate || w.away || park.croix?.defis.runs.has(p)) continue;
+      if (!w.course) {
+        if (this.gate.crossed(w)) return void this.passToSnow();
+        if (this.castleGate.crossed(w)) return void this.passToCastle();
+      } else if (w.course === snow && snow.gate.crossed(w)) return void this.passToPark();
+      else if (castle && w.course === castle && castle.gate.crossed(w)) return void this.passToPark(this.castleGate);
     }
   }
   passToSnow() {
@@ -301,15 +370,15 @@ export class Ensemble {
       } finally { this.passing = false; }
     });
   }
-  passToPark() {
+  passToPark(gate = this.gate) {
     const { players, putAt } = this.game;
     sound.star();
     this.walkMode();
     players.forEach((p, i) => {
       p.guest.leave();
       p.walk.course = null;
-      const at = this.gate.at(10.6, players.length > 1 ? (i ? 1 : -1) : 0);
-      putAt(p.walk, at.x, at.z, this.gate.facing);
+      const at = gate.at(gate === this.gate ? 10.6 : 10.2, players.length > 1 ? (i ? 1 : -1) : 0);
+      putAt(p.walk, at.x, at.z, gate.facing);
       p.walk.pos.y = 0;
     });
     this.game.snap();
@@ -445,6 +514,7 @@ export class Ensemble {
     this.watchGates(time);
     const snow = this.neiges;
     if (snow) snow.update(dt, time, app.mode === 'walk' ? players.filter((p) => p.walk.course === snow).map((p) => p.walk) : []);
+    this.chateau?.update(dt, time, app.mode === 'walk' ? players.filter((p) => p.walk.course === this.chateau).map((p) => p.walk) : []);
     const own = this.creations.area;
     if (own) {
       own.group.visible = app.mode === 'walk' && players.some((p) => p.walk.course === own);

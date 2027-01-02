@@ -328,6 +328,7 @@ class Fete {
     const a = this.excursions.areas[id];
     const { players, putAt, show } = this.game;
     this.screen.close();
+    if (a.visit) { this.saw('excursions'); return a.visit(); }
     players.forEach((p, i) => {
       p.guest.leave();
       p.walk.course = a;
